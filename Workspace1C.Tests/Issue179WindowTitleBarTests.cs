@@ -7,17 +7,18 @@ using Xunit;
 namespace Workspace1C.Tests;
 
 /// <summary>
-/// Issue #179 (1.0.1.128): «Разные рамки заголовка у окон и смещены системные
-/// кнопки». У дочерних окон полоса заголовка была ниже, чем у главного окна
-/// (34 против 46 DIP), а кнопки «свернуть/развернуть/закрыть» стояли вплотную
-/// к правому краю и визуально выше центра — выглядели смещёнными вправо и вверх.
+/// Issue #179 (1.0.1.133): «Разные рамки заголовка у окон и смещены системные
+/// кнопки». В 1.0.1.132 полоса главного окна и диалогов была сведена к 34 DIP,
+/// из-за чего кнопки «свернуть/развернуть/закрыть» главного окна обрезались по
+/// вертикали, а дочерние окна стали «тоньше» прежнего комфортного уровня.
 /// <para>
 /// Исправление: единый источник метрик <see cref="WindowChromeMetrics"/>
-/// (высота полосы = высоте кнопки, правый отступ группы кнопок), который
-/// используют и WPF, и Avalonia; высота полосы главного окна приведена к высоте
-/// полосы диалогов (вариант из комментария 7OH), кнопки занимают полосу целиком
-/// (вертикальное центрирование) и имеют одинаковый правый отступ. Компактный
-/// режим (issue #296) сжимает полосу и кнопки согласованно.
+/// разделяет высоты — <see cref="WindowChromeMetrics.MainTitleBarHeight"/> для
+/// главного окна и <see cref="WindowChromeMetrics.ChildTitleBarHeight"/> для
+/// дочерних. Кнопка (<see cref="WindowChromeMetrics.WindowButtonHeight"/>) ниже
+/// полосы, поэтому центрируется и не обрезается на DPI 100/125/150 %. Правый
+/// зазор группы кнопок одинаков у всех окон. Компактный режим (issue #296)
+/// сжимает полосу и кнопки согласованно, оставляя полосу выше кнопки.
 /// </para>
 /// Тесты — source-scan/метрические, в стиле <c>Issue159EditorSizeTests</c> и
 /// <c>Issue146WindowHeightTests</c>: UI-дерево в тестах не поднимается.
@@ -43,11 +44,23 @@ public sealed class Issue179WindowTitleBarTests
     // ===================== Метрики =====================
 
     [Fact]
-    public void Metrics_ButtonHeightEqualsTitleBarHeight()
+    public void Metrics_ButtonFitsInsideMainAndChildTitleBars()
     {
-        // Кнопка занимает полосу целиком — нет вертикального смещения.
-        Assert.Equal(WindowChromeMetrics.TitleBarHeight, WindowChromeMetrics.WindowButtonHeight);
-        Assert.True(WindowChromeMetrics.TitleBarHeight > 0);
+        // Кнопка ниже полосы (и главной, и дочерней) — есть вертикальный запас,
+        // поэтому на дробных DPI (125/150 %) она не обрезается.
+        Assert.True(WindowChromeMetrics.WindowButtonHeight > 0);
+        Assert.True(WindowChromeMetrics.WindowButtonHeight <= WindowChromeMetrics.ChildTitleBarHeight);
+        Assert.True(WindowChromeMetrics.WindowButtonHeight <= WindowChromeMetrics.MainTitleBarHeight);
+    }
+
+    [Fact]
+    public void Metrics_MainBarIsHigherThanChildBar()
+    {
+        // Требование 7OH: главное окно ВЫШЕ дочерних, а не наоборот.
+        Assert.True(WindowChromeMetrics.MainTitleBarHeight > WindowChromeMetrics.ChildTitleBarHeight);
+        // Дочерние окна — комфортная высота (ориентир 40–44 DIP из задачи).
+        Assert.InRange(WindowChromeMetrics.ChildTitleBarHeight, 40, 44);
+        Assert.InRange(WindowChromeMetrics.MainTitleBarHeight, 40, 48);
     }
 
     [Fact]
@@ -56,16 +69,44 @@ public sealed class Issue179WindowTitleBarTests
         // Одинаковый правый отступ кнопок у главного окна и диалогов.
         Assert.True(WindowChromeMetrics.WindowButtonRightInset > 0);
         Assert.True(WindowChromeMetrics.TitleBarLeftInset > 0);
+        Assert.Equal(WindowChromeMetrics.CompactTitleBarSideInset,
+            WindowChromeMetrics.CompactWindowButtonRightInset);
     }
 
     [Fact]
     public void Metrics_CompactModeShrinksBarAndButtonsTogether()
     {
-        // Issue #296: компактный режим не ломает выравнивание — полоса и кнопки
-        // уменьшаются согласованно.
-        Assert.Equal(WindowChromeMetrics.CompactTitleBarHeight, WindowChromeMetrics.CompactWindowButtonHeight);
-        Assert.True(WindowChromeMetrics.CompactTitleBarHeight < WindowChromeMetrics.TitleBarHeight);
-        Assert.True(WindowChromeMetrics.CompactTitleBarSideInset < WindowChromeMetrics.TitleBarLeftInset);
+        // Issue #296: компактный режим уменьшает полосу и кнопки согласованно,
+        // но полоса остаётся выше кнопки — обрезки нет.
+        Assert.True(WindowChromeMetrics.CompactWindowButtonHeight <
+            WindowChromeMetrics.CompactChildTitleBarHeight);
+        Assert.True(WindowChromeMetrics.CompactWindowButtonHeight <
+            WindowChromeMetrics.CompactMainTitleBarHeight);
+        Assert.True(WindowChromeMetrics.CompactMainTitleBarHeight <
+            WindowChromeMetrics.MainTitleBarHeight);
+        Assert.True(WindowChromeMetrics.CompactChildTitleBarHeight <
+            WindowChromeMetrics.ChildTitleBarHeight);
+        Assert.True(WindowChromeMetrics.CompactTitleBarSideInset <
+            WindowChromeMetrics.TitleBarLeftInset);
+    }
+
+    [Theory]
+    [InlineData(1.0)]
+    [InlineData(1.25)]
+    [InlineData(1.5)]
+    public void Metrics_ButtonsFitAtCommonDpiScales(double scale)
+    {
+        // Инвариант сохраняется при масштабировании DIP → физические пиксели:
+        // кнопка не выходит за полосу ни в главном окне, ни в диалогах,
+        // ни в компактном режиме.
+        Assert.True(WindowChromeMetrics.WindowButtonHeight * scale <=
+            WindowChromeMetrics.ChildTitleBarHeight * scale);
+        Assert.True(WindowChromeMetrics.WindowButtonHeight * scale <=
+            WindowChromeMetrics.MainTitleBarHeight * scale);
+        Assert.True(WindowChromeMetrics.CompactWindowButtonHeight * scale <=
+            WindowChromeMetrics.CompactChildTitleBarHeight * scale);
+        Assert.True(WindowChromeMetrics.CompactWindowButtonHeight * scale <=
+            WindowChromeMetrics.CompactMainTitleBarHeight * scale);
     }
 
     // ===================== WPF =====================
@@ -77,7 +118,8 @@ public sealed class Issue179WindowTitleBarTests
 
         // Высота полосы диалога — через общий построитель метрик, без локального 34.
         Assert.Contains("bar.Height = ResolveTitleBarHeight(compact);", code, StringComparison.Ordinal);
-        Assert.Contains("WindowChromeMetrics.CompactTitleBarHeight", code, StringComparison.Ordinal);
+        Assert.Contains("WindowChromeMetrics.ChildTitleBarHeight", code, StringComparison.Ordinal);
+        Assert.Contains("WindowChromeMetrics.CompactChildTitleBarHeight", code, StringComparison.Ordinal);
         Assert.DoesNotContain("Height = 34", code, StringComparison.Ordinal);
         // Правый отступ группы кнопок и левый отступ заголовка — из метрик.
         Assert.Contains("WindowChromeMetrics.WindowButtonRightInset", code, StringComparison.Ordinal);
@@ -85,24 +127,39 @@ public sealed class Issue179WindowTitleBarTests
     }
 
     [Fact]
-    public void WpfMainWindowTitleBar_UsesSharedMetrics()
+    public void WpfMainWindowTitleBar_UsesMainMetrics()
     {
         var xaml = ReadProjectFile("Workspace1C", "Views", "MainWindow.xaml");
 
-        // Полоса главного окна — ровно высота диалоговой (без вертикальных отступов).
-        Assert.Contains("{x:Static themes:WindowChromeMetrics.TitleBarHeight}", xaml, StringComparison.Ordinal);
-        Assert.Contains("{x:Static themes:WindowChromeMetrics.CompactTitleBarHeight}", xaml, StringComparison.Ordinal);
+        // Полоса главного окна — отдельная, более высокая метрика (issue #179, 1.0.1.133).
+        Assert.Contains("{x:Static themes:WindowChromeMetrics.MainTitleBarHeight}", xaml, StringComparison.Ordinal);
+        Assert.Contains("{x:Static themes:WindowChromeMetrics.CompactMainTitleBarHeight}", xaml, StringComparison.Ordinal);
         Assert.Contains("{x:Static themes:WindowChromeMetrics.CompactWindowButtonHeight}", xaml, StringComparison.Ordinal);
-        // Прежние отступы 12,6 делали шапку главного окна выше диалоговой.
+        // Главное окно больше не использует высоту дочерней полосы.
+        Assert.DoesNotContain("{x:Static themes:WindowChromeMetrics.ChildTitleBarHeight}", xaml, StringComparison.Ordinal);
+        // Прежние отступы 12,6 делали шапку главного окна «плавающей».
         Assert.DoesNotContain("Value=\"12,6\"", xaml, StringComparison.Ordinal);
         // 1.0.1.132: Padding полосы убран — он входил в Height и обрезал кнопки.
-        // Левый отступ заголовка теперь Margin ведущей панели из тех же метрик,
-        // что у диалогов, правый зазор кнопок — Margin панели кнопок.
         Assert.DoesNotContain("Value=\"12,0,0,0\"", xaml, StringComparison.Ordinal);
         Assert.DoesNotContain("Value=\"8,0,0,0\"", xaml, StringComparison.Ordinal);
         Assert.Contains("{x:Static themes:WindowChromeMetrics.TitleBarLeftInset}", xaml, StringComparison.Ordinal);
         Assert.Contains("{x:Static themes:WindowChromeMetrics.CompactTitleBarSideInset}", xaml, StringComparison.Ordinal);
         Assert.Contains("WindowChromeMetrics.WindowButtonRightInset", xaml, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void WpfMainAndDialogBars_UseSeparateMetrics()
+    {
+        var helper = ReadProjectFile("Workspace1C", "Views", "WindowChromeHelper.cs");
+        var xaml = ReadProjectFile("Workspace1C", "Views", "MainWindow.xaml");
+
+        // Один источник метрик, но две высоты: главная — из Main*, диалоги — из Child*.
+        Assert.Contains("public static double ResolveMainTitleBarHeight(bool compact)", helper, StringComparison.Ordinal);
+        Assert.Contains("WindowChromeMetrics.MainTitleBarHeight", helper, StringComparison.Ordinal);
+        Assert.Contains("WindowChromeMetrics.CompactMainTitleBarHeight", helper, StringComparison.Ordinal);
+        Assert.Contains("public static double ResolveTitleBarHeight(bool compact)", helper, StringComparison.Ordinal);
+        Assert.Contains("WindowChromeMetrics.ChildTitleBarHeight", helper, StringComparison.Ordinal);
+        Assert.Contains("{x:Static themes:WindowChromeMetrics.MainTitleBarHeight}", xaml, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -139,9 +196,12 @@ public sealed class Issue179WindowTitleBarTests
     public void AvaloniaMetrics_DeriveFromSharedMetrics()
     {
         var uiMetrics = ReadProjectFile("Workspace1C", "Controls", "UiMetrics.Avalonia.cs");
-        Assert.Contains("Themes.WindowChromeMetrics.TitleBarHeight", uiMetrics, StringComparison.Ordinal);
+        Assert.Contains("Themes.WindowChromeMetrics.MainTitleBarHeight", uiMetrics, StringComparison.Ordinal);
+        Assert.Contains("Themes.WindowChromeMetrics.ChildTitleBarHeight", uiMetrics, StringComparison.Ordinal);
+        Assert.Contains("Themes.WindowChromeMetrics.CompactMainTitleBarHeight", uiMetrics, StringComparison.Ordinal);
+        Assert.Contains("Themes.WindowChromeMetrics.CompactChildTitleBarHeight", uiMetrics, StringComparison.Ordinal);
         Assert.Contains("Themes.WindowChromeMetrics.WindowButtonRightInset", uiMetrics, StringComparison.Ordinal);
-        // Вертикальных отступов у полосы нет — иначе шапка выше диалоговой.
+        // Вертикальных отступов у полосы нет — высоту задаёт метрика, а не Padding.
         Assert.Contains("TitleBarPadV => 0", uiMetrics, StringComparison.Ordinal);
 
         var buttonMetrics = ReadProjectFile(
@@ -151,30 +211,30 @@ public sealed class Issue179WindowTitleBarTests
     }
 
     [Fact]
-    public void AvaloniaMainTitleBar_UsesSharedMetrics()
+    public void AvaloniaMainTitleBar_UsesMainMetrics()
     {
         var code = ReadProjectFile("Workspace1C", "Views", "MainWindow.Avalonia.cs");
 
-        // Главное окно Avalonia — та же высота полосы, что у диалогов.
-        Assert.Contains("Height = UiMetrics.TitleBarHeight", code, StringComparison.Ordinal);
+        // Главное окно Avalonia — отдельная, более высокая метрика.
+        Assert.Contains("Height = UiMetrics.MainTitleBarHeight", code, StringComparison.Ordinal);
+        Assert.DoesNotContain("Height = UiMetrics.ChildTitleBarHeight", code, StringComparison.Ordinal);
     }
 
     [Fact]
-    public void AvaloniaDialogChrome_UsesSharedMetrics()
+    public void AvaloniaDialogChrome_UsesChildMetrics()
     {
         var code = ReadProjectFile("Workspace1C", "Views", "ModalWindowBase.cs");
 
-        // Полоса диалога — из общей метрики, кнопки — во всю высоту полосы
+        // Полоса диалога — из метрики дочерних окон, кнопки — ниже полосы
         // и с правым отступом, как в главном окне.
-        Assert.Contains("Height = UiMetrics.TitleBarHeight", code, StringComparison.Ordinal);
+        Assert.Contains("Height = UiMetrics.ChildTitleBarHeight", code, StringComparison.Ordinal);
         Assert.Contains("UiMetrics.WindowButtonRightInset", code, StringComparison.Ordinal);
         // Высота кнопки — общая метрика (в компактном режиме — компактная константа).
         Assert.Contains("Height = UiMetrics.WindowButtonHeight", code, StringComparison.Ordinal);
         // Левый отступ берётся из UiMetrics (компактный режим пропорционален), а сама
         // метрика ссылается на общий WindowChromeMetrics.TitleBarLeftInset.
         Assert.Contains("UiMetrics.TitleBarLeftInset", code, StringComparison.Ordinal);
-        // Локальная высота кнопки диалога (30) больше не задаётся: высота берётся
-        // из общей метрики (строка с точкой с запятой — именно кнопка, не заголовок).
+        // Локальная высота кнопки диалога (30) больше не задаётся.
         Assert.DoesNotContain("Height = UiMetrics.Scaled(30);", code, StringComparison.Ordinal);
     }
 
@@ -218,8 +278,8 @@ public sealed class Issue179WindowTitleBarTests
     {
         var xaml = ReadProjectFile("Workspace1C", "Views", "MainWindow.xaml");
 
-        // Причина дефекта: BorderThickness="0,0,0,1" входил в Height=34 и оставлял
-        // контенту 33 DIP — кнопки (34) обрезались, шапка выглядела ниже дочерних.
+        // Причина дефекта: BorderThickness="0,0,0,1" входил в Height и оставлял
+        // контенту меньше DIP — кнопки обрезались, шапка выглядела ниже дочерних.
         // Проверяем именно тег TitleBarBorder, а не другие границы окна.
         var start = xaml.IndexOf("x:Name=\"TitleBarBorder\"", StringComparison.Ordinal);
         Assert.True(start >= 0, "TitleBarBorder не найден");
@@ -298,10 +358,13 @@ public sealed class Issue179WindowTitleBarTests
     public void CompactMode_KeepsButtonsWithinTitleBar()
     {
         // Компактный режим: кнопки не выше полосы — обрезки нет.
-        Assert.True(WindowChromeMetrics.CompactWindowButtonHeight <= WindowChromeMetrics.CompactTitleBarHeight);
-        Assert.Equal(WindowChromeMetrics.CompactTitleBarHeight, WindowChromeMetrics.CompactWindowButtonHeight);
+        Assert.True(WindowChromeMetrics.CompactWindowButtonHeight <=
+            WindowChromeMetrics.CompactChildTitleBarHeight);
+        Assert.True(WindowChromeMetrics.CompactWindowButtonHeight <=
+            WindowChromeMetrics.CompactMainTitleBarHeight);
         // И полоса ниже обычной, а кнопки обычные — выше компактных (пропорциональность).
-        Assert.True(WindowChromeMetrics.CompactWindowButtonHeight < WindowChromeMetrics.WindowButtonHeight);
+        Assert.True(WindowChromeMetrics.CompactWindowButtonHeight <
+            WindowChromeMetrics.WindowButtonHeight);
     }
 
     // ===================== Геометрия кнопок (1.0.1.130) =====================
@@ -322,8 +385,6 @@ public sealed class Issue179WindowTitleBarTests
         Assert.True(WindowChromeMetrics.CompactWindowButtonWidth > 0);
         Assert.True(WindowChromeMetrics.CompactWindowButtonCircleDiameter <= WindowChromeMetrics.CompactWindowButtonWidth);
         Assert.True(WindowChromeMetrics.CompactWindowButtonCircleDiameter <= WindowChromeMetrics.CompactWindowButtonHeight);
-        Assert.Equal(WindowChromeMetrics.CompactTitleBarSideInset,
-            WindowChromeMetrics.CompactWindowButtonRightInset);
     }
 
     [Fact]
@@ -358,7 +419,7 @@ public sealed class Issue179WindowTitleBarTests
         }
     }
 
-    // ============ 1.0.1.132: причины остаточного расхождения шапок ============
+    // ============ 1.0.1.132/1.0.1.133: причины расхождения шапок ============
 
     [Fact]
     public void WpfMainTitleBar_HasNoLocalPaddingOrBorderThickness()
@@ -372,14 +433,15 @@ public sealed class Issue179WindowTitleBarTests
         var block = xaml[start..end];
 
         // Полоса не задаёт Padding/BorderThickness/MinHeight: всё это входило в Height
-        // и уменьшало доступную высоту кнопок (высота кнопки = высоте полосы), из-за
-        // чего кнопки «обрезались», а шапка главного окна выглядела иначе диалоговой.
+        // и уменьшало доступную высоту кнопок, из-за чего кнопки «обрезались».
         Assert.DoesNotContain("Property=\"Padding\"", block, StringComparison.Ordinal);
         Assert.DoesNotContain("BorderThickness", block, StringComparison.Ordinal);
         Assert.DoesNotContain("MinHeight", block, StringComparison.Ordinal);
-        // Левый отступ — Margin ведущей панели из общих метрик, высота — из метрики.
+        // Левый отступ — Margin ведущей панели из общих метрик, высота — из метрики
+        // главного окна (не дочерней).
         Assert.Contains("WindowChromeMetrics.TitleBarLeftInset", block, StringComparison.Ordinal);
-        Assert.Contains("WindowChromeMetrics.TitleBarHeight", block, StringComparison.Ordinal);
+        Assert.Contains("WindowChromeMetrics.MainTitleBarHeight", block, StringComparison.Ordinal);
+        Assert.DoesNotContain("WindowChromeMetrics.ChildTitleBarHeight", block, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -394,8 +456,8 @@ public sealed class Issue179WindowTitleBarTests
         Assert.Contains("public static void ApplyWindowButtonMetrics(", helper, StringComparison.Ordinal);
         Assert.Contains("ResolveWindowButtonRightInset(compact)", helper, StringComparison.Ordinal);
 
-        // Главное окно берёт те же метрики (высота, отступы), не дублируя числа.
-        Assert.Contains("{x:Static themes:WindowChromeMetrics.TitleBarHeight}", xaml, StringComparison.Ordinal);
+        // Главное окно берёт те же отступы и свою высоту, не дублируя числа.
+        Assert.Contains("{x:Static themes:WindowChromeMetrics.MainTitleBarHeight}", xaml, StringComparison.Ordinal);
         Assert.Contains("{x:Static themes:WindowChromeMetrics.TitleBarLeftInset}", xaml, StringComparison.Ordinal);
         Assert.Contains("{x:Static themes:WindowChromeMetrics.WindowButtonRightInset}", xaml, StringComparison.Ordinal);
     }
@@ -412,8 +474,8 @@ public sealed class Issue179WindowTitleBarTests
         Assert.Contains("public static bool IsCompactMode", theme, StringComparison.Ordinal);
         Assert.Contains("IsCompactMode = compact;", theme, StringComparison.Ordinal);
 
-        // Компактные константы полосы, кнопок и правого зазора реально используются.
-        Assert.Contains("WindowChromeMetrics.CompactTitleBarHeight", helper, StringComparison.Ordinal);
+        // Компактные константы полосы диалогов, кнопок и правого зазора реально используются.
+        Assert.Contains("WindowChromeMetrics.CompactChildTitleBarHeight", helper, StringComparison.Ordinal);
         Assert.Contains("WindowChromeMetrics.CompactWindowButtonHeight", helper, StringComparison.Ordinal);
         Assert.Contains("WindowChromeMetrics.CompactWindowButtonRightInset", helper, StringComparison.Ordinal);
     }
@@ -436,9 +498,11 @@ public sealed class Issue179WindowTitleBarTests
     {
         var uiMetrics = ReadProjectFile("Workspace1C", "Controls", "UiMetrics.Avalonia.cs");
 
-        // В компактном режиме — константы 30/30, а не общий масштаб 0.8 (27.2):
-        // иначе полоса, кнопки и подложка расходились бы с WPF и метриками.
-        Assert.Contains("Themes.WindowChromeMetrics.CompactTitleBarHeight", uiMetrics, StringComparison.Ordinal);
+        // В компактном режиме — отдельные константы главного/дочернего окна,
+        // а не общий масштаб 0.8: иначе полоса, кнопки и подложка расходились бы
+        // с WPF и метриками.
+        Assert.Contains("Themes.WindowChromeMetrics.CompactMainTitleBarHeight", uiMetrics, StringComparison.Ordinal);
+        Assert.Contains("Themes.WindowChromeMetrics.CompactChildTitleBarHeight", uiMetrics, StringComparison.Ordinal);
         Assert.Contains("Themes.WindowChromeMetrics.CompactWindowButtonHeight", uiMetrics, StringComparison.Ordinal);
         Assert.Contains("public static double WindowButtonHeight", uiMetrics, StringComparison.Ordinal);
     }
@@ -468,7 +532,7 @@ public sealed class Issue179WindowTitleBarTests
         Assert.True(end > start, "Не найден конец блока заголовка диалога");
         var block = dialog[start..end];
 
-        // Локальная высота 30 DIP расходилась с полосой (34/30) и обрезала текст.
+        // Локальная высота 30 DIP расходилась с полосой и обрезала текст.
         Assert.DoesNotContain("Height =", block, StringComparison.Ordinal);
     }
 }

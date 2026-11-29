@@ -130,11 +130,20 @@ public sealed class Issue71SettingsWindowLayoutTests
     {
         var code = ReadProjectFile(Path.Combine("Workspace1C", "Views", "SettingsWindow.Avalonia.cs"));
 
-        // Контентные ScrollViewer вкладок — Disabled; единственная Auto — отдельное
-        // окно просмотра картинки «О программе» (donat.png), не раскладка вкладок.
+        // Issue #174 (1.0.1.133): все контентные прокрутки вкладок создаются
+        // единым помощником SettingsScroll, где горизонтальная полоса Disabled;
+        // единственная Auto — отдельное окно просмотра картинки «О программе»
+        // (donat.png), не раскладка вкладок.
+        var helper = code.IndexOf("private static ScrollViewer SettingsScroll(", StringComparison.Ordinal);
+        Assert.True(helper > 0, "Не найден помощник SettingsScroll");
+        var helperEnd = code.IndexOf("\n        }", helper, StringComparison.Ordinal);
+        Assert.Contains(
+            "HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled",
+            code[helper..helperEnd],
+            StringComparison.Ordinal);
         Assert.True(
-            Count(code, "HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled") >= 10,
-            "Контентные ScrollViewer вкладок должны иметь горизонтальную полосу Disabled (issue #71).");
+            Count(code, "SettingsScroll(") >= 9,
+            "Контентные ScrollViewer вкладок должны создаваться помощником SettingsScroll (issue #71).");
         Assert.Equal(1, Count(code, "HorizontalScrollBarVisibility = ScrollBarVisibility.Auto"));
     }
 

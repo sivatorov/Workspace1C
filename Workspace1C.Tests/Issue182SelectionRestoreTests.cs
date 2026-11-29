@@ -245,4 +245,284 @@ public sealed class Issue182SelectionRestoreTests : IDisposable
         Assert.True(debouncer.CancelPending());
         Assert.True(second.IsCancellationRequested);
     }
+
+    // ===================== Последовательность восстановления (issue #182) =====================
+    //
+    // Комментарии 7OH/RizvanShikhammatov к 1.0.1.132: «если текущая строка ниже зоны
+    // видимости — активации и прокрутки не происходит», «номер позиции зависит от
+    // размера окна», «после пары раскрытий текущая строка теряет выделение».
+    // Проверяем правильный порядок: прокрутка к домашней группе → прокрутка к строке →
+    // IsSelected → подтверждение; и сохранение выбора при перестроении дерева.
+
+    /// <summary>
+    /// Фейковый UI-хост: контейнер строки «материализуется» только после N проходов
+    /// прокрутки (аналог виртуализации), а выделение ставится лишь на реализованный
+    /// контейнер. Порядок вызовов записывается для проверки «прокрутка до выделения».
+    /// </summary>
+    private sealed class FakeRestoreHost
+    {
+        private readonly List<string> _calls = new();
+
+        /// <summary>Строка уже выделена (подтверждение восстановления).</summary>
+        public bool TargetSelected;
+
+        /// <summary>Контейнер строки реализован (виден).</summary>
+        public bool ContainerRealized;
+
+        /// <summary>Через сколько вызовов прокрутки контейнер станет реализованным (0 — сразу).</summary>
+        public int LayoutPassesUntilRealized;
+
+        /// <summary>Цель внутри свёрнутой группы: без прокрутки к домашней группе не материализуется.</summary>
+        public bool RequireHomeScroll;
+
+        /// <summary>Прокрутка к домашней группе выполнена.</summary>
+        public bool HomeScrolled;
+
+        /// <summary>Последняя запись журнала.</summary>
+        public string? LastLog;
+
+        public IReadOnlyList<string> Calls => _calls;
+
+        public int IndexOf(string call) => _calls.IndexOf(call);
+
+        public void ResetCalls()
+        {
+            _calls.Clear();
+            LastLog = null;
+        }
+
+        public bool IsTargetSelected()
+        {
+            _calls.Add("isSelected");
+            return TargetSelected;
+        }
+
+        public bool ScrollToHome()
+        {
+            _calls.Add("scrollHome");
+            HomeScrolled = true;
+            return true;
+        }
+
+        public bool ScrollToTarget()
+        {
+            _calls.Add("scrollTarget");
+            if (!ContainerRealized && (!RequireHomeScroll || HomeScrolled))
+            {
+                LayoutPassesUntilRealized--;
+                if (LayoutPassesUntilRealized <= 0)
+                    ContainerRealized = true;
+            }
+            return ContainerRealized;
+        }
+
+        public bool SelectTarget()
+        {
+            _calls.Add("select");
+            if (!ContainerRealized)
+                return false;
+            TargetSelected = true;
+            return true;
+        }
+
+        public void Log(string message)
+        {
+            _calls.Add("log");
+            LastLog = message;
+        }
+    }
+
+    /// <summary>Выполняет попытки восстановления до успеха или исчерпания лимита.</summary>
+    private static SelectionRestoreAttempt RunUntilDone(
+        FakeRestoreHost host,
+        int maxAttempts = SelectionRestoreSequence.MaxAttempts)
+    {
+        SelectionRestoreAttempt last = default;
+        for (var attempt = 0; attempt <= maxAttempts; attempt++)
+        {
+            last = SelectionRestoreSequence.RunAttempt(
+                attempt,
+                "base-182",
+                host.IsTargetSelected,
+                host.ScrollToHome,
+                host.ScrollToTarget,
+                host.SelectTarget,
+                host.Log);
+
+            if (last.Succeeded || !SelectionRestoreSequence.ShouldRetry(attempt))
+                break;
+        }
+        return last;
+    }
+
+    [Theory]
+    [InlineData(0, "начало")]
+    [InlineData(2, "середина")]
+    [InlineData(5, "конец")]
+    public void Sequence_RestoresTargetAtAnyPosition(int layoutPasses, string position)
+    {
+        var host = new FakeRestoreHost
+        {
+            ContainerRealized = layoutPasses == 0,
+            LayoutPassesUntilRealized = layoutPasses
+        };
+
+        var result = RunUntilDone(host);
+
+        Assert.True(result.Succeeded, $"цель в позиции «{position}» должна восстанавливаться");
+        Assert.True(host.TargetSelected);
+        Assert.True(result.ScrolledToHome);
+        Assert.True(result.ScrolledToTarget);
+        Assert.True(result.SelectionApplied);
+    }
+
+    [Fact]
+    public void Sequence_ScrollsBeforeSelecting()
+    {
+        var host = new FakeRestoreHost
+        {
+            ContainerRealized = false,
+            LayoutPassesUntilRealized = 2
+        };
+
+        var result = RunUntilDone(host);
+
+        Assert.True(result.Succeeded);
+
+        var home = host.IndexOf("scrollHome");
+        var target = host.IndexOf("scrollTarget");
+        var select = host.IndexOf("select");
+        Assert.True(home >= 0, "прокрутка к домашней группе должна выполняться");
+        Assert.True(target >= 0, "прокрутка к строке должна выполняться");
+        Assert.True(select >= 0, "выделение должно выполняться");
+        Assert.True(home < select, "прокрутка к домашней группе должна идти ДО выделения");
+        Assert.True(target < select, "прокрутка к строке должна идти ДО выделения");
+    }
+
+    [Fact]
+    public void Sequence_TargetInsideCollapsedGroup_ScrollsHomeFirst()
+    {
+        // Свёрнутая группа: контейнер строки не материализуется, пока не прокрутили
+        // к домашней группе (модель раскрывает её заранее, но строки появляются
+        // только после прокрутки/раскладки).
+        var host = new FakeRestoreHost
+        {
+            ContainerRealized = false,
+            LayoutPassesUntilRealized = 1,
+            RequireHomeScroll = true
+        };
+
+        var result = RunUntilDone(host);
+
+        Assert.True(result.Succeeded);
+        Assert.True(result.ScrolledToHome);
+        Assert.True(host.HomeScrolled);
+        Assert.True(host.IndexOf("scrollHome") < host.IndexOf("select"));
+    }
+
+    [Fact]
+    public void Sequence_AlreadySelected_DoesNotScrollOrReselect()
+    {
+        var host = new FakeRestoreHost { ContainerRealized = true, TargetSelected = true };
+
+        var result = SelectionRestoreSequence.RunAttempt(
+            0, "base-182",
+            host.IsTargetSelected, host.ScrollToHome, host.ScrollToTarget, host.SelectTarget, host.Log);
+
+        Assert.True(result.Succeeded);
+        Assert.True(result.AlreadySelected);
+        Assert.Equal(-1, host.IndexOf("scrollHome"));
+        Assert.Equal(-1, host.IndexOf("select"));
+    }
+
+    [Fact]
+    public void Sequence_ExpansionAfterRestore_ReappliesSelection()
+    {
+        var host = new FakeRestoreHost { ContainerRealized = true };
+
+        var first = RunUntilDone(host);
+        Assert.True(first.Succeeded);
+        Assert.True(host.TargetSelected);
+
+        // Раскрытие группы пересоздало контейнеры: подсветка слетела, модель выбор
+        // сохранила (SelectedInfobase не менялся).
+        host.TargetSelected = false;
+        host.ResetCalls();
+
+        Assert.True(SelectionRestoreSequence.ShouldPreserveModelSelection(
+            restorePending: false, treeChanging: false, groupExpansionInProgress: true));
+
+        var again = RunUntilDone(host);
+        Assert.True(again.Succeeded);
+        Assert.True(host.TargetSelected);
+        Assert.True(host.IndexOf("select") >= 0);
+    }
+
+    [Fact]
+    public void Sequence_ExhaustsAttempts_WhenContainerNeverRealized()
+    {
+        var host = new FakeRestoreHost
+        {
+            ContainerRealized = false,
+            LayoutPassesUntilRealized = int.MaxValue
+        };
+
+        var result = RunUntilDone(host);
+
+        Assert.False(result.Succeeded);
+        Assert.False(host.TargetSelected);
+        // Каждая попытка обязана пытаться прокрутить строку до выделения.
+        Assert.True(host.IndexOf("scrollTarget") >= 0);
+        Assert.True(host.IndexOf("scrollTarget") < host.IndexOf("select"));
+    }
+
+    [Fact]
+    public void Sequence_LogsTargetAttemptAndSelectionState()
+    {
+        var host = new FakeRestoreHost
+        {
+            ContainerRealized = false,
+            LayoutPassesUntilRealized = 1
+        };
+
+        var result = RunUntilDone(host);
+
+        Assert.True(result.Succeeded);
+        Assert.NotNull(host.LastLog);
+        Assert.Contains("attempt=0", host.LastLog);
+        Assert.Contains("target=base-182", host.LastLog);
+        Assert.Contains("scrolledHome=", host.LastLog);
+        Assert.Contains("scrolledTarget=", host.LastLog);
+        Assert.Contains("confirmed=True", host.LastLog);
+    }
+
+    // ===================== Политика сохранения выбора при перестроении =====================
+
+    [Theory]
+    [InlineData(true, false, false)]
+    [InlineData(false, true, false)]
+    [InlineData(false, false, true)]
+    [InlineData(true, true, true)]
+    public void Policy_PreservesSelectionDuringRestoreRebuildAndExpansion(
+        bool restorePending, bool treeChanging, bool expansion)
+    {
+        Assert.True(SelectionRestoreSequence.ShouldPreserveModelSelection(
+            restorePending, treeChanging, expansion));
+    }
+
+    [Fact]
+    public void Policy_ClearsSelectionOnOrdinaryTabSwitch()
+    {
+        // Обычная смена вкладки: выбор стал недостижим — модель очищается как раньше.
+        Assert.False(SelectionRestoreSequence.ShouldPreserveModelSelection(
+            restorePending: false, treeChanging: false, groupExpansionInProgress: false));
+    }
+
+    [Fact]
+    public void Policy_RetriesAreLimited()
+    {
+        Assert.True(SelectionRestoreSequence.ShouldRetry(0));
+        Assert.True(SelectionRestoreSequence.ShouldRetry(SelectionRestoreSequence.MaxAttempts - 1));
+        Assert.False(SelectionRestoreSequence.ShouldRetry(SelectionRestoreSequence.MaxAttempts));
+    }
 }

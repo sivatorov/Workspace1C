@@ -224,6 +224,11 @@ namespace Workspace1C
             // Тема приложения следует за режимом ОС (issue #108).
             if (ThemeFollowsOsCheck != null)
                 ThemeFollowsOsCheck.IsChecked = _viewModel.ThemeFollowsOs;
+            // Системный заголовок окна (issue #183): на Windows показывает действующее
+            // значение — при первом запуске это системная рамка (дефолт для существующих
+            // профилей), после явного выбора — сохранённое пользователем.
+            if (SystemTitleBarCheck != null)
+                SystemTitleBarCheck.IsChecked = _viewModel.UseSystemTitleBar;
             if (ShowSystemNotificationsCheck != null)
                 ShowSystemNotificationsCheck.IsChecked = _viewModel.ShowSystemNotifications;
             // Уведомления о длительных операциях (issue #131).

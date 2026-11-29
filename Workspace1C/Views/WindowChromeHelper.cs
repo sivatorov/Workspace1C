@@ -428,6 +428,26 @@ namespace Workspace1C
         public static Action<Window>? GlobalFontApplier { get; set; }
 
         /// <summary>
+        /// Действующий режим оформления дочерних окон (issue #183): true — стандартная
+        /// системная рамка Windows (оформление не навешивается), false — собственный
+        /// безрамковый <c>WindowChrome</c> со «стеклянной» шапкой. Значение задаётся
+        /// из <c>App.OnStartup</c> по настройке профиля и обновляется при сохранении
+        /// настроек, поэтому диалоги, открытые после этого, используют новый режим.
+        /// По умолчанию — системная рамка, как и у главного окна на Windows.
+        /// </summary>
+        public static bool UseSystemTitleBar { get; private set; } = SystemTitleBarPolicy.WindowsDefault;
+
+        /// <summary>
+        /// Задаёт режим оформления дочерних окон (issue #183). Идемпотентно; уже
+        /// показанные окна не переоформляются — для них нужен перезапуск/повторное
+        /// открытие, что соответствует поведению настройки.
+        /// </summary>
+        public static void ConfigureSystemTitleBar(bool useSystemTitleBar)
+        {
+            UseSystemTitleBar = useSystemTitleBar;
+        }
+
+        /// <summary>
         /// Регистрирует обработчик класса <c>Window.Loaded</c>, который применяет
         /// «стеклянный» стиль ко всем окнам приложения. Вызывается один раз из
         /// <c>App.OnStartup</c> до показа первого окна.
@@ -457,6 +477,19 @@ namespace Workspace1C
             // (аудит UI, п. 1.9); сбой не должен ломать показ окна.
             try { GlobalFontApplier?.Invoke(window); }
             catch { /* шрифт не критичен для показа диалога */ }
+            // Issue #183: при включённой настройке «Системный заголовок окна» диалог
+            // остаётся обычным окном Windows — системная рамка с её кнопками и
+            // перетаскиванием. Собственный WindowChrome/«стеклянную» шапку не навешиваем,
+            // чтобы не получить двойной заголовок. Минимальный размер и максимизация
+            // по-прежнему обеспечиваются общим WM_GETMINMAXINFO.
+            if (UseSystemTitleBar)
+            {
+                // Помечаем окно, чтобы повторный Loaded не навешивал хук дважды;
+                // собственный chrome в этом режиме не применяется.
+                MarkApplied(window);
+                HookMinTrackAndMaximize(window);
+                return;
+            }
             if (IsApplied(window))
                 return;
             try
@@ -869,13 +902,23 @@ namespace Workspace1C
         }
 
         /// <summary>
-        /// Высота полосы заголовка с учётом компактного режима (issue #179). Одна и та же
-        /// функция используется и диалогами (<see cref="BuildTitleBar"/>), и главным окном,
-        /// поэтому шапки не могут разойтись по высоте.
+        /// Высота полосы заголовка ДОЧЕРНЕГО окна с учётом компактного режима
+        /// (issue #179, 1.0.1.133). Полоса выше кнопки, поэтому кнопка центрируется
+        /// и не обрезается. Главное окно использует <see cref="ResolveMainTitleBarHeight"/>.
         /// </summary>
         public static double ResolveTitleBarHeight(bool compact) => compact
-            ? WindowChromeMetrics.CompactTitleBarHeight
-            : WindowChromeMetrics.TitleBarHeight;
+            ? WindowChromeMetrics.CompactChildTitleBarHeight
+            : WindowChromeMetrics.ChildTitleBarHeight;
+
+        /// <summary>
+        /// Высота полосы заголовка ГЛАВНОГО окна с учётом компактного режима
+        /// (issue #179, 1.0.1.133): выше дочерних, чтобы кнопки управления окном
+        /// были видны целиком. WPF-главное окно берёт значение напрямую из метрики
+        /// в <c>MainWindow.xaml</c>; метод держит паритет с Avalonia-слоем.
+        /// </summary>
+        public static double ResolveMainTitleBarHeight(bool compact) => compact
+            ? WindowChromeMetrics.CompactMainTitleBarHeight
+            : WindowChromeMetrics.MainTitleBarHeight;
 
         /// <summary>Левый отступ заголовка (он же боковой отступ полосы) с учётом компактного режима.</summary>
         public static double ResolveTitleBarSideInset(bool compact) => compact
@@ -928,8 +971,9 @@ namespace Workspace1C
         }
 
         /// <summary>
-        /// Размер кнопки управления окном с учётом компактного режима (issue #179):
-        /// кнопка занимает полосу целиком, поэтому её высота равна высоте полосы.
+        /// Размер кнопки управления окном с учётом компактного режима (issue #179,
+        /// 1.0.1.133): высота кнопки меньше высоты полосы, поэтому кнопка
+        /// центрируется по вертикали и не обрезается на дробных DPI.
         /// </summary>
         public static void ApplyWindowButtonMetrics(Button button, bool compact)
         {

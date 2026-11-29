@@ -1417,16 +1417,17 @@ namespace Workspace1C
                 // Нижняя граница — отдельный оверлей (titleSeparator) внутри полосы:
                 // BorderThickness входил в Height и обрезал кнопки (issue #179).
                 BorderThickness = new Thickness(0),
-                // Высота шапки — единая метрика (issue #179): как у диалогов
-                // (ModalWindowBase.BuildTitleStrip) и как у WPF-окон. Кнопки окна
-                // имеют ту же высоту, поэтому центрируются по полосе без смещения
-                // вверх. Компактный режим уменьшает высоту вместе с кнопками (issue #296).
-                Height = UiMetrics.TitleBarHeight,
-                // Вертикальных отступов нет (TitleBarPadV = 0): иначе шапка снова
-                // стала бы выше диалоговой. Горизонтальный Padding полосы задаёт
-                // ТОЛЬКО левый отступ заголовка (issue #179, 1.0.1.130); правый зазор
-                // кнопок больше не зависит от Padding — он задаётся Margin панели
-                // кнопок (BuildWindowControls), как у диалогов.
+                // Высота шапки главного окна — отдельная метрика (issue #179, 1.0.1.133):
+                // она ВЫШЕ дочерних (ModalWindowBase.BuildTitleStrip) и выше кнопок,
+                // поэтому кнопки управления окном видны целиком и центрируются без
+                // смещения вверх. Компактный режим уменьшает высоту согласованно,
+                // оставляя её выше компактной кнопки (issue #296).
+                Height = UiMetrics.MainTitleBarHeight,
+                // Вертикальных отступов нет (TitleBarPadV = 0): высоту задаёт метрика,
+                // а не Padding (иначе на дробных DPI кнопкам не хватало пикселей).
+                // Горизонтальный Padding полосы задаёт ТОЛЬКО левый отступ заголовка
+                // (issue #179, 1.0.1.130); правый зазор кнопок больше не зависит от
+                // Padding — он задаётся Margin панели кнопок (BuildWindowControls).
                 Padding = new Thickness(UiMetrics.TitleBarPadH, UiMetrics.TitleBarPadV, 0, 0)
             };
             ThemeBrushes.Bind(_titleBarBorder, Border.BorderBrushProperty, "BorderColorBrush");

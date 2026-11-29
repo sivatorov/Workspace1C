@@ -766,6 +766,11 @@ public partial class MainViewModel : ViewModelBase
         s.CloseToTray = _closeToTray;
         // Тема приложения следует за режимом ОС (issue #108).
         s.ThemeFollowsOs = _themeFollowsOs;
+        // Системный заголовок окна на Windows (issue #183): сохраняем и значение,
+        // и признак явного выбора, чтобы платформенный дефолт (системная рамка)
+        // не перекрывал решение пользователя при следующем запуске.
+        s.UseSystemTitleBar = _useSystemTitleBar;
+        s.SystemTitleBarConfigured = _systemTitleBarConfigured;
         s.AfterLaunchAction = _afterLaunchAction;
         s.ShowTrayIcon = _showTrayIcon;
         s.ShowSystemNotifications = _showSystemNotifications;

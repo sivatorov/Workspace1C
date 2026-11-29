@@ -59,6 +59,27 @@ namespace Workspace1C
         /// <summary>Максимум «добирающих» проходов при поиске контейнера цели после пересборки (issue #285).</summary>
         private const int MaxRevealAttempts = 6;
 
+        /// <summary>Цель восстановления последней активной строки при запуске (issue #182).</summary>
+        private object? _selectionRestoreTarget;
+
+        /// <summary>Идёт восстановление последней активной строки при запуске (issue #182).</summary>
+        private bool _selectionRestorePending;
+
+        /// <summary>
+        /// Идёт пересборка дерева (TreeRebuilding..TreeRebuilt): выбранная строка временно
+        /// может «опустеть» в SelectedItem, и модель нельзя очищать (issue #182).
+        /// </summary>
+        private bool _treeChanging;
+
+        /// <summary>
+        /// Идёт раскрытие/сворачивание группы: контейнеры строк пересоздаются, подсветка
+        /// выбранной строки может слететь (issue #182).
+        /// </summary>
+        private bool _groupExpansionInProgress;
+
+        /// <summary>Повторное применение выбора по модели уже стоит в очереди диспетчера (issue #182).</summary>
+        private bool _selectionReapplyQueued;
+
         /// <summary>
         /// Собирает контейнеры видимых строк дерева в порядке их отображения
         /// (сверху вниз), включая строки развёрнутых подгрупп. Навигация ведётся
@@ -229,6 +250,13 @@ namespace Workspace1C
         /// <see cref="LastSelectionRestorePlanner"/> по сохранённым значениям
         /// <see cref="ViewModels.MainViewModel.LastSelectedInfobaseId"/> и
         /// <see cref="ViewModels.MainViewModel.LastSelectedGroupPath"/>.
+        /// <para>
+        /// В 1.0.1.132 строка восстанавливалась только в пределах вьюпорта: reveal в
+        /// режиме «не домашней» копии искал уже материализованный контейнер и не
+        /// прокручивал к цели. Теперь порядок другой (issue #182): выбор ставится в
+        /// модель, а подсветка — только после прокрутки к домашней группе и к самой
+        /// строке (см. <see cref="RestoreLastSelectionAttempt"/>).
+        /// </para>
         /// </summary>
         private void RestoreLastSelection()
         {
@@ -262,26 +290,326 @@ namespace Workspace1C
                 : plan.Value;
             _viewModel.ExpandGroupPathForRestore(groupPath);
 
-            // Отложенно, чтобы виртуализированное дерево успело сгенерировать
-            // контейнер строки после первой отрисовки.
-            Dispatcher.BeginInvoke(new Action(() =>
+            // Выбор ставим в модель сразу (правая панель и состояние команд), подсветку —
+            // только после материализации строки: у свёрнутой/нереализованной строки
+            // контейнера нет, и IsSelected ставить некуда.
+            if (target is Infobase infobase)
+                _viewModel.SelectedInfobase = infobase;
+            else if (target is GroupNodeViewModel group)
+                _viewModel.SelectedGroupNode = group;
+
+            _selectionRestoreTarget = target;
+            _selectionRestorePending = true;
+
+            // Диагностика (issue #182): по журналу CM_REVEAL видно, что сохранено,
+            // какой тип цели выбран и сколько попыток отведено.
+            RevealTrace.Log($"WPF RestoreLastSelection: savedId='{_viewModel.LastSelectedInfobaseId}', " +
+                            $"savedGroupPath='{_viewModel.LastSelectedGroupPath}', kind={plan.Kind}, " +
+                            $"target={DescribeRevealTarget(target)}, groupPath='{groupPath}', " +
+                            $"revealToHome=false, maxAttempts={SelectionRestoreSequence.MaxAttempts}");
+
+            // Отложенно, чтобы виртуализированное дерево успело выполнить раскладку
+            // после раскрытия групп, применённого в модели.
+            Dispatcher.BeginInvoke(new Action(() => RestoreLastSelectionAttempt(0)),
+                System.Windows.Threading.DispatcherPriority.Loaded);
+        }
+
+        /// <summary>
+        /// Одна попытка восстановления последней активной строки (issue #182). Порядок
+        /// задаёт <see cref="SelectionRestoreSequence"/>: прокрутка к домашней группе →
+        /// прокрутка к строке → установка IsSelected → проверка. Пока строка не
+        /// подтверждена выделенной, попытка повторяется (виртуализация материализует
+        /// контейнер не в первом проходе раскладки).
+        /// </summary>
+        private void RestoreLastSelectionAttempt(int attempt)
+        {
+            if (MainTree is null || _viewModel is null)
             {
-                if (_viewModel is null)
+                _selectionRestorePending = false;
+                _selectionRestoreTarget = null;
+                return;
+            }
+
+            var target = _selectionRestoreTarget;
+            if (target is null)
+            {
+                _selectionRestorePending = false;
+                return;
+            }
+
+            var result = SelectionRestoreSequence.RunAttempt(
+                attempt,
+                DescribeRevealTarget(target),
+                isTargetSelected: () => IsRestoreTargetSelected(target),
+                scrollToHome: () => ScrollRestoreToHome(target),
+                scrollToTarget: () => ScrollRestoreToTarget(target),
+                selectTarget: () => ApplyRestoreSelection(target),
+                log: RevealTrace.Log);
+
+            if (result.Succeeded)
+            {
+                _selectionRestorePending = false;
+                _selectionRestoreTarget = null;
+                FocusRestoredRow(target);
+                RevealTrace.Log($"WPF RestoreLastSelection: attempt={attempt}, DONE " +
+                                $"target={DescribeRevealTarget(target)}");
+                return;
+            }
+
+            if (SelectionRestoreSequence.ShouldRetry(attempt))
+            {
+                Dispatcher.BeginInvoke(
+                    new Action(() => RestoreLastSelectionAttempt(attempt + 1)),
+                    System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+                return;
+            }
+
+            // Попытки исчерпаны: подробная диагностика (issue #182) — по ней видно,
+            // что сохранено, какой тип цели и почему строка не нашлась.
+            var container = FindTargetContainer(target, null);
+            RevealTrace.Log($"WPF RestoreLastSelection: EXHAUSTED attempt={attempt}, " +
+                            $"savedId='{_viewModel.LastSelectedInfobaseId}', " +
+                            $"savedGroupPath='{_viewModel.LastSelectedGroupPath}', " +
+                            $"target={DescribeRevealTarget(target)}, containerRealized={container is not null}, " +
+                            $"containerSelected={container?.IsSelected}, " +
+                            $"scrollOffset={GetTreeScrollViewer()?.VerticalOffset:0.##}");
+            _selectionRestorePending = false;
+            _selectionRestoreTarget = null;
+        }
+
+        /// <summary>
+        /// Строка цели восстановления действительно выделена: контейнер реализован,
+        /// подсвечен и модель указывает на ту же цель (issue #182).
+        /// </summary>
+        private bool IsRestoreTargetSelected(object target)
+        {
+            if (MainTree is null || _viewModel is null)
+                return false;
+
+            var item = FindTargetContainer(target, null);
+            if (item is null || !item.IsSelected)
+                return false;
+
+            return target switch
+            {
+                Infobase ib => ReferenceEquals(UnwrapInfobase(_viewModel.SelectedInfobase), ib),
+                GroupNodeViewModel gn => ReferenceEquals(_viewModel.SelectedGroupNode, gn),
+                _ => false
+            };
+        }
+
+        /// <summary>
+        /// Прокручивает список к домашней группе цели, чтобы виртуализация материализовала
+        /// её строки (issue #182). Для базы домашний узел — первый содержащий её узел в
+        /// текущем режиме списка, для группы — её родитель.
+        /// </summary>
+        private bool ScrollRestoreToHome(object target)
+        {
+            if (MainTree is null || _viewModel is null)
+                return false;
+
+            var home = RevealPlanner.PlanLeaf(_viewModel.GroupNodes, target, revealToHome: false);
+            if (home is null || FindTreeViewItemForData(home) is not { } homeItem)
+                return false;
+
+            homeItem.BringIntoView();
+            MainTree.UpdateLayout();
+            RevealTrace.Log($"WPF RestoreLastSelection: scrolled to home leaf={DescribeLeaf(home)}");
+            return true;
+        }
+
+        /// <summary>
+        /// Прокручивает список к строке цели (issue #182). Если контейнера нет (строка ниже
+        /// или выше вьюпорта при виртуализации), дерево материализуется на один проход, а
+        /// затем — пошаговая прокрутка вниз/вверх с ограничением числа шагов.
+        /// </summary>
+        private bool ScrollRestoreToTarget(object target)
+        {
+            if (MainTree is null)
+                return false;
+
+            if (FindTargetContainer(target, null) is { } item)
+            {
+                item.BringIntoView();
+                MainTree.UpdateLayout();
+                return true;
+            }
+
+            // Полная материализация дерева на один проход: контейнер цели создаётся,
+            // список прокручивается к нему, после возврата виртуализации строка остаётся
+            // в видимой области (тот же приём, что в «Найти в списке», issue #285).
+            if (MaterializeRevealTarget(target, null) is { } materialized)
+            {
+                materialized.BringIntoView();
+                MainTree.UpdateLayout();
+                RevealTrace.Log($"WPF RestoreLastSelection: materialized target={DescribeRevealTarget(target)}");
+                return true;
+            }
+
+            // Крайний случай (вложенные виртуализирующие панели): пошаговая прокрутка.
+            var scroll = GetTreeScrollViewer();
+            if (scroll is null)
+                return false;
+
+            var step = Math.Max(1, scroll.ViewportHeight * 0.8);
+            var max = Math.Max(0, scroll.ExtentHeight - scroll.ViewportHeight);
+            var start = scroll.VerticalOffset;
+            const int maxSteps = 60;
+            var steps = 0;
+
+            for (var offset = start + step; offset <= max + 0.5 && steps < maxSteps; offset += step, steps++)
+            {
+                scroll.ScrollToVerticalOffset(Math.Min(offset, max));
+                MainTree.UpdateLayout();
+                if (FindTargetContainer(target, null) is { } found)
+                {
+                    found.BringIntoView();
+                    MainTree.UpdateLayout();
+                    return true;
+                }
+                if (Math.Abs(scroll.VerticalOffset - max) < 0.5)
+                    break;
+            }
+
+            for (var offset = start - step; offset >= -0.5 && steps < maxSteps; offset -= step, steps++)
+            {
+                scroll.ScrollToVerticalOffset(Math.Max(0, offset));
+                MainTree.UpdateLayout();
+                if (FindTargetContainer(target, null) is { } found)
+                {
+                    found.BringIntoView();
+                    MainTree.UpdateLayout();
+                    return true;
+                }
+                if (offset <= 0)
+                    break;
+            }
+
+            return false;
+        }
+
+        /// <summary>
+        /// Устанавливает выделение на контейнер строки цели (issue #182) и синхронизирует
+        /// модель. Возвращает true, только если контейнер действительно получил IsSelected.
+        /// </summary>
+        private bool ApplyRestoreSelection(object target)
+        {
+            if (MainTree is null || _viewModel is null)
+                return false;
+
+            var item = FindTargetContainer(target, null);
+            if (item is null)
+                return false;
+
+            switch (target)
+            {
+                case Infobase infobase:
+                    ApplySelection(item, infobase);
+                    break;
+                case GroupNodeViewModel group when group.Group is not null:
+                    ApplyGroupSelection(item, group);
+                    break;
+                default:
+                    return false;
+            }
+
+            return item.IsSelected;
+        }
+
+        /// <summary>
+        /// Возвращает клавиатурный фокус восстановленной строке (issue #182), не выбивая
+        /// курсор из поля поиска.
+        /// </summary>
+        private void FocusRestoredRow(object target)
+        {
+            if (FindTargetContainer(target, null) is not { } item)
+                return;
+            if (SearchTextBox is not null &&
+                ReferenceEquals(System.Windows.Input.Keyboard.FocusedElement, SearchTextBox))
+                return;
+            item.Focus();
+            System.Windows.Input.Keyboard.Focus(item);
+        }
+
+        /// <summary>
+        /// Планирует повторное применение выбора по модели после перестроения дерева или
+        /// раскрытия групп (issue #182): контейнеры строк пересоздаются, и подсветка может
+        /// слететь, хотя SelectedInfobase/SelectedGroupNode не менялись.
+        /// </summary>
+        private void ScheduleSelectionReapply(string reason)
+        {
+            if (MainTree is null || _viewModel is null || _selectionReapplyQueued)
+                return;
+            _selectionReapplyQueued = true;
+            Dispatcher.BeginInvoke(new Action(() => ReapplySelectionAfterTreeChange(reason)),
+                System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+        }
+
+        /// <summary>
+        /// Возвращает подсветку выбранной строки, если модель всё ещё хранит выбор, а
+        /// контейнер после пересборки/раскрытия групп потерял IsSelected (issue #182).
+        /// Выбор модели не трогает и при нереализованном контейнере просто выходит.
+        /// </summary>
+        private void ReapplySelectionAfterTreeChange(string reason)
+        {
+            _selectionReapplyQueued = false;
+            _groupExpansionInProgress = false;
+            if (MainTree is null || _viewModel is null)
+                return;
+
+            var target = (object?)_viewModel.SelectedInfobase ?? _viewModel.SelectedGroupNode;
+            if (target is null)
+                return;
+
+            var item = FindTargetContainer(target, null);
+            if (item is null)
+            {
+                // Строка вне видимой области: при активном восстановлении попытки уже
+                // идут своим циклом; в остальных случаях подсветка вернётся при прокрутке.
+                RevealTrace.Log($"WPF ReapplySelection: reason={reason}, " +
+                                $"target={DescribeRevealTarget(target)}, container=null");
+                return;
+            }
+            if (item.IsSelected)
+                return;
+
+            switch (target)
+            {
+                case Infobase infobase:
+                    ApplySelection(item, infobase);
+                    break;
+                case GroupNodeViewModel group when group.Group is not null:
+                    ApplyGroupSelection(item, group);
+                    break;
+                default:
                     return;
+            }
 
-                // Выделение ставим в модель, затем используем общий reveal-механизм:
-                // он раскрывает/материализует строку при виртуализации и прокручивает
-                // к ней список (issue #182). Раньше SelectTreeNode лишь выделял
-                // найденный контейнер, а у свёрнутой/нереализованной строки его нет.
-                if (target is Infobase infobase)
-                    _viewModel.SelectedInfobase = infobase;
-                else if (target is GroupNodeViewModel group)
-                    _viewModel.SelectedGroupNode = group;
+            RevealTrace.Log($"WPF ReapplySelection: reason={reason}, " +
+                            $"target={DescribeRevealTarget(target)}, isSelected={item.IsSelected}");
+        }
 
-                // Запускаем reveal к сохранённой строке в текущем режиме списка
-                // (не обязательно к «домашней» копии во «Все базы»).
-                RequestReveal(target, revealToHome: false);
-            }), System.Windows.Threading.DispatcherPriority.Loaded);
+        /// <summary>
+        /// Пользователь выбрал другую строку во время восстановления (issue #182) —
+        /// отложенные попытки больше не должны перехватывать выбор.
+        /// </summary>
+        private void CancelSelectionRestoreIfOther(object node)
+        {
+            if (!_selectionRestorePending || _selectionRestoreTarget is null)
+                return;
+
+            var same = node switch
+            {
+                Infobase ib => _selectionRestoreTarget is Infobase target && ReferenceEquals(target, ib),
+                GroupNodeViewModel gn => _selectionRestoreTarget is GroupNodeViewModel target && ReferenceEquals(target, gn),
+                _ => false
+            };
+            if (same)
+                return;
+
+            _selectionRestorePending = false;
+            _selectionRestoreTarget = null;
+            RevealTrace.Log($"WPF RestoreLastSelection: cancelled by user selection {node.GetType().Name}");
         }
 
         /// <summary>
@@ -880,18 +1208,36 @@ namespace Workspace1C
             // что приводило к бесконечной рекурсии и StackOverflowException.
             if (UnwrapInfobase(e.NewValue) is { } infobase)
             {
+                CancelSelectionRestoreIfOther(infobase);
                 _viewModel.SelectedInfobase = infobase;
                 // Выбор базы снимает выбор группы.
                 _viewModel.SelectedGroupNode = null;
             }
             else if (e.NewValue is GroupNodeViewModel groupNode)
             {
+                CancelSelectionRestoreIfOther(groupNode);
                 // Выбор группы снимает выбор базы и фиксирует выбранную группу.
                 _viewModel.SelectedInfobase = null;
                 _viewModel.SelectedGroupNode = groupNode;
             }
             else if (e.NewValue is null)
             {
+                // issue #182: при виртуализации/пересборке контейнер выбранной строки
+                // уничтожается, и дерево присылает null. Раньше это очищало модель —
+                // после раскрытия групп «текущая строка теряла выделение». Пока идёт
+                // восстановление, перестроение дерева или раскрытие группы, выбор
+                // сохраняем и возвращаем подсветку после раскладки.
+                if (SelectionRestoreSequence.ShouldPreserveModelSelection(
+                        _selectionRestorePending, _treeChanging, _groupExpansionInProgress))
+                {
+                    RevealTrace.Log($"WPF SelectionCleared: preserve model selection " +
+                                    $"(restorePending={_selectionRestorePending}, treeChanging={_treeChanging}, " +
+                                    $"expanding={_groupExpansionInProgress}), " +
+                                    $"target={DescribeRevealTarget((object?)_viewModel.SelectedInfobase ?? _viewModel.SelectedGroupNode)}");
+                    ScheduleSelectionReapply("selection-cleared");
+                    return;
+                }
+
                 _viewModel.SelectedInfobase = null;
                 _viewModel.SelectedGroupNode = null;
             }
@@ -930,6 +1276,10 @@ namespace Workspace1C
             // программной установки IsExpanded приходят не всегда и не в том
             // порядке, в каком виртуализация реализует строки).
             QueueGridLinesRefresh();
+            // issue #182: разворачивание/сворачивание пересоздаёт контейнеры строк —
+            // возвращаем подсветку выбранной строки по модели после раскладки.
+            _groupExpansionInProgress = true;
+            ScheduleSelectionReapply("groups-expanded");
         }
 
         internal void RefreshTagRowVisibility()

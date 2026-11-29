@@ -11,6 +11,116 @@
 > возможности от точечных исправлений и регрессий предыдущих сборок.
 ---
 
+## [1.0.1.133] — 2026-11-28
+
+### Добавлено
+
+- **Настройка «Системный заголовок окна» теперь работает и на Windows
+  (issue #183, Windows/WPF; Linux/Avalonia — без изменений).**
+  - Симптом: в Linux галочка «Системный заголовок окна» переключала системную
+    и собственную рамку, а на Windows она ни на что не влияла — WPF-версия всегда
+    использовала собственную безрамковую шапку.
+  - Причина: правило выбора рамки существовало только в Avalonia-оболочке;
+    WPF-главное окно и дочерние окна всегда навешивали `WindowChrome`
+    и не читали `AppSettings.UseSystemTitleBar`.
+  - Изменено:
+    - новый [`Themes/SystemTitleBarPolicy.cs`](Workspace1C/Themes/SystemTitleBarPolicy.cs) —
+      единое для обеих платформ правило: на Windows по умолчанию системная рамка
+      (`WindowsDefault = true`), на Linux/Avalonia — собственная безрамковая шапка
+      (`LinuxDefault = false`); `CreatePlan`/`ResolveEffective`/`Configure`;
+    - флаг [`AppSettings.SystemTitleBarConfigured`](Workspace1C/Models/AppSettings.cs)
+      отличает «настройка ещё не задавалась» от явного выбора пользователя, чтобы
+      обновление не меняло внешний вид у существующих пользователей;
+    - WPF-применение в [`Views/MainWindow.xaml.cs`](Workspace1C/Views/MainWindow.xaml.cs)
+      и `WindowChromeHelper.ConfigureSystemTitleBar` для дочерних окон;
+    - чекбокс и подсказка `Settings.SystemTitleBarHint` в настройках (ru/en).
+  - Поведение: по умолчанию на Windows — стандартная системная рамка; снятая
+    галочка включает тематизируемую безрамковую шапку. Переключение применяется
+    **после перезапуска** приложения.
+  - Тест: `Issue183SystemTitleBarWindowsTests`.
+
+### Исправлено
+
+- **Активная строка списка баз восстанавливается при любой позиции и не теряет
+  выделение при раскрытии групп (issue #182, Windows и Linux).**
+  - Симптом: если сохранённая строка была ниже зоны видимости, при старте не
+    происходило ни активации, ни прокрутки к ней; число восстанавливаемых позиций
+    зависело от размера окна; после раскрытия нескольких групп текущая строка
+    теряла выделение.
+  - Причина: восстановление искало **уже материализованный** контейнер строки и не
+    прокручивало список к цели, поэтому восстанавливались только строки в пределах
+    вьюпорта; в WPF `SelectedItemChanged(null)` при пересборке дерева/раскрытии
+    групп очищал модель выбора, а в Avalonia после пересоздания контейнеров
+    подсветка не возвращалась.
+  - Исправление:
+    - новый платформенно-независимый
+      [`Services/SelectionRestoreSequence.cs`](Workspace1C/Services/SelectionRestoreSequence.cs):
+      порядок «прокрутка к домашней группе → прокрутка к строке → материализация →
+      `IsSelected` → подтверждение» с лимитом попыток (`MaxAttempts = 12`) и
+      политикой сохранения выбора при перестроении дерева;
+    - WPF: [`Views/MainWindow.Tree.cs`](Workspace1C/Views/MainWindow.Tree.cs) —
+      пошаговое восстановление с повторами, `ReapplySelectionAfterTreeChange`,
+      защита модели от очистки; [`Views/MainWindow.Columns.cs`](Workspace1C/Views/MainWindow.Columns.cs)
+      — повторное применение выбора при `Expanded`/`Collapsed`;
+      [`Views/MainWindow.xaml.cs`](Workspace1C/Views/MainWindow.xaml.cs) — флаг
+      `_treeChanging` на время `TreeRebuilding..TreeRebuilt`;
+    - Avalonia: [`Views/MainWindow.Avalonia.Scroll.cs`](Workspace1C/Views/MainWindow.Avalonia.Scroll.cs)
+      — прокрутка к нереализованной строке до `SelectRow` и подтверждение `IsSelected`;
+      [`Views/MainWindow.Avalonia.Columns.cs`](Workspace1C/Views/MainWindow.Avalonia.Columns.cs)
+      — `ScheduleSelectionReapply` при раскрытии;
+    - диагностика `RevealTrace`: флаг `CM_REVEAL` в `trace.json`, журнал
+      `reveal-debug.log` со строкой `SelectionRestore: attempt=N, …` на каждую попытку.
+  - Тест: расширенный `Issue182SelectionRestoreTests` (цель в начале/середине/конце
+    списка, внутри свёрнутой группы, «прокрутка до выделения», сохранение выбора при
+    раскрытии групп, исчерпание попыток, диагностический журнал).
+
+- **Полоса заголовка главного окна выше, кнопки не обрезаются; дочерние окна
+  сохранили комфортную высоту (issue #179, Windows и Linux).**
+  - Симптом: в 1.0.1.132 высота шапки была сведена к 34 DIP и для главного окна,
+    и для диалогов, поэтому на дробных DPI (125/150 %) кнопки
+    «свернуть/развернуть/закрыть» главного окна обрезались по вертикали, а дочерние
+    окна стали визуально тоньше прежнего уровня.
+  - Причина: общая метрика `TitleBarHeight = 34` и высота кнопки 34 DIP не оставляли
+    запаса на округление layout; метрики шапки собирались в разных местах для
+    главного окна и диалогов.
+  - Исправление: в [`Themes/WindowChromeMetrics.cs`](Workspace1C/Themes/WindowChromeMetrics.cs)
+    метрики разделены — главное окно `MainTitleBarHeight = 44` (компакт 38),
+    дочерние `ChildTitleBarHeight = 40` (компакт 34), кнопки 34/46/30
+    (компакт 30/40/24), правый зазор 12/8; инвариант
+    `WindowButtonHeight ≤ ChildTitleBarHeight ≤ MainTitleBarHeight`. Высоты
+    применяют [`Views/WindowChromeHelper.cs`](Workspace1C/Views/WindowChromeHelper.cs)
+    (`ResolveMainTitleBarHeight`/`ResolveTitleBarHeight`),
+    [`Views/MainWindow.xaml`](Workspace1C/Views/MainWindow.xaml),
+    [`Controls/UiMetrics.Avalonia.cs`](Workspace1C/Controls/UiMetrics.Avalonia.cs),
+    [`Views/MainWindow.Avalonia.cs`](Workspace1C/Views/MainWindow.Avalonia.cs),
+    [`Views/ModalWindowBase.cs`](Workspace1C/Views/ModalWindowBase.cs) и
+    [`Themes/SystemTitleBarPolicy.cs`](Workspace1C/Themes/SystemTitleBarPolicy.cs).
+  - Тест: `Issue179WindowTitleBarTests` (33 проверки: раздельные высоты, инварианты
+    кнопок, DPI 100/125/150, компактный режим, отсутствие локальных `Height`/`Padding`).
+
+- **В настройках Linux дорожка переключателя больше не выходит за правый край при
+  любой ширине окна (issue #174, Linux/Avalonia).**
+  - Симптом: у строки «Системные уведомления о завершении фоновых операций…» дорожка
+    переключателя стояла на 47–48 DIP правее соседних строк и выходила за правый край
+    контента; короткие подписи «не вылезали».
+  - Причина: правый отступ задавался как `Padding` самого `ScrollViewer`, а в
+    Avalonia 11 `ScrollContentPresenter` измеряет содержимое **полной** шириной
+    области прокрутки (без вычета `Padding`), тогда как укладывает уже с вычетом;
+    растянутый переключатель с переносимой подписью просил ширину больше доступной
+    ровно на величину `Padding`, и вертикальный `StackPanel` укладывал дорожку за
+    край. Дело не в шаблоне `SettingsToggle` и не в отступах.
+  - Исправление: новый помощник `SettingsScroll(content, padding, margin)` в
+    [`Views/SettingsWindow.Avalonia.cs`](Workspace1C/Views/SettingsWindow.Avalonia.cs)
+    переносит отступ в `Border` **внутри** прокрутки (ширины измерения и укладки
+    совпадают), отключает горизонтальную прокрутку и включает `AllowAutoHide`;
+    через него создаются все прокрутки вкладок и подвкладок. В
+    [`Themes/Controls.axaml`](Workspace1C/Themes/Controls.axaml) усилен и
+    задокументирован инвариант `SettingsToggle` (подпись — колонка `*` с `MinWidth=0`,
+    дорожка — `Auto` фиксированной ширины 40 DIP, `ContentPresenter` растянут).
+  - Тест: `Issue174LinuxSettingsLayoutTests` (17 проверок, ширины контента
+    480–1280 DIP и окна 960–1280 DIP, правый край дорожки ≤ правого края контента,
+    перенос длинной подписи минимум на две строки).
+
 ## [1.0.1.132] — 2026-11-28
 
 ### Исправлено

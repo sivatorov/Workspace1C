@@ -864,11 +864,18 @@
         <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
         <Setter Property="Template">
             <ControlTemplate TargetType="ToggleButton">
-                <!-- Issue #174 (1.0.1.132): колонки заданы явно. Звёздная колонка
-                     подписи имеет MinWidth=0 и может сжиматься до нуля, поэтому
-                     дорожка (Auto, фиксированные 40 DIP) никогда не выталкивается
-                     за правый край строки; ContentPresenter растягивается на всю
-                     колонку, чтобы TextWrapping у подписи получал конечную ширину. -->
+                <!-- Issue #174: колонки заданы явно. Звёздная колонка подписи
+                     имеет MinWidth=0 и может сжиматься до нуля, поэтому дорожка
+                     (Auto, фиксированные 40 DIP) не выталкивается за правый край
+                     строки; ContentPresenter растягивается на всю колонку, чтобы
+                     TextWrapping у подписи получал конечную ширину.
+                     1.0.1.133: сам шаблон был верным и в 1.0.1.132 — дорожку
+                     выносило за край не им, а контейнером прокрутки: Padding у
+                     ScrollViewer применяется только при укладке, поэтому
+                     растянутый ребёнок измерялся шире и укладывался шире
+                     доступной ширины (см. SettingsScroll в окне настроек).
+                     Здесь же инвариант закреплён: подпись — «*» с MinWidth=0,
+                     дорожка — Auto фиксированной ширины, корень Stretch. -->
                 <Grid Background="{TemplateBinding Background}" HorizontalAlignment="Stretch">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" MinWidth="0"/>
@@ -879,6 +886,7 @@
                                       Content="{TemplateBinding Content}"
                                       ContentTemplate="{TemplateBinding ContentTemplate}"
                                       Foreground="{TemplateBinding Foreground}"
+                                      MinWidth="0"
                                       HorizontalAlignment="Stretch"
                                       HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
                                       VerticalAlignment="Center"/>

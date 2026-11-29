@@ -508,9 +508,17 @@ namespace Workspace1C
         /// <summary>
         /// Разворот/сворачивание группы (issue #130, 7OH): высоту вертикальных линий
         /// пересчитываем после раскладки — обработчик события видит ещё старые координаты.
+        /// <para>
+        /// issue #182: раскрытие/сворачивание пересоздаёт контейнеры строк, и подсветка
+        /// выбранной строки может слететь. Возвращаем её по модели после раскладки;
+        /// выбор модели при этом не очищается.
+        /// </para>
         /// </summary>
         private void OnMainTreeGroupExpansionChanged(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
-            => QueueGridLinesRefresh();
+        {
+            QueueGridLinesRefresh();
+            ScheduleSelectionReapply("group-expansion");
+        }
 
         /// <summary>
         /// Снимает подписки на Expanded/Collapsed при закрытии окна (issue #130):

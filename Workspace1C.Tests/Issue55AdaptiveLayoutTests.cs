@@ -97,11 +97,19 @@ public sealed class Issue55AdaptiveLayoutTests
         Assert.Contains("MinWidth = 960;", code, StringComparison.Ordinal);
         Assert.Contains("MinHeight = 720;", code, StringComparison.Ordinal);
 
-        // Контентные ScrollViewer вкладок горизонтальной прокрутки не имеют (Disabled);
-        // единственная Auto — окно просмотра картинки «О программе» (donat.png).
+        // Issue #174 (1.0.1.133): контентные прокрутки вкладок создаются единым
+        // помощником SettingsScroll — горизонтальная полоса в нём Disabled.
+        // Единственная Auto — окно просмотра картинки «О программе» (donat.png).
+        var helper = code.IndexOf("private static ScrollViewer SettingsScroll(", StringComparison.Ordinal);
+        Assert.True(helper > 0, "Не найден помощник SettingsScroll");
+        var helperEnd = code.IndexOf("\n        }", helper, StringComparison.Ordinal);
+        Assert.Contains(
+            "HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled",
+            code[helper..helperEnd],
+            StringComparison.Ordinal);
         Assert.True(
-            Count(code, "HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled") >= 10,
-            "Контентные ScrollViewer вкладок должны иметь горизонтальную полосу Disabled (issue #71).");
+            Count(code, "SettingsScroll(") >= 9,
+            "Контентные ScrollViewer вкладок должны создаваться помощником SettingsScroll (issue #71).");
         Assert.Equal(1, Count(code, "HorizontalScrollBarVisibility = ScrollBarVisibility.Auto"));
 
         // Жёсткие ширины полей -> MinWidth (в том числе язык, действие после запуска, ОА).

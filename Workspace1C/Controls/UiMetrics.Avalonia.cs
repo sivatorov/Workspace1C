@@ -252,20 +252,28 @@ namespace Workspace1C.Controls
         public static double RowMarginV => Compact ? 0.5 : 1;
 
         /// <summary>
-        /// Высота полосы заголовка окна (issue #179): та же метрика, что у кнопок окна,
-        /// поэтому шапка главного окна и диалогов одинакова по высоте. В компактном
-        /// режиме берётся отдельная компактная константа (30), а не результат общего
-        /// масштабирования 0.8 (27.2): иначе полоса, кнопки и подложка расходились бы
-        /// с WPF и с документированными метриками (issue #296).
+        /// Высота полосы заголовка ГЛАВНОГО окна (issue #179, 1.0.1.133): выше
+        /// дочерних (<see cref="ChildTitleBarHeight"/>), чтобы кнопки управления
+        /// окном были видны целиком. В компактном режиме берётся отдельная
+        /// компактная константа, а не результат общего масштабирования (issue #296).
         /// </summary>
-        public static double TitleBarHeight => Compact
-            ? Themes.WindowChromeMetrics.CompactTitleBarHeight
-            : Themes.WindowChromeMetrics.TitleBarHeight;
+        public static double MainTitleBarHeight => Compact
+            ? Themes.WindowChromeMetrics.CompactMainTitleBarHeight
+            : Themes.WindowChromeMetrics.MainTitleBarHeight;
 
         /// <summary>
-        /// Высота кнопок управления окном (issue #179): равна высоте полосы заголовка,
-        /// поэтому кнопка занимает полосу целиком и центрируется без смещения.
-        /// В компактном режиме — компактная константа (30).
+        /// Высота полосы заголовка ДОЧЕРНИХ окон (issue #179, 1.0.1.133): комфортная
+        /// высота, в которую кнопка <see cref="WindowButtonHeight"/> вписана с запасом.
+        /// В компактном режиме — компактная константа.
+        /// </summary>
+        public static double ChildTitleBarHeight => Compact
+            ? Themes.WindowChromeMetrics.CompactChildTitleBarHeight
+            : Themes.WindowChromeMetrics.ChildTitleBarHeight;
+
+        /// <summary>
+        /// Высота кнопок управления окном (issue #179, 1.0.1.133): меньше высоты
+        /// полосы, поэтому кнопка центрируется по вертикали и не обрезается на
+        /// дробных DPI. В компактном режиме — компактная константа (30).
         /// </summary>
         public static double WindowButtonHeight => Compact
             ? Themes.WindowChromeMetrics.CompactWindowButtonHeight

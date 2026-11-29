@@ -1081,6 +1081,18 @@
                                 <TextBlock Text="{loc:Loc Settings.Panels.ShowEmptyGroupsHint}"
                                            Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12" TextWrapping="Wrap" Margin="24,0,0,12"/>
 
+                                <!-- Системный заголовок окна (issue #183): на Windows включает
+                                     стандартную рамку Windows, при снятой галочке рисуется
+                                     собственная тематизируемая шапка. Применяется при запуске. -->
+                                <ToggleButton Style="{DynamicResource SettingsToggle}" x:Name="SystemTitleBarCheck" Margin="0,6,0,0">
+                                    <StackPanel Orientation="Horizontal">
+                                        <materialDesign:PackIcon Kind="Monitor" Width="16" Height="16" Foreground="{DynamicResource PurpleAccentBrush}" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                                        <TextBlock Text="{loc:Loc Settings.SystemTitleBar}" VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                </ToggleButton>
+                                <TextBlock Text="{loc:Loc Settings.SystemTitleBarHint}"
+                                           Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12" TextWrapping="Wrap" Margin="24,0,0,12"/>
+
                                 <!-- Заголовок окна (issue #28): дополнение заголовка программы шаблоном с переменными. -->
                                 <Separator Margin="0,12,0,12"/>
                                 <TextBlock Text="{loc:Loc Settings.Display.TitleSuffix}"

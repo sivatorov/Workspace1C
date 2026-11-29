@@ -99,6 +99,14 @@ namespace Workspace1C
         private bool _isActive;
 
         /// <summary>
+        /// Действующий режим оформления окна (issue #183): true — стандартная системная
+        /// рамка Windows, false — собственная безрамковая шапка (<c>WindowChrome</c>).
+        /// Вычисляется один раз в конструкторе по настройке «Системный заголовок окна»
+        /// и используется при инициализации HWND и перекраске стеклянной подложки.
+        /// </summary>
+        private bool _usesSystemTitleBar;
+
+        /// <summary>
         /// Обработчик routed-событий <c>TreeViewItem.Expanded/Collapsed</c> (issue #119,
         /// issue #130). Хранится полем, чтобы снять ту же подписку при закрытии окна
         /// (<see cref="FrameworkElement.RemoveHandler"/> сравнивает делегаты по цели
@@ -325,6 +333,13 @@ namespace Workspace1C
             _viewModel = viewModel ?? new ViewModels.MainViewModel();
             DataContext = _viewModel;
 
+            // Issue #183: «Системный заголовок окна» на Windows. Режим выбирается до
+            // создания HWND и первого показа: при включённой настройке окно получает
+            // стандартную системную рамку, при выключенной — прежнюю собственную
+            // безрамковую шапку с тематизируемыми кнопками. Применение — при запуске
+            // (смена значения в настройках вступает в силу после перезапуска).
+            ApplySystemTitleBarMode();
+
             // Issue #146: изменение компоновки меню «Утилиты» (сохранение в редакторе
             // или галочка в настройках) сразу перестраивает видимость кнопок разделов,
             // без перезапуска. Первичное состояние выставляется при загрузке окна.
@@ -394,6 +409,9 @@ namespace Workspace1C
             // устарел (issue #214).
             _viewModel.TreeRebuilding += () =>
             {
+                // issue #182: во время пересборки SelectedItem дерева может опустеть —
+                // выбор модели не очищаем, подсветка вернётся после раскладки.
+                _treeChanging = true;
                 RememberTreeScroll();
                 // Откладываем запись MinWidth/MaxWidth контента (issue #21): во время
                 // перестроения дерева строки ещё не материализованы, и effective по
@@ -419,6 +437,9 @@ namespace Workspace1C
             _viewModel.TreeModalClosed += RestoreTreeScrollAfterCancel;
             _viewModel.TreeRebuilt += () =>
             {
+                // issue #182: пересборка завершена — опустевший SelectedItem больше не
+                // считается следствием перестроения (дальше действует обычное правило).
+                _treeChanging = false;
                 // Issue #130 (7OH): пересборка дерева (фильтр/поиск/смена группировки)
                 // меняет набор строк и их низы — высоту вертикальных линий пересчитываем
                 // после раскладки, иначе они остаются высотой прежнего дерева.
@@ -1185,6 +1206,59 @@ namespace Workspace1C
         }
 
         /// <summary>
+        /// Выбирает оформление главного окна по настройке «Системный заголовок окна»
+        /// (issue #183) до создания HWND и первого показа. Включена — стандартная
+        /// системная рамка Windows: <c>WindowChrome</c> снимается, собственная полоса
+        /// заголовка скрывается, перетаскивание/разворот/ресайз обеспечивает система.
+        /// Выключена — прежний безрамковый режим: <c>WindowChrome</c> из XAML с
+        /// <c>CaptionHeight=0</c>, собственная шапка и кнопки «свернуть/развернуть/закрыть».
+        /// Смена значения в настройках вступает в силу после перезапуска приложения.
+        /// </summary>
+        private void ApplySystemTitleBarMode()
+        {
+            var plan = SystemTitleBarPolicy.CreatePlan(_viewModel.UseSystemTitleBar);
+            _usesSystemTitleBar = plan.UseSystemTitleBar;
+
+            // Дочерние окна (диалоги) выбирают оформление тем же правилом через
+            // WindowChromeHelper: общий статический режим, чтобы новые диалоги сразу
+            // открывались в выбранном стиле (без перезапуска для них).
+            WindowChromeHelper.ConfigureSystemTitleBar(plan.UseSystemTitleBar);
+
+            try
+            {
+                if (plan.AttachWindowChrome)
+                {
+                    // Безрамковый режим: WindowChrome уже задан в XAML главного окна.
+                    TitleBarBorder.Visibility = Visibility.Visible;
+                    if (TitleBarSeparator is not null)
+                        TitleBarSeparator.Visibility = Visibility.Visible;
+                    if (WindowFrameBorder is not null)
+                        WindowFrameBorder.Visibility = Visibility.Visible;
+                }
+                else
+                {
+                    // Системная рамка: возвращаем окну стандартный неклиентский каркас.
+                    // WindowChrome из XAML снимается — иначе WPF продолжал бы рисовать
+                    // собственную рамку без системных кнопок.
+                    System.Windows.Shell.WindowChrome.SetWindowChrome(this, null);
+                    WindowStyle = WindowStyle.SingleBorderWindow;
+                    ResizeMode = ResizeMode.CanResize;
+                    TitleBarBorder.Visibility = Visibility.Collapsed;
+                    if (TitleBarSeparator is not null)
+                        TitleBarSeparator.Visibility = Visibility.Collapsed;
+                    // Видимая оверлей-рамка (issue #273) нужна только безрамковому окну:
+                    // с системной рамкой она рисовала бы второй контур внутри клиента.
+                    if (WindowFrameBorder is not null)
+                        WindowFrameBorder.Visibility = Visibility.Collapsed;
+                }
+            }
+            catch
+            {
+                // Сбой выбора оформления не должен мешать запуску: остаётся вид из XAML.
+            }
+        }
+
+        /// <summary>
         /// Применяет стеклянное оформление, когда у окна появился HWND (SourceInitialized):
         /// полупрозрачная подложка темы, системный acrylic/mica (или blur-behind) и
         /// скруглённые углы. Никакие сбои DWM не должны блокировать запуск окна.
@@ -1202,8 +1276,10 @@ namespace Workspace1C
                 // оставалась прямоугольной при скруглённых углах DWM — «скругление с
                 // квадратной рамкой» (issue #126). Подключаем тот же механизм: радиус
                 // по фактическому состоянию DWM с пересчётом после показа окна, при
-                // максимизации и при смене темы/композиции.
-                WindowChromeHelper.AttachFrameCornerTracking(this, WindowFrameBorder);
+                // максимизации и при смене темы/композиции. При системной рамке
+                // (issue #183) оверлей-рамки нет — системный каркас рисует DWM.
+                if (!_usesSystemTitleBar)
+                    WindowChromeHelper.AttachFrameCornerTracking(this, WindowFrameBorder);
             }
             catch
             {
@@ -1227,7 +1303,12 @@ namespace Workspace1C
             if (TryFindResource("ContentBackgroundBrush") is SolidColorBrush brush)
             {
                 var c = brush.Color;
-                Background = new SolidColorBrush(Color.FromArgb(GlassBackgroundAlpha, c.R, c.G, c.B));
+                // Issue #183: при системной рамке «стеклянная» полупрозрачность не
+                // нужна (она рассчитана на расширенную рамку WindowChrome) — фон
+                // делаем непрозрачным, чтобы окно не просвечивало рабочим столом.
+                Background = _usesSystemTitleBar
+                    ? new SolidColorBrush(Color.FromRgb(c.R, c.G, c.B))
+                    : new SolidColorBrush(Color.FromArgb(GlassBackgroundAlpha, c.R, c.G, c.B));
             }
         }
 

@@ -30,6 +30,15 @@ namespace Workspace1C
         /// </summary>
         private bool _revealFindInListPending;
 
+        /// <summary>Цель восстановления последней активной строки при запуске (issue #182).</summary>
+        private object? _selectionRestoreTarget;
+
+        /// <summary>Идёт восстановление последней активной строки при запуске (issue #182).</summary>
+        private bool _selectionRestorePending;
+
+        /// <summary>Повторное применение выбора по модели уже стоит в очереди диспетчера (issue #182).</summary>
+        private bool _selectionReapplyQueued;
+
         /// <summary>Максимум отложенных попыток довести строку до видимой области (issue #285).</summary>
         private const int MaxRevealAttempts = 8;
 
@@ -184,7 +193,21 @@ namespace Workspace1C
                     _tree.SelectionChanged -= OnTreeSelectionChanged;
                     try
                     {
-                        if (FindFindInListRow(target) is { } row)
+                        var row = FindFindInListRow(target);
+                        if (row is null)
+                        {
+                            // issue #182: контейнер вне вьюпорта — прокручиваем к строке,
+                            // иначе после пересборки восстанавливались только видимые
+                            // строки. Для базы — домашний узел текущего режима списка.
+                            var home = RevealPlanner.PlanLeaf(_vm.GroupNodes, target, revealToHome: false);
+                            if (_tree.EnsureDataVisible(target, home) ||
+                                (home is not null && _tree.EnsureDataVisible(target, null)))
+                            {
+                                row = FindFindInListRow(target);
+                            }
+                        }
+
+                        if (row is not null)
                         {
                             _tree.SelectRow(row);
                             // Показываем восстановленную строку: AutoScrollToSelectedItem
@@ -389,11 +412,11 @@ namespace Workspace1C
 
         /// <summary>
         /// Восстанавливает последнюю активную строку (базу или группу) после запуска
-        /// (issue #182). В Avalonia-оболочке восстановления не было вовсе: после
-        /// перезапуска список прокручивался в начало и ни одна строка не выделялась.
-        /// Цель выбирает общий планировщик <see cref="LastSelectionRestorePlanner"/>,
-        /// ветка-предок принудительно раскрывается в модели, затем строка выделяется
-        /// и доводится до видимой области существующим механизмом reveal.
+        /// (issue #182). Цель выбирает общий планировщик <see cref="LastSelectionRestorePlanner"/>,
+        /// ветка-предок принудительно раскрывается в модели. Подсветка ставится только
+        /// после прокрутки к строке: в 1.0.1.132 искался уже материализованный контейнер,
+        /// поэтому восстанавливались лишь строки в пределах вьюпорта (номер позиции
+        /// зависел от высоты окна).
         /// </summary>
         private void RestoreLastSelectionOnStartup()
         {
@@ -423,12 +446,26 @@ namespace Workspace1C
                 : plan.Value;
             _vm.ExpandGroupPathForRestore(groupPath);
 
-            // Выбор ставим в модель (правая панель и состояние команд), саму строку
-            // выделяем и прокручиваем к ней отложенно — после раскладки дерева.
+            // Возврат прежней позиции прокрутки при восстановлении отменяется: список
+            // должен придти к сохранённой строке, а не к месту прошлой сессии.
+            _treeScrollOffset = null;
+
+            // Выбор ставим в модель (правая панель и состояние команд), подсветку —
+            // только после материализации строки.
             if (target is Infobase infobase)
                 _vm.SelectedInfobase = infobase;
             else if (target is GroupNodeViewModel group)
                 _vm.SelectedGroupNode = group;
+
+            _selectionRestoreTarget = target;
+            _selectionRestorePending = true;
+
+            // Диагностика (issue #182): по журналу CM_REVEAL видно, что сохранено,
+            // какой тип цели выбран и сколько попыток отведено.
+            RevealTrace.Log($"Avalonia RestoreLastSelection: savedId='{_vm.LastSelectedInfobaseId}', " +
+                            $"savedGroupPath='{_vm.LastSelectedGroupPath}', kind={plan.Kind}, " +
+                            $"target={DescribeAvaloniaTarget(target)}, groupPath='{groupPath}', " +
+                            $"maxAttempts={SelectionRestoreSequence.MaxAttempts}");
 
             Avalonia.Threading.Dispatcher.UIThread.Post(
                 () => RestoreLastSelectionAttempt(target, 0),
@@ -436,41 +473,175 @@ namespace Workspace1C
         }
 
         /// <summary>
-        /// Доводит восстановленную строку до видимой области (issue #182). Контейнер
-        /// может появиться не сразу после раскрытия групп/раскладки — повторяем
-        /// отложенно ограниченное число раз, затем выделяем и прокручиваем.
+        /// Одна попытка восстановления последней активной строки (issue #182). Порядок
+        /// задаёт <see cref="SelectionRestoreSequence"/>: прокрутка к домашней группе →
+        /// прокрутка к строке → установка IsSelected → подтверждение. Повторяется, пока
+        /// строка не выделена (материализация контейнера может занять несколько проходов).
         /// </summary>
         private void RestoreLastSelectionAttempt(object target, int attempt)
         {
             if (_vm is null || _tree is null)
-                return;
-
-            try
             {
-                // «Домашняя» строка во «Все базы» предпочтительна, но при запуске
-                // список может быть в режиме «Избранное»/«Закреплённые» — тогда
-                // показываем сохранённую строку в текущем режиме (issue #182).
-                var row = FindFindInListRow(target) ?? _tree.ContainerForItem(target);
-                if (row is not null)
-                {
-                    SelectAndReveal(row);
-                    RevealTrace.Log($"Avalonia RestoreLastSelection: attempt={attempt}, " +
-                                    $"SELECTED target={DescribeAvaloniaTarget(target)}");
-                    return;
-                }
-            }
-            catch
-            {
-                // Контейнер мог отсоединиться во время пересборки — выходим.
+                _selectionRestorePending = false;
+                _selectionRestoreTarget = null;
                 return;
             }
 
-            if (attempt < MaxRevealAttempts)
+            var result = SelectionRestoreSequence.RunAttempt(
+                attempt,
+                DescribeAvaloniaTarget(target),
+                isTargetSelected: () => IsAvaloniaRestoreTargetSelected(target),
+                scrollToHome: () => ScrollAvaloniaRestoreToHome(target),
+                scrollToTarget: () => ScrollAvaloniaRestoreToTarget(target),
+                selectTarget: () => ApplyAvaloniaRestoreSelection(target),
+                log: RevealTrace.Log);
+
+            if (result.Succeeded)
+            {
+                _selectionRestorePending = false;
+                _selectionRestoreTarget = null;
+                RevealTrace.Log($"Avalonia RestoreLastSelection: attempt={attempt}, DONE " +
+                                $"target={DescribeAvaloniaTarget(target)}");
+                return;
+            }
+
+            if (SelectionRestoreSequence.ShouldRetry(attempt))
             {
                 Avalonia.Threading.Dispatcher.UIThread.Post(
                     () => RestoreLastSelectionAttempt(target, attempt + 1),
                     Avalonia.Threading.DispatcherPriority.Background);
+                return;
             }
+
+            // Попытки исчерпаны: подробная диагностика (issue #182).
+            var row = FindFindInListRow(target) ?? _tree.ContainerForItem(target);
+            RevealTrace.Log($"Avalonia RestoreLastSelection: EXHAUSTED attempt={attempt}, " +
+                            $"savedId='{_vm.LastSelectedInfobaseId}', " +
+                            $"savedGroupPath='{_vm.LastSelectedGroupPath}', " +
+                            $"target={DescribeAvaloniaTarget(target)}, containerRealized={row is not null}, " +
+                            $"containerSelected={row?.IsSelected}, " +
+                            $"scrollOffset={TreeScroll?.Offset.Y:0.##}");
+            _selectionRestorePending = false;
+            _selectionRestoreTarget = null;
+        }
+
+        /// <summary>Строка цели действительно выделена: контейнер реализован и подсвечен (issue #182).</summary>
+        private bool IsAvaloniaRestoreTargetSelected(object target)
+        {
+            if (_vm is null || _tree is null)
+                return false;
+
+            var row = FindFindInListRow(target) ?? _tree.ContainerForItem(target);
+            if (row is null || !row.IsSelected)
+                return false;
+
+            return target switch
+            {
+                Infobase ib => ReferenceEquals(_vm.SelectedInfobase, ib),
+                GroupNodeViewModel gn => ReferenceEquals(_vm.SelectedGroupNode, gn),
+                _ => false
+            };
+        }
+
+        /// <summary>
+        /// Прокручивает список к домашней группе цели, чтобы её строки материализовались
+        /// (issue #182). Для базы — первый содержащий её узел текущего режима списка,
+        /// для группы — её родитель.
+        /// </summary>
+        private bool ScrollAvaloniaRestoreToHome(object target)
+        {
+            if (_vm is null || _tree is null)
+                return false;
+
+            var home = RevealPlanner.PlanLeaf(_vm.GroupNodes, target, revealToHome: false);
+            if (home is null || _tree.ContainerForItem(home) is not { } homeRow)
+                return false;
+
+            homeRow.BringIntoView();
+            RevealTrace.Log($"Avalonia RestoreLastSelection: scrolled to home leaf={DescribeAvaloniaLeaf(home)}");
+            return true;
+        }
+
+        /// <summary>
+        /// Прокручивает список к строке цели (issue #182). Если контейнера нет (строка
+        /// ниже/выше вьюпорта), прокрутка выполняется пошагово к домашнему узлу и к самой
+        /// строке существующим механизмом <c>EnsureDataVisible</c>.
+        /// </summary>
+        private bool ScrollAvaloniaRestoreToTarget(object target)
+        {
+            if (_vm is null || _tree is null)
+                return false;
+
+            var home = RevealPlanner.PlanLeaf(_vm.GroupNodes, target, revealToHome: false);
+            if (_tree.EnsureDataVisible(target, home))
+                return true;
+            // Для корневой группы домашнего узла нет — ищем в текущем режиме списка.
+            return home is not null && _tree.EnsureDataVisible(target, null);
+        }
+
+        /// <summary>
+        /// Устанавливает выделение на контейнер строки цели (issue #182) и синхронизирует
+        /// модель. Возвращает true, только если контейнер действительно получил IsSelected.
+        /// </summary>
+        private bool ApplyAvaloniaRestoreSelection(object target)
+        {
+            if (_vm is null || _tree is null)
+                return false;
+
+            var row = FindFindInListRow(target) ?? _tree.ContainerForItem(target);
+            if (row is null)
+                return false;
+
+            SelectAndReveal(row);
+            return row.IsSelected;
+        }
+
+        /// <summary>
+        /// Планирует повторное применение выбора по модели после раскрытия/сворачивания
+        /// группы (issue #182): контейнеры строк пересоздаются, подсветка может слететь.
+        /// </summary>
+        private void ScheduleSelectionReapply(string reason)
+        {
+            if (_vm is null || _tree is null || _selectionReapplyQueued)
+                return;
+            _selectionReapplyQueued = true;
+            Avalonia.Threading.Dispatcher.UIThread.Post(
+                () => ReapplySelectionAfterTreeChange(reason),
+                Avalonia.Threading.DispatcherPriority.Background);
+        }
+
+        /// <summary>
+        /// Возвращает подсветку выбранной строки, если модель всё ещё хранит выбор, а
+        /// контейнер после пересоздания потерял IsSelected (issue #182).
+        /// </summary>
+        private void ReapplySelectionAfterTreeChange(string reason)
+        {
+            _selectionReapplyQueued = false;
+            if (_vm is null || _tree is null)
+                return;
+
+            var target = (object?)_vm.SelectedInfobase ?? _vm.SelectedGroupNode;
+            if (target is null || IsAvaloniaRestoreTargetSelected(target))
+                return;
+
+            var row = FindFindInListRow(target) ?? _tree.ContainerForItem(target);
+            if (row is null)
+            {
+                RevealTrace.Log($"Avalonia ReapplySelection: reason={reason}, " +
+                                $"target={DescribeAvaloniaTarget(target)}, container=null");
+                return;
+            }
+
+            _tree.SelectionChanged -= OnTreeSelectionChanged;
+            try
+            {
+                _tree.SelectRow(row);
+                row.BringIntoView();
+            }
+            finally { _tree.SelectionChanged += OnTreeSelectionChanged; }
+
+            RevealTrace.Log($"Avalonia ReapplySelection: reason={reason}, " +
+                            $"target={DescribeAvaloniaTarget(target)}, isSelected={row.IsSelected}");
         }
     }
 }

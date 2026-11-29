@@ -681,6 +681,11 @@ public partial class MainViewModel : ViewModelBase
         // Тема приложения следует за режимом ОС (issue #108).
         _themeFollowsOs = settings.ThemeFollowsOs;
         UpdateOsThemeWatcher();
+        // Системный заголовок окна на Windows (issue #183): сохранённое значение и
+        // признак «пользователь задавал явно». Действующее значение вычисляет
+        // SystemTitleBarPolicy (по умолчанию на Windows — системная рамка).
+        _useSystemTitleBar = settings.UseSystemTitleBar;
+        _systemTitleBarConfigured = settings.SystemTitleBarConfigured;
         _maintenanceFreeSpaceWarningGb = Math.Max(0, settings.MaintenanceFreeSpaceWarningGb);
         // Общий тип СУБД по умолчанию (issue #106, v1.0.1.73): старые файлы без
         // поля читаются как «не задан» — профиль не подставляет PostgreSQL молча.

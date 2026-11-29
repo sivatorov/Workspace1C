@@ -705,6 +705,11 @@ namespace Workspace1C
 
             _viewModel.ShowRightPanelDetails = ShowRightPanelDetailsCheck?.IsChecked ?? true;
             _viewModel.ShowSessionLaunchPanel = ShowSessionLaunchPanelCheck?.IsChecked ?? true;
+            // «Системный заголовок окна» (issue #183): на Windows значение применяется
+            // при следующем запуске (главное окно выбирает оформление до создания HWND),
+            // а дочерние окна, открытые после сохранения, берут его сразу через хелпер.
+            _viewModel.UseSystemTitleBar = SystemTitleBarCheck?.IsChecked == true;
+            WindowChromeHelper.ConfigureSystemTitleBar(_viewModel.UseSystemTitleBar);
             _viewModel.ApplyStatusBarSettings(
                 StatusShowConnectionPathCheck?.IsChecked ?? true,
                 StatusShowArchitectureCheck?.IsChecked ?? true,

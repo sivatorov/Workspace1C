@@ -865,13 +865,14 @@ namespace Workspace1C
             // Прозрачная заливка обязательна: Border без Background не участвует
             // в проверке попадания, нажатие уходит мимо и окно не таскается
             // (issue #177). Внешний вид от неё не меняется.
-            // Высота полосы — общая метрика (issue #179): ровно как у главного окна
-            // (WPF MainWindow.xaml и Avalonia MainWindow.BuildTitleBar). Кнопки окна
-            // имеют ту же высоту, поэтому занимают полосу целиком и центрированы.
+            // Высота полосы дочерних окон — отдельная метрика (issue #179, 1.0.1.133):
+            // комфортная (40 DIP), в неё кнопка (34 DIP) вписана с запасом и
+            // центрируется. Главное окно использует свою, более высокую метрику
+            // (WPF MainWindow.xaml и Avalonia MainWindow.BuildTitleBar).
             var strip = new Border
             {
                 Background = Brushes.Transparent,
-                Height = UiMetrics.TitleBarHeight
+                Height = UiMetrics.ChildTitleBarHeight
             };
             strip.PointerPressed += OnTitleStripPointerPressed;
 
@@ -1708,9 +1709,9 @@ namespace Workspace1C
             {
                 _kind = kind;
 
-                // Ширина и высота — из общих метрик (issue #179, 1.0.1.130): как у
-                // кнопок главного окна. Ширина не зависит от темы, высота равна
-                // высоте полосы заголовка, поэтому кнопка не обрезается.
+                // Ширина и высота — из общих метрик (issue #179, 1.0.1.130/133): как у
+                // кнопок главного окна. Ширина не зависит от темы, высота кнопки меньше
+                // высоты полосы заголовка, поэтому кнопка центрируется и не обрезается.
                 Width = UiMetrics.WindowButtonWidth;
                 Height = UiMetrics.WindowButtonHeight;
                 Padding = new Thickness(0);
@@ -1838,9 +1839,9 @@ namespace Workspace1C
                 // Ширина — общая метрика (не из темы, issue #179/1.0.1.130), как у
                 // главного окна.
                 Width = UiMetrics.WindowButtonWidth;
-                // Высота кнопки = высоте полосы (issue #179): кнопка занимает полосу
-                // целиком и центрирована по вертикали; в компактном режиме — компактная
-                // константа, а не общий масштаб 0.8.
+                // Высота кнопки меньше высоты полосы (issue #179/1.0.1.133): кнопка
+                // центрируется по вертикали и не обрезается; в компактном режиме —
+                // компактная константа, а не общий масштаб 0.8.
                 Height = UiMetrics.WindowButtonHeight;
                 var radius = Math.Min(_cornerRadius, UiMetrics.WindowButtonCircleRadius);
                 if (_circle is not null)

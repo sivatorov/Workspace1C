@@ -654,6 +654,7 @@
     "Settings.AdditionalPaths": "Дополнительные пути поиска",
     "Settings.DefaultArch": "Разрядность по умолчанию",
     "Settings.SystemTitleBar": "Системный заголовок окна",
+    "Settings.SystemTitleBarHint": "Включено — стандартная рамка Windows с системными кнопками. Выключено — собственная оформляемая полоса заголовка с кнопками «свернуть/развернуть/закрыть». Изменение применяется после перезапуска приложения.",
     "Settings.Theme": "Цветовая схема",
     "Settings.FullTheme": "Тема оформления",
     "Settings.FullThemeLabel": "Тема:",

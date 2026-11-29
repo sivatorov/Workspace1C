@@ -199,20 +199,21 @@
         <Border x:Name="TitleBarBorder" Grid.Row="0"
                 MouseLeftButtonDown="OnTopBar_MouseLeftButtonDown">
             <Border.Style>
-                <!-- Высота полосы — из единого источника метрик (issue #179): шапка
-                     главного окна ровно такой же высоты, как у дочерних окон, кнопки
-                     занимают её целиком и центрируются по вертикали. Padding у полосы
-                     НЕ задаётся: он входит в Height и на части DPI оставлял кнопкам
-                     (высота кнопки = высоте полосы) меньше пикселей — кнопки
-                     «обрезались». Левый отступ заголовка задаётся Margin'ом ведущей
-                     панели, правый зазор кнопок — Margin'ом панели кнопок, как в
-                     WindowChromeHelper.BuildTitleBar. Компактный режим уменьшает
-                     высоту полосы вместе с кнопками (issue #296). -->
+                <!-- Высота полосы — из единого источника метрик (issue #179, 1.0.1.133):
+                     главное окно ВЫШЕ дочерних (MainTitleBarHeight > ChildTitleBarHeight),
+                     а кнопка (WindowButtonHeight) ниже полосы, поэтому целиком видна и
+                     центрируется по вертикали. Padding у полосы НЕ задаётся: он входит
+                     в Height и на дробных DPI (125/150 %) оставлял кнопкам меньше
+                     пикселей — кнопки «обрезались». Левый отступ заголовка задаётся
+                     Margin'ом ведущей панели, правый зазор кнопок — Margin'ом панели
+                     кнопок, как в WindowChromeHelper.BuildTitleBar. Компактный режим
+                     уменьшает высоту полосы согласованно, но оставляет её выше кнопки
+                     (issue #296). -->
                 <Style TargetType="Border">
-                    <Setter Property="Height" Value="{x:Static themes:WindowChromeMetrics.TitleBarHeight}"/>
+                    <Setter Property="Height" Value="{x:Static themes:WindowChromeMetrics.MainTitleBarHeight}"/>
                     <Style.Triggers>
                         <DataTrigger Binding="{Binding DataContext.CompactMode, RelativeSource={RelativeSource AncestorType=Window}}" Value="True">
-                            <Setter Property="Height" Value="{x:Static themes:WindowChromeMetrics.CompactTitleBarHeight}"/>
+                            <Setter Property="Height" Value="{x:Static themes:WindowChromeMetrics.CompactMainTitleBarHeight}"/>
                         </DataTrigger>
                     </Style.Triggers>
                 </Style>
@@ -357,7 +358,7 @@
              BorderThickness="0,0,0,1" входил в Height=34 и оставлял контенту 33 DIP:
              кнопки (WindowButtonHeight=34) обрезались на 1 DIP, а шапка главного окна
              выглядела ниже дочерних (у тех нижней границы нет). -->
-        <Border Grid.Row="0" Height="1"
+        <Border x:Name="TitleBarSeparator" Grid.Row="0" Height="1"
                 VerticalAlignment="Bottom" HorizontalAlignment="Stretch"
                 Background="{DynamicResource BorderBrushColor}"
                 IsHitTestVisible="False"/>

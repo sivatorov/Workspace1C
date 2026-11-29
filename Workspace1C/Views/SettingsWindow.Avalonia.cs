@@ -1438,15 +1438,9 @@ namespace Workspace1C
             // группировки статуса, путей и разрядности становятся доступны
             // прокруткой, а не обрезаются. Горизонтальная прокрутка отключена
             // (issue #71): окно не сужается меньше MinWidth.
-            var platformsBottomScroll = new ScrollViewer
-            {
-                Content = platformsBottom,
-                VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-                HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
-                // Issue #174 (1.0.1.129): единый правый отступ под скроллбар —
-                // поля «Разрядности» и путей больше не липнут к краю.
-                Padding = SettingsScrollPadding
-            };
+            // Issue #174 (1.0.1.133): правый отступ задаётся Border внутри
+            // прокрутки, а не Padding самого ScrollViewer (см. SettingsScroll).
+            var platformsBottomScroll = SettingsScroll(platformsBottom, SettingsScrollPadding);
             Grid.SetRow(platformsBottomScroll, 2);
             platforms.Children.Add(platformsBottomScroll);
 
@@ -2660,15 +2654,8 @@ namespace Workspace1C
             appearanceGrid.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Auto));
             // Левая колонка — в собственном вертикальном ScrollViewer, чтобы при нехватке
             // высоты окна контент прокручивался и панели управления оставались доступны.
-            var schemeScroll = new ScrollViewer
-            {
-                Content = schemeColumn,
-                VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-                HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
-                // Issue #174 (1.0.1.129): тот же правый отступ, что у остальных
-                // вкладок (раньше было 12 DIP — правый край «прыгал»).
-                Padding = SettingsScrollPadding
-            };
+            // Issue #174 (1.0.1.133): тот же правый отступ, что у остальных вкладок.
+            var schemeScroll = SettingsScroll(schemeColumn, SettingsScrollPadding);
             schemeColumn.VerticalAlignment = VerticalAlignment.Top;
             Grid.SetColumn(schemeScroll, 0);
             Grid.SetColumn(previewGroup, 1);
@@ -3508,16 +3495,7 @@ namespace Workspace1C
             // Issue #175 (1.0.1.128): вкладка «ibases.v8i» идёт сразу после
             // «Платформ» и перед «Базами», как в Windows (SettingsWindow.xaml:2551).
             var tabIbases = MainTab("IconFileDocument", "Settings.TabIbases",
-                new ScrollViewer
-                {
-                    Content = ibasesPanel,
-                    HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
-                    VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-                    Margin = new Thickness(12, 12, 12, 0),
-                    // Issue #174 (1.0.1.129): тот же правый отступ, что у остальных
-                    // вкладок — поля ibases.v8i не прилипают к скроллбару.
-                    Padding = SettingsScrollPadding
-                });
+                SettingsScroll(ibasesPanel, SettingsScrollPadding, new Thickness(12, 12, 12, 0)));
 
             var tabBases = MainTab("IconDatabase", "Settings.TabBases",
                 new ScrollViewer
@@ -3889,66 +3867,27 @@ namespace Workspace1C
             favoritesGrid.Children.Add(favoriteButtons);
             hotkeys.Children.Add(favoritesGrid);
 
+            // Отступы прокрутки из разметки (SettingsWindow.xaml:943);
+            // боковые — 12, как в Windows (issue #174).
             var tabHotkeys = MainTab("IconKeyboardOutline", "Settings.TabHotkeys",
-                new ScrollViewer
-                {
-                    Content = hotkeys,
-                    HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
-                    VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-                    // Отступы прокрутки из разметки (SettingsWindow.xaml:943);
-                    // боковые — 12, как в Windows (issue #174).
-                    Margin = new Thickness(12, 12, 12, 0),
-                    // Issue #174 (1.0.1.129): единый правый отступ подвкладок,
-                    // чтобы поля сочетаний не липли к полосе прокрутки.
-                    Padding = SettingsScrollPadding
-                });
+                SettingsScroll(hotkeys, SettingsScrollPadding, new Thickness(12, 12, 12, 0)));
 
             // ===== Меню «Утилиты» (issue #374): правка структуры меню =====
             var utilitiesMenu = BuildUtilitiesMenuTab();
             var tabUtilitiesMenu = MainTab("IconApps", "Settings.TabUtilitiesMenu",
-                new ScrollViewer
-                {
-                    Content = utilitiesMenu,
-                    HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
-                    VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-                    // Отступ прокрутки из разметки (SettingsWindow.xaml:1486).
-                    Margin = new Thickness(12, 12, 12, 0),
-                    // Issue #174/#175 (1.0.1.129): единый правый отступ под
-                    // вертикальный скроллбар — правые края галочек и полей
-                    // совпадают со всеми остальными вкладками.
-                    Padding = SettingsScrollPadding
-                });
+                SettingsScroll(utilitiesMenu, SettingsScrollPadding, new Thickness(12, 12, 12, 0)));
             _utilitiesMenuTab = tabUtilitiesMenu;
 
             // ===== Логирование (issue #80 «Настройка логирования») =====
             // Список категорий с галочками и общий выключатель «CM_ON»; значения
             // читаются из trace.json и сохраняются туда же при «ОК».
             var tabLogging = MainTab("IconFileDocument", "Settings.TabLogging",
-                new ScrollViewer
-                {
-                    Content = BuildLoggingTab(),
-                    HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
-                    VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-                    // Отступ прокрутки из разметки (SettingsWindow.xaml:1486).
-                    Margin = new Thickness(12, 12, 12, 0),
-                    // Issue #174/#175 (1.0.1.129): единый правый отступ под
-                    // скроллбар — рамка групп больше не уходит под прокрутку.
-                    Padding = SettingsScrollPadding
-                });
+                SettingsScroll(BuildLoggingTab(), SettingsScrollPadding, new Thickness(12, 12, 12, 0)));
 
             // ===== О программе =====
             var about = BuildAboutTab();
             var tabAbout = MainTab("IconInformationOutline", "Settings.TabAbout",
-                new ScrollViewer
-                {
-                    Content = about,
-                    HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
-                    VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-                    // Отступ прокрутки из разметки (SettingsWindow.xaml:1486).
-                    Margin = new Thickness(12, 12, 12, 0),
-                    // Issue #174/#175 (1.0.1.129): единый правый отступ под скроллбар.
-                    Padding = SettingsScrollPadding
-                });
+                SettingsScroll(about, SettingsScrollPadding, new Thickness(12, 12, 12, 0)));
 
             // Порядок вкладок как в Windows (SettingsWindow.xaml:293 и далее,
             // плюс динамические вкладки профиля и учётных записей): настройки,
@@ -4477,11 +4416,50 @@ namespace Workspace1C
         /// <summary>
         /// Единый правый отступ содержимого вкладок настроек (issue #174, 1.0.1.129):
         /// <see cref="UiMetrics.SettingsContentRightPadding"/> = базовый запас под
-        /// скроллбар плюс боковое поле. Все <c>ScrollViewer</c> вкладок используют
-        /// одно и то же значение, поэтому правые края галочек и полей совпадают.
+        /// скроллбар плюс боковое поле. Все прокрутки вкладок используют одно и то
+        /// же значение, поэтому правые края галочек и полей совпадают.
         /// </summary>
         private static Thickness SettingsScrollPadding =>
             new(0, 0, UiMetrics.SettingsContentRightPadding, 0);
+
+        /// <summary>
+        /// Прокручиваемое содержимое вкладки настроек: единый правый отступ,
+        /// отключённая горизонтальная прокрутка и оверлейный вертикальный скроллбар.
+        /// </summary>
+        /// <remarks>
+        /// Отступ задаётся <see cref="Border"/> ВНУТРИ прокрутки, а не
+        /// <see cref="ScrollViewer.Padding"/>. Причина — issue #174 (1.0.1.133):
+        /// в Avalonia 11 <c>ScrollContentPresenter.MeasureOverride</c> меряет
+        /// содержимое полной шириной области прокрутки (Padding не вычитается),
+        /// а <c>ArrangeOverride</c> укладывает его уже с вычтенным Padding. Из-за
+        /// расхождения «измерено шире, уложено уже» любой растянутый ребёнок —
+        /// переключатель с переносимой подписью — просит DesiredSize больше
+        /// доступной ширины. Вертикальный StackPanel укладывает такого ребёнка
+        /// его собственной шириной (<c>Math.Max(finalSize.Width, DesiredSize.Width)</c>),
+        /// и дорожка переключателя уезжает за правый край ровно на правый Padding
+        /// (на скриншоте — 48 DIP). <see cref="Border"/> вычитает Padding и при
+        /// измерении, и при укладке, поэтому измеренная и уложенная ширины
+        /// совпадают и дорожка не может выйти за границу контента.
+        /// </remarks>
+        private static ScrollViewer SettingsScroll(Control content, Thickness padding,
+            Thickness? margin = null)
+        {
+            return new ScrollViewer
+            {
+                Content = new Border { Child = content, Padding = padding },
+                Margin = margin ?? default,
+                VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+                // Issue #174 (1.0.1.130): горизонтальная прокрутка выключена.
+                // Пока она была Auto, содержимое мерилось бесконечной шириной,
+                // TextWrapping у длинных подписей не срабатывал, и подпись
+                // выносила дорожку переключателя за правый край окна.
+                HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+                // Issue #174 (1.0.1.132): вертикальная полоса — оверлей
+                // (AllowAutoHide), поэтому её появление не отнимает ширину
+                // у контента: правый отступ уже включает ScrollBarWidth.
+                AllowAutoHide = true
+            };
+        }
 
         /// <summary>
         /// Вложенная вкладка раздела настроек: значок и подпись в заголовке,
@@ -4500,31 +4478,17 @@ namespace Workspace1C
             // как стиль разметки (SettingsWindow.xaml:227).
             // Issue #174 (1.0.1.129): правый отступ подвкладок приведён к единому
             // значению вкладок (раньше был 4 DIP — галочки «прыгали» к краю).
+            // Issue #174 (1.0.1.133): отступ задаётся Border внутри прокрутки
+            // (SettingsScroll), иначе измерение шире укладки и дорожка
+            // переключателя уезжает за правый край на величину Padding.
             var tab = new TabItem
             {
-                Content = new ScrollViewer
-                {
-                    Content = content,
-                    Padding = nestedInInset
+                Content = SettingsScroll(
+                    content,
+                    nestedInInset
                         ? new Thickness(0, 4, UiMetrics.SettingsContentRightPadding, 4)
                         : new Thickness(UiMetrics.SettingsSideInset, 4,
-                            UiMetrics.SettingsContentTotalRightInset, 4),
-                    VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-                    // Issue #174 (1.0.1.132): вертикальная полоса — оверлей
-                    // (AllowAutoHide), поэтому её появление не отнимает ширину
-                    // у контента: правый отступ SettingsContentRightInset уже
-                    // включает ScrollBarWidth, и правый край строк не «скачет»
-                    // при прокрутке.
-                    AllowAutoHide = true,
-                    // Issue #174 (1.0.1.130): горизонтальная прокрутка выключена.
-                    // Пока она была Auto, ScrollViewer мерил содержимое бесконечной
-                    // шириной, TextWrapping у длинных подписей переключателей
-                    // (например, «Системные уведомления о завершении фоновых
-                    // операций…») не срабатывал, и подпись выносила дорожку
-                    // переключателя за правый край окна. Как в WPF: ширина
-                    // ограничена контейнером, длинный текст переносится.
-                    HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled
-                }
+                            UiMetrics.SettingsContentTotalRightInset, 4))
             };
             tab.Styled(ControlThemes.SettingsSubTabItem);
             // Кегль подписи масштабируется компактным режимом: с полным кеглем
@@ -4889,16 +4853,7 @@ namespace Workspace1C
             themesPanel.Children.Add(Hint(LocalizationManager.T("Settings.ThemeCustomize.Description"), bottom: 12));
 
             return MainTab("IconTheme", "Settings.TabThemes",
-                new ScrollViewer
-                {
-                    Content = themesPanel,
-                    VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-                    HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
-                    // Issue #174 (1.0.1.129): у вкладки «Темы» раньше не было
-                    // боковых полей — содержимое упиралось в край окна.
-                    Margin = new Thickness(12, 12, 12, 0),
-                    Padding = SettingsScrollPadding
-                });
+                SettingsScroll(themesPanel, SettingsScrollPadding, new Thickness(12, 12, 12, 0)));
         }
 
         /// <summary>Заполняет список переопределения: «По теме (…)» и варианты; выбирает текущий.</summary>
@@ -5199,9 +5154,12 @@ namespace Workspace1C
                 // Issue #174 (1.0.1.132): подпись растягивается по звёздной колонке
                 // и может сжиматься до нуля — только так длинный текст переносится
                 // по словам при любой ширине окна, не выталкивая дорожку за край.
+                // 1.0.1.133: обрезка многоточием явно выключена — подпись именно
+                // переносится, а не усекается; инвариант закреплён тестом.
                 HorizontalAlignment = HorizontalAlignment.Stretch,
                 MinWidth = 0,
-                TextWrapping = TextWrapping.Wrap
+                TextWrapping = TextWrapping.Wrap,
+                TextTrimming = TextTrimming.None
             };
 
             // Значок слева от подписи и его цвет заданы в разметке числом

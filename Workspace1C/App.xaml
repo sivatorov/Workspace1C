@@ -149,10 +149,11 @@
                 <Setter Property="Background" Value="Transparent"/>
                 <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}"/>
                 <Setter Property="BorderThickness" Value="0"/>
-                <!-- Ширина и высота кнопки — единые метрики (issue #179, 1.0.1.130):
+                <!-- Ширина и высота кнопки — единые метрики (issue #179, 1.0.1.130/133):
                      ширина больше не зависит от темы (46/40/34) и совпадает с Avalonia,
-                     высота равна высоте полосы заголовка. Поэтому кнопки главного окна и
-                     диалогов одинакового размера и не обрезаются по вертикали. -->
+                     а высота кнопки меньше высоты полосы заголовка. Поэтому кнопки
+                     главного окна и диалогов одинакового размера, центрируются в полосе
+                     и не обрезаются по вертикали на DPI 100/125/150 %. -->
                 <Setter Property="Width" Value="{x:Static themes:WindowChromeMetrics.WindowButtonWidth}"/>
                 <Setter Property="Height" Value="{x:Static themes:WindowChromeMetrics.WindowButtonHeight}"/>
                 <Setter Property="Cursor" Value="Hand"/>

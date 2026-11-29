@@ -654,6 +654,7 @@
     "Settings.AdditionalPaths": "Additional search paths",
     "Settings.DefaultArch": "Default bitness",
     "Settings.SystemTitleBar": "System window title bar",
+    "Settings.SystemTitleBarHint": "On — the standard Windows frame with system buttons. Off — a custom themed title bar with minimize/maximize/close buttons. The change is applied after the application restarts.",
     "Settings.Theme": "Color scheme",
     "Settings.FullTheme": "Appearance theme",
     "Settings.FullThemeLabel": "Theme:",
