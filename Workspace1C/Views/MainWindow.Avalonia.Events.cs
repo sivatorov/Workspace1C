@@ -1061,6 +1061,16 @@ namespace Workspace1C
             if (_vm is null)
                 return;
             var selected = _tree.SelectedItem;
+
+            // issue #182 (1.0.1.135): пользователь выбрал строку — возвращать прежнюю
+            // подсветку после раскрытия группы больше не нужно. Пустой SelectedItem
+            // (виртуализация/переработка контейнеров) модель выбора не очищает.
+            if (selected is not null)
+            {
+                _selectionHighlightDirty = false;
+                EndGroupExpansionSelectionGuard();
+            }
+
             switch (selected)
             {
                 // Обёртка строки узла «Закреплённые» (issue #301): во вьюмодель отдаём
@@ -1076,6 +1086,17 @@ namespace Workspace1C
                 case GroupNodeViewModel g:
                     _vm.SelectedGroupNode = g;
                     _vm.SelectedInfobase = null;
+                    break;
+                case null:
+                    // issue #182 (1.0.1.135): пустой SelectedItem — следствие раскрытия
+                    // группы с большим числом элементов (контейнеры строк переработаны).
+                    // Пока открыто окно сохранения выбора, модель выбора НЕ очищаем:
+                    // подсветка вернётся на следующем проходе раскладки.
+                    if (_groupExpansionGuardActive)
+                    {
+                        RevealTrace.Log("Avalonia SelectionCleared: preserve model selection " +
+                                        "(group-expansion in progress)");
+                    }
                     break;
                 default:
                     break;

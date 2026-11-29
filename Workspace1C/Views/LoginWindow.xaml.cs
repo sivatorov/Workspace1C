@@ -75,7 +75,10 @@ namespace Workspace1C
                 // темы: тумблер «Светлая/Тёмная» не меняет FullTheme, и без этого выбора
                 // вариант терялся при перезапуске (в т.ч. после автообновления). Вариант
                 // задаётся до ApplyScheme — тот выбирает палитру по CurrentTheme.
-                if (Themes.ThemeFeatureMap.ResolveDarkVariant(settings.Theme) is bool darkVariant)
+                // Issue #184: при включённом следовании за режимом ОС окно входа тоже
+                // берёт текущий режим ОС, чтобы не мигать сохранённой темой до старта
+                // главного окна; сохранённый выбор — фолбэк.
+                if (StartupThemeResolver.ResolveStartupDarkVariant(settings) is bool darkVariant)
                     Themes.ThemeManager.ApplyTheme(darkVariant);
                 // Оптимизация старта (аудит производительности): ApplyFullTheme/ApplyTheme
                 // уже наложили палитру — идентичную схему повторно не накладываем

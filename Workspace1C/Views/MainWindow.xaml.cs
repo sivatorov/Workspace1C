@@ -707,11 +707,20 @@ namespace Workspace1C
                     _groupExpansionHandler ??= OnMainTree_GroupExpansionChanged;
                     MainTree.AddHandler(TreeViewItem.ExpandedEvent, _groupExpansionHandler);
                     MainTree.AddHandler(TreeViewItem.CollapsedEvent, _groupExpansionHandler);
+
+                    // issue #182 (1.0.1.135): раскрытие группы с большим числом элементов
+                    // пересоздаёт контейнеры строк несколькими проходами раскладки. Когда
+                    // виртуализация снова материализует контейнер выбранной строки,
+                    // возвращаем ей подсветку (без прокрутки — позиция списка сохраняется).
+                    MainTree.ItemContainerGenerator.StatusChanged += OnMainTreeContainersGenerated;
+
                     // Обязательная отписка: дерево живёт дольше, чем обработчик окна
                     // (закрытие/повторное открытие главного окна), без неё подписки
                     // накапливались бы вместе с удержанием окна.
                     Closed += (_, _) =>
                     {
+                        if (MainTree is not null)
+                            MainTree.ItemContainerGenerator.StatusChanged -= OnMainTreeContainersGenerated;
                         if (_groupExpansionHandler is null || MainTree is null)
                             return;
                         MainTree.RemoveHandler(TreeViewItem.ExpandedEvent, _groupExpansionHandler);

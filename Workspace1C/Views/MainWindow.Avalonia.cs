@@ -1984,6 +1984,15 @@ namespace Workspace1C
                 item => item is GroupNodeViewModel g ? g.Items : Array.Empty<object>());
             _tree.SelectionChanged += OnTreeSelectionChanged;
 
+            // issue #182 (1.0.1.135): раскрытие группы с большим числом элементов
+            // перерабатывает контейнеры строк несколькими проходами раскладки. На каждом
+            // проходе возвращаем подсветку выбранной строки, если она ещё не восстановлена
+            // (без прокрутки — позиция списка сохраняется). Подписка снимается явно:
+            // дерево пересоздаётся вместе с окном (BuildMainArea).
+            _tree.LayoutUpdated -= OnTreeLayoutUpdatedForSelection;
+            _tree.LayoutUpdated += OnTreeLayoutUpdatedForSelection;
+            Closed += (_, _) => DetachTreeSelectionHighlightHandler();
+
             // Перетаскивание баз и групп. Нажатие ловится по туннелю: TreeView
             // помечает PointerPressed обработанным, обновляя выделение, и
             // обычная подписка не сработала бы. Это прямой аналог

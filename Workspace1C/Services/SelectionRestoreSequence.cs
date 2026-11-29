@@ -32,6 +32,35 @@ public readonly record struct SelectionRestoreAttempt(
 }
 
 /// <summary>
+/// Итог одной попытки ВОЗВРАТА ПОДСВЕТКИ при раскрытии/сворачивании группы (issue #182).
+/// В отличие от <see cref="SelectionRestoreAttempt"/> здесь НЕТ прокрутки: раскрытие группы
+/// не должно менять позицию списка — восстанавливается только выделение уже выбранной
+/// строки, когда виртуализация пересоздала её контейнер.
+/// </summary>
+/// <param name="Attempt">Номер попытки (с нуля).</param>
+/// <param name="Target">Описание цели (id базы / путь группы) для журнала.</param>
+/// <param name="AlreadySelected">Строка уже была выделена на входе попытки.</param>
+/// <param name="ContainerRealized">Контейнер строки реализован (строка в видимой области).</param>
+/// <param name="SelectionApplied">Удалось установить <c>IsSelected</c> на контейнере.</param>
+/// <param name="Confirmed">Выделение подтверждено после установки.</param>
+public readonly record struct SelectionReapplyAttempt(
+    int Attempt,
+    string Target,
+    bool AlreadySelected,
+    bool ContainerRealized,
+    bool SelectionApplied,
+    bool Confirmed)
+{
+    /// <summary>Подсветка восстановлена и подтверждена.</summary>
+    public bool Succeeded => Confirmed;
+
+    /// <summary>Короткое описание попытки для журнала.</summary>
+    public string Describe() =>
+        $"attempt={Attempt}, target={Target}, alreadySelected={AlreadySelected}, " +
+        $"realized={ContainerRealized}, selectApplied={SelectionApplied}, confirmed={Confirmed}";
+}
+
+/// <summary>
 /// Платформенно-независимая последовательность восстановления последней активной
 /// строки (issue #182) и политика сохранения выбора при перестроении дерева.
 /// <para>
@@ -55,6 +84,13 @@ public static class SelectionRestoreSequence
 {
     /// <summary>Максимум попыток восстановления (прокрутка/материализация могут требовать нескольких проходов раскладки).</summary>
     public const int MaxAttempts = 12;
+
+    /// <summary>
+    /// Максимум попыток вернуть подсветку после раскрытия/сворачивания группы
+    /// (issue #182, 1.0.1.135). Раскрытие группы с большим числом элементов пересоздаёт
+    /// контейнеры несколькими проходами раскладки, поэтому одной попытки недостаточно.
+    /// </summary>
+    public const int MaxExpansionReapplyAttempts = 10;
 
     /// <summary>
     /// Выполняет одну попытку восстановления. Все операции обёрнуты в защиту от
@@ -111,6 +147,75 @@ public static class SelectionRestoreSequence
         log?.Invoke($"SelectionRestore: {result.Describe()}");
         return result;
     }
+
+    /// <summary>
+    /// Одна попытка вернуть подсветку выбранной строки после раскрытия/сворачивания
+    /// группы (issue #182, 1.0.1.135). Порядок: подтвердить выбор → проверить, что
+    /// контейнер реализован → установить <c>IsSelected</c> → подтвердить.
+    /// <para>
+    /// Прокрутка здесь НЕ выполняется намеренно: раскрытие группы не должно сдвигать
+    /// список, позиция прокрутки и активная строка сохраняются. Если контейнер строки
+    /// ещё не реализован (строка вне видимой области), попытка лишь сообщает об этом
+    /// (<see cref="SelectionReapplyAttempt.ContainerRealized"/> = false), а модель
+    /// выбора продолжает защищаться <see cref="ShouldPreserveModelSelection"/>.
+    /// </para>
+    /// </summary>
+    /// <param name="attempt">Номер попытки (с нуля).</param>
+    /// <param name="target">Описание цели для журнала.</param>
+    /// <param name="isTargetSelected">Контейнер строки реализован и имеет <c>IsSelected</c>.</param>
+    /// <param name="isTargetRealized">Контейнер строки реализован виртуализацией.</param>
+    /// <param name="selectTarget">Установить выделение на контейнер строки цели.</param>
+    /// <param name="log">Журнал диагностики (обычно <see cref="RevealTrace"/>).</param>
+    public static SelectionReapplyAttempt RunExpansionReapply(
+        int attempt,
+        string target,
+        Func<bool> isTargetSelected,
+        Func<bool> isTargetRealized,
+        Func<bool> selectTarget,
+        Action<string>? log = null)
+    {
+        if (isTargetSelected is null) throw new ArgumentNullException(nameof(isTargetSelected));
+        if (isTargetRealized is null) throw new ArgumentNullException(nameof(isTargetRealized));
+        if (selectTarget is null) throw new ArgumentNullException(nameof(selectTarget));
+
+        if (attempt < 0)
+            attempt = 0;
+
+        // Подсветка уже на месте — ничего не трогаем и не сдвигаем список.
+        if (Try(isTargetSelected))
+        {
+            var already = new SelectionReapplyAttempt(
+                attempt, target, AlreadySelected: true, ContainerRealized: true,
+                SelectionApplied: false, Confirmed: true);
+            log?.Invoke($"SelectionReapply: {already.Describe()}");
+            return already;
+        }
+
+        // Контейнер вне видимой области: прокрутку не выполняем (позиция списка
+        // сохраняется), подсветка вернётся, когда виртуализация его материализует.
+        var realized = Try(isTargetRealized);
+        if (!realized)
+        {
+            var unrealized = new SelectionReapplyAttempt(
+                attempt, target, AlreadySelected: false, ContainerRealized: false,
+                SelectionApplied: false, Confirmed: false);
+            log?.Invoke($"SelectionReapply: {unrealized.Describe()}");
+            return unrealized;
+        }
+
+        var applied = Try(selectTarget);
+        var confirmed = Try(isTargetSelected);
+        var result = new SelectionReapplyAttempt(
+            attempt, target, AlreadySelected: false, ContainerRealized: true,
+            SelectionApplied: applied, Confirmed: confirmed);
+        log?.Invoke($"SelectionReapply: {result.Describe()}");
+        return result;
+    }
+
+    /// <summary>Есть ли ещё попытки вернуть подсветку после раскрытия/сворачивания группы.</summary>
+    /// <param name="attempt">Номер завершившейся попытки.</param>
+    public static bool ShouldRetryExpansionReapply(int attempt)
+        => attempt < MaxExpansionReapplyAttempts;
 
     /// <summary>
     /// Следует ли сохранить выбор модели, когда дерево сообщило об опустевшем

@@ -525,4 +525,280 @@ public sealed class Issue182SelectionRestoreTests : IDisposable
         Assert.True(SelectionRestoreSequence.ShouldRetry(SelectionRestoreSequence.MaxAttempts - 1));
         Assert.False(SelectionRestoreSequence.ShouldRetry(SelectionRestoreSequence.MaxAttempts));
     }
+
+    // ===================== Раскрытие групп с большим числом элементов (1.0.1.135) =====================
+    //
+    // Последнее требование 7OH (2026-11-29 07:49:34): «при раскрытии групп с большим
+    // количеством элементов выделение всё ещё теряется». Раскрытие такой группы
+    // пересоздаёт контейнеры строк несколькими проходами раскладки; повторное
+    // применение выбора должно НЕ прокручивать список (позиция прокрутки сохраняется),
+    // держать модель выбора до восстановления подсветки и возвращать подсветку, когда
+    // контейнер снова материализован.
+
+    /// <summary>
+    /// Фейковый UI-хост раскрытия группы: контейнер строки может быть уничтожен
+    /// виртуализацией и появляется снова через N проходов раскладки. Прокрутки нет —
+    /// сценарий проверяет, что подсветка возвращается без изменения позиции списка.
+    /// </summary>
+    private sealed class FakeExpansionHost
+    {
+        private readonly List<string> _calls = new();
+
+        /// <summary>Строка выделена (подсветка на месте).</summary>
+        public bool TargetSelected;
+
+        /// <summary>Контейнер строки реализован (строка в видимой области).</summary>
+        public bool ContainerRealized;
+
+        /// <summary>Через сколько проверок реализованности контейнер появится снова.</summary>
+        public int LayoutPassesUntilRealized;
+
+        /// <summary>Последняя запись журнала.</summary>
+        public string? LastLog;
+
+        public IReadOnlyList<string> Calls => _calls;
+
+        public int IndexOf(string call) => _calls.IndexOf(call);
+
+        public bool IsTargetSelected()
+        {
+            _calls.Add("isSelected");
+            return TargetSelected;
+        }
+
+        public bool IsTargetRealized()
+        {
+            _calls.Add("isRealized");
+            if (!ContainerRealized)
+            {
+                LayoutPassesUntilRealized--;
+                if (LayoutPassesUntilRealized <= 0)
+                    ContainerRealized = true;
+            }
+            return ContainerRealized;
+        }
+
+        public bool SelectTarget()
+        {
+            _calls.Add("select");
+            if (!ContainerRealized)
+                return false;
+            TargetSelected = true;
+            return true;
+        }
+
+        public void Log(string message)
+        {
+            _calls.Add("log");
+            LastLog = message;
+        }
+    }
+
+    /// <summary>Выполняет попытки возврата подсветки до успеха или исчерпания лимита.</summary>
+    private static SelectionReapplyAttempt RunExpansionUntilDone(FakeExpansionHost host)
+    {
+        SelectionReapplyAttempt last = default;
+        for (var attempt = 0; attempt <= SelectionRestoreSequence.MaxExpansionReapplyAttempts; attempt++)
+        {
+            last = SelectionRestoreSequence.RunExpansionReapply(
+                attempt,
+                "base-182",
+                host.IsTargetSelected,
+                host.IsTargetRealized,
+                host.SelectTarget,
+                host.Log);
+
+            if (last.Succeeded || !SelectionRestoreSequence.ShouldRetryExpansionReapply(attempt))
+                break;
+        }
+        return last;
+    }
+
+    [Fact]
+    public void ExpansionReapply_RestoresHighlightOnRealizedRow()
+    {
+        var host = new FakeExpansionHost { ContainerRealized = true, TargetSelected = false };
+
+        var result = SelectionRestoreSequence.RunExpansionReapply(
+            0, "base-182",
+            host.IsTargetSelected, host.IsTargetRealized, host.SelectTarget, host.Log);
+
+        Assert.True(result.Succeeded);
+        Assert.True(result.ContainerRealized);
+        Assert.True(result.SelectionApplied);
+        Assert.True(host.TargetSelected);
+    }
+
+    [Fact]
+    public void ExpansionReapply_DoesNotScroll_PreservesListPosition()
+    {
+        // Раскрытие группы не должно сдвигать список: в последовательности нет
+        // ни прокрутки к домашней группе, ни прокрутки к строке.
+        var host = new FakeExpansionHost { ContainerRealized = true };
+
+        var result = RunExpansionUntilDone(host);
+
+        Assert.True(result.Succeeded);
+        Assert.Equal(-1, host.IndexOf("scrollHome"));
+        Assert.Equal(-1, host.IndexOf("scrollTarget"));
+        Assert.Equal(-1, host.IndexOf("scroll"));
+    }
+
+    [Fact]
+    public void ExpansionReapply_AlreadySelected_DoesNothing()
+    {
+        var host = new FakeExpansionHost { ContainerRealized = true, TargetSelected = true };
+
+        var result = SelectionRestoreSequence.RunExpansionReapply(
+            0, "base-182",
+            host.IsTargetSelected, host.IsTargetRealized, host.SelectTarget, host.Log);
+
+        Assert.True(result.Succeeded);
+        Assert.True(result.AlreadySelected);
+        Assert.Equal(-1, host.IndexOf("select"));
+    }
+
+    [Fact]
+    public void ExpansionReapply_RetriesAcrossLayoutPasses_WhenContainersRecreated()
+    {
+        // Раскрытие группы с большим числом элементов: контейнер уничтожен и
+        // появляется только через несколько проходов раскладки.
+        var host = new FakeExpansionHost
+        {
+            ContainerRealized = false,
+            LayoutPassesUntilRealized = 4
+        };
+
+        var result = RunExpansionUntilDone(host);
+
+        Assert.True(result.Succeeded);
+        Assert.True(host.TargetSelected);
+        Assert.True(result.Attempt >= 3, "подсветка должна возвращаться после нескольких проходов раскладки");
+    }
+
+    [Fact]
+    public void ExpansionReapply_UnrealizedContainer_ReportsPendingWithoutSelecting()
+    {
+        // Строка вне видимой области: прокрутку не трогаем, подсветка остаётся
+        // «отложенной» до материализации контейнера.
+        var host = new FakeExpansionHost
+        {
+            ContainerRealized = false,
+            LayoutPassesUntilRealized = int.MaxValue
+        };
+
+        var result = SelectionRestoreSequence.RunExpansionReapply(
+            0, "base-182",
+            host.IsTargetSelected, host.IsTargetRealized, host.SelectTarget, host.Log);
+
+        Assert.False(result.Succeeded);
+        Assert.False(result.ContainerRealized);
+        Assert.False(result.SelectionApplied);
+        Assert.False(host.TargetSelected);
+        Assert.Equal(-1, host.IndexOf("select"));
+    }
+
+    [Fact]
+    public void ExpansionReapply_RetriesAreLimited()
+    {
+        Assert.True(SelectionRestoreSequence.ShouldRetryExpansionReapply(0));
+        Assert.True(SelectionRestoreSequence.ShouldRetryExpansionReapply(
+            SelectionRestoreSequence.MaxExpansionReapplyAttempts - 1));
+        Assert.False(SelectionRestoreSequence.ShouldRetryExpansionReapply(
+            SelectionRestoreSequence.MaxExpansionReapplyAttempts));
+    }
+
+    [Fact]
+    public void ExpansionReapply_LogsAttemptAndRealization()
+    {
+        var host = new FakeExpansionHost { ContainerRealized = true };
+
+        var result = SelectionRestoreSequence.RunExpansionReapply(
+            3, "base-182",
+            host.IsTargetSelected, host.IsTargetRealized, host.SelectTarget, host.Log);
+
+        Assert.True(result.Succeeded);
+        Assert.NotNull(host.LastLog);
+        Assert.Contains("attempt=3", host.LastLog);
+        Assert.Contains("target=base-182", host.LastLog);
+        Assert.Contains("realized=True", host.LastLog);
+        Assert.Contains("confirmed=True", host.LastLog);
+    }
+
+    [Fact]
+    public void ExpansionScenario_LargeGroup_KeepsSelectionUntilHighlightRestored()
+    {
+        // Сценарий 7OH: строка выбрана, пользователь раскрывает группы с большим
+        // числом элементов. Контейнер выбранной строки уничтожается, дерево присылает
+        // пустой SelectedItem несколько проходов подряд, затем контейнер появляется.
+        var host = new FakeExpansionHost { ContainerRealized = true, TargetSelected = true };
+
+        // Раскрытие группы: контейнеры пересоздаются (подсветка слетела).
+        host.TargetSelected = false;
+        host.ContainerRealized = false;
+        host.LayoutPassesUntilRealized = 3;
+
+        // «Окно сохранения выбора» открыто, пока подсветка не вернулась.
+        var guardActive = true;
+        for (var pass = 0; pass < 6; pass++)
+        {
+            // Пустой SelectedItem на проходе виртуализации не должен очищать модель.
+            Assert.True(SelectionRestoreSequence.ShouldPreserveModelSelection(
+                restorePending: false, treeChanging: false, groupExpansionInProgress: guardActive));
+        }
+
+        var result = RunExpansionUntilDone(host);
+        Assert.True(result.Succeeded);
+        Assert.True(host.TargetSelected);
+
+        // Подсветка восстановлена — окно сохранения закрыто, обычная смена выбора
+        // снова очищает модель.
+        guardActive = false;
+        Assert.False(SelectionRestoreSequence.ShouldPreserveModelSelection(
+            restorePending: false, treeChanging: false, groupExpansionInProgress: guardActive));
+    }
+
+    [Fact]
+    public void ExpansionScenario_UserSelectsOtherRow_StopsRestoringPreviousHighlight()
+    {
+        // Пользователь выбрал другую строку во время раскрытия группы: окно
+        // сохранения закрывается, прежняя подсветка не возвращается.
+        var host = new FakeExpansionHost
+        {
+            ContainerRealized = false,
+            LayoutPassesUntilRealized = int.MaxValue
+        };
+
+        Assert.True(SelectionRestoreSequence.ShouldPreserveModelSelection(
+            restorePending: false, treeChanging: false, groupExpansionInProgress: true));
+
+        var result = SelectionRestoreSequence.RunExpansionReapply(
+            0, "base-182",
+            host.IsTargetSelected, host.IsTargetRealized, host.SelectTarget, host.Log);
+        Assert.False(result.Succeeded);
+
+        // Новый выбор пользователя: guard закрыт, возврат прежней подсветки не нужен.
+        Assert.False(SelectionRestoreSequence.ShouldPreserveModelSelection(
+            restorePending: false, treeChanging: false, groupExpansionInProgress: false));
+        Assert.False(host.TargetSelected);
+    }
+
+    [Fact]
+    public void StartupRestore_BottomRowInLargeGroup_StillSucceeds()
+    {
+        // Регресс: восстановление нижней строки при старте (1.0.1.133/1.0.1.134)
+        // продолжает работать и после правки раскрытия групп.
+        var host = new FakeRestoreHost
+        {
+            ContainerRealized = false,
+            LayoutPassesUntilRealized = 8,
+            RequireHomeScroll = true
+        };
+
+        var result = RunUntilDone(host);
+
+        Assert.True(result.Succeeded);
+        Assert.True(host.TargetSelected);
+        Assert.True(result.ScrolledToTarget);
+    }
 }

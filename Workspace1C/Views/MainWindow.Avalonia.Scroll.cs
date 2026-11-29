@@ -39,6 +39,23 @@ namespace Workspace1C
         /// <summary>Повторное применение выбора по модели уже стоит в очереди диспетчера (issue #182).</summary>
         private bool _selectionReapplyQueued;
 
+        /// <summary>
+        /// Идёт раскрытие/сворачивание группы: контейнеры строк пересоздаются, подсветка
+        /// выбранной строки может слететь (issue #182). Окно сохранения выбора держится
+        /// до восстановления подсветки или исчерпания попыток (issue #182, 1.0.1.135).
+        /// </summary>
+        private bool _groupExpansionGuardActive;
+
+        /// <summary>Номер текущей попытки вернуть подсветку после раскрытия группы (issue #182).</summary>
+        private int _groupExpansionReapplyAttempt;
+
+        /// <summary>
+        /// Подсветка выбранной строки ещё не восстановлена после раскрытия/сворачивания
+        /// группы (issue #182, 1.0.1.135). Возвращается при следующем проходе раскладки,
+        /// когда контейнер строки существует; прокрутка при этом не выполняется.
+        /// </summary>
+        private bool _selectionHighlightDirty;
+
         /// <summary>Максимум отложенных попыток довести строку до видимой области (issue #285).</summary>
         private const int MaxRevealAttempts = 8;
 
@@ -597,12 +614,47 @@ namespace Workspace1C
         }
 
         /// <summary>
+        /// Возвращает подсветку строки после раскрытия/сворачивания группы (issue #182,
+        /// 1.0.1.135) БЕЗ прокрутки и перевода фокуса: позиция списка и курсор в поле
+        /// поиска сохраняются, строка уже в видимой области (её контейнер реализован).
+        /// </summary>
+        private bool ApplyAvaloniaExpansionSelection(object target)
+        {
+            if (_vm is null || _tree is null)
+                return false;
+
+            var row = FindFindInListRow(target) ?? _tree.ContainerForItem(target);
+            if (row is null)
+                return false;
+
+            _tree.SelectionChanged -= OnTreeSelectionChanged;
+            try { _tree.SelectRow(row); }
+            finally { _tree.SelectionChanged += OnTreeSelectionChanged; }
+
+            return row.IsSelected;
+        }
+
+        /// <summary>
         /// Планирует повторное применение выбора по модели после раскрытия/сворачивания
         /// группы (issue #182): контейнеры строк пересоздаются, подсветка может слететь.
+        /// <para>
+        /// issue #182 (1.0.1.135): окно сохранения выбора открывается здесь и держится до
+        /// восстановления подсветки. Раскрытие группы с большим числом элементов
+        /// пересоздаёт/перерабатывает контейнеры несколькими проходами раскладки, поэтому
+        /// попытки повторяются, а «грязный» флаг подсветки переживает их и возвращает
+        /// подсветку на следующем проходе раскладки.
+        /// </para>
         /// </summary>
         private void ScheduleSelectionReapply(string reason)
         {
-            if (_vm is null || _tree is null || _selectionReapplyQueued)
+            if (_vm is null || _tree is null)
+                return;
+
+            _groupExpansionGuardActive = true;
+            _selectionHighlightDirty = true;
+            _groupExpansionReapplyAttempt = 0;
+
+            if (_selectionReapplyQueued)
                 return;
             _selectionReapplyQueued = true;
             Avalonia.Threading.Dispatcher.UIThread.Post(
@@ -613,35 +665,127 @@ namespace Workspace1C
         /// <summary>
         /// Возвращает подсветку выбранной строки, если модель всё ещё хранит выбор, а
         /// контейнер после пересоздания потерял IsSelected (issue #182).
+        /// <para>
+        /// Прокрутка здесь не выполняется: раскрытие группы не должно сдвигать список,
+        /// позиция прокрутки и активная строка сохраняются. Если контейнер ещё не
+        /// реализован, попытка только фиксирует это, а подсветку вернёт следующий
+        /// проход раскладки (<see cref="TryReapplySelectionHighlightWhenRealized"/>).
+        /// </para>
         /// </summary>
         private void ReapplySelectionAfterTreeChange(string reason)
         {
             _selectionReapplyQueued = false;
             if (_vm is null || _tree is null)
+            {
+                EndGroupExpansionSelectionGuard();
+                return;
+            }
+
+            var target = (object?)_vm.SelectedInfobase ?? _vm.SelectedGroupNode;
+            if (target is null)
+            {
+                _selectionHighlightDirty = false;
+                EndGroupExpansionSelectionGuard();
+                return;
+            }
+
+            var result = SelectionRestoreSequence.RunExpansionReapply(
+                _groupExpansionReapplyAttempt,
+                DescribeAvaloniaTarget(target),
+                isTargetSelected: () => IsAvaloniaRestoreTargetSelected(target),
+                isTargetRealized: () => (FindFindInListRow(target) ?? _tree.ContainerForItem(target)) is not null,
+                selectTarget: () => ApplyAvaloniaExpansionSelection(target),
+                log: RevealTrace.Log);
+
+            if (result.Succeeded)
+            {
+                _selectionHighlightDirty = false;
+                EndGroupExpansionSelectionGuard();
+                return;
+            }
+
+            // Контейнер вне видимой области — прокрутку не трогаем (позиция списка
+            // сохраняется). Модель уже защищена, подсветку вернёт материализация строки.
+            if (!result.ContainerRealized)
+            {
+                RevealTrace.Log($"Avalonia ReapplySelection: reason={reason}, " +
+                                $"target={DescribeAvaloniaTarget(target)}, container=null (highlight pending)");
+                EndGroupExpansionSelectionGuard();
+                return;
+            }
+
+            if (SelectionRestoreSequence.ShouldRetryExpansionReapply(_groupExpansionReapplyAttempt))
+            {
+                _groupExpansionReapplyAttempt++;
+                _selectionReapplyQueued = true;
+                Avalonia.Threading.Dispatcher.UIThread.Post(
+                    () => ReapplySelectionAfterTreeChange(reason),
+                    Avalonia.Threading.DispatcherPriority.Loaded);
+                return;
+            }
+
+            RevealTrace.Log($"Avalonia ReapplySelection: reason={reason}, " +
+                            $"target={DescribeAvaloniaTarget(target)}, EXHAUSTED attempts={_groupExpansionReapplyAttempt}");
+            EndGroupExpansionSelectionGuard();
+        }
+
+        /// <summary>
+        /// Закрывает «окно сохранения выбора» при раскрытии/сворачивании группы
+        /// (issue #182). «Грязный» флаг подсветки НЕ сбрасывается — подсветка может
+        /// вернуться на следующем проходе раскладки.
+        /// </summary>
+        private void EndGroupExpansionSelectionGuard()
+        {
+            _groupExpansionGuardActive = false;
+            _groupExpansionReapplyAttempt = 0;
+        }
+
+        /// <summary>Проход раскладки дерева — точка возврата подсветки выбранной строки (issue #182).</summary>
+        private void OnTreeLayoutUpdatedForSelection(object? sender, EventArgs e)
+            => TryReapplySelectionHighlightWhenRealized();
+
+        /// <summary>Снимает подписку на проходы раскладки при закрытии окна (issue #182).</summary>
+        private void DetachTreeSelectionHighlightHandler()
+        {
+            if (_tree is not null)
+                _tree.LayoutUpdated -= OnTreeLayoutUpdatedForSelection;
+        }
+
+        /// <summary>
+        /// Проход раскладки дерева (issue #182, 1.0.1.135): если после раскрытия группы
+        /// подсветка выбранной строки ещё не восстановлена, а её контейнер уже
+        /// материализован, возвращаем <c>IsSelected</c> по модели. Прокрутка не
+        /// выполняется — позиция списка сохраняется.
+        /// </summary>
+        private void TryReapplySelectionHighlightWhenRealized()
+        {
+            if (!_selectionHighlightDirty || _vm is null || _tree is null)
                 return;
 
             var target = (object?)_vm.SelectedInfobase ?? _vm.SelectedGroupNode;
-            if (target is null || IsAvaloniaRestoreTargetSelected(target))
+            if (target is null)
+            {
+                _selectionHighlightDirty = false;
                 return;
+            }
 
             var row = FindFindInListRow(target) ?? _tree.ContainerForItem(target);
             if (row is null)
+                return; // строка всё ещё вне видимой области — ждём следующий проход
+
+            if (!row.IsSelected)
             {
-                RevealTrace.Log($"Avalonia ReapplySelection: reason={reason}, " +
-                                $"target={DescribeAvaloniaTarget(target)}, container=null");
-                return;
+                _tree.SelectionChanged -= OnTreeSelectionChanged;
+                try { _tree.SelectRow(row); }
+                finally { _tree.SelectionChanged += OnTreeSelectionChanged; }
             }
 
-            _tree.SelectionChanged -= OnTreeSelectionChanged;
-            try
+            if (row.IsSelected)
             {
-                _tree.SelectRow(row);
-                row.BringIntoView();
+                _selectionHighlightDirty = false;
+                RevealTrace.Log($"Avalonia ReapplySelection: reason=layout-updated, " +
+                                $"target={DescribeAvaloniaTarget(target)}, isSelected=true");
             }
-            finally { _tree.SelectionChanged += OnTreeSelectionChanged; }
-
-            RevealTrace.Log($"Avalonia ReapplySelection: reason={reason}, " +
-                            $"target={DescribeAvaloniaTarget(target)}, isSelected={row.IsSelected}");
         }
     }
 }

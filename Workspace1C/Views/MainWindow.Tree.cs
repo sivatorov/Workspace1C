@@ -73,12 +73,27 @@ namespace Workspace1C
 
         /// <summary>
         /// Идёт раскрытие/сворачивание группы: контейнеры строк пересоздаются, подсветка
-        /// выбранной строки может слететь (issue #182).
+        /// выбранной строки может слететь (issue #182). Окно сохранения выбора держится
+        /// не один проход диспетчера, а до восстановления подсветки или исчерпания
+        /// попыток (issue #182, 1.0.1.135): раскрытие группы с большим числом элементов
+        /// пересоздаёт контейнеры несколькими проходами раскладки, и поздно пришедший
+        /// <c>SelectedItemChanged(null)</c> иначе очищал модель выбора.
         /// </summary>
         private bool _groupExpansionInProgress;
 
         /// <summary>Повторное применение выбора по модели уже стоит в очереди диспетчера (issue #182).</summary>
         private bool _selectionReapplyQueued;
+
+        /// <summary>Номер текущей попытки вернуть подсветку после раскрытия группы (issue #182).</summary>
+        private int _groupExpansionReapplyAttempt;
+
+        /// <summary>
+        /// Подсветка выбранной строки ещё не восстановлена после раскрытия/сворачивания
+        /// группы, а её контейнер может быть не реализован (issue #182, 1.0.1.135).
+        /// Подсветка возвращается, когда виртуализация материализует контейнер
+        /// (в том числе при последующей прокрутке к строке).
+        /// </summary>
+        private bool _selectionHighlightDirty;
 
         /// <summary>
         /// Собирает контейнеры видимых строк дерева в порядке их отображения
@@ -535,10 +550,24 @@ namespace Workspace1C
         /// Планирует повторное применение выбора по модели после перестроения дерева или
         /// раскрытия групп (issue #182): контейнеры строк пересоздаются, и подсветка может
         /// слететь, хотя SelectedInfobase/SelectedGroupNode не менялись.
+        /// <para>
+        /// issue #182 (1.0.1.135): окно сохранения выбора открывается здесь и держится до
+        /// восстановления подсветки (см. <see cref="ReapplySelectionAfterTreeChange"/>).
+        /// Раскрытие группы с большим числом элементов пересоздаёт контейнеры несколькими
+        /// проходами раскладки — одного повторного применения на ApplicationIdle мало,
+        /// поэтому попытки повторяются, а «грязный» флаг подсветки переживает их.
+        /// </para>
         /// </summary>
         private void ScheduleSelectionReapply(string reason)
         {
-            if (MainTree is null || _viewModel is null || _selectionReapplyQueued)
+            if (MainTree is null || _viewModel is null)
+                return;
+
+            _groupExpansionInProgress = true;
+            _selectionHighlightDirty = true;
+            _groupExpansionReapplyAttempt = 0;
+
+            if (_selectionReapplyQueued)
                 return;
             _selectionReapplyQueued = true;
             Dispatcher.BeginInvoke(new Action(() => ReapplySelectionAfterTreeChange(reason)),
@@ -548,53 +577,152 @@ namespace Workspace1C
         /// <summary>
         /// Возвращает подсветку выбранной строки, если модель всё ещё хранит выбор, а
         /// контейнер после пересборки/раскрытия групп потерял IsSelected (issue #182).
-        /// Выбор модели не трогает и при нереализованном контейнере просто выходит.
+        /// <para>
+        /// Прокрутка здесь не выполняется: раскрытие группы не должно сдвигать список,
+        /// позиция прокрутки и активная строка сохраняются. Пока контейнер не реализован
+        /// (строка вне видимой области), попытка только фиксирует это, модель выбора
+        /// продолжает защищаться <see cref="SelectionRestoreSequence.ShouldPreserveModelSelection"/>,
+        /// а «грязный» флаг подсветки возвращает её позже — когда виртуализация
+        /// материализует контейнер (<see cref="OnMainTreeContainersGenerated"/>).
+        /// </para>
         /// </summary>
         private void ReapplySelectionAfterTreeChange(string reason)
         {
             _selectionReapplyQueued = false;
-            _groupExpansionInProgress = false;
             if (MainTree is null || _viewModel is null)
+            {
+                EndGroupExpansionSelectionGuard();
+                return;
+            }
+
+            var target = (object?)_viewModel.SelectedInfobase ?? _viewModel.SelectedGroupNode;
+            if (target is null)
+            {
+                _selectionHighlightDirty = false;
+                EndGroupExpansionSelectionGuard();
+                return;
+            }
+
+            var result = SelectionRestoreSequence.RunExpansionReapply(
+                _groupExpansionReapplyAttempt,
+                DescribeRevealTarget(target),
+                isTargetSelected: () => IsRestoreTargetSelected(target),
+                isTargetRealized: () => FindTargetContainer(target, null) is not null,
+                selectTarget: () => ApplyRestoreSelection(target),
+                log: RevealTrace.Log);
+
+            if (result.Succeeded)
+            {
+                _selectionHighlightDirty = false;
+                EndGroupExpansionSelectionGuard();
+                return;
+            }
+
+            // Контейнер вне видимой области — прокрутку не трогаем (позиция списка
+            // сохраняется). Модель уже защищена, подсветку вернёт материализация
+            // контейнера, поэтому попытки в очереди не нужны.
+            if (!result.ContainerRealized)
+            {
+                RevealTrace.Log($"WPF ReapplySelection: reason={reason}, " +
+                                $"target={DescribeRevealTarget(target)}, container=null (highlight pending)");
+                EndGroupExpansionSelectionGuard();
+                return;
+            }
+
+            if (SelectionRestoreSequence.ShouldRetryExpansionReapply(_groupExpansionReapplyAttempt))
+            {
+                _groupExpansionReapplyAttempt++;
+                _selectionReapplyQueued = true;
+                Dispatcher.BeginInvoke(new Action(() => ReapplySelectionAfterTreeChange(reason)),
+                    System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+                return;
+            }
+
+            RevealTrace.Log($"WPF ReapplySelection: reason={reason}, " +
+                            $"target={DescribeRevealTarget(target)}, EXHAUSTED attempts={_groupExpansionReapplyAttempt}");
+            EndGroupExpansionSelectionGuard();
+        }
+
+        /// <summary>
+        /// Закрывает «окно сохранения выбора» при раскрытии/сворачивании группы
+        /// (issue #182): с этого момента опустевший <c>SelectedItem</c> снова считается
+        /// обычной сменой выбора. «Грязный» флаг подсветки НЕ сбрасывается — подсветка
+        /// может вернуться позже, когда контейнер строки будет материализован.
+        /// </summary>
+        private void EndGroupExpansionSelectionGuard()
+        {
+            _groupExpansionInProgress = false;
+            _groupExpansionReapplyAttempt = 0;
+        }
+
+        /// <summary>
+        /// Виртуализация материализовала контейнеры строк (issue #182, 1.0.1.135):
+        /// если подсветка выбранной строки ещё не восстановлена (после раскрытия группы
+        /// контейнер был уничтожен или строка была вне видимой области), возвращаем
+        /// <c>IsSelected</c> по модели. Прокрутка не выполняется — позиция списка
+        /// сохраняется, подсветка встаёт на строку, оказавшуюся в видимой области.
+        /// </summary>
+        private void OnMainTreeContainersGenerated(object? sender, EventArgs e)
+        {
+            if (!_selectionHighlightDirty || MainTree is null || _viewModel is null)
                 return;
 
             var target = (object?)_viewModel.SelectedInfobase ?? _viewModel.SelectedGroupNode;
             if (target is null)
+            {
+                _selectionHighlightDirty = false;
                 return;
+            }
 
             var item = FindTargetContainer(target, null);
             if (item is null)
+                return; // строка всё ещё вне видимой области — ждём следующей генерации
+
+            if (!item.IsSelected)
             {
-                // Строка вне видимой области: при активном восстановлении попытки уже
-                // идут своим циклом; в остальных случаях подсветка вернётся при прокрутке.
-                RevealTrace.Log($"WPF ReapplySelection: reason={reason}, " +
-                                $"target={DescribeRevealTarget(target)}, container=null");
-                return;
+                switch (target)
+                {
+                    case Infobase infobase:
+                        ApplySelection(item, infobase);
+                        break;
+                    case GroupNodeViewModel group when group.Group is not null:
+                        ApplyGroupSelection(item, group);
+                        break;
+                    default:
+                        _selectionHighlightDirty = false;
+                        return;
+                }
             }
+
             if (item.IsSelected)
-                return;
-
-            switch (target)
             {
-                case Infobase infobase:
-                    ApplySelection(item, infobase);
-                    break;
-                case GroupNodeViewModel group when group.Group is not null:
-                    ApplyGroupSelection(item, group);
-                    break;
-                default:
-                    return;
+                _selectionHighlightDirty = false;
+                RevealTrace.Log($"WPF ReapplySelection: reason=containers-generated, " +
+                                $"target={DescribeRevealTarget(target)}, isSelected=true");
             }
-
-            RevealTrace.Log($"WPF ReapplySelection: reason={reason}, " +
-                            $"target={DescribeRevealTarget(target)}, isSelected={item.IsSelected}");
         }
 
         /// <summary>
         /// Пользователь выбрал другую строку во время восстановления (issue #182) —
-        /// отложенные попытки больше не должны перехватывать выбор.
+        /// отложенные попытки больше не должны перехватывать выбор. Здесь же закрывается
+        /// окно сохранения выбора при раскрытии группы: новый выбор пользователя
+        /// отменяет возврат прежней подсветки.
         /// </summary>
         private void CancelSelectionRestoreIfOther(object node)
         {
+            // Пользователь выбрал другую строку — возвращать прежнюю подсветку не нужно.
+            var sameAsModel = node switch
+            {
+                Infobase ib => ReferenceEquals(UnwrapInfobase(_viewModel.SelectedInfobase), ib),
+                GroupNodeViewModel gn => ReferenceEquals(_viewModel.SelectedGroupNode, gn),
+                _ => false
+            };
+            if (!sameAsModel)
+            {
+                _selectionHighlightDirty = false;
+                EndGroupExpansionSelectionGuard();
+            }
+
             if (!_selectionRestorePending || _selectionRestoreTarget is null)
                 return;
 
