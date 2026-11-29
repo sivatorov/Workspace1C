@@ -933,6 +933,34 @@ namespace Workspace1C
             : WindowChromeMetrics.WindowButtonRightInset;
 
         /// <summary>
+        /// Горизонтальный промежуток между соседними кнопками окна с учётом компактного
+        /// режима (issue #179, уточнение 7OH 1.0.1.136). Единый источник для главного
+        /// окна и диалогов: 0 — кнопки вплотную, видимый зазор даёт только подложка
+        /// (<see cref="WindowChromeMetrics.WindowButtonSideGap"/>).
+        /// </summary>
+        public static double ResolveWindowButtonSpacing(bool compact) => compact
+            ? WindowChromeMetrics.CompactWindowButtonSpacing
+            : WindowChromeMetrics.WindowButtonSpacing;
+
+        /// <summary>
+        /// Применяет единый горизонтальный промежуток между кнопками окна (issue #179):
+        /// у всех дочерних кнопок, кроме последней, задаётся правый <c>Margin</c> из
+        /// <see cref="ResolveWindowButtonSpacing"/>. WPF-<c>StackPanel</c> не имеет
+        /// свойства <c>Spacing</c>, поэтому зазор задаётся полем — без локальных чисел.
+        /// </summary>
+        public static void ApplyWindowButtonSpacing(Panel panel, bool compact)
+        {
+            double spacing = ResolveWindowButtonSpacing(compact);
+            for (int i = 0; i < panel.Children.Count; i++)
+            {
+                if (panel.Children[i] is not FrameworkElement child)
+                    continue;
+                bool last = i == panel.Children.Count - 1;
+                child.Margin = new Thickness(0, 0, last ? 0 : spacing, 0);
+            }
+        }
+
+        /// <summary>
         /// Приводит полосу заголовка к единым метрикам (issue #179): высота полосы, левый
         /// отступ заголовка, правый зазор группы кнопок и шрифт подписи. Вынесено из
         /// <see cref="BuildTitleBar"/>, чтобы главное окно и диалоги использовали один
@@ -969,6 +997,10 @@ namespace Workspace1C
             {
                 buttons.Margin = new Thickness(0, 0, ResolveWindowButtonRightInset(compact), 0);
                 buttons.VerticalAlignment = VerticalAlignment.Center;
+                // Единый горизонтальный промежуток между кнопками (issue #179,
+                // уточнение 7OH 1.0.1.136) — тот же, что у главного окна.
+                if (buttons is Panel panel)
+                    ApplyWindowButtonSpacing(panel, compact);
             }
         }
 

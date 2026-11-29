@@ -23,6 +23,15 @@ namespace Workspace1C.Themes;
 /// задаётся одной метрикой.
 /// </para>
 /// <para>
+/// 1.0.1.136 (уточнение 7OH: «на главной между кнопками явно больше, чем надо»):
+/// горизонтальный промежуток между кнопками вынесен в
+/// <see cref="WindowButtonSpacing"/>/<see cref="CompactWindowButtonSpacing"/> (0 —
+/// кнопки стоят вплотную), а ширина кнопки уменьшена с 46 до 40 DIP (компакт 40 → 34),
+/// чтобы видимый зазор вокруг подложки (<see cref="WindowButtonSideGap"/> = 5 DIP)
+/// совпадал у главного и дочерних окон и не выглядел «раздутым». Высоты 44/38 и
+/// вертикальное центрирование не менялись.
+/// </para>
+/// <para>
 /// Файл собирается в обе платформенные сборки (без <c>#if</c>), чтобы метрики
 /// нельзя было развести по платформам незаметно.
 /// </para>
@@ -40,10 +49,13 @@ public static class WindowChromeMetrics
 
     /// <summary>
     /// Ширина кнопки управления окном (DIP), единая для главного окна и диалогов
-    /// и не зависящая от темы (issue #179, 1.0.1.130). Ширина, высота и диаметр
-    /// подложки берутся из одного источника, чтобы кнопки не выходили неквадратными.
+    /// и не зависящая от темы (issue #179). С 1.0.1.136 уменьшена с 46 до 40 DIP:
+    /// при подложке <see cref="WindowButtonCircleDiameter"/> = 30 DIP видимый зазор
+    /// вокруг круга составляет <see cref="WindowButtonSideGap"/> = 5 DIP и совпадает
+    /// у главного и дочерних окон (уточнение 7OH про отступы между кнопками).
+    /// Ширина, высота и диаметр подложки берутся из одного источника.
     /// </summary>
-    public const double WindowButtonWidth = 46;
+    public const double WindowButtonWidth = 40;
 
     /// <summary>
     /// Диаметр круглой подложки кнопки управления окном (DIP). Едина для главного
@@ -54,6 +66,24 @@ public static class WindowChromeMetrics
 
     /// <summary>Радиус подложки кнопки окна (половина диаметра) — для скруглений и масштаба.</summary>
     public const double WindowButtonCircleRadius = WindowButtonCircleDiameter / 2;
+
+    /// <summary>
+    /// Видимый горизонтальный зазор вокруг подложки кнопки (DIP):
+    /// (<see cref="WindowButtonWidth"/> − <see cref="WindowButtonCircleDiameter"/>) / 2.
+    /// Одинаков у главного и дочерних окон; не больше разумного предела (≤ 6 DIP),
+    /// поэтому кнопки не выглядят «разнесёнными» (уточнение 7OH, issue #179).
+    /// </summary>
+    public const double WindowButtonSideGap =
+        (WindowButtonWidth - WindowButtonCircleDiameter) / 2;
+
+    /// <summary>
+    /// Горизонтальный промежуток между соседними кнопками управления окном (DIP).
+    /// Единый источник для WPF и Avalonia: 0 — кнопки стоят вплотную, а видимый
+    /// зазор даёт только <see cref="WindowButtonSideGap"/> вокруг подложки. Раньше
+    /// диалоги Avalonia задавали локальный <c>Spacing = 2</c>, а главное окно — 0,
+    /// из-за чего промежутки расходились (issue #179, уточнение 7OH).
+    /// </summary>
+    public const double WindowButtonSpacing = 0;
 
     /// <summary>
     /// Правый отступ группы кнопок управления окном от правого края полосы (DIP).
@@ -110,9 +140,11 @@ public static class WindowChromeMetrics
 
     /// <summary>
     /// Ширина кнопки управления окном в компактном режиме (DIP). Сжимается вместе
-    /// с полосой и высотой кнопки (issue #179/#296).
+    /// с полосой и высотой кнопки (issue #179/#296). С 1.0.1.136 — 34 DIP
+    /// (было 40), чтобы компактные кнопки главного и дочерних окон тоже стояли
+    /// плотнее и одинаково.
     /// </summary>
-    public const double CompactWindowButtonWidth = 40;
+    public const double CompactWindowButtonWidth = 34;
 
     /// <summary>
     /// Диаметр подложки кнопки окна в компактном режиме (DIP). Инвариант:
@@ -120,6 +152,19 @@ public static class WindowChromeMetrics
     /// круг остаётся вписанным в кнопку и центрируется в компактной полосе.
     /// </summary>
     public const double CompactWindowButtonCircleDiameter = 24;
+
+    /// <summary>
+    /// Видимый горизонтальный зазор вокруг подложки компактной кнопки (DIP):
+    /// (<see cref="CompactWindowButtonWidth"/> − <see cref="CompactWindowButtonCircleDiameter"/>) / 2.
+    /// </summary>
+    public const double CompactWindowButtonSideGap =
+        (CompactWindowButtonWidth - CompactWindowButtonCircleDiameter) / 2;
+
+    /// <summary>
+    /// Горизонтальный промежуток между соседними кнопками окна в компактном режиме (DIP).
+    /// Как и в обычном режиме — 0 (кнопки вплотную), см. <see cref="WindowButtonSpacing"/>.
+    /// </summary>
+    public const double CompactWindowButtonSpacing = 0;
 
     /// <summary>Боковой внутренний отступ полосы заголовка в компактном режиме (DIP).</summary>
     public const double CompactTitleBarSideInset = 8;

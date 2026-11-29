@@ -332,6 +332,26 @@ namespace Workspace1C.Controls
         public static double WindowButtonCircleRadius => WindowButtonCircleDiameter / 2;
 
         /// <summary>
+        /// Горизонтальный промежуток между соседними кнопками окна (issue #179,
+        /// уточнение 7OH 1.0.1.136): единая метрика для главного окна и диалогов,
+        /// 0 — кнопки стоят вплотную. Раньше диалоги задавали локальный
+        /// <c>Spacing = 2</c>, а главное окно — 0, из-за чего промежутки расходились.
+        /// В компактном режиме — компактная константа.
+        /// </summary>
+        public static double WindowButtonSpacing => Compact
+            ? Themes.WindowChromeMetrics.CompactWindowButtonSpacing
+            : Themes.WindowChromeMetrics.WindowButtonSpacing;
+
+        /// <summary>
+        /// Видимый зазор вокруг подложки кнопки окна (DIP): половина разницы ширины
+        /// кнопки и диаметра круга. Одинаков у главного и дочерних окон, поэтому
+        /// «раздутого» промежутка на главном окне больше нет (issue #179).
+        /// </summary>
+        public static double WindowButtonSideGap => Compact
+            ? Themes.WindowChromeMetrics.CompactWindowButtonSideGap
+            : Themes.WindowChromeMetrics.WindowButtonSideGap;
+
+        /// <summary>
         /// Правый отступ группы кнопок управления окном (issue #179): одинаков у
         /// главного окна и диалогов, чтобы кнопки не выглядели смещёнными вправо.
         /// В компактном режиме — компактное значение (равно боковому отступу полосы).

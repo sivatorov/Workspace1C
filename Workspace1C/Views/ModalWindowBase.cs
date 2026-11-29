@@ -901,7 +901,10 @@ namespace Workspace1C
             var buttons = new StackPanel
             {
                 Orientation = Orientation.Horizontal,
-                Spacing = 2,
+                // Промежуток между кнопками — общая метрика (issue #179, уточнение
+                // 7OH 1.0.1.136): тот же, что у главного окна (0 — вплотную).
+                // Прежний локальный зазор в 2 DIP делал его шире, чем на главной.
+                Spacing = UiMetrics.WindowButtonSpacing,
                 VerticalAlignment = VerticalAlignment.Center,
                 // Правый отступ группы кнопок — как у главного окна (issue #179):
                 // кнопки не «прилипают» к краю и не выглядят смещёнными вправо.

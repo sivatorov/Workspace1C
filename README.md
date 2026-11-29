@@ -1,6 +1,6 @@
 # Workspace 1C
 
-![Версия](https://img.shields.io/badge/Версия-1.0.1.135-1F6FEB) ![.NET](https://img.shields.io/badge/.NET-10-512BD4) ![Windows/WPF](https://img.shields.io/badge/Windows-WPF-4B8BBE) ![Linux/Avalonia](https://img.shields.io/badge/Linux-Avalonia%2011-8B5CF6) ![Лицензия](https://img.shields.io/badge/Лицензия-Open%20Source-success) [![Telegram](https://img.shields.io/badge/Telegram-@Workspace1C-26A5E4?logo=telegram&logoColor=white)](https://t.me/Workspace1C)
+![Версия](https://img.shields.io/badge/Версия-1.0.1.136-1F6FEB) ![.NET](https://img.shields.io/badge/.NET-10-512BD4) ![Windows/WPF](https://img.shields.io/badge/Windows-WPF-4B8BBE) ![Linux/Avalonia](https://img.shields.io/badge/Linux-Avalonia%2011-8B5CF6) ![Лицензия](https://img.shields.io/badge/Лицензия-Open%20Source-success) [![Telegram](https://img.shields.io/badge/Telegram-@Workspace1C-26A5E4?logo=telegram&logoColor=white)](https://t.me/Workspace1C)
 
 > **Кроссплатформенное десктопное приложение на .NET для управления информационными базами 1С:Предприятие 8.3**, заменяющее стандартный список баз 1С современным интерфейсом. Одна кодовая база собирается под обе ОС: **WPF** на Windows и **Avalonia 11** на Linux.
 
@@ -8,21 +8,36 @@
 
 **Workspace 1C** — новое название программы «Управление конфигурациями 1С». Возможности
 сохранены полностью, нумерация версий начата заново с **1.0.0.0** (последняя версия под
-прежним названием — 0.3.12.70); актуальная версия — **1.0.1.135**.
+прежним названием — 0.3.12.70); актуальная версия — **1.0.1.136**.
 
 Исполняемые файлы этой версии собираются как self-contained single-file:
 
 | Платформа | Файл сборки | Размер ассета релиза | Версия |
 |---|---|---|---|
-| Windows 10/11 x64 | `dist/win-x64/Workspace1C.exe` | 81.76 MB | `FileVersion` = `1.0.1.135` |
-| Linux x64 | `dist/linux-x64/Workspace1C` | 51.51 MB | `1.0.1.135` |
+| Windows 10/11 x64 | `dist/win-x64/Workspace1C.exe` | 81.76 MB | `FileVersion` = `1.0.1.136` |
+| Linux x64 | `dist/linux-x64/Workspace1C` | 51.51 MB | `1.0.1.136` |
 
-> Локальные single-file сборки `v1.0.1.135` (Configuration Release, self-contained):
-> `Workspace1C.exe` — 85 734 320 байт, `FileVersion` = `1.0.1.135`,
-> `"proModules": true`; `Workspace1C-linux-x64` — 54 016 109 байт, ELF x64
-> self-contained. Логи сборки — `_t13_build_win_101135.log` и
-> `_t13_build_linux_101135.log`. Побайтовое совпадение single-file сборок между
+> Локальные single-file сборки `v1.0.1.136` (Configuration Release, self-contained):
+> `Workspace1C.exe` — размер и SHA-256 см. в `rel_notes_1.0.1.136.md`,
+> `FileVersion` = `1.0.1.136`, `"proModules": true`; `Workspace1C-linux-x64` — ELF x64
+> self-contained. Логи сборки — `_t18_build_win_101136.log` и
+> `_t18_build_linux_101136.log`. Побайтовое совпадение single-file сборок между
 > запусками не гарантируется.
+
+### Не выпущено (Unreleased)
+
+- Изменения следующей версии будут перечислены здесь.
+
+### Что нового в 1.0.1.136
+
+- **#179 — отступы между кнопками главного окна приведены к дочерним.**
+  После 1.0.1.134 высота шапки и вертикальное положение кнопок совпали, но
+  горизонтальный промежуток между «свернуть/развернуть/закрыть» на главном окне
+  выглядел шире, чем у диалогов. Теперь промежуток и видимый зазор вокруг подложки
+  задаёт единая метрика `WindowChromeMetrics` (`WindowButtonSpacing` = 0,
+  `WindowButtonSideGap` = 5 DIP), ширина кнопки уменьшена с 46 до 40 DIP (компакт
+  40 → 34), а высоты 44/38 и центрирование не изменились. Уточнение @7OH от
+  2026-11-29 09:49. ([issue #179](https://github.com/sivatorov/Workspace1C/issues/179))
 
 ### Что нового в 1.0.1.135
 

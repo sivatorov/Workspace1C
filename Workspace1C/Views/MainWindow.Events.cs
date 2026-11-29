@@ -403,6 +403,13 @@ namespace Workspace1C
         /// </summary>
         private void OnWindowLoaded(object sender, RoutedEventArgs e)
         {
+            // Единый горизонтальный промежуток между кнопками шапки (issue #179,
+            // уточнение 7OH 1.0.1.136): та же метрика, что у дочерних окон.
+            // WPF StackPanel не имеет Spacing, поэтому зазор задаётся Margin'ом.
+            if (FindName("TitleBarButtonsPanel") is System.Windows.Controls.Panel titleButtons)
+                WindowChromeHelper.ApplyWindowButtonSpacing(
+                    titleButtons, Themes.ThemeManager.IsCompactMode);
+
             // Issue #171: окно уже показано — окончательно подтверждаем сохранённое
             // состояние (Maximized/Normal), чтобы ограничитель рабочей области или
             // пересчёт размещения не оставили окно «размером как развёрнутое» в Normal.

@@ -440,6 +440,79 @@ public sealed class Issue179WindowTitleBarTests
         }
     }
 
+    // ============ 1.0.1.136: горизонтальный промежуток между кнопками ============
+
+    [Fact]
+    public void Metrics_MainAndChildShareHorizontalButtonSpacing()
+    {
+        // Уточнение 7OH (1.0.1.136): «на главной между кнопками явно больше, чем надо».
+        // Промежуток задаётся одной метрикой для главного окна и диалогов, а не
+        // локальными значениями; в обычном и компактном режиме кнопки стоят вплотную.
+        Assert.Equal(0, WindowChromeMetrics.WindowButtonSpacing);
+        Assert.Equal(WindowChromeMetrics.WindowButtonSpacing,
+            WindowChromeMetrics.CompactWindowButtonSpacing);
+
+        // Видимый зазор вокруг подложки одинаков у главного и дочерних окон и
+        // не превышает разумный предел (кнопки не выглядят «разнесёнными»).
+        Assert.Equal(
+            (WindowChromeMetrics.WindowButtonWidth - WindowChromeMetrics.WindowButtonCircleDiameter) / 2,
+            WindowChromeMetrics.WindowButtonSideGap);
+        Assert.InRange(WindowChromeMetrics.WindowButtonSideGap, 0, 6);
+        Assert.InRange(WindowChromeMetrics.CompactWindowButtonSideGap, 0, 6);
+
+        // Новые значения метрик: ширина уменьшена с 46/40 до 40/34 DIP, при этом
+        // подложка по-прежнему целиком вписана в кнопку (обрезки нет).
+        Assert.Equal(40, WindowChromeMetrics.WindowButtonWidth);
+        Assert.Equal(34, WindowChromeMetrics.CompactWindowButtonWidth);
+        Assert.True(WindowChromeMetrics.WindowButtonCircleDiameter <= WindowChromeMetrics.WindowButtonWidth);
+        Assert.True(WindowChromeMetrics.CompactWindowButtonCircleDiameter <= WindowChromeMetrics.CompactWindowButtonWidth);
+    }
+
+    [Fact]
+    public void WpfChrome_AppliesSharedButtonSpacing()
+    {
+        var helper = ReadProjectFile("Workspace1C", "Views", "WindowChromeHelper.cs");
+        var main = ReadProjectFile("Workspace1C", "Views", "MainWindow.xaml");
+
+        // Единый метод промежутка и его использование диалогами (WPF StackPanel
+        // не имеет Spacing — зазор задаётся Margin'ом из метрики).
+        Assert.Contains("public static double ResolveWindowButtonSpacing(bool compact)", helper, StringComparison.Ordinal);
+        Assert.Contains("WindowChromeMetrics.WindowButtonSpacing", helper, StringComparison.Ordinal);
+        Assert.Contains("WindowChromeMetrics.CompactWindowButtonSpacing", helper, StringComparison.Ordinal);
+        Assert.Contains("public static void ApplyWindowButtonSpacing(Panel panel, bool compact)", helper, StringComparison.Ordinal);
+        Assert.Contains("ApplyWindowButtonSpacing(panel, compact)", helper, StringComparison.Ordinal);
+
+        // Главное окно использует ту же метрику, локальных отступов у кнопок нет.
+        Assert.Contains("WindowChromeMetrics.WindowButtonSpacing", main, StringComparison.Ordinal);
+        Assert.Contains("TitleBarButtonsPanel", main, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void AvaloniaChrome_UsesSharedButtonSpacing()
+    {
+        var uiMetrics = ReadProjectFile("Workspace1C", "Controls", "UiMetrics.Avalonia.cs");
+        var main = ReadProjectFile("Workspace1C", "Views", "MainWindow.Avalonia.cs");
+        var dialog = ReadProjectFile("Workspace1C", "Views", "ModalWindowBase.cs");
+
+        // Метрика промежутка и видимого зазора — в едином источнике UiMetrics.
+        Assert.Contains("public static double WindowButtonSpacing", uiMetrics, StringComparison.Ordinal);
+        Assert.Contains("WindowChromeMetrics.WindowButtonSpacing", uiMetrics, StringComparison.Ordinal);
+        Assert.Contains("WindowChromeMetrics.CompactWindowButtonSpacing", uiMetrics, StringComparison.Ordinal);
+        Assert.Contains("public static double WindowButtonSideGap", uiMetrics, StringComparison.Ordinal);
+
+        // И главное окно, и диалог берут Spacing из метрики.
+        Assert.Contains("Spacing = UiMetrics.WindowButtonSpacing", main, StringComparison.Ordinal);
+
+        var start = dialog.IndexOf("var buttons = new StackPanel", StringComparison.Ordinal);
+        Assert.True(start >= 0, "Панель кнопок диалога не найдена");
+        var end = dialog.IndexOf("};", start, StringComparison.Ordinal);
+        Assert.True(end > start, "Не найден конец блока панели кнопок диалога");
+        var block = dialog[start..end];
+        Assert.Contains("Spacing = UiMetrics.WindowButtonSpacing", block, StringComparison.Ordinal);
+        // Локальный хардкод Spacing = 2 делал промежуток диалога шире главного.
+        Assert.DoesNotContain("Spacing = 2", block, StringComparison.Ordinal);
+    }
+
     // ============ 1.0.1.132/1.0.1.133: причины расхождения шапок ============
 
     [Fact]

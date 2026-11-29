@@ -261,8 +261,13 @@
 
                 <!-- Кнопки управления окном: свернуть / развернуть / закрыть. Значки —
                      в координатном поле 14 на 14 (Segoe Fluent-стиль): толстая черта,
-                     скруглённые квадраты и крест с округлёнными концами. -->
-                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                     скруглённые квадраты и крест с округлёнными концами.
+                     Горизонтальный промежуток между кнопками задаёт единая метрика
+                     WindowChromeMetrics.WindowButtonSpacing (0 — вплотную), которую
+                     применяет WindowChromeHelper.ApplyWindowButtonSpacing; локальных
+                     отступов у кнопок нет (issue #179, уточнение 7OH 1.0.1.136). -->
+                <StackPanel x:Name="TitleBarButtonsPanel" Grid.Column="1"
+                            Orientation="Horizontal" VerticalAlignment="Center">
                     <!-- Единый правый отступ группы кнопок (issue #179, 1.0.1.130): тот же,
                          что у диалогов (WindowChromeHelper.BuildTitleBar). Задаётся Margin'ом
                          панели, а не Padding'ом полосы — правый зазор не «плывёт» при смене
