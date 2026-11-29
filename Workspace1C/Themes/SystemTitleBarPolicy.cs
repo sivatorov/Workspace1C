@@ -70,7 +70,8 @@ public static class SystemTitleBarPolicy
     /// используется WPF-главным окном, chrome-хелпером дочерних окон и тестами:
     /// при системной рамке собственная шапка скрыта и <c>WindowChrome</c> не
     /// навешивается; при собственной — <c>WindowChrome</c> и полоса заголовка
-    /// высотой из общих метрик (<see cref="WindowChromeMetrics.ChildTitleBarHeight"/>).
+    /// высотой из общих метрик (<see cref="WindowChromeMetrics.ChildTitleBarHeight"/>,
+    /// с 1.0.1.134 равной высоте полосы главного окна — issue #179).
     /// <para>
     /// <see cref="WindowChromePlan.CaptionHeight"/> — высота собственной полосы
     /// заголовка (метрика). В WPF-главном окне <c>WindowChrome.CaptionHeight</c>

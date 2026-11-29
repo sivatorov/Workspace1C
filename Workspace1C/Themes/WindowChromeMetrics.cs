@@ -9,15 +9,16 @@ namespace Workspace1C.Themes;
 /// 1.0.1.132 сделала полосу главного окна и диалогов одинаковой и низкой (34 DIP),
 /// из-за чего кнопки «свернуть/развернуть/закрыть» главного окна обрезались по
 /// вертикали, а диалоги стали визуально «тоньше» прежнего комфортного уровня.
-/// В 1.0.1.133 высоты разделены: главное окно получает более высокую полосу
-/// (<see cref="MainTitleBarHeight"/>), дочерние — комфортную
-/// (<see cref="ChildTitleBarHeight"/>), а кнопки имеют собственный, не зависящий
-/// от полосы размер (<see cref="WindowButtonHeight"/>). Кнопки центрируются в
-/// полосе, поэтому всегда видны целиком на DPI 100/125/150 % и в компактном режиме.
+/// В 1.0.1.133 высоты были разделены (главное окно выше дочерних), но пользователи
+/// заметили остаточную разницу высот и смещения кнопок. В 1.0.1.134 высоты снова
+/// выровнены: главное и дочерние окна используют одну и ту же высокую полосу
+/// (<see cref="MainTitleBarHeight"/> = <see cref="ChildTitleBarHeight"/> = 44 DIP,
+/// компакт 38), а кнопка (<see cref="WindowButtonHeight"/> = 34 DIP) ниже полосы,
+/// поэтому центрируется и не обрезается на DPI 100/125/150 % и в компактном режиме.
 /// </para>
 /// <para>
 /// Инварианты: <see cref="WindowButtonHeight"/> ≤ <see cref="ChildTitleBarHeight"/>
-/// ≤ <see cref="MainTitleBarHeight"/>; диаметр подложки не больше ширины и высоты
+/// = <see cref="MainTitleBarHeight"/>; диаметр подложки не больше ширины и высоты
 /// кнопки; правый зазор группы кнопок одинаков у всех окон и в обоих режимах
 /// задаётся одной метрикой.
 /// </para>
@@ -70,11 +71,12 @@ public static class WindowChromeMetrics
     public const double MainTitleBarHeight = 44;
 
     /// <summary>
-    /// Высота полосы заголовка ДОЧЕРНИХ окон (DIP). Возвращена к комфортному
-    /// уровню (до 1.0.1.132 была 34): кнопка <see cref="WindowButtonHeight"/>
-    /// вписана с запасом и центрируется, шапка не выглядит «тоньше» главной.
+    /// Высота полосы заголовка ДОЧЕРНИХ окон (DIP). С 1.0.1.134 равна
+    /// <see cref="MainTitleBarHeight"/>: шапки главного и дочерних окон одинаковы,
+    /// поэтому нет разницы ни в высоте полосы, ни в вертикальном смещении системных
+    /// кнопок (issue #179). Кнопка <see cref="WindowButtonHeight"/> вписана с запасом.
     /// </summary>
-    public const double ChildTitleBarHeight = 40;
+    public const double ChildTitleBarHeight = MainTitleBarHeight;
 
     /// <summary>
     /// Размер шрифта заголовка окна (DIP), общий для главного и дочерних окон
@@ -98,9 +100,10 @@ public static class WindowChromeMetrics
 
     /// <summary>
     /// Высота полосы заголовка дочерних окон в компактном режиме (issue #296).
-    /// Также остаётся выше компактной кнопки — кнопки вписаны целиком.
+    /// С 1.0.1.134 равна <see cref="CompactMainTitleBarHeight"/>, чтобы компактные
+    /// шапки главного и дочерних окон тоже совпадали (issue #179).
     /// </summary>
-    public const double CompactChildTitleBarHeight = 34;
+    public const double CompactChildTitleBarHeight = CompactMainTitleBarHeight;
 
     /// <summary>Высота кнопок управления окном в компактном режиме (DIP).</summary>
     public const double CompactWindowButtonHeight = 30;

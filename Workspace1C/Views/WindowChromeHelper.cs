@@ -903,8 +903,9 @@ namespace Workspace1C
 
         /// <summary>
         /// Высота полосы заголовка ДОЧЕРНЕГО окна с учётом компактного режима
-        /// (issue #179, 1.0.1.133). Полоса выше кнопки, поэтому кнопка центрируется
-        /// и не обрезается. Главное окно использует <see cref="ResolveMainTitleBarHeight"/>.
+        /// (issue #179, 1.0.1.134). С 1.0.1.134 равна высоте полосы главного окна,
+        /// поэтому шапки всех окон одинаковы. Полоса выше кнопки, поэтому кнопка
+        /// центрируется и не обрезается.
         /// </summary>
         public static double ResolveTitleBarHeight(bool compact) => compact
             ? WindowChromeMetrics.CompactChildTitleBarHeight
@@ -912,9 +913,10 @@ namespace Workspace1C
 
         /// <summary>
         /// Высота полосы заголовка ГЛАВНОГО окна с учётом компактного режима
-        /// (issue #179, 1.0.1.133): выше дочерних, чтобы кнопки управления окном
-        /// были видны целиком. WPF-главное окно берёт значение напрямую из метрики
-        /// в <c>MainWindow.xaml</c>; метод держит паритет с Avalonia-слоем.
+        /// (issue #179, 1.0.1.134): равна высоте дочерних, чтобы не было разницы
+        /// ни в высоте шапки, ни в смещении системных кнопок. WPF-главное окно берёт
+        /// значение напрямую из метрики в <c>MainWindow.xaml</c>; метод держит
+        /// паритет с Avalonia-слоем.
         /// </summary>
         public static double ResolveMainTitleBarHeight(bool compact) => compact
             ? WindowChromeMetrics.CompactMainTitleBarHeight

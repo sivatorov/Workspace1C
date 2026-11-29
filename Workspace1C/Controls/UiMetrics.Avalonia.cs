@@ -252,19 +252,20 @@ namespace Workspace1C.Controls
         public static double RowMarginV => Compact ? 0.5 : 1;
 
         /// <summary>
-        /// Высота полосы заголовка ГЛАВНОГО окна (issue #179, 1.0.1.133): выше
-        /// дочерних (<see cref="ChildTitleBarHeight"/>), чтобы кнопки управления
-        /// окном были видны целиком. В компактном режиме берётся отдельная
-        /// компактная константа, а не результат общего масштабирования (issue #296).
+        /// Высота полосы заголовка ГЛАВНОГО окна (issue #179, 1.0.1.134): с 1.0.1.134
+        /// равна высоте дочерних (<see cref="ChildTitleBarHeight"/>) — шапки всех окон
+        /// одинаковы, системные кнопки смещены одинаково и видны целиком. В компактном
+        /// режиме берётся компактная константа, а не результат общего масштабирования
+        /// (issue #296); она тоже равна компактной высоте дочерних окон.
         /// </summary>
         public static double MainTitleBarHeight => Compact
             ? Themes.WindowChromeMetrics.CompactMainTitleBarHeight
             : Themes.WindowChromeMetrics.MainTitleBarHeight;
 
         /// <summary>
-        /// Высота полосы заголовка ДОЧЕРНИХ окон (issue #179, 1.0.1.133): комфортная
-        /// высота, в которую кнопка <see cref="WindowButtonHeight"/> вписана с запасом.
-        /// В компактном режиме — компактная константа.
+        /// Высота полосы заголовка ДОЧЕРНИХ окон (issue #179, 1.0.1.134): с 1.0.1.134
+        /// равна высоте главного окна, кнопка <see cref="WindowButtonHeight"/> вписана
+        /// с запасом. В компактном режиме — компактная константа, тоже равная главной.
         /// </summary>
         public static double ChildTitleBarHeight => Compact
             ? Themes.WindowChromeMetrics.CompactChildTitleBarHeight

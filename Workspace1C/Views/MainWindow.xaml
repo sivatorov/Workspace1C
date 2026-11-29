@@ -199,9 +199,11 @@
         <Border x:Name="TitleBarBorder" Grid.Row="0"
                 MouseLeftButtonDown="OnTopBar_MouseLeftButtonDown">
             <Border.Style>
-                <!-- Высота полосы — из единого источника метрик (issue #179, 1.0.1.133):
-                     главное окно ВЫШЕ дочерних (MainTitleBarHeight > ChildTitleBarHeight),
-                     а кнопка (WindowButtonHeight) ниже полосы, поэтому целиком видна и
+                <!-- Высота полосы — из единого источника метрик (issue #179, 1.0.1.134):
+                     главное окно использует ту же высоту, что и дочерние
+                     (MainTitleBarHeight = ChildTitleBarHeight = 44 DIP), поэтому шапки
+                     визуально одинаковы и системные кнопки смещены одинаково. Кнопка
+                     (WindowButtonHeight = 34 DIP) ниже полосы, поэтому целиком видна и
                      центрируется по вертикали. Padding у полосы НЕ задаётся: он входит
                      в Height и на дробных DPI (125/150 %) оставлял кнопкам меньше
                      пикселей — кнопки «обрезались». Левый отступ заголовка задаётся

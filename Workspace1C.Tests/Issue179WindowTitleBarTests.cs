@@ -7,15 +7,17 @@ using Xunit;
 namespace Workspace1C.Tests;
 
 /// <summary>
-/// Issue #179 (1.0.1.133): «Разные рамки заголовка у окон и смещены системные
-/// кнопки». В 1.0.1.132 полоса главного окна и диалогов была сведена к 34 DIP,
-/// из-за чего кнопки «свернуть/развернуть/закрыть» главного окна обрезались по
-/// вертикали, а дочерние окна стали «тоньше» прежнего комфортного уровня.
+/// Issue #179: «Разные рамки заголовка у окон и смещены системные кнопки».
+/// В 1.0.1.132 полоса главного окна и диалогов была сведена к 34 DIP, из-за чего
+/// кнопки «свернуть/развернуть/закрыть» главного окна обрезались по вертикали,
+/// а дочерние окна стали «тоньше» прежнего комфортного уровня.
 /// <para>
-/// Исправление: единый источник метрик <see cref="WindowChromeMetrics"/>
-/// разделяет высоты — <see cref="WindowChromeMetrics.MainTitleBarHeight"/> для
-/// главного окна и <see cref="WindowChromeMetrics.ChildTitleBarHeight"/> для
-/// дочерних. Кнопка (<see cref="WindowChromeMetrics.WindowButtonHeight"/>) ниже
+/// Исправление 1.0.1.134: единый источник метрик <see cref="WindowChromeMetrics"/>
+/// задаёт ОДНУ высоту полосы для главного и дочерних окон
+/// (<see cref="WindowChromeMetrics.MainTitleBarHeight"/> =
+/// <see cref="WindowChromeMetrics.ChildTitleBarHeight"/> = 44 DIP, компакт 38),
+/// поэтому шапки визуально одинаковы и системные кнопки смещены одинаково.
+/// Кнопка (<see cref="WindowChromeMetrics.WindowButtonHeight"/> = 34 DIP) ниже
 /// полосы, поэтому центрируется и не обрезается на DPI 100/125/150 %. Правый
 /// зазор группы кнопок одинаков у всех окон. Компактный режим (issue #296)
 /// сжимает полосу и кнопки согласованно, оставляя полосу выше кнопки.
@@ -54,13 +56,31 @@ public sealed class Issue179WindowTitleBarTests
     }
 
     [Fact]
-    public void Metrics_MainBarIsHigherThanChildBar()
+    public void Metrics_MainAndChildBarsAreEqual()
     {
-        // Требование 7OH: главное окно ВЫШЕ дочерних, а не наоборот.
-        Assert.True(WindowChromeMetrics.MainTitleBarHeight > WindowChromeMetrics.ChildTitleBarHeight);
-        // Дочерние окна — комфортная высота (ориентир 40–44 DIP из задачи).
-        Assert.InRange(WindowChromeMetrics.ChildTitleBarHeight, 40, 44);
-        Assert.InRange(WindowChromeMetrics.MainTitleBarHeight, 40, 48);
+        // 1.0.1.134: главное и дочерние окна используют одну высоту шапки —
+        // пользователи видели остаточную разницу высот и смещения кнопок.
+        Assert.Equal(WindowChromeMetrics.MainTitleBarHeight, WindowChromeMetrics.ChildTitleBarHeight);
+        Assert.Equal(WindowChromeMetrics.CompactMainTitleBarHeight,
+            WindowChromeMetrics.CompactChildTitleBarHeight);
+        // Высота остаётся комфортной и выше кнопки (кнопки не обрезаются).
+        Assert.InRange(WindowChromeMetrics.ChildTitleBarHeight, 40, 48);
+        Assert.True(WindowChromeMetrics.WindowButtonHeight < WindowChromeMetrics.ChildTitleBarHeight);
+    }
+
+    [Fact]
+    public void Metrics_MainAndChildUseSameButtonGeometry()
+    {
+        // Одинаковая высота полосы + одинаковые размеры кнопок + одинаковый правый
+        // зазор = одинаковое смещение системных кнопок во всех окнах (issue #179).
+        Assert.Equal(WindowChromeMetrics.MainTitleBarHeight, WindowChromeMetrics.ChildTitleBarHeight);
+        Assert.Equal(WindowChromeMetrics.CompactMainTitleBarHeight,
+            WindowChromeMetrics.CompactChildTitleBarHeight);
+        Assert.Equal(WindowChromeMetrics.WindowButtonRightInset, 12);
+        Assert.Equal(WindowChromeMetrics.CompactWindowButtonRightInset,
+            WindowChromeMetrics.CompactTitleBarSideInset);
+        Assert.True(WindowChromeMetrics.WindowButtonCircleDiameter <= WindowChromeMetrics.WindowButtonHeight);
+        Assert.True(WindowChromeMetrics.WindowButtonCircleDiameter <= WindowChromeMetrics.WindowButtonWidth);
     }
 
     [Fact]
@@ -148,12 +168,13 @@ public sealed class Issue179WindowTitleBarTests
     }
 
     [Fact]
-    public void WpfMainAndDialogBars_UseSeparateMetrics()
+    public void WpfMainAndDialogBars_UseSharedHeightMetrics()
     {
         var helper = ReadProjectFile("Workspace1C", "Views", "WindowChromeHelper.cs");
         var xaml = ReadProjectFile("Workspace1C", "Views", "MainWindow.xaml");
 
-        // Один источник метрик, но две высоты: главная — из Main*, диалоги — из Child*.
+        // Один источник метрик: главное окно и диалоги берут высоту полосы из
+        // Main*/Child*, которые в 1.0.1.134 равны (issue #179).
         Assert.Contains("public static double ResolveMainTitleBarHeight(bool compact)", helper, StringComparison.Ordinal);
         Assert.Contains("WindowChromeMetrics.MainTitleBarHeight", helper, StringComparison.Ordinal);
         Assert.Contains("WindowChromeMetrics.CompactMainTitleBarHeight", helper, StringComparison.Ordinal);
