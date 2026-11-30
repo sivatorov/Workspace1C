@@ -498,7 +498,9 @@ public static class UtilitiesMenuCatalog
     {
         GroupUtilities => "Apps",
         GroupServers => "ServerNetwork",
-        GroupMaintenance => "Cog",
+        // Issue #186: «Обслуживание» не должно совпадать с кнопкой «Настройки
+        // приложения» (у неё шестерёнка Cog). Wrench — отдельная иконка раздела.
+        GroupMaintenance => "Wrench",
         GroupTools => "Tune",
         GroupMore => "Apps",
         GroupBackups => "BackupRestore",
@@ -526,7 +528,8 @@ public static class UtilitiesMenuCatalog
     {
         GroupUtilities => "IconMenu",
         GroupServers => "IconServer",
-        GroupMaintenance => "IconSettings",
+        // Issue #186: не «IconSettings» — он же у кнопки «Настройки приложения».
+        GroupMaintenance => "IconWrench",
         GroupTools => "IconTune",
         GroupMore => "IconMenu",
         GroupBackups => "IconBackup",

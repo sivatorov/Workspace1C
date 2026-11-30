@@ -369,8 +369,12 @@ namespace Workspace1C
         /// <summary>
         /// Читает настройку «Системный заголовок окна» из репозитория. Значение кэшируется
         /// на время жизни процесса, как и у главного окна: изменение вступает в силу после
-        /// перезапуска. При любой ошибке чтения настроек возвращается false (безрамковый
-        /// режим по умолчанию), чтобы диалог гарантированно открылся.
+        /// перезапуска. Issue #179: действующее значение вычисляет
+        /// <see cref="SystemTitleBarPolicy.ResolveEffective"/> — на Windows по умолчанию
+        /// системная рамка, как у главного окна. Прямое чтение
+        /// <c>settings.UseSystemTitleBar</c> давало диалогам безрамковый режим при
+        /// системной рамке главного окна («разные рамки»). При ошибке чтения — false
+        /// (безрамковый режим), чтобы диалог гарантированно открылся.
         /// </summary>
         private static bool ResolveUseSystemTitleBar()
         {
@@ -381,8 +385,12 @@ namespace Workspace1C
             var value = false;
             try
             {
-                value = AppServices.GetRequiredService<Workspace1C.Services.IInfobaseRepository>()
-                    .LoadSettings().UseSystemTitleBar;
+                var settings = AppServices.GetRequiredService<Workspace1C.Services.IInfobaseRepository>()
+                    .LoadSettings();
+                value = SystemTitleBarPolicy.ResolveEffective(
+                    settings.UseSystemTitleBar,
+                    settings.SystemTitleBarConfigured,
+                    isWindows: true);
             }
             catch
             {

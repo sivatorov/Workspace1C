@@ -868,6 +868,14 @@ namespace Workspace1C
                         : new CornerRadius(GlassCornerRadius);
                     // В maximized-окне линия тени рамке не нужна (issue #126).
                     ApplyFrameVisual(glass);
+                    // Issue #185: в развёрнутом окне полупрозрачная подложка не нужна
+                    // (как и в WPF, где стеклянная рамка обнуляется) — непрозрачный фон
+                    // убирает остаточные участки композиции после серии разворотов.
+                    RefreshGlassBackgroundForState(glass);
+                    // Принудительная перерисовка стеклянного корня и окна: без неё
+                    // под полупрозрачной подложкой остаются «видеоартефакты» списка.
+                    glass.InvalidateVisual();
+                    InvalidateVisual();
                 }));
 
             return glass;
@@ -935,9 +943,30 @@ namespace Workspace1C
             // В непрозрачном режиме (программный рендер/виртуализация, issue #153) фон
             // рисуем полностью непрозрачным: полупрозрачная подложка поверх непрозрачного
             // окна в этих окружениях тоже способна включать лишнюю компоновку кадра.
-            var alpha = _opaqueWindow ? (byte)0xFF : GlassBackgroundAlpha;
+            // Issue #185: в развёрнутом окне фон тоже непрозрачный — так же, как в WPF
+            // обнуляется стеклянная рамка; это исключает остаточные участки композиции.
+            var alpha = IsOpaqueGlass ? (byte)0xFF : GlassBackgroundAlpha;
             ThemeBrushes.Observe(glass, "ContentBackgroundColorBrush",
                 brush => glass.Background = ThemeBrushes.WithAlpha(brush, alpha));
+        }
+
+        /// <summary>
+        /// Issue #185: непрозрачный фон стеклянной подложки в развёрнутом окне или в
+        /// окружении без композитора (issue #153). Полупрозрачная подложка поверх
+        /// такого окна даёт «видеоартефакты» после серии разворотов/восстановлений.
+        /// </summary>
+        private bool IsOpaqueGlass => _opaqueWindow || WindowState == WindowState.Maximized;
+
+        /// <summary>
+        /// Issue #185: обновляет фон стеклянной подложки под текущее состояние окна.
+        /// Вызывается из наблюдателя состояния; подписку на цвет темы не дублирует
+        /// (её держит <see cref="ApplyGlassBackground"/>).
+        /// </summary>
+        private void RefreshGlassBackgroundForState(Border glass)
+        {
+            var alpha = IsOpaqueGlass ? (byte)0xFF : GlassBackgroundAlpha;
+            glass.Background = ThemeBrushes.WithAlpha(
+                ThemeBrushes.Get("ContentBackgroundColorBrush", "#F1F5F9"), alpha);
         }
 
         private Control BuildTopBar()

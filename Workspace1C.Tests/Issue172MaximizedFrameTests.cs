@@ -223,7 +223,9 @@ public sealed class Issue172MaximizedFrameTests
 
         Assert.Contains("WindowGlassFramePolicy.ResolveState", code, StringComparison.Ordinal);
         Assert.Contains("GetWindowDpiScale()", code, StringComparison.Ordinal);
-        Assert.Contains("DpiChanged += (_, _) => UpdateGlassFrameForMaximize()", code, StringComparison.Ordinal);
+        // Issue #185: обновление ставится в коалесцирующую очередь, но по-прежнему
+        // пересчитывается при смене DPI (issue #172).
+        Assert.Contains("DpiChanged += (_, _) => RequestGlassFrameUpdate()", code, StringComparison.Ordinal);
         Assert.Contains("chrome.ResizeBorderThickness", code, StringComparison.Ordinal);
         Assert.Contains("state.CornerRadiusOverride", code, StringComparison.Ordinal);
     }
@@ -234,7 +236,8 @@ public sealed class Issue172MaximizedFrameTests
         var code = ReadProjectFile(Path.Combine("Workspace1C", "Views", "WindowChromeHelper.cs"));
 
         Assert.Contains("WindowGlassFramePolicy.ResolveState", code, StringComparison.Ordinal);
-        Assert.Contains("window.DpiChanged += (_, _) => UpdateGlassFrameForMaximize(window)",
+        // Issue #185: диалоги используют ту же коалесцирующую очередь запросов.
+        Assert.Contains("window.DpiChanged += (_, _) => RequestGlassFrameUpdate(window)",
             code, StringComparison.Ordinal);
         Assert.Contains("chrome.ResizeBorderThickness", code, StringComparison.Ordinal);
     }

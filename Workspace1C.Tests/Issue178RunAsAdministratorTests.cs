@@ -59,6 +59,75 @@ public sealed class Issue178RunAsAdministratorTests
         Assert.EndsWith("--verbose", args);
     }
 
+    [Theory]
+    [InlineData("Administrator", @"C776-24\Администратор")]
+    [InlineData("Администратор", @"C776-24\Администратор")]
+    [InlineData(@".\Администратор", @"C776-24\Администратор")]
+    [InlineData(@"C776-24\Администратор", @"C776-24\Администратор")]
+    [InlineData(@"DOMAIN\admin", @"DOMAIN\admin")]
+    [InlineData("user@domain", "user@domain")]
+    [InlineData("localuser", @"C776-24\localuser")]
+    [InlineData("  \"Администратор\"  ", @"C776-24\Администратор")]
+    [InlineData("", "")]
+    public void Normalize_ProducesCanonicalAccount(string input, string expected)
+    {
+        var normalized = RunAsAccountResolver.Normalize(input, "C776-24", "Администратор");
+
+        Assert.Equal(expected, normalized);
+    }
+
+    [Fact]
+    public void Normalize_QuotesAccountWithSpaces()
+    {
+        Assert.Equal(@"DOMAIN\admin", RunAsAccountResolver.QuoteUser(@"DOMAIN\admin"));
+        Assert.Equal("\"DOMAIN\\First Last\"", RunAsAccountResolver.QuoteUser(@"DOMAIN\First Last"));
+        Assert.Equal(string.Empty, RunAsAccountResolver.QuoteUser(string.Empty));
+    }
+
+    [Fact]
+    public void BuildRunAsArguments_NormalizesDotSlashAccount()
+    {
+        var program = new CustomProgram
+        {
+            FilePath = @"C:\Tools\pgAdmin4.exe",
+            RunAsUserName = @".\Администратор",
+            RunAsAdministrator = true,
+        };
+
+        var args = CustomProgramLauncher.BuildRunAsArguments(program);
+
+        // Локальная учётная запись приводится к MACHINE\user, «.\» не передаётся runas.
+        Assert.StartsWith($@"/savecred /user:{Environment.MachineName}\", args);
+        Assert.Contains(@"\Администратор ", args);
+        Assert.DoesNotContain(@"/user:.\", args);
+    }
+
+    [Fact]
+    public void BuildStartInfo_RunAsKeepsVisibleConsole()
+    {
+        var program = new CustomProgram
+        {
+            FilePath = @"C:\Tools\pgAdmin4.exe",
+            RunAsUserName = "Administrator",
+            RunAsAdministrator = true,
+        };
+
+        var startInfo = CustomProgramLauncher.BuildStartInfo(program);
+
+        if (!OperatingSystem.IsWindows())
+        {
+            // На Linux runas не используется.
+            Assert.NotEqual("runas.exe", startInfo.FileName, StringComparer.OrdinalIgnoreCase);
+            return;
+        }
+
+        Assert.Equal("runas.exe", startInfo.FileName, StringComparer.OrdinalIgnoreCase);
+        // Issue #178: скрытая консоль не даёт runas показать запрос пароля.
+        Assert.False(startInfo.CreateNoWindow);
+        Assert.Contains("/savecred", startInfo.Arguments, StringComparison.Ordinal);
+        Assert.DoesNotContain(@"/user:.\", startInfo.Arguments, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void RequiresElevation_RequiresFlag()
     {

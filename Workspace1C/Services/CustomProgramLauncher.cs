@@ -79,16 +79,66 @@ public static class CustomProgramLauncher
            && OperatingSystem.IsWindows();
 
     /// <summary>
+    /// Issue #178: каноническая учётная запись для <c>runas</c>. Пользователь может
+    /// ввести <c>Administrator</c>, <c>Администратор</c>, <c>.\Администратор</c> или
+    /// <c>DOMAIN\admin</c>; <c>runas</c> не понимает <c>.\</c>, а локальное имя
+    /// встроенного администратора зависит от языка Windows. Нормализация приводит
+    /// значение к <c>MACHINE\user</c>/<c>DOMAIN\user</c>.
+    /// </summary>
+    public static string ResolveRunAsAccount(CustomProgram program)
+    {
+        if (program is null)
+            return string.Empty;
+        return RunAsAccountResolver.Normalize(
+            program.RunAsUserName,
+            Environment.MachineName,
+            ResolveLocalAdministratorName());
+    }
+
+    /// <summary>
     /// Аргументы <c>runas.exe</c> для запуска с сохранёнными учётными данными
     /// (issue #178): <c>/savecred /user:<account> "<file>" <args></c>.
+    /// Учётная запись нормализуется и экранируется (имя с пробелами — в кавычках).
     /// Пароль приложение не хранит — его сохраняет Windows при первом запуске.
     /// </summary>
     public static string BuildRunAsArguments(CustomProgram program)
     {
-        var args = $"/savecred /user:{program.RunAsUserName} \"{program.FilePath}\"";
+        var account = RunAsAccountResolver.QuoteUser(ResolveRunAsAccount(program));
+        var args = $"/savecred /user:{account} \"{program.FilePath}\"";
         if (!string.IsNullOrWhiteSpace(program.Arguments))
             args += " " + program.Arguments;
         return args;
+    }
+
+    /// <summary>
+    /// Issue #178: локализованное имя встроенного администратора (SID …-500):
+    /// на русской Windows — «Администратор», на английской — «Administrator».
+    /// Нужно, чтобы ввод «Administrator» на русской системе находил реальную
+    /// учётную запись. Вне Windows — null (нормализация не требуется).
+    /// </summary>
+    private static string? ResolveLocalAdministratorName()
+    {
+#if WINDOWS
+        try
+        {
+            var current = System.Security.Principal.WindowsIdentity.GetCurrent();
+            var domainSid = current?.User?.AccountDomainSid;
+            if (domainSid is null)
+                return null;
+            var adminSid = new System.Security.Principal.SecurityIdentifier(domainSid.Value + "-500");
+            var account = (System.Security.Principal.NTAccount)adminSid.Translate(
+                typeof(System.Security.Principal.NTAccount));
+            var name = account.Value;
+            var slash = name.IndexOf('\\');
+            return slash >= 0 ? name.Substring(slash + 1) : name;
+        }
+        catch
+        {
+            return null;
+        }
+#else
+        return null;
+#endif
     }
 
     /// <summary>
@@ -114,7 +164,11 @@ public static class CustomProgramLauncher
                 FileName = "runas.exe",
                 Arguments = BuildRunAsArguments(program),
                 UseShellExecute = false,
-                CreateNoWindow = true,
+                // Issue #178: runas — консольная утилита. При CreateNoWindow=true она
+                // не может показать запрос пароля: процесс висит/завершается, а
+                // пользователь видит, что «ничего не происходит». Консоль должна быть
+                // видимой — в ней runas показывает приглашение и сообщения об ошибках.
+                CreateNoWindow = false,
                 // Issue #178: stderr читаем сырыми байтами и декодируем сами —
                 // кодировка вывода runas заранее неизвестна (cp866/cp1251/UTF-8).
                 RedirectStandardError = true

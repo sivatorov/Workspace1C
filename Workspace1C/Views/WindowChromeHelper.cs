@@ -1,10 +1,12 @@
 #if WINDOWS
 using System;
 using System.Collections.Specialized;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
+using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Shapes;
 using System.Windows.Shell;
@@ -281,6 +283,129 @@ namespace Workspace1C
         [DllImport("dwmapi.dll", PreserveSig = true)]
         private static extern int DwmEnableBlurBehindWindow(IntPtr hwnd, ref DwmBlurBehind pBlurBehind);
 
+        // Issue #185: после смены состояния окна принудительно завершаем кадр DWM
+        // и перерисовываем клиентскую область целиком — иначе под полупрозрачной
+        // подложкой остаются участки, нарисованные до смены толщины стеклянной рамки.
+        [DllImport("dwmapi.dll", PreserveSig = true)]
+        private static extern int DwmFlush();
+
+        [DllImport("user32.dll", PreserveSig = true)]
+        private static extern bool RedrawWindow(IntPtr hwnd, IntPtr updateRect, IntPtr updateRgn, uint flags);
+
+        private const uint RdwInvalidate = 0x0001;
+        private const uint RdwErase = 0x0004;
+        private const uint RdwFrame = 0x0400;
+        private const uint RdwAllChildren = 0x0080;
+
+        /// <summary>
+        /// Issue #185: коалесценция обновлений рамки у дочерних окон — по одной
+        /// очереди на окно (не создаёт утечек: ключ — само окно).
+        /// </summary>
+        private static readonly ConditionalWeakTable<Window, GlassFrameUpdateQueue> GlassFrameQueues = new();
+
+        private static GlassFrameUpdateQueue GlassQueueFor(Window window)
+            => GlassFrameQueues.GetValue(window, _ => new GlassFrameUpdateQueue());
+
+        /// <summary>
+        /// Issue #185: ставит обновление геометрии рамки в очередь окна. Повторные
+        /// вызовы в пределах одного прохода диспетчера схлопываются; во время
+        /// перехода состояния толщина стеклянной рамки не меняется.
+        /// </summary>
+        private static void RequestGlassFrameUpdate(Window window)
+        {
+            var queue = GlassQueueFor(window);
+            if (!queue.TryBeginUpdate())
+                return;
+
+            window.Dispatcher.BeginInvoke(new Action(() =>
+            {
+                queue.CompleteUpdate();
+                UpdateGlassFrameForMaximize(window, queue.CanApplyGlassThickness);
+            }), DispatcherPriority.Render);
+        }
+
+        /// <summary>
+        /// Issue #185: принудительно обновляет композицию окна и всех дочерних
+        /// элементов после завершения перехода состояния.
+        /// </summary>
+        public static void RefreshWindowComposition(Window window)
+        {
+            try
+            {
+                var hwnd = new WindowInteropHelper(window).Handle;
+                if (hwnd != IntPtr.Zero)
+                {
+                    RedrawWindow(hwnd, IntPtr.Zero, IntPtr.Zero,
+                        RdwInvalidate | RdwErase | RdwFrame | RdwAllChildren);
+                    DwmFlush();
+                }
+                window.InvalidateVisual();
+            }
+            catch
+            {
+                // Обновление композиции — косметика: окно продолжает работать.
+            }
+        }
+
+        // DWMWA_USE_IMMERSIVE_DARK_MODE: 20 — Windows 10 2004+/Windows 11,
+        // 19 — ранние сборки Windows 10 (1809–1909). Issue #179.
+        private const int DwmUseImmersiveDarkMode = 20;
+        private const int DwmUseImmersiveDarkModeLegacy = 19;
+
+        /// <summary>
+        /// Issue #179: включает/выключает тёмный системный заголовок окна средствами DWM.
+        /// Применяется только к окнам с системной рамкой; при собственной шапке системного
+        /// заголовка нет. Ошибки DWM (старая Windows, отключённая композиция) не критичны
+        /// и не роняют окно.
+        /// </summary>
+        public static void ApplySystemCaptionTheme(Window window)
+        {
+            try
+            {
+                if (!OperatingSystem.IsWindows())
+                    return;
+
+                var hwnd = new WindowInteropHelper(window).Handle;
+                if (hwnd == IntPtr.Zero)
+                    return;
+
+                bool dark = ThemeManager.CurrentTheme == ThemeManager.DarkThemeName;
+                int value = WindowCaptionTheme.ResolveAttributeValue(
+                    dark, systemFrameEnabled: UseSystemTitleBar);
+                int size = sizeof(int);
+                if (DwmSetWindowAttribute(hwnd, DwmUseImmersiveDarkMode, ref value, size) != 0)
+                    DwmSetWindowAttribute(hwnd, DwmUseImmersiveDarkModeLegacy, ref value, size);
+            }
+            catch
+            {
+                // Тёмный заголовок — оформление; при сбое остаётся системный цвет.
+            }
+        }
+
+        /// <summary>
+        /// Issue #179: переставляет тёмный/светлый системный заголовок всем открытым
+        /// окнам приложения (главное + дочерние) после смены темы.
+        /// </summary>
+        public static void ApplySystemCaptionThemeToAllWindows()
+        {
+            try
+            {
+                if (Application.Current?.Windows is null)
+                    return;
+                foreach (Window window in Application.Current.Windows)
+                {
+                    if (window is null || !window.IsLoaded)
+                        continue;
+                    if (window is MainWindow || UseSystemTitleBar)
+                        ApplySystemCaptionTheme(window);
+                }
+            }
+            catch
+            {
+                // Смена темы не должна падать из-за оформления заголовка.
+            }
+        }
+
         // GWL_STYLE и флаги стилей окна для удаления системных кнопок заголовка.
         // WS_MAXIMIZEBOX в RemoveSystemCaptionButtons НЕ срезается — на нём держатся
         // Win+Up и штатная максимизация на рабочую область (issue #368).
@@ -458,7 +583,17 @@ namespace Workspace1C
                 typeof(Window),
                 Window.LoadedEvent,
                 new RoutedEventHandler(OnWindowLoaded));
+
+            // Issue #179: при смене темы переставляем тёмный системный заголовок всем
+            // открытым окнам (главному и дочерним) без перезапуска приложения.
+            if (!_captionThemeSubscribed)
+            {
+                _captionThemeSubscribed = true;
+                ThemeManager.ThemeChanged += (_, _) => ApplySystemCaptionThemeToAllWindows();
+            }
         }
+
+        private static bool _captionThemeSubscribed;
 
         private static void OnWindowLoaded(object sender, RoutedEventArgs e)
         {
@@ -471,6 +606,10 @@ namespace Workspace1C
             if (window is MainWindow)
             {
                 HookMinTrackAndMaximize(window);
+                // Issue #179: главное окно с системной рамкой тоже должно получить
+                // тёмный системный заголовок в тёмной теме.
+                if (UseSystemTitleBar)
+                    ApplySystemCaptionTheme(window);
                 return;
             }
             // Пользовательский шрифт интерфейса применяется к каждому диалогу
@@ -487,6 +626,8 @@ namespace Workspace1C
                 // Помечаем окно, чтобы повторный Loaded не навешивал хук дважды;
                 // собственный chrome в этом режиме не применяется.
                 MarkApplied(window);
+                // Issue #179: системная рамка + тёмная тема → тёмный заголовок DWM.
+                ApplySystemCaptionTheme(window);
                 HookMinTrackAndMaximize(window);
                 return;
             }
@@ -512,6 +653,13 @@ namespace Workspace1C
             if (IsApplied(window))
                 return;
             MarkApplied(window);
+
+            // Issue #179: без WindowStyle=None стандартный неклиентский каркас остаётся
+            // под WindowChrome — клиентская область смещается на толщину рамки, и кнопки
+            // «свернуть/развернуть/закрыть» выглядят сдвинутыми. Собственный каркас
+            // требует WindowStyle=None; ресайз обеспечивает WindowChrome.ResizeBorderThickness,
+            // максимизацию — общий WM_GETMINMAXINFO (issue #368).
+            window.WindowStyle = WindowStyle.None;
 
             // Собственный каркас окна вместо системного (аналог WindowChrome главного окна):
             // UseAeroCaptionButtons=false прячет системные кнопки, CaptionHeight=0 отключает
@@ -595,11 +743,13 @@ namespace Workspace1C
             // размеров/позиции и после загрузки — как в главном окне. Issue #172: при
             // смене DPI (перенос между мониторами 100% ↔ 125% ↔ 150%) геометрия рамки
             // тоже устаревает — пересчитываем по фактическому DPI окна.
-            window.SizeChanged += (_, _) => UpdateGlassFrameForMaximize(window);
-            window.LocationChanged += (_, _) => UpdateGlassFrameForMaximize(window);
-            window.DpiChanged += (_, _) => UpdateGlassFrameForMaximize(window);
-            window.Loaded += (_, _) => UpdateGlassFrameForMaximize(window);
-            UpdateGlassFrameForMaximize(window);
+            // Issue #185: коалесцированные запросы — не более одного применения
+            // геометрии рамки за проход диспетчера.
+            window.SizeChanged += (_, _) => RequestGlassFrameUpdate(window);
+            window.LocationChanged += (_, _) => RequestGlassFrameUpdate(window);
+            window.DpiChanged += (_, _) => RequestGlassFrameUpdate(window);
+            window.Loaded += (_, _) => RequestGlassFrameUpdate(window);
+            UpdateGlassFrameForMaximize(window, applyGlassThickness: true);
 
             // В развёрнутом виде скругление убираем и сбрасываем толщину стеклянной рамки.
             window.StateChanged += (_, _) =>
@@ -614,7 +764,20 @@ namespace Workspace1C
                     // В maximized-окне линия тени рамке не нужна (issue #126).
                     if (GetFrameBorder(window) is { } stateFrame)
                         ApplyWindowFrameVisual(window, stateFrame);
-                    UpdateGlassFrameForMaximize(window);
+
+                    // Issue #185: во время анимации перехода толщину стеклянной рамки
+                    // не трогаем — иначе серия SizeChanged/LocationChanged переключает
+                    // GlassFrameThickness -1 ↔ 0 и DWM оставляет артефакты.
+                    var queue = GlassQueueFor(window);
+                    queue.BeginTransition();
+                    RequestGlassFrameUpdate(window);
+                    window.Dispatcher.BeginInvoke(new Action(() =>
+                    {
+                        if (!queue.EndTransition())
+                            return;
+                        RequestGlassFrameUpdate(window);
+                        RefreshWindowComposition(window);
+                    }), DispatcherPriority.ApplicationIdle);
                 }
                 catch { /* некритично */ }
             };
@@ -2058,7 +2221,7 @@ namespace Workspace1C
         /// к верхней границе рамку НЕ обнуляет (регрессия #170). Расчёт — в чистой
         /// <see cref="WindowGlassFramePolicy.ResolveState"/>.
         /// </summary>
-        private static void UpdateGlassFrameForMaximize(Window window)
+        private static void UpdateGlassFrameForMaximize(Window window, bool applyGlassThickness)
         {
             try
             {
@@ -2077,9 +2240,12 @@ namespace Workspace1C
                     work,
                     GetWindowDpiScale(window).X);
 
-                var glass = new Thickness(state.GlassFrameThickness);
-                if (chrome.GlassFrameThickness != glass)
-                    chrome.GlassFrameThickness = glass;
+                if (applyGlassThickness)
+                {
+                    var glass = new Thickness(state.GlassFrameThickness);
+                    if (chrome.GlassFrameThickness != glass)
+                        chrome.GlassFrameThickness = glass;
+                }
 
                 var resize = new Thickness(state.ResizeBorderThickness);
                 if (chrome.ResizeBorderThickness != resize)

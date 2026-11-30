@@ -107,6 +107,14 @@ namespace Workspace1C
         private bool _usesSystemTitleBar;
 
         /// <summary>
+        /// Issue #185: коалесценция обновлений стеклянной рамки. Разворот/восстановление
+        /// вызывает серию <c>SizeChanged</c>/<c>LocationChanged</c>; без очереди толщина
+        /// рамки многократно переключалась <c>-1 ↔ 0</c>, DWM пересоздавал acrylic и на
+        /// списке баз оставались «видеоартефакты» (регрессия #170).
+        /// </summary>
+        private readonly GlassFrameUpdateQueue _glassFrameUpdates = new();
+
+        /// <summary>
         /// Обработчик routed-событий <c>TreeViewItem.Expanded/Collapsed</c> (issue #119,
         /// issue #130). Хранится полем, чтобы снять ту же подписку при закрытии окна
         /// (<see cref="FrameworkElement.RemoveHandler"/> сравнивает делегаты по цели
@@ -202,14 +210,16 @@ namespace Workspace1C
             // пересчитываем её не только при StateChanged (OnWindowStateChanged), но и при
             // изменении размеров/позиции окна и после загрузки. Иначе окно, вручную
             // растянутое на всю рабочую область, оставляло прозрачную полосу снизу.
-            Loaded += (_, _) => UpdateGlassFrameForMaximize();
-            SizeChanged += (_, _) => UpdateGlassFrameForMaximize();
-            LocationChanged += (_, _) => UpdateGlassFrameForMaximize();
+            // Issue #185: запросы коалесцируются (не более одного применения за проход
+            // диспетчера), а во время перехода состояния толщина рамки не меняется.
+            Loaded += (_, _) => RequestGlassFrameUpdate();
+            SizeChanged += (_, _) => RequestGlassFrameUpdate();
+            LocationChanged += (_, _) => RequestGlassFrameUpdate();
             // Issue #172: при переносе окна между мониторами с разным масштабом (100% ↔ 125%
             // ↔ 150%) WPF пересчитывает DIP→пиксели, и прежняя толщина стеклянной рамки/
             // рамки ресайза устаревает — вокруг максимизированного окна остаётся прозрачная
             // полоса. Пересчитываем геометрию по фактическому DPI окна.
-            DpiChanged += (_, _) => UpdateGlassFrameForMaximize();
+            DpiChanged += (_, _) => RequestGlassFrameUpdate();
 
             // Глифы кнопок управления окном резолвятся по активному набору иконок (Задача 2):
             // стартовый рендер берёт Fluent/XAML-контуры, а активный набор применяется здесь
@@ -1238,6 +1248,11 @@ namespace Workspace1C
                 if (plan.AttachWindowChrome)
                 {
                     // Безрамковый режим: WindowChrome уже задан в XAML главного окна.
+                    // Issue #179: WindowStyle=None обязателен — иначе под WindowChrome
+                    // остаётся стандартный неклиентский каркас и кнопки окна смещаются
+                    // на его толщину. Ресайз даёт WindowChrome.ResizeBorderThickness.
+                    WindowStyle = WindowStyle.None;
+                    ResizeMode = ResizeMode.CanResize;
                     TitleBarBorder.Visibility = Visibility.Visible;
                     if (TitleBarSeparator is not null)
                         TitleBarSeparator.Visibility = Visibility.Visible;
@@ -1265,6 +1280,10 @@ namespace Workspace1C
             {
                 // Сбой выбора оформления не должен мешать запуску: остаётся вид из XAML.
             }
+
+            // Issue #179: при системной рамке включаем тёмный системный заголовок
+            // в тёмной теме; при собственной шапке системного заголовка нет.
+            WindowChromeHelper.ApplySystemCaptionTheme(this);
         }
 
         /// <summary>
@@ -1456,8 +1475,15 @@ namespace Workspace1C
         /// и давал «видеоартефакты» на списке баз (регрессия #170). Расчёт — в чистой
         /// <see cref="WindowGlassFramePolicy.ResolveState"/>; пересчитывается при
         /// StateChanged/SizeChanged/LocationChanged/DpiChanged/Loaded.
+        /// <para>
+        /// Issue #185: запросы идут через <see cref="RequestGlassFrameUpdate"/> —
+        /// не более одного применения за проход диспетчера. Пока идёт переход
+        /// состояния (<see cref="GlassFrameUpdateQueue.IsTransitionActive"/>), толщина
+        /// стеклянной рамки не меняется: иначе DWM получает серию переключений
+        /// <c>-1 ↔ 0</c> и на списке баз остаются неперерисованные участки.
+        /// </para>
         /// </summary>
-        private void UpdateGlassFrameForMaximize()
+        private void ApplyGlassFrameForMaximize(bool applyGlassThickness)
         {
             try
             {
@@ -1476,9 +1502,12 @@ namespace Workspace1C
                     work,
                     GetWindowDpiScale());
 
-                var glass = new Thickness(state.GlassFrameThickness);
-                if (chrome.GlassFrameThickness != glass)
-                    chrome.GlassFrameThickness = glass;
+                if (applyGlassThickness)
+                {
+                    var glass = new Thickness(state.GlassFrameThickness);
+                    if (chrome.GlassFrameThickness != glass)
+                        chrome.GlassFrameThickness = glass;
+                }
 
                 var resize = new Thickness(state.ResizeBorderThickness);
                 if (chrome.ResizeBorderThickness != resize)
@@ -1494,6 +1523,41 @@ namespace Workspace1C
             catch
             {
                 // Игнорируем: если рамку не удалось поправить, окно всё равно работает.
+            }
+        }
+
+        /// <summary>
+        /// Issue #185: ставит обновление геометрии рамки в очередь. Повторные вызовы
+        /// в пределах одного прохода диспетчера схлопываются; применяется не более
+        /// одного изменения толщины стеклянной рамки за проход.
+        /// </summary>
+        private void RequestGlassFrameUpdate()
+        {
+            if (!_glassFrameUpdates.TryBeginUpdate())
+                return;
+
+            Dispatcher.BeginInvoke(new Action(() =>
+            {
+                _glassFrameUpdates.CompleteUpdate();
+                ApplyGlassFrameForMaximize(_glassFrameUpdates.CanApplyGlassThickness);
+            }), System.Windows.Threading.DispatcherPriority.Render);
+        }
+
+        /// <summary>
+        /// Issue #185: после завершения перехода состояния принудительно обновляет
+        /// композицию окна и список баз. Без этого под полупрозрачной подложкой могут
+        /// остаться участки, нарисованные до смены толщины стеклянной рамки.
+        /// </summary>
+        private void RefreshWindowComposition()
+        {
+            try
+            {
+                WindowChromeHelper.RefreshWindowComposition(this);
+                MainTree?.InvalidateVisual();
+            }
+            catch
+            {
+                // Обновление композиции — косметика: при сбое окно продолжает работать.
             }
         }
 
@@ -1646,7 +1710,20 @@ namespace Workspace1C
             // При развороте обнуляем скругление углов и толщину стеклянной рамки,
             // чтобы окно корректно прилегало к краям экрана и панели задач.
             ApplyCornerPreference();
-            UpdateGlassFrameForMaximize();
+
+            // Issue #185: на время анимации разворота/восстановления толщину рамки
+            // не трогаем — иначе серия SizeChanged/LocationChanged переключает
+            // GlassFrameThickness -1 ↔ 0 и DWM оставляет артефакты на списке баз.
+            _glassFrameUpdates.BeginTransition();
+            RequestGlassFrameUpdate();
+            Dispatcher.BeginInvoke(new Action(() =>
+            {
+                if (!_glassFrameUpdates.EndTransition())
+                    return;
+                // Финальное значение применяется один раз после завершения перехода.
+                RequestGlassFrameUpdate();
+                RefreshWindowComposition();
+            }), System.Windows.Threading.DispatcherPriority.ApplicationIdle);
         }
 
         /// <summary>
