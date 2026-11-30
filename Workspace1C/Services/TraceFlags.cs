@@ -84,6 +84,13 @@ public static class TraceFlags
     /// и решение о повторе с полным каталогом (issue #371).</summary>
     public const string UpdatesFlag = "CM_UPDATES";
 
+    /// <summary>Флаг диагностики сохранения/восстановления WindowState главного окна
+    /// (CM_WINDOWSTATE, issue #188): WindowState, RestoreBounds, ActualWidth/Height,
+    /// Left/Top, IsLoaded на SourceInitialized/Loaded/StateChanged/OnClosing и показе
+    /// из трея — чтобы найти шаг, на котором развёрнутое окно становится Normal.
+    /// Журнал — <c>logs/windowstate-debug.log</c> (<see cref="WindowStateTrace"/>).</summary>
+    public const string WindowStateFlag = "CM_WINDOWSTATE";
+
     /// <summary>Диагностический флаг «Считать версию прошлой» (CM_PREV_VERSION, issue #129):
     /// приложение виртуально считает себя ПРЕДЫДУЩЕЙ версией — «Что нового» и решения
     /// о показе диалога работают так, как будто сборка ещё не выпущена. Позволяет

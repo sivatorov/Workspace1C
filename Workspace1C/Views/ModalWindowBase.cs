@@ -993,6 +993,10 @@ namespace Workspace1C
         protected override void OnOpened(EventArgs e)
         {
             base.OnOpened(e);
+            // Issue #179: HWND диалога уже создан — применяем цвета системного
+            // заголовка из темы (на Windows — DWM; на Linux метод no-op, тёмный
+            // caption зависит от DE).
+            AvaloniaWindowCaptionTheme.Apply(this);
             // Без системной рамки изменение размера рисуем сами — невидимые зоны по
             // краям и углам. Только для изменяемых окон: у фиксированных ресайза нет.
             if (CanResize && !_resizeZonesAdded && _glassRoot?.Child is Grid grid)

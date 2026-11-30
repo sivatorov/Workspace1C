@@ -141,15 +141,140 @@ public static class WindowStateRestorePolicy
     }
 
     /// <summary>
+    /// Допуск по умолчанию для сравнения границ с рабочей областью (DIP/пиксели).
+    /// Ноль означает «сравнивать точно»; вызывающая оболочка передаёт допуск с учётом
+    /// масштаба DPI и невидимой рамки развёрнутого окна.
+    /// </summary>
+    public const double DefaultBoundsTolerance = 0;
+
+    /// <summary>
+    /// Доля рабочей области, которую занимает «обычное» окно, когда сохранённые границы
+    /// оказались maximized-размерами (старые <c>settings.json</c>, issue #188). Такие
+    /// настройки нельзя открывать как есть — окно выглядело бы развёрнутым при
+    /// <c>WindowState=Normal</c>.
+    /// </summary>
+    public const double LegacyNormalSizeFactor = 0.9;
+
+    /// <summary>
+    /// Issue #188: совпадают ли границы с рабочей областью (или покрывают её) — то есть
+    /// выглядят как размеры развёрнутого окна. Проверка нужна, чтобы не сохранить
+    /// maximized-размеры как «обычные» и не принять их за restore-bounds.
+    /// </summary>
+    /// <param name="bounds">Проверяемые границы окна.</param>
+    /// <param name="workArea">Рабочая область экрана (размеры и позиция).</param>
+    /// <param name="tolerance">Допуск сравнения (0 — точное совпадение).</param>
+    public static bool IsMaximizedSizedBounds(
+        WindowLayoutBounds bounds,
+        WindowLayoutBounds workArea,
+        double tolerance = DefaultBoundsTolerance)
+    {
+        if (!IsValidBounds(bounds) || !IsValidBounds(workArea))
+            return false;
+
+        var tol = NormalizeTolerance(tolerance);
+        return bounds.Width + tol >= workArea.Width
+            && bounds.Height + tol >= workArea.Height
+            && bounds.Left <= workArea.Left + tol
+            && bounds.Top <= workArea.Top + tol
+            && bounds.Left + bounds.Width >= workArea.Left + workArea.Width - tol
+            && bounds.Top + bounds.Height >= workArea.Top + workArea.Height - tol;
+    }
+
+    /// <summary>
+    /// Issue #188: нужно ли повторно развернуть окно при показе из трея. Сохранённое
+    /// состояние <c>Maximized</c>, а текущее уже не <c>Maximized</c> (обычно <c>Normal</c>
+    /// после сворачивания/скрытия) — значит, развёрнутость потерялась и её надо вернуть.
+    /// </summary>
+    public static bool ShouldReapplyMaximized(string? savedState, string? currentState)
+    {
+        if (ParseSavedState(savedState) != WindowRestoreState.Maximized)
+            return false;
+
+        return ParseSavedState(currentState) != WindowRestoreState.Maximized;
+    }
+
+    /// <summary>
+    /// Issue #188: нормализует границы перед сохранением. Размеры меньше
+    /// <paramref name="minWidth"/>/<paramref name="minHeight"/> не сохраняются,
+    /// maximized-размеры не сохраняются как обычные (при наличии
+    /// <paramref name="preferredBounds"/> берутся они, иначе — уменьшенный до
+    /// <see cref="LegacyNormalSizeFactor"/> размер рабочей области по центру).
+    /// Возвращаемый план всегда содержит состояние; <see cref="WindowLayoutSavePlan.BoundsValid"/>
+    /// = false означает, что валидных нормальных границ получить не удалось.
+    /// </summary>
+    public static WindowLayoutSavePlan NormalizeBoundsForSave(
+        WindowRestoreState state,
+        WindowLayoutBounds? bounds,
+        WindowLayoutBounds? workArea = null,
+        double minWidth = 0,
+        double minHeight = 0,
+        double tolerance = DefaultBoundsTolerance,
+        WindowLayoutBounds? preferredBounds = null)
+    {
+        var target = state == WindowRestoreState.Maximized
+            ? WindowRestoreState.Maximized
+            : WindowRestoreState.Normal;
+
+        if (target == WindowRestoreState.Maximized)
+        {
+            // Issue #188: RestoreBounds мог «загрязниться» maximized-размерами после
+            // программного разворота до первого показа. Сначала берём кандидата,
+            // который НЕ выглядит как maximized-размеры, и только потом — любого.
+            if (IsUsableRestoreBounds(preferredBounds, minWidth, minHeight)
+                && !IsMaximizedSizedForSave(preferredBounds, workArea, tolerance))
+            {
+                return new WindowLayoutSavePlan(true, target, preferredBounds!.Value, BoundsValid: true);
+            }
+
+            if (IsUsableRestoreBounds(bounds, minWidth, minHeight)
+                && !IsMaximizedSizedForSave(bounds, workArea, tolerance))
+            {
+                return new WindowLayoutSavePlan(true, target, bounds!.Value, BoundsValid: true);
+            }
+
+            if (IsUsableRestoreBounds(preferredBounds, minWidth, minHeight))
+                return new WindowLayoutSavePlan(true, target, preferredBounds!.Value, BoundsValid: true);
+            if (IsUsableRestoreBounds(bounds, minWidth, minHeight))
+                return new WindowLayoutSavePlan(true, target, bounds!.Value, BoundsValid: true);
+
+            // Есть рабочая область — сохраняем уменьшенный «обычный» размер как
+            // restore-bounds, чтобы восстановление развёрнутого окна не дало
+            // нормальное окно во весь экран.
+            if (BuildLegacyNormalBounds(workArea, minWidth, minHeight) is { } restoreFallback)
+                return new WindowLayoutSavePlan(true, target, restoreFallback, BoundsValid: true);
+
+            return new WindowLayoutSavePlan(true, target, default, BoundsValid: false);
+        }
+
+        if (IsUsableNormalBounds(preferredBounds, workArea, minWidth, minHeight, tolerance))
+            return new WindowLayoutSavePlan(true, target, preferredBounds!.Value, BoundsValid: true);
+        if (IsUsableNormalBounds(bounds, workArea, minWidth, minHeight, tolerance))
+            return new WindowLayoutSavePlan(true, target, bounds!.Value, BoundsValid: true);
+
+        var fallback = BuildLegacyNormalBounds(workArea, minWidth, minHeight);
+        if (fallback is { } legacy)
+            return new WindowLayoutSavePlan(true, target, legacy, BoundsValid: true);
+
+        return new WindowLayoutSavePlan(true, target, default, BoundsValid: false);
+    }
+
+    /// <summary>
     /// Решение «что сохранять при закрытии» (issue #171).
     /// <list type="bullet">
     /// <item>Свёрнутое окно ничего не говорит о геометрии — макет не перезаписывается.</item>
     /// <item>Обычное окно сохраняется фактическими границами (если они валидны).</item>
     /// <item>Развёрнутое окно сохраняется состоянием <c>Maximized</c>, а границами —
     /// restore-bounds; если restore-bounds невалидны (окно развёрнуто с самого старта),
-    /// берутся фактические, затем ранее сохранённые. Состояние сохраняется ВСЕГДА —
+    /// берутся ранее сохранённые, затем фактические. Состояние сохраняется ВСЕГДА —
     /// именно его потеря приводила к открытию окна «размером как развёрнутое, но Normal».</item>
     /// </list>
+    /// <para>
+    /// Issue #188: если окно в <c>Normal</c>, но его фактические границы совпадают с
+    /// рабочей областью (выглядят развёрнутыми), обычные размеры берутся из
+    /// <paramref name="lastRestoreBounds"/> — снимка restore-bounds на момент перехода в
+    /// <c>Maximized</c>, — а не из текущих. Так после «развернуть → свернуть в трей →
+    /// показать → закрыть» на диск не попадают maximized-размеры с состоянием Normal.
+    /// </para>
     /// </summary>
     /// <param name="currentState">Текущее состояние окна (Normal/Maximized/Minimized).</param>
     /// <param name="actualBounds">Фактические границы окна (null — недоступны).</param>
@@ -160,6 +285,31 @@ public static class WindowStateRestorePolicy
         WindowLayoutBounds? actualBounds,
         WindowLayoutBounds? restoreBounds,
         WindowLayoutBounds? savedBounds)
+        => PlanSave(currentState, actualBounds, restoreBounds, savedBounds, lastRestoreBounds: null);
+
+    /// <summary>
+    /// Issue #188: расширенный вариант <see cref="PlanSave(string, WindowLayoutBounds?, WindowLayoutBounds?, WindowLayoutBounds?)"/>
+    /// с запомненными restore-bounds, рабочей областью и минимальными размерами окна.
+    /// </summary>
+    /// <param name="currentState">Текущее состояние окна (Normal/Maximized/Minimized).</param>
+    /// <param name="actualBounds">Фактические границы окна.</param>
+    /// <param name="restoreBounds">Restore-bounds, которые сообщает платформа.</param>
+    /// <param name="savedBounds">Ранее сохранённые границы.</param>
+    /// <param name="lastRestoreBounds">Снимок restore-bounds на момент перехода в Maximized.</param>
+    /// <param name="workArea">Рабочая область экрана (null — проверка maximized-размеров недоступна).</param>
+    /// <param name="tolerance">Допуск сравнения с рабочей областью.</param>
+    /// <param name="minWidth">Минимальная сохраняемая ширина (0 — без ограничения).</param>
+    /// <param name="minHeight">Минимальная сохраняемая высота (0 — без ограничения).</param>
+    public static WindowLayoutSavePlan PlanSave(
+        string? currentState,
+        WindowLayoutBounds? actualBounds,
+        WindowLayoutBounds? restoreBounds,
+        WindowLayoutBounds? savedBounds,
+        WindowLayoutBounds? lastRestoreBounds,
+        WindowLayoutBounds? workArea = null,
+        double tolerance = DefaultBoundsTolerance,
+        double minWidth = 0,
+        double minHeight = 0)
     {
         var value = currentState?.Trim();
         if (string.Equals(value, MinimizedStateName, StringComparison.OrdinalIgnoreCase))
@@ -169,19 +319,131 @@ public static class WindowStateRestorePolicy
         if (state == WindowRestoreState.None)
             state = WindowRestoreState.Normal; // неизвестное/пустое состояние — обычное окно
 
-        var candidates = state == WindowRestoreState.Maximized
-            ? new[] { restoreBounds, actualBounds, savedBounds }
+        if (state == WindowRestoreState.Maximized)
+        {
+            // Для развёрнутого окна границы — restore-bounds. Снимок _lastRestoreBounds
+            // (issue #188) надёжнее RestoreBounds: программный разворот до первого показа
+            // мог сделать RestoreBounds равным maximized-размерам. Поэтому сначала
+            // отбрасываем кандидатов, которые выглядят как maximized-размеры, и только
+            // потом (если ничего лучше нет) соглашаемся на любой валидный вариант.
+            var candidates = new[] { lastRestoreBounds, restoreBounds, savedBounds, actualBounds };
+            foreach (var candidate in candidates)
+            {
+                if (IsUsableRestoreBounds(candidate, minWidth, minHeight)
+                    && !IsMaximizedSizedForSave(candidate, workArea, tolerance))
+                {
+                    return new WindowLayoutSavePlan(true, state, candidate!.Value, BoundsValid: true);
+                }
+            }
+
+            foreach (var candidate in candidates)
+            {
+                if (IsUsableRestoreBounds(candidate, minWidth, minHeight))
+                    return new WindowLayoutSavePlan(true, state, candidate!.Value, BoundsValid: true);
+            }
+
+            return new WindowLayoutSavePlan(true, state, default, BoundsValid: false);
+        }
+
+        // Issue #188: Normal + maximized-размеры — не сохраняем их как обычные.
+        var actualIsMaximizedSized = actualBounds is { } actual
+            && workArea is { } area
+            && IsMaximizedSizedBounds(actual, area, tolerance);
+
+        var normalCandidates = actualIsMaximizedSized
+            ? new[] { lastRestoreBounds, savedBounds, restoreBounds }
             : new[] { actualBounds, savedBounds };
 
-        foreach (var candidate in candidates)
+        foreach (var candidate in normalCandidates)
         {
-            if (candidate is { } bounds && IsValidBounds(bounds))
-                return new WindowLayoutSavePlan(true, state, bounds, BoundsValid: true);
+            if (IsUsableNormalBounds(candidate, workArea, minWidth, minHeight, tolerance))
+                return new WindowLayoutSavePlan(true, state, candidate!.Value, BoundsValid: true);
         }
+
+        // Старые настройки Normal + maximized-размеры: зажимаем размер в рабочую область,
+        // чтобы окно не выглядело развёрнутым при WindowState=Normal (issue #188).
+        var fallback = BuildLegacyNormalBounds(workArea, minWidth, minHeight);
+        if (fallback is { } legacy)
+            return new WindowLayoutSavePlan(true, state, legacy, BoundsValid: true);
 
         // Валидных границ нет — состояние всё равно фиксируем (размер «не сохранён»).
         return new WindowLayoutSavePlan(true, state, default, BoundsValid: false);
     }
+
+    private static bool IsUsableRestoreBounds(WindowLayoutBounds? bounds, double minWidth, double minHeight)
+    {
+        if (bounds is not { } value || !IsValidBounds(value))
+            return false;
+        if (minWidth > 0 && value.Width < minWidth)
+            return false;
+        if (minHeight > 0 && value.Height < minHeight)
+            return false;
+        return true;
+    }
+
+    /// <summary>
+    /// Issue #188: кандидат в restore-bounds выглядит как maximized-размеры (совпадает
+    /// с рабочей областью). Такой кандидат нельзя писать в настройки как «размер до
+    /// разворота»: при следующем восстановлении окно вернулось бы к maximized-размеру.
+    /// Если рабочая область неизвестна, проверка недоступна и кандидат считается годным.
+    /// </summary>
+    private static bool IsMaximizedSizedForSave(
+        WindowLayoutBounds? bounds,
+        WindowLayoutBounds? workArea,
+        double tolerance)
+    {
+        return bounds is { } value
+            && workArea is { } area
+            && IsValidBounds(area)
+            && IsMaximizedSizedBounds(value, area, tolerance);
+    }
+
+    private static bool IsUsableNormalBounds(
+        WindowLayoutBounds? bounds,
+        WindowLayoutBounds? workArea,
+        double minWidth,
+        double minHeight,
+        double tolerance)
+    {
+        if (!IsUsableRestoreBounds(bounds, minWidth, minHeight))
+            return false;
+
+        if (workArea is { } area && IsValidBounds(area)
+            && IsMaximizedSizedBounds(bounds!.Value, area, tolerance))
+        {
+            return false;
+        }
+
+        return true;
+    }
+
+    private static WindowLayoutBounds? BuildLegacyNormalBounds(
+        WindowLayoutBounds? workArea,
+        double minWidth,
+        double minHeight)
+    {
+        if (workArea is not { } area || !IsValidBounds(area))
+            return null;
+
+        var width = Math.Min(Math.Max(minWidth, area.Width * LegacyNormalSizeFactor), area.Width);
+        var height = Math.Min(Math.Max(minHeight, area.Height * LegacyNormalSizeFactor), area.Height);
+
+        if (!IsFinitePositive(width) || !IsFinitePositive(height))
+            return null;
+        if (minWidth > 0 && width < minWidth)
+            return null;
+        if (minHeight > 0 && height < minHeight)
+            return null;
+
+        return new WindowLayoutBounds(
+            width,
+            height,
+            area.Left + (area.Width - width) / 2,
+            area.Top + (area.Height - height) / 2);
+    }
+
+    private static double NormalizeTolerance(double tolerance)
+        => IsFinite(tolerance) && tolerance > 0 ? tolerance : 0;
 
     private static bool IsFinitePositive(double value) => IsFinite(value) && value > 0;
 

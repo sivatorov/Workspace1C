@@ -768,6 +768,16 @@ namespace Workspace1C
                 Show();
             if (WindowState == WindowState.Minimized)
                 WindowState = WindowState.Normal;
+
+            // Issue #188: при уходе в трей развёрнутое окно могло потерять Maximized.
+            // Если сохранено Maximized, возвращаем развёрнутое состояние при показе —
+            // иначе после закрытия на диск попадёт Normal с maximized-размерами.
+            if (WindowStateRestorePolicy.ShouldReapplyMaximized(
+                    _vm?.SavedWindowState, WindowState.ToString()))
+            {
+                WindowState = WindowState.Maximized;
+            }
+
             Activate();
             // Блокировка приложения (issue #294): попытка открыть окно из трея
             // сопровождается запросом пароля; без верного пароля окно снова спрячется

@@ -1021,9 +1021,39 @@ namespace Workspace1C
 
         private void RestoreFromTray()
         {
+            // Issue #188: показ из трея — до Show фиксируем, что пришло с диска/из памяти
+            // (no-op без флага CM_WINDOWSTATE).
+            Services.WindowStateTrace.Log(
+                "trayShow",
+                WindowState.ToString(),
+                new Services.WindowLayoutBounds(ActualWidth, ActualHeight, Left, Top),
+                new Services.WindowLayoutBounds(RestoreBounds.Width, RestoreBounds.Height, RestoreBounds.Left, RestoreBounds.Top),
+                IsLoaded,
+                "before");
+
             Show();
             if (WindowState == WindowState.Minimized)
                 WindowState = WindowState.Normal;
+
+            // Issue #188: при уходе в трей (MinimizeToTray) развёрнутое окно могло
+            // потерять Maximized — Minimized переводится в Normal. Если сохранено
+            // Maximized, возвращаем развёрнутое состояние при показе, иначе после
+            // закрытия на диск попадёт Normal с maximized-размерами.
+            if (_viewModel is not null
+                && Services.WindowStateRestorePolicy.ShouldReapplyMaximized(
+                    _viewModel.SavedWindowState, WindowState.ToString()))
+            {
+                WindowState = WindowState.Maximized;
+            }
+
+            Services.WindowStateTrace.Log(
+                "trayShow",
+                WindowState.ToString(),
+                new Services.WindowLayoutBounds(ActualWidth, ActualHeight, Left, Top),
+                new Services.WindowLayoutBounds(RestoreBounds.Width, RestoreBounds.Height, RestoreBounds.Left, RestoreBounds.Top),
+                IsLoaded,
+                "after");
+
             Activate();
             Topmost = true;
             Topmost = false;

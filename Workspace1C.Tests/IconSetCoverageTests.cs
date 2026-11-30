@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
+using Workspace1C.Services;
 using Xunit;
 
 namespace Workspace1C.Tests;
@@ -200,5 +201,70 @@ public sealed class IconSetCoverageTests
             .Select(g => g.Key)
             .ToList();
         Assert.True(duplicates.Count == 0, $"{file}: повторяющиеся ключи {string.Join(", ", duplicates.Take(10))}");
+    }
+
+    [Theory]
+    [InlineData("xaml")]
+    [InlineData("axaml")]
+    public void BaseDictionary_HasWrenchIcons(string ext)
+    {
+        // Issue #186: «Обслуживание» рисует IconWrench; пара Pack.Wrench — для
+        // PackIcon-путей. Оба ключа обязаны быть в базовом словаре, иначе раздел
+        // остаётся без иконки (CreateMenuIcon возвращает null).
+        var dict = Geometries($"Icons.{ext}");
+        Assert.Contains("IconWrench", dict.Keys);
+        Assert.Contains("Pack.Wrench", dict.Keys);
+        Assert.False(string.IsNullOrWhiteSpace(dict["IconWrench"]));
+        Assert.False(string.IsNullOrWhiteSpace(dict["Pack.Wrench"]));
+    }
+
+    /// <summary>Все стандартные groupId каталога «Утилиты» (включая легаси-группы).</summary>
+    private static readonly string[] StandardGroupIds =
+    {
+        UtilitiesMenuCatalog.GroupUtilities,
+        UtilitiesMenuCatalog.GroupServers,
+        UtilitiesMenuCatalog.GroupMaintenance,
+        UtilitiesMenuCatalog.GroupTools,
+        UtilitiesMenuCatalog.GroupMore,
+        UtilitiesMenuCatalog.GroupBackups,
+        UtilitiesMenuCatalog.GroupSchedule,
+        UtilitiesMenuCatalog.GroupDiagnostics,
+        UtilitiesMenuCatalog.GroupProcesses,
+        UtilitiesMenuCatalog.GroupCompare,
+        UtilitiesMenuCatalog.GroupJournals,
+        UtilitiesMenuCatalog.GroupBaseLists,
+        UtilitiesMenuCatalog.GroupDevelopment,
+        UtilitiesMenuCatalog.GroupProServices,
+        UtilitiesMenuCatalog.GroupPro,
+        UtilitiesMenuCatalog.GroupUpdates,
+        UtilitiesMenuCatalog.GroupApp,
+        UtilitiesMenuCatalog.GroupHelp,
+        UtilitiesMenuCatalog.GroupLockOptions,
+        UtilitiesMenuCatalog.GroupInformation,
+        UtilitiesMenuCatalog.GroupOperations,
+        UtilitiesMenuCatalog.GroupNewItems,
+    };
+
+    [Theory]
+    [InlineData("xaml")]
+    [InlineData("axaml")]
+    public void BaseDictionary_CoversAllStandardGroupIcons(string ext)
+    {
+        // Полнота БАЗОВОГО словаря (не только сгенерированных наборов): для каждого
+        // стандартного раздела ключ геометрии GroupAvaloniaIconKey и парный
+        // PackIcon-ключ «Pack.» + GroupWpfIconKind должны существовать реально.
+        var dict = Geometries($"Icons.{ext}");
+        var missing = new List<string>();
+        foreach (var groupId in StandardGroupIds)
+        {
+            var geometryKey = UtilitiesMenuCatalog.GroupAvaloniaIconKey(groupId);
+            var packKey = "Pack." + UtilitiesMenuCatalog.GroupWpfIconKind(groupId);
+            if (string.IsNullOrWhiteSpace(geometryKey) || !dict.ContainsKey(geometryKey))
+                missing.Add($"{groupId} → {geometryKey}");
+            if (string.IsNullOrWhiteSpace(packKey) || !dict.ContainsKey(packKey))
+                missing.Add($"{groupId} → {packKey}");
+        }
+        Assert.True(missing.Count == 0,
+            $"Icons.{ext}: нет ключей стандартных групп: {string.Join(", ", missing)}");
     }
 }

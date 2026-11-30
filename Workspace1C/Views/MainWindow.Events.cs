@@ -67,6 +67,22 @@ namespace Workspace1C
         private WindowRestoreState _pendingWindowState = WindowRestoreState.None;
 
         /// <summary>
+        /// Issue #188: снимок restore-bounds (размер/позиция до разворота) на момент
+        /// перехода окна в <c>Maximized</c>. <c>RestoreBounds</c> после программного
+        /// разворота до первого показа мог «загрязниться» maximized-размерами, а снимок
+        /// сохраняет нормальный размер, к которому окно вернётся при восстановлении.
+        /// </summary>
+        private WindowLayoutBounds? _lastRestoreBounds;
+
+        /// <summary>
+        /// Issue #188: нужно ли повторно подтвердить <c>Maximized</c> на
+        /// <see cref="System.Windows.Threading.DispatcherPriority.ApplicationIdle"/> после
+        /// показа окна. Ограничитель рабочей области или пересчёт размещения могли
+        /// сбросить состояние в <c>Normal</c> уже после <c>Loaded</c>.
+        /// </summary>
+        private bool _maximizedReconfirmPending;
+
+        /// <summary>
         /// Восстанавливает сохранённые размер, позицию и состояние окна приложения.
         /// <para>
         /// Issue #171: решение «применять ли сохранённый <c>WindowState</c> и какие границы
@@ -93,6 +109,16 @@ namespace Workspace1C
                 _viewModel.SavedWindowLeft,
                 _viewModel.SavedWindowTop);
             var plan = WindowStateRestorePolicy.PlanRestore(_viewModel.SavedWindowState);
+            // Issue #188: диагностика (no-op без флага CM_WINDOWSTATE) — что именно
+            // решено применить и с какими сохранёнными границами.
+            WindowStateTrace.Log(
+                "applySaved",
+                WindowState.ToString(),
+                new WindowLayoutBounds(ActualWidth, ActualHeight, Left, Top),
+                null,
+                IsLoaded,
+                $"saved={WindowStateRestorePolicy.ToStateName(plan.State)} applyBounds={plan.ApplyBounds} " +
+                $"savedBounds={saved.Width:0.###}x{saved.Height:0.###}@{saved.Left:0.###},{saved.Top:0.###}");
 
             if (plan.ApplyBounds && WindowStateRestorePolicy.IsValidBounds(saved))
             {
@@ -161,7 +187,62 @@ namespace Workspace1C
             // восстановлении), поэтому они не затирают состояние. Свёрнутое состояние
             // не восстанавливается (PlanRestore возвращает None).
             _pendingWindowState = plan.State;
+
+            // Issue #188: сохранённые границы развёрнутого окна — это restore-bounds.
+            // Запоминаем их как снимок: если RestoreBounds в процессе показа
+            // «загрязнится» maximized-размерами, при закрытии будет использован он.
+            _lastRestoreBounds =
+                plan.State == WindowRestoreState.Maximized
+                && WindowStateRestorePolicy.IsValidBounds(saved)
+                    ? saved
+                    : null;
+
             EnsureSavedWindowState(finalAttempt: false);
+        }
+
+        /// <summary>
+        /// Issue #188: рабочая область текущего монитора в DIP — для проверки, не
+        /// являются ли фактические границы окна maximized-размерами. Позиция и размеры
+        /// приводятся к DIP, потому что <c>ActualWidth/Left</c> окна заданы в DIP, а
+        /// <c>Screen.WorkingArea</c> — в физических пикселях.
+        /// </summary>
+        private WindowLayoutBounds GetCurrentWorkAreaBounds()
+        {
+            try
+            {
+                var dpi = VisualTreeHelper.GetDpi(this);
+                var scaleX = dpi.DpiScaleX > 0 ? dpi.DpiScaleX : 1.0;
+                var scaleY = dpi.DpiScaleY > 0 ? dpi.DpiScaleY : 1.0;
+
+                Forms.Screen? screen = null;
+                try
+                {
+                    var hwnd = new System.Windows.Interop.WindowInteropHelper(this).Handle;
+                    screen = hwnd != IntPtr.Zero
+                        ? Forms.Screen.FromHandle(hwnd)
+                        : Forms.Screen.FromPoint(new Drawing.Point(
+                            (int)Math.Round(Left), (int)Math.Round(Top)));
+                }
+                catch
+                {
+                    screen = null;
+                }
+
+                if (screen is not null)
+                {
+                    var wa = screen.WorkingArea;
+                    return new WindowLayoutBounds(
+                        wa.Width / scaleX, wa.Height / scaleY,
+                        wa.Left / scaleX, wa.Top / scaleY);
+                }
+            }
+            catch
+            {
+                // Рабочая область — вспомогательная информация для политики сохранения.
+            }
+
+            var area = SystemParameters.WorkArea;
+            return new WindowLayoutBounds(area.Width, area.Height, area.Left, area.Top);
         }
 
         /// <summary>
@@ -176,6 +257,15 @@ namespace Workspace1C
         private void EnsureSavedWindowState(bool finalAttempt)
         {
             var state = _pendingWindowState;
+            // Issue #188: фиксируем состояние до/после подтверждения (no-op без флага).
+            WindowStateTrace.Log(
+                "ensureState",
+                WindowState.ToString(),
+                new WindowLayoutBounds(ActualWidth, ActualHeight, Left, Top),
+                new WindowLayoutBounds(RestoreBounds.Width, RestoreBounds.Height, RestoreBounds.Left, RestoreBounds.Top),
+                IsLoaded,
+                $"pending={state} final={finalAttempt}");
+
             if (state == WindowRestoreState.None)
                 return;
 
@@ -196,7 +286,54 @@ namespace Workspace1C
             }
 
             if (finalAttempt)
+            {
+                // Issue #188: после Loaded ограничитель рабочей области/пересчёт
+                // размещения может ещё раз сбросить Maximized в Normal (ApplicationIdle
+                // наступает позже). Подтверждаем состояние одноразово, не зацикливаясь.
+                if (state == WindowRestoreState.Maximized)
+                {
+                    _maximizedReconfirmPending = true;
+                    Dispatcher.BeginInvoke(
+                        new Action(ReconfirmMaximizedState),
+                        System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+                }
+
                 _pendingWindowState = WindowRestoreState.None;
+            }
+        }
+
+        /// <summary>
+        /// Issue #188: одноразовое подтверждение <c>Maximized</c> на ApplicationIdle после
+        /// показа окна. Если состояние сбросилось в <c>Normal</c>, разворачиваем снова —
+        /// иначе закрытое развёрнутым окно открывалось бы «размером как развёрнутое»,
+        /// но в <c>Normal</c>.
+        /// </summary>
+        private void ReconfirmMaximizedState()
+        {
+            if (!_maximizedReconfirmPending)
+                return;
+            _maximizedReconfirmPending = false;
+
+            try
+            {
+                if (WindowState != WindowState.Maximized && WindowState != WindowState.Minimized)
+                {
+                    WindowStateTrace.Log(
+                        "reconfirmMaximized",
+                        WindowState.ToString(),
+                        new WindowLayoutBounds(ActualWidth, ActualHeight, Left, Top),
+                        new WindowLayoutBounds(
+                            RestoreBounds.Width, RestoreBounds.Height,
+                            RestoreBounds.Left, RestoreBounds.Top),
+                        IsLoaded,
+                        "restoreLostMaximized");
+                    WindowState = WindowState.Maximized;
+                }
+            }
+            catch
+            {
+                // Геометрия окна — вспомогательная возможность: сбой не должен мешать запуску.
+            }
         }
 
         /// <summary>
@@ -228,6 +365,15 @@ namespace Workspace1C
             }
             else
             {
+                // Issue #188: диагностика перед сохранением (no-op без флага).
+                WindowStateTrace.Log(
+                    "closing",
+                    WindowState.ToString(),
+                    new WindowLayoutBounds(ActualWidth, ActualHeight, Left, Top),
+                    new WindowLayoutBounds(RestoreBounds.Width, RestoreBounds.Height, RestoreBounds.Left, RestoreBounds.Top),
+                    IsLoaded,
+                    "beforeSave");
+
                 // Issue #171: что сохранять — решает чистая политика (одинаково с Avalonia).
                 // Свёрнутое окно макет не перезаписывает; обычное сохраняется фактическими
                 // размерами; развёрнутое — состоянием Maximized с restore-bounds, а если
@@ -246,7 +392,25 @@ namespace Workspace1C
                         RestoreBounds.Left, RestoreBounds.Top),
                     new WindowLayoutBounds(
                         _viewModel.SavedWindowWidth, _viewModel.SavedWindowHeight,
-                        _viewModel.SavedWindowLeft, _viewModel.SavedWindowTop));
+                        _viewModel.SavedWindowLeft, _viewModel.SavedWindowTop),
+                    // Issue #188: снимок restore-bounds, рабочая область и минимальные
+                    // размеры — чтобы при Normal с maximized-размерами сохранить
+                    // нормальный размер, а не «развёрнутый».
+                    _lastRestoreBounds,
+                    GetCurrentWorkAreaBounds(),
+                    tolerance: 2,
+                    minWidth: MinWidth,
+                    minHeight: MinHeight);
+
+                // Issue #188: результат решения политики сохранения (no-op без флага).
+                WindowStateTrace.Log(
+                    "closingPlan",
+                    WindowState.ToString(),
+                    null,
+                    null,
+                    IsLoaded,
+                    $"save={savePlan.Save} state={WindowStateRestorePolicy.ToStateName(savePlan.State)} " +
+                    $"boundsValid={savePlan.BoundsValid}");
 
                 if (savePlan.Save)
                 {
@@ -403,6 +567,14 @@ namespace Workspace1C
         /// </summary>
         private void OnWindowLoaded(object sender, RoutedEventArgs e)
         {
+            // Issue #188: окно показано — фиксируем фактическую геометрию (no-op без флага).
+            WindowStateTrace.Log(
+                "loaded",
+                WindowState.ToString(),
+                new WindowLayoutBounds(ActualWidth, ActualHeight, Left, Top),
+                new WindowLayoutBounds(RestoreBounds.Width, RestoreBounds.Height, RestoreBounds.Left, RestoreBounds.Top),
+                IsLoaded);
+
             // Единый горизонтальный промежуток между кнопками шапки (issue #179,
             // уточнение 7OH 1.0.1.136): та же метрика, что у дочерних окон.
             // WPF StackPanel не имеет Spacing, поэтому зазор задаётся Margin'ом.

@@ -59,6 +59,9 @@ public class PackIconKindConverter : IValueConverter
             case "FolderRemove": return PackIconKind.FolderRemove;
             case "Update": return PackIconKind.Update;
             case "Tune": return PackIconKind.Tune;
+            // Issue #186: «Обслуживание» использует отдельный гаечный ключ (Wrench),
+            // а не шестерёнку Cog. Ключ каталога должен давать превью в редакторе.
+            case "Wrench": return PackIconKind.Wrench;
             case "Information": return PackIconKind.Information;
             case "NewBox": return PackIconKind.NewBox;
             default: return null;

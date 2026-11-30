@@ -790,10 +790,15 @@
                              правый конец не уходит за край окна. Вертикаль отключена (Disabled), иначе
                              контент мерялся бы бесконечной высотой и ломал виртуализацию дерева. -->
                         <ScrollViewer x:Name="DbListScroll" Grid.Column="0"
+                                      Background="{DynamicResource CardBackgroundBrush}"
                                       HorizontalScrollBarVisibility="Auto"
                                       VerticalScrollBarVisibility="Disabled"
                                       PreviewMouseWheel="OnDbHeader_PreviewMouseWheel">
-                            <Grid x:Name="ListContentGrid">
+                            <!-- Issue #185: непрозрачная подложка списка в системном режиме
+                                 (системная рамка, без acrylic) — иначе под строками
+                                 просвечивает фон окна и остаются артефакты. -->
+                            <Grid x:Name="ListContentGrid"
+                                  Background="{DynamicResource CardBackgroundBrush}">
                                 <Grid.RowDefinitions>
                                     <RowDefinition Height="Auto"/>
                                     <RowDefinition Height="*"/>

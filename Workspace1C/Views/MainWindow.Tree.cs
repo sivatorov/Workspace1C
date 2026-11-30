@@ -297,13 +297,13 @@ namespace Workspace1C
             if (target is null)
                 return;
 
-            // issue #182: раскрываем ветку-предок в модели ДО выбора. У свёрнутой группы
-            // контейнеры дочерних строк не создаются, и выделение/прокрутка терялись.
-            // Для базы — путь её группы, для группы — её собственный путь.
-            var groupPath = plan.Kind == LastSelectionTargetKind.Infobase
-                ? (target as Infobase)?.Group
-                : plan.Value;
-            _viewModel.ExpandGroupPathForRestore(groupPath);
+            // issue #187: раскрываем только пути, выбранные планировщиком по текущему
+            // дереву. Для закреплённой базы это путь до узла «Закреплённые» (обычно
+            // пустой), поэтому её физическая папка больше НЕ раскрывается; для
+            // незакреплённой базы и цели-группы поведение прежнее (issue #182).
+            var expansion = _viewModel.PlanLastSelectionExpansion(plan);
+            foreach (var path in expansion.PathsToExpand)
+                _viewModel.ExpandGroupPathForRestore(path);
 
             // Выбор ставим в модель сразу (правая панель и состояние команд), подсветку —
             // только после материализации строки: у свёрнутой/нереализованной строки
@@ -316,11 +316,12 @@ namespace Workspace1C
             _selectionRestoreTarget = target;
             _selectionRestorePending = true;
 
-            // Диагностика (issue #182): по журналу CM_REVEAL видно, что сохранено,
-            // какой тип цели выбран и сколько попыток отведено.
+            // Диагностика (issue #182/#187): по журналу CM_REVEAL видно, что сохранено,
+            // какой тип цели выбран, почему и какие пути раскрыты.
             RevealTrace.Log($"WPF RestoreLastSelection: savedId='{_viewModel.LastSelectedInfobaseId}', " +
                             $"savedGroupPath='{_viewModel.LastSelectedGroupPath}', kind={plan.Kind}, " +
-                            $"target={DescribeRevealTarget(target)}, groupPath='{groupPath}', " +
+                            $"target={DescribeRevealTarget(target)}, reason={expansion.Reason}, " +
+                            $"expanded=[{string.Join("; ", expansion.PathsToExpand)}], " +
                             $"revealToHome=false, maxAttempts={SelectionRestoreSequence.MaxAttempts}");
 
             // Отложенно, чтобы виртуализированное дерево успело выполнить раскладку
@@ -1020,6 +1021,11 @@ namespace Workspace1C
                     _revealFindInListPending = false;
                     _revealTargetOverride = null;
                     ScrollSelectedIntoView(item);
+                    // Issue #189: RestoreTreeScrollAfterRebuild здесь не вызывается,
+                    // поэтому состояние фильтра обновляем явно — иначе следующая
+                    // пересборка приняла бы уже выполненный сброс фильтра за новый
+                    // переход filtered→unfiltered.
+                    _filterActiveBeforeRebuild = IsTreeFilterActive();
                 }
                 else
                 {

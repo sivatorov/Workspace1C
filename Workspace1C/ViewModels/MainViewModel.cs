@@ -1251,22 +1251,73 @@ public partial class MainViewModel : ViewModelBase
     /// <summary>
     /// Раскрывает (в модели) ветку дерева, содержащую последнюю выбранную строку,
     /// чтобы при запуске её контейнер был сгенерирован и выделение можно было восстановить.
+    /// <para>
+    /// Раскрываются только пути, которые вернул <see cref="SelectionRestoreExpansionPlanner"/>
+    /// (issue #187): если цель видна в «Закреплённых», физическая папка этой базы больше
+    /// не раскрывается.
+    /// </para>
     /// </summary>
     public void PrepareLastSelectionExpansion()
     {
-        string? groupPath = null;
-        if (!string.IsNullOrEmpty(_lastSelectedInfobaseId))
-        {
-            var ib = Infobases.FirstOrDefault(i => string.Equals(i.Id, _lastSelectedInfobaseId, StringComparison.Ordinal));
-            if (ib is not null && !string.IsNullOrEmpty(ib.Group))
-                groupPath = ib.Group;
-        }
-        else if (!string.IsNullOrEmpty(_lastSelectedGroupPath))
-        {
-            groupPath = _lastSelectedGroupPath;
-        }
+        var target = LastSelectionRestorePlanner.Plan(
+            _lastSelectedInfobaseId,
+            _lastSelectedGroupPath,
+            id => Infobases.Any(i => string.Equals(i.Id, id, StringComparison.Ordinal)));
 
-        ExpandGroupPathForRestore(groupPath);
+        if (target.IsNone)
+            return;
+
+        var expansion = PlanLastSelectionExpansion(target);
+        foreach (var path in expansion.PathsToExpand)
+            ExpandGroupPathForRestore(path);
+
+        RevealTrace.Log(
+            $"WPF PrepareLastSelectionExpansion: kind={target.Kind}, reason={expansion.Reason}, " +
+            $"expanded=[{string.Join("; ", expansion.PathsToExpand)}]");
+    }
+
+    /// <summary>
+    /// Строит план раскрытия групп для цели восстановления по текущему дереву и режиму
+    /// списка (issue #187). Используется и при подготовке дерева, и окном при
+    /// восстановлении последней активной строки.
+    /// </summary>
+    /// <param name="target">Цель восстановления (база или группа).</param>
+    public SelectionExpansionPlan PlanLastSelectionExpansion(LastSelectionTarget target)
+    {
+        var infobase = target.Kind == LastSelectionTargetKind.Infobase
+            ? Infobases.FirstOrDefault(i => string.Equals(i.Id, target.Value, StringComparison.Ordinal))
+            : null;
+        var mode = ResolveSelectionListMode();
+        var occurrences = SelectionOccurrenceBuilder.Build(GroupNodes, target, mode, infobase);
+        // Свёрнутый узел «Закреплённые» раскрывается первым: без этого его строки не
+        // материализуются и восстановление закреплённой базы не находит контейнер
+        // (issue #187). Физическая группа при этом по-прежнему не раскрывается.
+        var pinnedSectionPath = SelectionOccurrenceBuilder.ResolvePinnedSectionPath(GroupNodes);
+        return SelectionRestoreExpansionPlanner.Plan(
+            target, occurrences, mode, pinnedSectionPath);
+    }
+
+    /// <summary>
+    /// Текущий режим списка в терминах политики раскрытия (issue #187): плоские режимы
+    /// («Избранное»/«Недавние»/«Запущенные», поиск, теги, отключённая группировка)
+    /// не имеют дерева групп, поэтому раскрывать в них нечего.
+    /// </summary>
+    private SelectionListMode ResolveSelectionListMode()
+    {
+        if (!_groupByGroup)
+            return SelectionListMode.AllBases;
+        if (!string.IsNullOrWhiteSpace(SearchText))
+            return SelectionListMode.Search;
+        if (HasActiveTagFilter)
+            return SelectionListMode.Tags;
+
+        return _listViewMode switch
+        {
+            ListViewMode.Favorites => SelectionListMode.Favorites,
+            ListViewMode.Recent => SelectionListMode.Recent,
+            ListViewMode.Running => SelectionListMode.Running,
+            _ => SelectionListMode.Grouped
+        };
     }
 
     /// <summary>
@@ -1282,7 +1333,9 @@ public partial class MainViewModel : ViewModelBase
         if (string.IsNullOrWhiteSpace(fullPath))
             return;
 
-        var node = FindGroupNodeByPath(fullPath);
+        // Служебный узел «Закреплённые» не имеет физического пути группы, поэтому
+        // дополнительно ищем его по NodeKey (issue #187).
+        var node = FindGroupNodeByPath(fullPath) ?? FindSpecialNodeByKey(fullPath);
         if (node is null)
             return;
 
@@ -1298,6 +1351,41 @@ public partial class MainViewModel : ViewModelBase
                 _collapsedGroups.Remove(n.NodeKey);
             n.SetExpandedSilent(true);
             n.NotifyIsExpanded();
+        }
+    }
+
+    /// <summary>
+    /// Ищет видимый служебный узел (например, «Закреплённые») по
+    /// <see cref="GroupNodeViewModel.NodeKey"/> для раскрытия при восстановлении строки
+    /// (issue #187). Служебные узлы не имеют физического пути группы, поэтому
+    /// <see cref="FindGroupNodeByPath"/> их не находит.
+    /// </summary>
+    private GroupNodeViewModel? FindSpecialNodeByKey(string key)
+    {
+        foreach (var root in GroupNodes)
+        {
+            if (!root.IsVisible)
+                continue;
+            var found = FindSpecialNodeIn(root, key);
+            if (found is not null)
+                return found;
+        }
+        return null;
+
+        static GroupNodeViewModel? FindSpecialNodeIn(GroupNodeViewModel node, string key)
+        {
+            if (node.Group is null
+                && string.Equals(node.NodeKey, key, StringComparison.OrdinalIgnoreCase))
+            {
+                return node;
+            }
+            foreach (var child in node.Children)
+            {
+                var found = FindSpecialNodeIn(child, key);
+                if (found is not null)
+                    return found;
+            }
+            return null;
         }
     }
 

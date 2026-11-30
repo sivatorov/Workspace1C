@@ -1,6 +1,6 @@
 # Workspace 1C
 
-![Версия](https://img.shields.io/badge/Версия-1.0.1.137-1F6FEB) ![.NET](https://img.shields.io/badge/.NET-10-512BD4) ![Windows/WPF](https://img.shields.io/badge/Windows-WPF-4B8BBE) ![Linux/Avalonia](https://img.shields.io/badge/Linux-Avalonia%2011-8B5CF6) ![Лицензия](https://img.shields.io/badge/Лицензия-Open%20Source-success) [![Telegram](https://img.shields.io/badge/Telegram-@Workspace1C-26A5E4?logo=telegram&logoColor=white)](https://t.me/Workspace1C)
+![Версия](https://img.shields.io/badge/Версия-1.0.1.138-1F6FEB) ![.NET](https://img.shields.io/badge/.NET-10-512BD4) ![Windows/WPF](https://img.shields.io/badge/Windows-WPF-4B8BBE) ![Linux/Avalonia](https://img.shields.io/badge/Linux-Avalonia%2011-8B5CF6) ![Лицензия](https://img.shields.io/badge/Лицензия-Open%20Source-success) [![Telegram](https://img.shields.io/badge/Telegram-@Workspace1C-26A5E4?logo=telegram&logoColor=white)](https://t.me/Workspace1C)
 
 > **Кроссплатформенное десктопное приложение на .NET для управления информационными базами 1С:Предприятие 8.3**, заменяющее стандартный список баз 1С современным интерфейсом. Одна кодовая база собирается под обе ОС: **WPF** на Windows и **Avalonia 11** на Linux.
 
@@ -8,25 +8,66 @@
 
 **Workspace 1C** — новое название программы «Управление конфигурациями 1С». Возможности
 сохранены полностью, нумерация версий начата заново с **1.0.0.0** (последняя версия под
-прежним названием — 0.3.12.70); актуальная версия — **1.0.1.137**.
+прежним названием — 0.3.12.70); актуальная версия — **1.0.1.138**.
 
 Исполняемые файлы этой версии собираются как self-contained single-file:
 
 | Платформа | Файл сборки | Размер ассета релиза | Версия |
 |---|---|---|---|
-| Windows 10/11 x64 | `dist/win-x64/Workspace1C.exe` | 81.76 MB | `FileVersion` = `1.0.1.137` |
-| Linux x64 | `dist/linux-x64/Workspace1C` | 51.52 MB | `1.0.1.137` |
+| Windows 10/11 x64 | `dist/win-x64/Workspace1C.exe` | 81.77 MB (85 747 087 байт) | `FileVersion` = `1.0.1.138` |
+| Linux x64 | `dist/linux-x64/Workspace1C` | 51.53 MB (54 028 204 байт) | `1.0.1.138` |
 
-> Локальные single-file сборки `v1.0.1.137` (Configuration Release, self-contained):
-> `Workspace1C.exe` — размер и SHA-256 см. в `rel_notes_1.0.1.137.md`,
-> `FileVersion` = `1.0.1.137`, `"proModules": true`; `Workspace1C-linux-x64` — ELF x64
-> self-contained. Логи сборки — `_t10_build_win_101137.log` и
-> `_t10_build_linux_101137.log`. Побайтовое совпадение single-file сборок между
-> запусками не гарантируется.
+> Локальные single-file сборки `v1.0.1.138` (Configuration Release, self-contained):
+> `Workspace1C.exe` — размер 81.77 MB (85 747 087 байт),
+> SHA-256 `514628D07F0324C9CBDAFA41DCE5479FE75B850E1B9D75F8F48EF9A9DE7B9EE9`,
+> `FileVersion` = `1.0.1.138`, `"proModules": true`; `Workspace1C-linux-x64` — ELF 64-bit
+> x86-64 self-contained (Avalonia), размер 51.53 MB (54 028 204 байт), SHA-256
+> `8E11AC0847A1611239AE2C559AA8C39B587514736005C4AF5FC3379DAC4F0F77`, версия `1.0.1.138`.
+> Побайтовое совпадение single-file сборок между запусками не гарантируется.
 
 ### Не выпущено (Unreleased)
 
-- Изменения следующей версии будут перечислены здесь.
+> Следующий выпуск пока не начат.
+
+### Что нового в 1.0.1.138
+
+- **#186 — у раздела «Обслуживание» видна иконка «гаечный ключ» во всех наборах.**
+  В базовый WPF-словарь `Themes/Icons.xaml` добавлены `IconWrench` и псевдонимы
+  `Pack.<Kind>`, симметрично в `Themes/Icons.axaml`; в конвертер превью добавлен
+  `Wrench`. Пустого места вместо иконки больше нет (Windows и Linux).
+  ([issue #186](https://github.com/sivatorov/Workspace1C/issues/186))
+- **#187 — закреплённая база при восстановлении не раскрывает физическую папку.**
+  Новая политика `SelectionRestoreExpansionPlanner` выбирает фактически видимое
+  вхождение цели (приоритет узла «Закреплённые», в плоских режимах — ничего);
+  WPF и Avalonia раскрывают только нужные пути (Windows и Linux).
+  ([issue #187](https://github.com/sivatorov/Workspace1C/issues/187))
+- **#185 — видеоартефакты списка баз при включённой системной рамке устранены.**
+  В системном режиме acrylic/mica не включается, фон непрозрачный, после перехода —
+  одна инвалидация и один `DwmFlush` без `RedrawWindow`; безрамковый путь #170/#172
+  не изменён. Общая причина с #179 — системная рамка + acrylic/caption (Windows и
+  Linux). ([issue #185](https://github.com/sivatorov/Workspace1C/issues/185))
+- **#179 — тёмный системный заголовок сразу при старте, без «плющения».**
+  Caption-тема применяется на `SourceInitialized` (до первой отрисовки), при
+  `StateChanged`/`Activated`/`ThemeChanged`/`WM_THEMECHANGED`/
+  `WM_DWMCOMPOSITIONCHANGED` и для дочерних окон; на Windows 11 задаются
+  `DWMWA_CAPTION_COLOR`/`DWMWA_TEXT_COLOR`/`DWMWA_BORDER_COLOR`. Acrylic в системном
+  режиме не перекрывает caption (общая причина с #185). Windows; на Linux — средствами
+  рабочего стола. ([issue #179](https://github.com/sivatorov/Workspace1C/issues/179))
+- **#188 — восстанавливается `WindowState`, а не только размеры окна.**
+  Политика `WindowStateRestorePolicy` учитывает `lastRestoreBounds`, рабочую область
+  и `MinWidth/MinHeight`; ограничитель не сбрасывает состояние; при показе из трея
+  возвращается `Maximized`, состояние подтверждается на `ApplicationIdle`. Формат
+  `settings.json` не менялся (Windows и Linux).
+  ([issue #188](https://github.com/sivatorov/Workspace1C/issues/188))
+- **#189 — при сбросе фильтра выделенная строка остаётся видимой и получает фокус.**
+  Новая политика `FilterResetScrollPolicy` срабатывает только на переходе
+  «фильтр активен → снят»; WPF и Avalonia не возвращают прежний offset/якорь, а
+  прокручивают к выделенной строке. Отдельная причина, общая для обеих платформ
+  (Windows и Linux). ([issue #189](https://github.com/sivatorov/Workspace1C/issues/189))
+
+Подробности по каждому issue — в [`CHANGELOG.md`](CHANGELOG.md) (раздел `[1.0.1.138]`)
+и `rel_notes_1.0.1.138.md`. Полный прогон тестов 1.0.1.138 фиксируется в T11
+(лог — `docs/_t11_full_test_101138.log`).
 
 ### Что нового в 1.0.1.137
 

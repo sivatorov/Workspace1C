@@ -43,6 +43,16 @@ namespace Workspace1C
         private string? _treeScrollAnchorGroup;
 
         /// <summary>
+        /// Был ли активен фильтр (поиск/теги) на момент предыдущей пересборки дерева
+        /// (issue #189). Обновляется по завершении восстановления прокрутки: на входе в
+        /// <c>TreeRebuilding</c> <see cref="ViewModels.MainViewModel.SearchText"/> уже
+        /// очищен, поэтому «прежнее» состояние нужно хранить здесь. По переходу
+        /// «фильтр был → снят» позиция прокрутки не восстанавливается, а список доводится
+        /// до выделенной строки (<see cref="Services.FilterResetScrollPolicy"/>).
+        /// </summary>
+        private bool _filterActiveBeforeRebuild;
+
+        /// <summary>
         /// Защита от рекурсии между вынесенной вертикальной полосой (<see cref="ListVerticalBar"/>)
         /// и внутренней прокруткой дерева (issue #309): полоса пишет в ScrollViewer, ScrollViewer
         /// отвечает синхронизацией полосы — флаг разрывает цикл (аналог _syncingScrollBar
@@ -98,11 +108,32 @@ namespace Workspace1C
         /// </summary>
         private void RestoreTreeScrollAfterRebuild()
         {
+            // Issue #189: определяем переход «фильтр активен → фильтр снят» по состоянию,
+            // сохранённому на предыдущей пересборке, и текущему состоянию поиска/тегов.
+            // Поле обновляем здесь же — на входе в TreeRebuilding SearchText уже очищен,
+            // поэтому «прежнее» состояние нигде больше не сохранить.
+            var wasFilterActive = _filterActiveBeforeRebuild;
+            var isFilterActive = IsTreeFilterActive();
+            _filterActiveBeforeRebuild = isFilterActive;
+            var selectionVisible = _viewModel?.SelectedInfobase is not null
+                || _viewModel?.SelectedGroupNode is not null;
+
             var treeScroll = GetTreeScrollViewer();
             if (treeScroll is null)
                 return;
             try
             {
+                // Issue #189: при снятии фильтра запомненный якорь/offset относится к
+                // короткому плоскому списку (обычно первая строка или offset 0). Его
+                // восстановление прокрутило бы список к началу и спрятало выделенную
+                // строку. Вместо этого одним синхронным проходом доводим до видимой
+                // области именно выделенную строку.
+                if (FilterResetScrollPolicy.ShouldRevealSelectionOnRebuild(
+                        wasFilterActive, isFilterActive, selectionVisible))
+                {
+                    RevealSelectedAfterFilterReset();
+                    return;
+                }
                 // Layout уже устоялся в вызывающем RevealAndSelectAfterRebuild (он вызывает
                 // MainTree.UpdateLayout перед поиском контейнера цели), поэтому повторная принудительная
                 // раскладка здесь не нужна и только добавляла работу в горячем пути (issue #252).
@@ -160,6 +191,45 @@ namespace Workspace1C
             {
                 // Дерево могло отсоединиться во время пересборки — игнорируем.
             }
+        }
+
+        /// <summary>
+        /// Активен ли сейчас фильтр списка (поиск/теги), issue #189.
+        /// </summary>
+        private bool IsTreeFilterActive()
+            => FilterResetScrollPolicy.IsFilterActive(
+                _viewModel?.SearchText, _viewModel?.HasActiveTagFilter == true);
+
+        /// <summary>
+        /// Issue #189: после снятия фильтра доводит ВЫДЕЛЕННУЮ строку до видимой области
+        /// и возвращает ей клавиатурный фокус, не восстанавливая прежний offset/якорь.
+        /// Один синхронный проход: если контейнер строки ещё не материализован
+        /// виртуализацией, используется штатный поиск/материализация цели.
+        /// </summary>
+        private void RevealSelectedAfterFilterReset()
+        {
+            var target = (object?)_viewModel?.SelectedInfobase ?? _viewModel?.SelectedGroupNode;
+            if (target is null)
+                return;
+
+            if (FindTargetContainer(target, null) is not { } item)
+            {
+                // Контейнер вне реализованного диапазона виртуализации — доводим строку
+                // существующим механизмом восстановления (с материализацией при необходимости).
+                if (!ScrollRestoreToTarget(target))
+                    return;
+                item = FindTargetContainer(target, null);
+                if (item is null)
+                    return;
+            }
+
+            ScrollSelectedIntoView(item);
+
+            // Issue #189: активная строка должна получить фокус списка. Сброс фильтра —
+            // завершающее действие (крестик, горячая клавиша, Backspace), поэтому фокус
+            // из поля поиска/тегов можно безопасно перевести на строку.
+            item.Focus();
+            System.Windows.Input.Keyboard.Focus(item);
         }
 
         /// <summary>

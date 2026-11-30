@@ -22,6 +22,16 @@ namespace Workspace1C
         private Avalonia.Vector? _treeScrollOffset;
 
         /// <summary>
+        /// Был ли активен фильтр (поиск/теги) на момент предыдущей пересборки дерева
+        /// (issue #189). Обновляется по завершении восстановления выделения: на входе в
+        /// <c>TreeRebuilding</c> <see cref="ViewModels.MainViewModel.SearchText"/> уже
+        /// очищен, поэтому «прежнее» состояние хранится здесь. По переходу
+        /// «фильтр был → снят» сохранённый offset не применяется, а список доводится до
+        /// выделенной строки (<see cref="FilterResetScrollPolicy"/>).
+        /// </summary>
+        private bool _filterActiveBeforeRebuild;
+
+        /// <summary>
         /// Идёт целевая навигация «переход к строке» (issue #31): цель уже захвачена, и окну
         /// нужно придти к ней, а не восстанавливать прежнюю позицию прокрутки. Устанавливается
         /// обработчиком RevealFindInListRequested и сбрасывается после применения/исчерпания
@@ -196,7 +206,17 @@ namespace Workspace1C
                 if (_vm is null)
                     return;
 
+                // Issue #189: переход «фильтр активен → фильтр снят» определяется по
+                // состоянию с предыдущей пересборки и текущему поиску/тегам. Поле
+                // обновляем здесь — на входе в TreeRebuilding SearchText уже очищен.
+                var wasFilterActive = _filterActiveBeforeRebuild;
+                var isFilterActive = FilterResetScrollPolicy.IsFilterActive(
+                    _vm.SearchText, _vm.HasActiveTagFilter);
+                _filterActiveBeforeRebuild = isFilterActive;
+
                 var target = (object?)_vm.SelectedInfobase ?? _vm.SelectedGroupNode;
+                var filterReset = FilterResetScrollPolicy.ShouldRevealSelectionOnRebuild(
+                    wasFilterActive, isFilterActive, target is not null);
                 if (target is not null && !ReferenceEquals(_tree.SelectedItem, target))
                 {
                     // Выбор ставится напрямую на конкретный контейнер, а не через
@@ -236,12 +256,21 @@ namespace Workspace1C
                     finally { _tree.SelectionChanged += OnTreeSelectionChanged; }
                 }
 
-                // Прокрутка возвращается последней: показываем прежнее место списка.
-                // Горизонталь восстанавливается только вертикалью: смена набора колонок
-                // (удаление/добавление) меняет ширину контента, и восстановление прежнего
-                // Offset.X уводило бы позицию вправо (регресс issue #309) — внутренняя
+                // Issue #189: при снятии фильтра сохранённый offset относится к короткому
+                // плоскому списку (обычно 0) — его применение прокрутило бы список к началу
+                // и спрятало выделенную строку. Вместо этого доводим до видимой области
+                // именно выделенную строку.
+                if (filterReset && target is not null)
+                {
+                    if (FindFindInListRow(target) is { } selectedRow)
+                        selectedRow.BringIntoView();
+                }
+                // В остальных случаях прокрутка возвращается последней: показываем прежнее
+                // место списка. Горизонталь восстанавливается только вертикалью: смена набора
+                // колонок (удаление/добавление) меняет ширину контента, и восстановление
+                // прежнего Offset.X уводило бы позицию вправо (регресс issue #309) — внутренняя
                 // горизонталь дерева всё равно не используется (её ведёт внешний контейнер).
-                if (_treeScrollOffset is { } offset && TreeScroll is { } scroll)
+                else if (_treeScrollOffset is { } offset && TreeScroll is { } scroll)
                     scroll.Offset = offset.WithX(0);
 
                 // Вернуть клавиатурный фокус строке после закрытия модального
@@ -250,8 +279,11 @@ namespace Workspace1C
                 // идёт ввод в текстовом поле (поиск, теги), фокус не трогаем,
                 // чтобы не выбивать курсор из поля во время набора. Строка та же,
                 // что выделена выше (для базы — не первая копия в «Закреплённых»).
+                // Issue #189: при сбросе фильтра активная строка должна получить фокус
+                // списка даже если он был в поле поиска/тегов (сброс — завершающее
+                // действие). В остальных случаях фокус не выбиваем из текстового поля.
                 if (target is not null
-                    && FocusManager?.GetFocusedElement() is not TextBox
+                    && (filterReset || FocusManager?.GetFocusedElement() is not TextBox)
                     && FindFindInListRow(target) is { } focusRow)
                 {
                     focusRow.Focus();
@@ -456,12 +488,13 @@ namespace Workspace1C
             if (target is null)
                 return;
 
-            // issue #182: раскрываем ветку-предок в модели до выбора — у свёрнутой
-            // группы дочерние строки не материализуются. Для базы — путь её группы.
-            var groupPath = plan.Kind == LastSelectionTargetKind.Infobase
-                ? (target as Infobase)?.Group
-                : plan.Value;
-            _vm.ExpandGroupPathForRestore(groupPath);
+            // issue #187: раскрываем только пути, выбранные планировщиком по текущему
+            // дереву. Для закреплённой базы это путь до узла «Закреплённые» (обычно
+            // пустой), поэтому её физическая папка больше НЕ раскрывается; для
+            // незакреплённой базы и цели-группы поведение прежнее (issue #182).
+            var expansion = _vm.PlanLastSelectionExpansion(plan);
+            foreach (var path in expansion.PathsToExpand)
+                _vm.ExpandGroupPathForRestore(path);
 
             // Возврат прежней позиции прокрутки при восстановлении отменяется: список
             // должен придти к сохранённой строке, а не к месту прошлой сессии.
@@ -477,11 +510,12 @@ namespace Workspace1C
             _selectionRestoreTarget = target;
             _selectionRestorePending = true;
 
-            // Диагностика (issue #182): по журналу CM_REVEAL видно, что сохранено,
-            // какой тип цели выбран и сколько попыток отведено.
+            // Диагностика (issue #182/#187): по журналу CM_REVEAL видно, что сохранено,
+            // какой тип цели выбран, почему и какие пути раскрыты.
             RevealTrace.Log($"Avalonia RestoreLastSelection: savedId='{_vm.LastSelectedInfobaseId}', " +
                             $"savedGroupPath='{_vm.LastSelectedGroupPath}', kind={plan.Kind}, " +
-                            $"target={DescribeAvaloniaTarget(target)}, groupPath='{groupPath}', " +
+                            $"target={DescribeAvaloniaTarget(target)}, reason={expansion.Reason}, " +
+                            $"expanded=[{string.Join("; ", expansion.PathsToExpand)}], " +
                             $"maxAttempts={SelectionRestoreSequence.MaxAttempts}");
 
             Avalonia.Threading.Dispatcher.UIThread.Post(

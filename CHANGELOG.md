@@ -11,6 +11,148 @@
 > возможности от точечных исправлений и регрессий предыдущих сборок.
 ---
 
+## [Unreleased]
+
+> Следующий выпуск пока не начат.
+
+## [1.0.1.138] — 2026-11-30
+
+> Issues **не закрыты** — исправления ждут подтверждения авторов после публикации релиза.
+
+### Исправлено
+
+- **Раздел «Обслуживание»: видимая иконка «гаечный ключ» во всех наборах
+  (issue #186, Windows и Linux).**
+  - Симптом: в WPF у раздела «Обслуживание» на месте иконки было пустое место
+    (ранее совпадал с шестерёнкой «Настройки приложения»).
+  - Причина: базовый WPF-словарь `Themes/Icons.xaml` не содержал ни `IconWrench`,
+    ни `Pack.Wrench`; `CreateMenuIcon` при отсутствии геометрии возвращал `null`.
+    Прежний тест проверял только `.axaml`-наборы, а `IconSetCoverageTests` — только
+    сгенерированные наборы относительно базы, но не полноту базового `Icons.xaml`.
+  - Исправление: в `Themes/Icons.xaml` добавлены `IconWrench` (Fluent-контур) и
+    псевдонимы `Pack.<Kind>` для всех стандартных групп; симметрично в
+    `Themes/Icons.axaml`; в `Converters/PackIconKindConverter.cs` добавлен `Wrench`
+    для превью в редакторе компоновки. Пользовательские компоновки не мигрируются —
+    ключ `IconWrench` теперь резолвится во всех наборах.
+  - Затронутые файлы: `Themes/Icons.xaml`, `Themes/Icons.axaml`,
+    `Converters/PackIconKindConverter.cs`.
+  - Тест: `Issue186ToolbarIconsTests` (все WPF-наборы, `Pack.Wrench`, полнота ключей
+    групп) и `IconSetCoverageTests` (`BaseDictionary_HasWrenchIcons`,
+    `BaseDictionary_CoversAllStandardGroupIcons`).
+
+- **Восстановление выделения: закреплённая база больше не раскрывает физическую
+  папку (issue #187, Windows и Linux).**
+  - Симптом: после перезапуска текущая (закреплённая) база восстанавливалась, но
+    дополнительно раскрывалась её физическая группа, хотя строка видна в узле
+    «Закреплённые».
+  - Причина: для последней базы брался `ib.Group` и раскрывался весь физический путь
+    независимо от того, что цель видна в «Закреплённых»; в плоских режимах это давало
+    лишнее раскрытие.
+  - Исправление: новая платформенно-независимая политика
+    `Services/SelectionRestoreExpansionPlanner.cs` определяет видимое вхождение цели и
+    возвращает только пути, которые действительно нужно раскрыть (приоритет
+    «Закреплённые» над физической группой; в плоских режимах — ничего). WPF и Avalonia
+    раскрывают только `PathsToExpand`, прямого `ExpandGroupPathForRestore(ib.Group)` в
+    ветке Infobase больше нет; в `RevealTrace` пишутся причина и список путей.
+  - Затронутые файлы: `Services/SelectionRestoreExpansionPlanner.cs` (новый),
+    `ViewModels/SelectionOccurrenceBuilder.cs`, `ViewModels/MainViewModel.cs`,
+    `ViewModels/MainViewModel.Avalonia.cs`, `Views/MainWindow.Tree.cs`,
+    `Views/MainWindow.Avalonia.Scroll.cs`, `ViewModels/RevealPlanner.cs`.
+  - Тест: `Issue187SelectionExpansionTests` (36) + `Issue182SelectionRestoreTests`
+    (расширен сценариями «закреплённая база не раскрывает физическую группу» и
+    source-guard).
+
+- **Системный заголовок: убраны видеоартефакты списка баз при включённой системной
+  рамке (issue #185, регрессия #170; Windows и Linux).**
+  - Симптом: при включённом «Системном заголовке окна» после циклов
+    «Развернуть/Восстановить» на списке баз появлялись смазанные/неперерисованные
+    участки.
+  - Причина (общая с #179): в системном режиме `WindowChrome` снят, но
+    `OnWindowSourceInitialized` всё равно включал acrylic/mica, а `OnWindowStateChanged`
+    на каждом переходе запускал `GlassFrameUpdateQueue` и
+    `RedrawWindow`+`DwmFlush`. Коалесценция #185 защищала только путь
+    `GlassFrameThickness`, поэтому при системной рамке артефакты возвращались.
+  - Исправление: новая политика `Services/SystemTitleBarCompositionPolicy.cs`
+    (системная рамка → acrylic выключен, коалесценция выключена, фон непрозрачный).
+    В системном режиме `ApplySystemBackdrop` — no-op, `OnWindowStateChanged` делает ровно
+    одну инвалидацию и один `DwmFlush` после `ApplicationIdle`, без `RedrawWindow`;
+    `RequestGlassFrameUpdate` и подписки на `SizeChanged/LocationChanged/DpiChanged`
+    гейтятся по режиму; подложка `DbListScroll`/`ListContentGrid` непрозрачная. В
+    безрамковом режиме сохранён стеклянный путь #170/#172; формула
+    `WindowGlassFramePolicy.ResolveState` не менялась.
+  - Затронутые файлы: `Services/SystemTitleBarCompositionPolicy.cs` (новый),
+    `Views/MainWindow.xaml.cs`, `Views/WindowChromeHelper.cs`, `Views/MainWindow.xaml`.
+  - Тест: `Issue185ListRepaintTests` (13) + регрессии `Issue170ListArtifactsTests`,
+    `Issue170WindowGlassFrameTests`, `Issue172MaximizedFrameTests`,
+    `Issue183SystemTitleBarWindowsTests`.
+
+- **Тёмный системный заголовок сразу при старте и без «плющения» (issue #179,
+  Windows; на Linux — средствами рабочего стола).**
+  - Симптом: при включённой системной рамке в тёмной теме заголовок сначала был
+    белым и темнел только после манипуляций с окном (активация, разворот/восстановление,
+    смена темы).
+  - Причина (общая с #185): `DWMWA_USE_IMMERSIVE_DARK_MODE` ставился только на
+    `Loaded`/`ThemeChanged`, а вызов из конструктора был no-op (HWND ещё не создан);
+    не использовались `DWMWA_CAPTION_COLOR`/`DWMWA_TEXT_COLOR`/`DWMWA_BORDER_COLOR`;
+    acrylic/mica в системном режиме перекрывал цвет caption.
+  - Исправление: расширена политика `Services/WindowCaptionTheme.cs` (цвета темы,
+    `COLORREF`); `WindowChromeHelper.ApplySystemCaptionTheme` ставит атрибут 20
+    (fallback 19) и на Windows 11 22000+ — атрибуты 35/36/34; caption-тема применяется
+    на `SourceInitialized` (сразу после HWND, до первой отрисовки), `StateChanged`,
+    `Activated`, `ThemeChanged`, `WM_THEMECHANGED`/`WM_DWMCOMPOSITIONCHANGED` и для
+    дочерних окон; на Linux/Avalonia — no-op (тёмный caption зависит от DE). Acrylic
+    в системном режиме не включается (см. #185).
+  - Затронутые файлы: `Services/WindowCaptionTheme.cs`,
+    `Services/AvaloniaWindowCaptionTheme.cs` (новый), `Views/WindowChromeHelper.cs`,
+    `Views/MainWindow.xaml.cs`, `Views/MainWindow.Avalonia.cs`,
+    `Views/ModalWindowBase.cs`.
+  - Тест: `Issue179DarkCaptionTests` + `Issue179WindowTitleBarTests`,
+    `Issue183SystemTitleBarWindowsTests`; анти-регресс #185 входит в тот же прогон.
+
+- **Восстановление `WindowState` окна, а не только его размеров (issue #188,
+  Windows и Linux).**
+  - Симптом: после перезапуска окно имело размеры развёрнутого, но
+    `WindowState = Normal`.
+  - Причина: программный разворот до первого показа делал `RestoreBounds` равным
+    maximized-размерам; после сворачивания в трей и показа окно могло стать `Normal` с
+    maximized-размерами, и `OnClosing` сохранял `Normal` + эти размеры. Ограничитель
+    `WindowWorkAreaLimiter` при `Normal` присваивал `Width/Height`, что могло сбросить
+    состояние.
+  - Исправление: расширена политика `Services/WindowStateRestorePolicy.cs`
+    (`PlanSave` с `lastRestoreBounds`, рабочей областью и `MinWidth/MinHeight`,
+    `IsMaximizedSizedBounds`, `ShouldReapplyMaximized`, `NormalizeBoundsForSave`);
+    `WindowWorkAreaLimiter.ApplySizeConstraints` не присваивает `Width/Height` при
+    не-`Normal`; в окно и трей (WPF и Avalonia) добавлены `_lastRestoreBounds`,
+    повторное подтверждение `Maximized` на `ApplicationIdle` и возврат `Maximized`
+    при показе из трея. Диагностика — `Services/WindowStateTrace.cs`
+    (флаг `CM_WINDOWSTATE`). Формат `settings.json` не менялся.
+  - Затронутые файлы: `Services/WindowStateRestorePolicy.cs`,
+    `Services/WindowStateTrace.cs`, `Views/WindowWorkAreaLimiter.cs`,
+    `Views/MainWindow.Events.cs`, `Views/MainWindow.xaml.cs`, `Views/MainWindow.Tray.cs`,
+    `Views/MainWindow.Avalonia.cs`, `Views/MainWindow.Avalonia.Tray.cs`.
+  - Тест: `Issue188WindowStateRegressionTests` + регрессии
+    `Issue171WindowStateRestoreTests`, `Issue171MaximizeFillTests`.
+
+- **Сброс фильтра: выделенная строка остаётся в видимой области и получает фокус
+  (issue #189, Windows и Linux; отдельная причина, общая для WPF и Avalonia).**
+  - Симптом: поиск → выделена база → очистка поля. Если выделена первая строка, она
+    остаётся видимой; если любая другая — выделение сохраняется, но список
+    прокручивается на начало, и активная строка уходит из вьюпорта.
+  - Причина: при активном фильтре дерево плоское, поэтому запоминался якорь — верхняя
+    видимая строка (первая строка фильтра) или «сырой» offset `0`. После снятия фильтра
+    прокрутка восстанавливалась к этому якорю/offset, а не к выделенной строке.
+  - Исправление: новая политика `Services/FilterResetScrollPolicy.cs`
+    (`ShouldRevealSelectionOnRebuild`, `IsFilterActive`) срабатывает только на переходе
+    «фильтр активен → снят» при сохранённом выделении. WPF и Avalonia при сбросе фильтра
+    не применяют прежний offset/якорь, а доводят выделенную строку до видимой области и
+    возвращают ей фокус. Поведение при смене группы/вкладки/правке свойств не меняется.
+  - Затронутые файлы: `Services/FilterResetScrollPolicy.cs` (новый),
+    `Views/MainWindow.Scroll.cs`, `Views/MainWindow.xaml.cs`, `Views/MainWindow.Tree.cs`,
+    `Views/MainWindow.Avalonia.Scroll.cs`, `Views/MainWindow.Avalonia.cs`.
+  - Тест: `Issue189FilterResetScrollTests` (4 случая политики + source-guard WPF и
+    Avalonia) + регрессии `Issue182SelectionRestoreTests`,
+    `Issue187SelectionExpansionTests`.
+
 ## [1.0.1.137] — 2026-11-30
 
 ### Исправлено

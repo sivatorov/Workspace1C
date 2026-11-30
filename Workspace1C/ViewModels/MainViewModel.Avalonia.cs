@@ -884,7 +884,11 @@ public partial class MainViewModel : ViewModelBase
         if (string.IsNullOrWhiteSpace(fullPath))
             return;
 
-        var node = FindGroupNodeByPathForRestore(fullPath);
+        // Служебный узел «Закреплённые» не имеет физического пути группы, поэтому
+        // дополнительно ищем его по NodeKey (issue #187).
+        var node = FindGroupNodeByPathForRestore(fullPath)
+            ?? FindNode(n => n.Group is null && n.IsVisible
+                && string.Equals(n.NodeKey, fullPath, StringComparison.OrdinalIgnoreCase));
         if (node is null)
             return;
 
@@ -901,6 +905,50 @@ public partial class MainViewModel : ViewModelBase
             if (!string.IsNullOrEmpty(n.NodeKey))
                 _collapsedGroups.Remove(n.NodeKey);
         }
+    }
+
+    /// <summary>
+    /// Строит план раскрытия групп для цели восстановления по текущему дереву и режиму
+    /// списка (issue #187). Если цель видна в «Закреплённых», физическая папка базы
+    /// не раскрывается — окно раскрывает только <see cref="SelectionExpansionPlan.PathsToExpand"/>.
+    /// </summary>
+    /// <param name="target">Цель восстановления (база или группа).</param>
+    public SelectionExpansionPlan PlanLastSelectionExpansion(LastSelectionTarget target)
+    {
+        var infobase = target.Kind == LastSelectionTargetKind.Infobase
+            ? Infobases.FirstOrDefault(i => string.Equals(i.Id, target.Value, StringComparison.Ordinal))
+            : null;
+        var mode = ResolveSelectionListMode();
+        var occurrences = SelectionOccurrenceBuilder.Build(GroupNodes, target, mode, infobase);
+        // Свёрнутый узел «Закреплённые» раскрывается первым: без этого его строки не
+        // материализуются и восстановление закреплённой базы не находит контейнер
+        // (issue #187). Физическая группа при этом по-прежнему не раскрывается.
+        var pinnedSectionPath = SelectionOccurrenceBuilder.ResolvePinnedSectionPath(GroupNodes);
+        return SelectionRestoreExpansionPlanner.Plan(
+            target, occurrences, mode, pinnedSectionPath);
+    }
+
+    /// <summary>
+    /// Текущий режим списка в терминах политики раскрытия (issue #187): плоские режимы
+    /// («Избранное»/«Недавние»/«Запущенные», поиск, теги, отключённая группировка)
+    /// не имеют дерева групп, поэтому раскрывать в них нечего.
+    /// </summary>
+    private SelectionListMode ResolveSelectionListMode()
+    {
+        if (!_groupByGroup)
+            return SelectionListMode.AllBases;
+        if (!string.IsNullOrWhiteSpace(SearchText))
+            return SelectionListMode.Search;
+        if (HasActiveTagFilter)
+            return SelectionListMode.Tags;
+
+        return _listMode switch
+        {
+            ListViewModes.Favorites => SelectionListMode.Favorites,
+            ListViewModes.Recent => SelectionListMode.Recent,
+            ListViewModes.Running => SelectionListMode.Running,
+            _ => SelectionListMode.Grouped
+        };
     }
 
     /// <summary>

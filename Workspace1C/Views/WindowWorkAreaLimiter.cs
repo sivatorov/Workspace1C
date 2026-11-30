@@ -186,6 +186,14 @@ namespace Workspace1C
         /// </summary>
         private static Rect? ApplySizeConstraints(Window window)
         {
+            // Issue #188: присвоение Width/Height развёрнутому (или свёрнутому) окну
+            // сбрасывает WindowState в Normal — тот же эффект зафиксирован в
+            // ModalWindowBase. Ограничитель работает только с обычным окном:
+            // границы развёрнутого задаёт оконный менеджер, а MaxWidth/MaxHeight
+            // для него снимает ClearSizeConstraints.
+            if (window.WindowState != WindowState.Normal)
+                return null;
+
             var area = GetWorkAreaDip(window);
             if (area is not { } work || work.Width <= 0 || work.Height <= 0)
                 return null;

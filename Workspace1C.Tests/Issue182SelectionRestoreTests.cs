@@ -801,4 +801,220 @@ public sealed class Issue182SelectionRestoreTests : IDisposable
         Assert.True(host.TargetSelected);
         Assert.True(result.ScrolledToTarget);
     }
+
+    // ===================== issue #187: раскрытие только видимого вхождения =====================
+
+    /// <summary>
+    /// После перезапуска закреплённая база восстанавливается в «Закреплённых» и её
+    /// физическая папка НЕ раскрывается (issue #187). Вхождения строятся по реальному
+    /// дереву: копия в «Закреплённых» + строка в физической группе.
+    /// </summary>
+    [Fact]
+    public void PinnedInfobase_RestoreExpansion_DoesNotExpandPhysicalGroup()
+    {
+        var target = CreateBase("Закреплённая", "A / B / C");
+        var pinned = new GroupNodeViewModel(null, marker: GroupNodeViewModel.PinnedMarker);
+        pinned.Infobases.Add(target);
+
+        var a = new GroupNodeViewModel(new Group { Id = "a", Name = "A" });
+        var b = new GroupNodeViewModel(new Group { Id = "b", Name = "B" }, parent: a);
+        var c = new GroupNodeViewModel(new Group { Id = "c", Name = "C" }, parent: b);
+        a.Children.Add(b);
+        b.Children.Add(c);
+        c.Infobases.Add(target);
+
+        var roots = new[] { pinned, a };
+        var restoreTarget = new LastSelectionTarget(LastSelectionTargetKind.Infobase, target.Id);
+
+        var occurrences = SelectionOccurrenceBuilder.Build(
+            roots, restoreTarget, SelectionListMode.Grouped, target);
+        var expansion = SelectionRestoreExpansionPlanner.Plan(
+            restoreTarget, occurrences, SelectionListMode.Grouped);
+
+        // Оба вхождения найдены: копия в «Закреплённых» и строка в физической группе.
+        Assert.Contains(occurrences, o => o.Kind == SelectionOccurrenceKind.Pinned);
+        Assert.Contains(occurrences, o =>
+            o.Kind == SelectionOccurrenceKind.Group && o.Path == "A / B / C");
+
+        // Но раскрывается только видимое вхождение — узел «Закреплённые» (корневой).
+        Assert.Equal(SelectionExpansionReason.PinnedVisible, expansion.Reason);
+        Assert.Empty(expansion.PathsToExpand);
+        Assert.DoesNotContain("A", expansion.PathsToExpand);
+        Assert.DoesNotContain("A / B", expansion.PathsToExpand);
+        Assert.DoesNotContain("A / B / C", expansion.PathsToExpand);
+    }
+
+    /// <summary>
+    /// Незакреплённая база по-прежнему раскрывает цепочку предков своей группы
+    /// (issue #182/#187: поведение не изменилось).
+    /// </summary>
+    [Fact]
+    public void UnpinnedInfobase_RestoreExpansion_ExpandsAncestorChain()
+    {
+        var target = CreateBase("Обычная", "A / B / C");
+        var a = new GroupNodeViewModel(new Group { Id = "a", Name = "A" });
+        var b = new GroupNodeViewModel(new Group { Id = "b", Name = "B" }, parent: a);
+        var c = new GroupNodeViewModel(new Group { Id = "c", Name = "C" }, parent: b);
+        a.Children.Add(b);
+        b.Children.Add(c);
+        c.Infobases.Add(target);
+
+        var roots = new[] { a };
+        var restoreTarget = new LastSelectionTarget(LastSelectionTargetKind.Infobase, target.Id);
+
+        var occurrences = SelectionOccurrenceBuilder.Build(
+            roots, restoreTarget, SelectionListMode.Grouped, target);
+        var expansion = SelectionRestoreExpansionPlanner.Plan(
+            restoreTarget, occurrences, SelectionListMode.Grouped);
+
+        Assert.DoesNotContain(occurrences, o => o.Kind == SelectionOccurrenceKind.Pinned);
+        Assert.Equal(SelectionExpansionReason.GroupPath, expansion.Reason);
+        Assert.Equal(new[] { "A", "A / B", "A / B / C" }, expansion.PathsToExpand);
+    }
+
+    /// <summary>
+    /// Свёрнутый узел «Закреплённые» разрешается для раскрытия (issue #187): его строки
+    /// не материализуются, пока узел свёрнут. Развёрнутый/скрытый/отсутствующий узел
+    /// раскрывать не нужно.
+    /// </summary>
+    [Fact]
+    public void ResolvePinnedSectionPath_ReturnsKeyOnlyForCollapsedVisiblePinnedNode()
+    {
+        var target = CreateBase("Закреплённая", "A / B");
+        var pinned = new GroupNodeViewModel(null, marker: GroupNodeViewModel.PinnedMarker);
+        pinned.Infobases.Add(target);
+        var roots = new[] { pinned };
+
+        // По умолчанию узел развёрнут — раскрывать нечего.
+        Assert.True(pinned.IsExpanded);
+        Assert.Null(SelectionOccurrenceBuilder.ResolvePinnedSectionPath(roots));
+
+        // Свёрнутый видимый узел раскрывается по своему ключу.
+        pinned.SetExpandedSilent(false);
+        Assert.Equal(
+            GroupNodeViewModel.PinnedMarker,
+            SelectionOccurrenceBuilder.ResolvePinnedSectionPath(roots));
+
+        // Скрытый узел не раскрывается.
+        pinned.IsVisible = false;
+        Assert.Null(SelectionOccurrenceBuilder.ResolvePinnedSectionPath(roots));
+    }
+
+    /// <summary>
+    /// Интеграция с политикой (issue #187): для свёрнутого узла «Закреплённые» план
+    /// раскрывает только его ключ и НЕ раскрывает физическую группу закреплённой базы.
+    /// </summary>
+    [Fact]
+    public void PinnedInfobase_WithCollapsedPinnedNode_ExpandsOnlyPinnedSection()
+    {
+        var target = CreateBase("Закреплённая", "A / B / C");
+        var pinned = new GroupNodeViewModel(null, marker: GroupNodeViewModel.PinnedMarker);
+        pinned.Infobases.Add(target);
+        pinned.SetExpandedSilent(false);
+
+        var a = new GroupNodeViewModel(new Group { Id = "a", Name = "A" });
+        var b = new GroupNodeViewModel(new Group { Id = "b", Name = "B" }, parent: a);
+        var c = new GroupNodeViewModel(new Group { Id = "c", Name = "C" }, parent: b);
+        a.Children.Add(b);
+        b.Children.Add(c);
+        c.Infobases.Add(target);
+
+        var roots = new[] { pinned, a };
+        var restoreTarget = new LastSelectionTarget(LastSelectionTargetKind.Infobase, target.Id);
+
+        var occurrences = SelectionOccurrenceBuilder.Build(
+            roots, restoreTarget, SelectionListMode.Grouped, target);
+        var pinnedSectionPath = SelectionOccurrenceBuilder.ResolvePinnedSectionPath(roots);
+        var expansion = SelectionRestoreExpansionPlanner.Plan(
+            restoreTarget, occurrences, SelectionListMode.Grouped, pinnedSectionPath);
+
+        Assert.Equal(SelectionExpansionReason.PinnedVisible, expansion.Reason);
+        Assert.Equal(new[] { GroupNodeViewModel.PinnedMarker }, expansion.PathsToExpand);
+        Assert.DoesNotContain("A", expansion.PathsToExpand);
+        Assert.DoesNotContain("A / B", expansion.PathsToExpand);
+        Assert.DoesNotContain("A / B / C", expansion.PathsToExpand);
+    }
+
+    /// <summary>
+    /// Source-guard: в ветке Infobase обеих оболочек больше нет прямого раскрытия
+    /// физической группы; окно раскрывает только пути планировщика (issue #187).
+    /// </summary>
+    [Fact]
+    public void RestoreViews_InfobaseBranch_UsePlannerNotPhysicalGroup()
+    {
+        var wpf = ReadRepoFile("Workspace1C", "Views", "MainWindow.Tree.cs");
+        var avalonia = ReadRepoFile(
+            "Workspace1C", "Views", "MainWindow.Avalonia.Scroll.cs");
+
+        foreach (var source in new[] { wpf, avalonia })
+        {
+            Assert.Contains("PlanLastSelectionExpansion", source, StringComparison.Ordinal);
+            Assert.DoesNotContain("ExpandGroupPathForRestore(groupPath)", source, StringComparison.Ordinal);
+            Assert.DoesNotContain("ExpandGroupPathForRestore(ib.Group)", source, StringComparison.Ordinal);
+            Assert.DoesNotContain("(target as Infobase)?.Group", source, StringComparison.Ordinal);
+        }
+    }
+
+    /// <summary>
+    /// Source-guard: подготовка раскрытия в WPF-ViewModel идёт через
+    /// <see cref="SelectionRestoreExpansionPlanner"/> и раскрывает только его пути.
+    /// </summary>
+    [Fact]
+    public void PrepareLastSelectionExpansion_UsesExpansionPlanner()
+    {
+        var source = ReadRepoFile(
+            "Workspace1C", "ViewModels", "MainViewModel.cs");
+
+        Assert.Contains("PrepareLastSelectionExpansion", source, StringComparison.Ordinal);
+        Assert.Contains("SelectionRestoreExpansionPlanner.Plan", source, StringComparison.Ordinal);
+        Assert.Contains("PathsToExpand", source, StringComparison.Ordinal);
+        Assert.Contains("ResolvePinnedSectionPath", source, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// Source-guard: обе оболочки передают путь «Закреплённых» в политику и умеют
+    /// раскрыть служебный узел (issue #187).
+    /// </summary>
+    [Fact]
+    public void RestoreViewModels_PassPinnedSectionPathToPlanner()
+    {
+        var wpf = ReadRepoFile("Workspace1C", "ViewModels", "MainViewModel.cs");
+        var avalonia = ReadRepoFile(
+            "Workspace1C", "ViewModels", "MainViewModel.Avalonia.cs");
+
+        foreach (var source in new[] { wpf, avalonia })
+        {
+            Assert.Contains("PlanLastSelectionExpansion", source, StringComparison.Ordinal);
+            Assert.Contains("ResolvePinnedSectionPath", source, StringComparison.Ordinal);
+            Assert.Contains("SelectionRestoreExpansionPlanner.Plan", source, StringComparison.Ordinal);
+        }
+
+        // WPF резолвит служебный узел по NodeKey, Avalonia — через FindNode с тем же условием.
+        Assert.Contains("FindSpecialNodeByKey", wpf, StringComparison.Ordinal);
+        Assert.Contains("FindNode(n => n.Group is null", avalonia, StringComparison.Ordinal);
+    }
+
+    private static Infobase CreateBase(string name, string group) => new()
+    {
+        Id = "id-" + name,
+        Name = name,
+        Group = group,
+        Connection = new ConnectionSettings { Type = ConnectionType.File, FilePath = @"C:\bases\demo" }
+    };
+
+    private static string FindRepoRoot()
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "Workspace1C.slnx")))
+            dir = dir.Parent;
+        Assert.NotNull(dir);
+        return dir!.FullName;
+    }
+
+    private static string ReadRepoFile(params string[] parts)
+    {
+        var path = Path.Combine(new[] { FindRepoRoot() }.Concat(parts).ToArray());
+        Assert.True(File.Exists(path), $"Файл проекта не найден: {path}");
+        return File.ReadAllText(path);
+    }
 }

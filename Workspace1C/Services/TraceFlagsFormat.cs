@@ -108,6 +108,8 @@ internal static class TraceFlagsFormat
         "CM_REVEAL",
         "CM_CLUSTERIMPORT",
         "CM_UPDATES",
+        // Диагностика WindowState главного окна (issue #188, v1.0.1.138).
+        "CM_WINDOWSTATE",
         "CM_ON",
         "CM_MAIN_WINDOW",
         "CM_RAC",

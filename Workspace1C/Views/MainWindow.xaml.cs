@@ -247,6 +247,9 @@ namespace Workspace1C
                 // которым закрыли меню, ещё может прийти (попап освободил захват).
                 StopMenuCloseGraceTimer();
                 UpdateTitleBarAppearance(true);
+                // Issue #179: после активации DWM мог пересоздать композицию окна и
+                // вернуть светлый системный заголовок — переустанавливаем атрибуты.
+                WindowChromeHelper.ApplySystemCaptionTheme(this);
                 // B-3 (0.3.9.311): запись активации окна БЕЗУСЛОВНА (прежде — только при
                 // pending-состоянии/снимке): число открытых меню и время с последнего
                 // закрытия меню дерева — для проверки гипотезы S4 (деактивация окна
@@ -465,6 +468,11 @@ namespace Workspace1C
                 // по окончании операции (см. MainWindow.Tree.cs).
                 if (_viewModel.IsRevealNavigationInProgress)
                 {
+                    // Issue #189: восстановление прокрутки здесь не выполняется (reveal
+                    // ведёт к цели сам), но состояние фильтра для следующей пересборки
+                    // обновляем — иначе снятие фильтра внутри навигации дало бы ложный
+                    // переход filtered→unfiltered на обычной пересборке.
+                    _filterActiveBeforeRebuild = IsTreeFilterActive();
                     QueueHeaderAlign();
                     // Финальный проход сходимости ширины после пересборки (issue #21):
                     // строки материализуются позже, и минимум фиксируется по стабильному кадру.
@@ -488,6 +496,11 @@ namespace Workspace1C
                     QueueTreeMinWidthFinalize();
                     return;
                 }
+
+                // Issue #189: чистое переключение вкладки не восстанавливает прокрутку —
+                // состояние фильтра обновляем, чтобы следующая пересборка не приняла
+                // снятие фильтра за переход filtered→unfiltered.
+                _filterActiveBeforeRebuild = IsTreeFilterActive();
 
                 // Диагностика переключения вкладки (issue #21, Этап E; флаг CM_TREESWITCH):
                 // число SizeChanged-событий дерева и итераций стабилизации выравнивания
@@ -1283,7 +1296,10 @@ namespace Workspace1C
 
             // Issue #179: при системной рамке включаем тёмный системный заголовок
             // в тёмной теме; при собственной шапке системного заголовка нет.
-            WindowChromeHelper.ApplySystemCaptionTheme(this);
+            // До появления HWND (конструктор) применять нечего — повторно вызываем
+            // в OnWindowSourceInitialized сразу после создания окна.
+            if (new System.Windows.Interop.WindowInteropHelper(this).Handle != IntPtr.Zero)
+                WindowChromeHelper.ApplySystemCaptionTheme(this);
         }
 
         /// <summary>
@@ -1293,11 +1309,28 @@ namespace Workspace1C
         /// </summary>
         private void OnWindowSourceInitialized(object? sender, EventArgs e)
         {
+            // Issue #188: HWND создан — фиксируем состояние до первого показа
+            // (no-op без флага CM_WINDOWSTATE).
+            Services.WindowStateTrace.Log(
+                "sourceInitialized",
+                WindowState.ToString(),
+                new Services.WindowLayoutBounds(ActualWidth, ActualHeight, Left, Top),
+                new Services.WindowLayoutBounds(RestoreBounds.Width, RestoreBounds.Height, RestoreBounds.Left, RestoreBounds.Top),
+                IsLoaded);
+
             try
             {
                 var hwnd = new System.Windows.Interop.WindowInteropHelper(this).Handle;
+                // Issue #179: HWND уже создан — сразу ставим тёмный системный заголовок
+                // и caption-цвета темы до первой отрисовки, иначе при старте в тёмной
+                // теме заголовок появлялся белым и темнел только после манипуляций.
+                WindowChromeHelper.ApplySystemCaptionTheme(this);
                 ApplyGlassBackground();
-                ApplySystemBackdrop(hwnd);
+                // Issue #185: при системной рамке WindowChrome снят — расширенной
+                // стеклянной рамки нет, acrylic/mica включать не нужно. Политика
+                // гейтит вызов backdrop, чтобы DWM не пересоздавал композицию.
+                if (SystemTitleBarCompositionPolicy.UseAcrylicBackdrop(_usesSystemTitleBar))
+                    ApplySystemBackdrop(hwnd);
                 ApplyCornerPreference();
                 // Главное окно оформлено собственными средствами и не проходит через
                 // WindowChromeHelper.Apply, поэтому видимая рамка (issue #273) раньше
@@ -1331,10 +1364,11 @@ namespace Workspace1C
             if (TryFindResource("ContentBackgroundBrush") is SolidColorBrush brush)
             {
                 var c = brush.Color;
-                // Issue #183: при системной рамке «стеклянная» полупрозрачность не
-                // нужна (она рассчитана на расширенную рамку WindowChrome) — фон
+                // Issue #183/#185: при системной рамке «стеклянная» полупрозрачность
+                // не нужна (она рассчитана на расширенную рамку WindowChrome) — фон
                 // делаем непрозрачным, чтобы окно не просвечивало рабочим столом.
-                Background = _usesSystemTitleBar
+                Background = SystemTitleBarCompositionPolicy
+                    .RequiresOpaqueWindowBackground(_usesSystemTitleBar)
                     ? new SolidColorBrush(Color.FromRgb(c.R, c.G, c.B))
                     : new SolidColorBrush(Color.FromArgb(GlassBackgroundAlpha, c.R, c.G, c.B));
             }
@@ -1411,6 +1445,10 @@ namespace Workspace1C
         private void ApplySystemBackdrop(IntPtr hwnd)
         {
             if (hwnd == IntPtr.Zero)
+                return;
+
+            // Issue #185: системная рамка — backdrop не включаем (no-op).
+            if (!SystemTitleBarCompositionPolicy.UseAcrylicBackdrop(_usesSystemTitleBar))
                 return;
 
             try
@@ -1533,6 +1571,13 @@ namespace Workspace1C
         /// </summary>
         private void RequestGlassFrameUpdate()
         {
+            // Issue #185: при системной рамке WindowChrome снят — пересчитывать
+            // геометрию стеклянной рамки нечего. Гейт покрывает все подписки
+            // (Loaded/SizeChanged/LocationChanged/DpiChanged/StateChanged):
+            // лишние проходы диспетчера и применения рамки не выполняются.
+            if (!SystemTitleBarCompositionPolicy.UseGlassFrameCoalescing(_usesSystemTitleBar))
+                return;
+
             if (!_glassFrameUpdates.TryBeginUpdate())
                 return;
 
@@ -1552,6 +1597,14 @@ namespace Workspace1C
         {
             try
             {
+                // Issue #185: при системной рамке WindowChrome снят — тяжёлый
+                // RedrawWindow+DwmFlush не нужен, достаточно одной инвалидации списка.
+                if (!SystemTitleBarCompositionPolicy.UseGlassFrameCoalescing(_usesSystemTitleBar))
+                {
+                    MainTree?.InvalidateVisual();
+                    return;
+                }
+
                 WindowChromeHelper.RefreshWindowComposition(this);
                 MainTree?.InvalidateVisual();
             }
@@ -1700,16 +1753,60 @@ namespace Workspace1C
         /// </summary>
         private void OnWindowStateChanged(object? sender, EventArgs e)
         {
-            if (MaximizeGlyphPath == null || RestoreGlyphPath == null)
-                return;
+            // Issue #188: событие StateChanged — ключевая точка потери Maximized
+            // (no-op без флага CM_WINDOWSTATE).
+            Services.WindowStateTrace.Log(
+                "stateChanged",
+                WindowState.ToString(),
+                new Services.WindowLayoutBounds(ActualWidth, ActualHeight, Left, Top),
+                new Services.WindowLayoutBounds(RestoreBounds.Width, RestoreBounds.Height, RestoreBounds.Left, RestoreBounds.Top),
+                IsLoaded);
 
-            bool maximized = WindowState == WindowState.Maximized;
-            MaximizeGlyphPath.Visibility = maximized ? Visibility.Collapsed : Visibility.Visible;
-            RestoreGlyphPath.Visibility = maximized ? Visibility.Visible : Visibility.Collapsed;
+            // Issue #188: при переходе в Maximized фиксируем restore-bounds — размер и
+            // позицию до разворота. Снимок переживает сворачивание в трей и программные
+            // развороты, когда RestoreBounds может «загрязниться» maximized-размерами.
+            // Кандидат, совпадающий с рабочей областью, не запоминаем: это уже не
+            // нормальный размер, а развёрнутый.
+            if (WindowState == WindowState.Maximized)
+            {
+                var restore = new Services.WindowLayoutBounds(
+                    RestoreBounds.Width, RestoreBounds.Height,
+                    RestoreBounds.Left, RestoreBounds.Top);
+                if (Services.WindowStateRestorePolicy.IsValidBounds(restore)
+                    && !Services.WindowStateRestorePolicy.IsMaximizedSizedBounds(
+                        restore, GetCurrentWorkAreaBounds(), tolerance: 2))
+                {
+                    _lastRestoreBounds = restore;
+                }
+            }
+
+            // Issue #179: после смены состояния окна (развернуть/восстановить/свернуть)
+            // DWM может сбросить caption-атрибуты — переустанавливаем их сразу, не
+            // дожидаясь, пока пользователь «подвинет» окно и заголовок потемнеет.
+            WindowChromeHelper.ApplySystemCaptionTheme(this);
+
+            // Issue #185: переключение глифов не должно прерывать обработку системного
+            // режима ниже (в системной рамке собственные глифы могут быть недоступны).
+            if (MaximizeGlyphPath is not null && RestoreGlyphPath is not null)
+            {
+                bool maximized = WindowState == WindowState.Maximized;
+                MaximizeGlyphPath.Visibility = maximized ? Visibility.Collapsed : Visibility.Visible;
+                RestoreGlyphPath.Visibility = maximized ? Visibility.Visible : Visibility.Collapsed;
+            }
 
             // При развороте обнуляем скругление углов и толщину стеклянной рамки,
             // чтобы окно корректно прилегало к краям экрана и панели задач.
             ApplyCornerPreference();
+
+            // Issue #185: при системной рамке WindowChrome снят, стеклянной рамки нет —
+            // не запускаем BeginTransition/RequestGlassFrameUpdate (переключать нечего,
+            // а DWM получал серию пересозданий композиции). После перехода — ровно одна
+            // инвалидация списка без RedrawWindow (см. ScheduleSystemFrameRepaint).
+            if (_usesSystemTitleBar)
+            {
+                ScheduleSystemFrameRepaint();
+                return;
+            }
 
             // Issue #185: на время анимации разворота/восстановления толщину рамки
             // не трогаем — иначе серия SizeChanged/LocationChanged переключает
@@ -1723,6 +1820,27 @@ namespace Workspace1C
                 // Финальное значение применяется один раз после завершения перехода.
                 RequestGlassFrameUpdate();
                 RefreshWindowComposition();
+            }), System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+        }
+
+        /// <summary>
+        /// Issue #185: системная рамка — после перехода состояния окна достаточно
+        /// одной инвалидации списка баз и одного завершения кадра DWM. Никаких
+        /// <c>BeginTransition</c>/<c>RequestGlassFrameUpdate</c>/<c>RedrawWindow</c>:
+        /// WindowChrome снят, acrylic/mica не включён, переключать и пересоздавать
+        /// композицию нечего.
+        /// </summary>
+        private void ScheduleSystemFrameRepaint()
+        {
+            if (!SystemTitleBarCompositionPolicy.ShouldForceCompositionRefresh(
+                    systemFrame: _usesSystemTitleBar, stateChanged: true))
+                return;
+
+            Dispatcher.BeginInvoke(new Action(() =>
+            {
+                // Ровно одна инвалидация списка и один DwmFlush после ApplicationIdle.
+                MainTree?.InvalidateVisual();
+                WindowChromeHelper.FlushCompositionFrame();
             }), System.Windows.Threading.DispatcherPriority.ApplicationIdle);
         }
 

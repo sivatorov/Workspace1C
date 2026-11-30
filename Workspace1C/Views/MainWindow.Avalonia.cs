@@ -315,6 +315,17 @@ namespace Workspace1C
             PositionChanged += (_, _) => RememberNormalBounds();
             SizeChanged += (_, _) => RememberNormalBounds();
 
+            // Issue #188: при переходе в Maximized фиксируем restore-bounds —
+            // нормальную геометрию до разворота (у Avalonia нет RestoreBounds).
+            // Снимок переживает сворачивание в трей, когда WindowState теряется.
+            PropertyChanged += (_, e) =>
+            {
+                if (e.Property != WindowStateProperty)
+                    return;
+                if (WindowState == WindowState.Maximized)
+                    RememberLastRestoreBounds();
+            };
+
             // Действие после запуска базы или конфигуратора по глобальной настройке.
             _vm.AfterLaunchRequested += OnAfterLaunchRequested;
 
@@ -356,7 +367,15 @@ namespace Workspace1C
                 // Единственный reveal выполнит RevealFindInListRequested по окончании операции
                 // (паритет с WPF).
                 if (_vm.IsRevealNavigationInProgress)
+                {
+                    // Issue #189: восстановление выделения здесь не выполняется (reveal
+                    // ведёт к цели сам), но состояние фильтра для следующей пересборки
+                    // обновляем — иначе снятие фильтра внутри навигации дало бы ложный
+                    // переход filtered→unfiltered на обычной пересборке.
+                    _filterActiveBeforeRebuild = FilterResetScrollPolicy.IsFilterActive(
+                        _vm.SearchText, _vm.HasActiveTagFilter);
                     return;
+                }
 
                 // Чистое переключение вкладки (issue #21): цель выделения из прежнего режима
                 // в новом, как правило, недостижима, а восстановление выбора и прокрутки
@@ -368,6 +387,12 @@ namespace Workspace1C
                     RestoreTreeSelection();
                     return;
                 }
+
+                // Issue #189: чистое переключение вкладки не восстанавливает выделение —
+                // состояние фильтра обновляем, чтобы следующая пересборка не приняла
+                // снятие фильтра за переход filtered→unfiltered.
+                _filterActiveBeforeRebuild = FilterResetScrollPolicy.IsFilterActive(
+                    _vm.SearchText, _vm.HasActiveTagFilter);
 
                 // Диагностика переключения вкладки (issue #21, Этап E; флаг CM_TREESWITCH):
                 // число созданных/очищенных контейнеров строк с прошлой смены вкладки и
@@ -463,6 +488,9 @@ namespace Workspace1C
         private void OnThemeChanged(object? sender, EventArgs e)
         {
             RebuildUtilitiesMenu();
+            // Issue #179: на Windows — перекраска системного заголовка через DWM,
+            // на Linux — no-op (тёмный caption зависит от DE).
+            AvaloniaWindowCaptionTheme.Apply(this);
             Dispatcher.UIThread.Post(RefreshGridLines, DispatcherPriority.Loaded);
         }
 
@@ -872,6 +900,13 @@ namespace Workspace1C
                     // (как и в WPF, где стеклянная рамка обнуляется) — непрозрачный фон
                     // убирает остаточные участки композиции после серии разворотов.
                     RefreshGlassBackgroundForState(glass);
+                    // Issue #185: при системной рамке стеклянной рамки/acrylic нет —
+                    // ровно одна инвалидация стеклянного корня, без серии InvalidateVisual.
+                    if (_useSystemTitleBar)
+                    {
+                        glass.InvalidateVisual();
+                        return;
+                    }
                     // Принудительная перерисовка стеклянного корня и окна: без неё
                     // под полупрозрачной подложкой остаются «видеоартефакты» списка.
                     glass.InvalidateVisual();
@@ -951,11 +986,12 @@ namespace Workspace1C
         }
 
         /// <summary>
-        /// Issue #185: непрозрачный фон стеклянной подложки в развёрнутом окне или в
-        /// окружении без композитора (issue #153). Полупрозрачная подложка поверх
-        /// такого окна даёт «видеоартефакты» после серии разворотов/восстановлений.
+        /// Issue #185: непрозрачный фон стеклянной подложки в развёрнутом окне, в
+        /// окружении без композитора (issue #153) и при системной рамке (issue #183):
+        /// прозрачный glass там не нужен и даёт «видеоартефакты» списка.
         /// </summary>
-        private bool IsOpaqueGlass => _opaqueWindow || WindowState == WindowState.Maximized;
+        private bool IsOpaqueGlass =>
+            _opaqueWindow || _useSystemTitleBar || WindowState == WindowState.Maximized;
 
         /// <summary>
         /// Issue #185: обновляет фон стеклянной подложки под текущее состояние окна.
@@ -3358,6 +3394,11 @@ namespace Workspace1C
         {
             SystemDecorations = _useSystemTitleBar ? SystemDecorations.Full : SystemDecorations.None;
 
+            // Issue #179: при системной рамке ставим цвета системного заголовка из темы
+            // (на Windows — DWM; на Linux метод no-op, caption зависит от DE).
+            if (_useSystemTitleBar)
+                AvaloniaWindowCaptionTheme.Apply(this);
+
             // На X11 без композитора (или в виртуализации на программном рендере) любое
             // «прозрачное» окно заставляет оконный менеджер непрерывно перерисовывать фон,
             // что проявляется как «зависание» и высокая нагрузка CPU (~36%, issue #153).
@@ -3422,6 +3463,20 @@ namespace Workspace1C
         /// показа окна (<see cref="EnsureSavedWindowState"/>).
         /// </summary>
         private WindowRestoreState _pendingWindowState = WindowRestoreState.None;
+
+        /// <summary>
+        /// Issue #188: снимок restore-bounds (в DIP) на момент перехода окна в
+        /// <c>Maximized</c>. У Avalonia нет <c>RestoreBounds</c>, поэтому нормальная
+        /// геометрия запоминается на ходу (<see cref="RememberNormalBounds"/>), а этот
+        /// снимок фиксирует её до разворота и переживает сворачивание в трей.
+        /// </summary>
+        private WindowLayoutBounds? _lastRestoreBounds;
+
+        /// <summary>
+        /// Issue #188: нужно ли повторно подтвердить <c>Maximized</c> на ApplicationIdle
+        /// после показа окна (ограничители рабочей области могли сбросить состояние).
+        /// </summary>
+        private bool _maximizedReconfirmPending;
 
         /// <summary>
         /// Восстанавливает сохранённые размер, позицию и состояние окна.
@@ -3491,7 +3546,86 @@ namespace Workspace1C
             // позиция играют роль restore-bounds). Свёрнутое состояние не
             // восстанавливается: PlanRestore возвращает для него None.
             _pendingWindowState = plan.State;
+
+            // Issue #188: сохранённые границы развёрнутого окна — restore-bounds;
+            // запоминаем снимок в DIP (позиция приводится из физических пикселей).
+            if (plan.State == WindowRestoreState.Maximized
+                && WindowStateRestorePolicy.IsValidBounds(saved))
+            {
+                var scaling = GetWindowScaling();
+                _lastRestoreBounds = new WindowLayoutBounds(
+                    saved.Width, saved.Height,
+                    saved.Left / scaling, saved.Top / scaling);
+            }
+
             EnsureSavedWindowState();
+        }
+
+        /// <summary>
+        /// Issue #188: масштаб текущего экрана (DIP → физические пиксели). В Avalonia
+        /// <c>Position</c> задан в физических пикселях, а размеры — в DIP.
+        /// </summary>
+        private double GetWindowScaling()
+        {
+            try
+            {
+                var screen = Screens.ScreenFromWindow(this) ?? Screens.Primary;
+                if (screen is { Scaling: > 0 })
+                    return screen.Scaling;
+            }
+            catch
+            {
+                // Сведения об экранах может не отдать Wayland — считаем 100 %.
+            }
+            return 1.0;
+        }
+
+        /// <summary>
+        /// Issue #188: рабочая область текущего экрана в DIP (размеры — DIP, позиция —
+        /// DIP, приведённая из физических пикселей) для проверки maximized-размеров.
+        /// </summary>
+        private WindowLayoutBounds? GetCurrentWorkAreaDip()
+        {
+            try
+            {
+                var screen = Screens.ScreenFromWindow(this) ?? Screens.Primary;
+                if (screen is null)
+                    return null;
+                var area = screen.WorkingArea;
+                var scaling = screen.Scaling > 0 ? screen.Scaling : 1.0;
+                return new WindowLayoutBounds(
+                    area.Width / scaling, area.Height / scaling,
+                    area.X / scaling, area.Y / scaling);
+            }
+            catch
+            {
+                return null;
+            }
+        }
+
+        /// <summary>
+        /// Issue #188: снимок нормальной геометрии при переходе в <c>Maximized</c>.
+        /// Кандидат, совпадающий с рабочей областью, не запоминается — это уже не
+        /// нормальный размер, а развёрнутый.
+        /// </summary>
+        private void RememberLastRestoreBounds()
+        {
+            if (_normalBounds is not { } normal)
+                return;
+
+            var scaling = GetWindowScaling();
+            var restore = new WindowLayoutBounds(
+                normal.Width, normal.Height,
+                normal.Position.X / scaling, normal.Position.Y / scaling);
+
+            var workArea = GetCurrentWorkAreaDip();
+            if (workArea is { } area
+                && WindowStateRestorePolicy.IsMaximizedSizedBounds(restore, area, tolerance: 2))
+            {
+                return;
+            }
+
+            _lastRestoreBounds = restore;
         }
 
         /// <summary>
@@ -3523,6 +3657,28 @@ namespace Workspace1C
         }
 
         /// <summary>
+        /// Issue #188: одноразовое подтверждение <c>Maximized</c> на ApplicationIdle после
+        /// показа окна. Ограничители рабочей области/минимального размера могли сбросить
+        /// состояние в <c>Normal</c> уже после <c>OnOpened</c>.
+        /// </summary>
+        private void ReconfirmMaximizedState()
+        {
+            if (!_maximizedReconfirmPending)
+                return;
+            _maximizedReconfirmPending = false;
+
+            try
+            {
+                if (WindowState == WindowState.Normal)
+                    WindowState = WindowState.Maximized;
+            }
+            catch
+            {
+                // Геометрия окна — вспомогательная возможность: сбой не должен мешать запуску.
+            }
+        }
+
+        /// <summary>
         /// Уточняет прижатие к экрану после показа окна. В конструкторе размер
         /// рамки ещё не известен (FrameSize равен null), поэтому там прижатие
         /// считается по содержимому и оставляет за краем высоту заголовка.
@@ -3534,8 +3690,18 @@ namespace Workspace1C
             // Issue #171: ограничители размера/рабочей области уже отработали (они
             // подписаны на Opened раньше) — окончательно подтверждаем сохранённое
             // состояние и снимаем ожидание восстановления.
+            var pending = _pendingWindowState;
             EnsureSavedWindowState();
             _pendingWindowState = WindowRestoreState.None;
+
+            // Issue #188: после OnOpened ограничители рабочей области могут ещё раз
+            // сбросить Maximized в Normal — подтверждаем состояние на ApplicationIdle.
+            if (pending == WindowRestoreState.Maximized)
+            {
+                _maximizedReconfirmPending = true;
+                Dispatcher.UIThread.Post(
+                    ReconfirmMaximizedState, DispatcherPriority.ApplicationIdle);
+            }
 
             if (WindowStartupLocation == WindowStartupLocation.Manual
                 && WindowState == WindowState.Normal)
@@ -3666,16 +3832,35 @@ namespace Workspace1C
             if (!IsVisible)
                 return;
 
+            // Issue #188: политика сравнивает границы с рабочей областью, поэтому все
+            // кандидаты приводятся к одним единицам — DIP (Position в Avalonia задан в
+            // физических пикселях, ClientSize — в DIP). При записи позиция возвращается
+            // в физические пиксели.
+            var scaling = GetWindowScaling();
             var saved = new WindowLayoutBounds(
                 _vm.SavedWindowWidth, _vm.SavedWindowHeight,
-                _vm.SavedWindowLeft, _vm.SavedWindowTop);
+                _vm.SavedWindowLeft / scaling, _vm.SavedWindowTop / scaling);
             var actual = new WindowLayoutBounds(
-                ClientSize.Width, ClientSize.Height, Position.X, Position.Y);
+                ClientSize.Width, ClientSize.Height, Position.X / scaling, Position.Y / scaling);
             WindowLayoutBounds? restore = _normalBounds is { } normal
-                ? new WindowLayoutBounds(normal.Width, normal.Height, normal.Position.X, normal.Position.Y)
+                ? new WindowLayoutBounds(
+                    normal.Width, normal.Height,
+                    normal.Position.X / scaling, normal.Position.Y / scaling)
                 : null;
 
-            var plan = WindowStateRestorePolicy.PlanSave(WindowState.ToString(), actual, restore, saved);
+            var plan = WindowStateRestorePolicy.PlanSave(
+                WindowState.ToString(),
+                actual,
+                restore,
+                saved,
+                // Issue #188: снимок restore-bounds, рабочая область и минимальные
+                // размеры — чтобы при Normal с maximized-размерами сохранить
+                // нормальный размер, а не «развёрнутый».
+                _lastRestoreBounds,
+                GetCurrentWorkAreaDip(),
+                tolerance: 2,
+                minWidth: MinWidth,
+                minHeight: MinHeight);
             if (!plan.Save)
             {
                 // Свёрнутое окно ничего не говорит о своей геометрии.
@@ -3688,15 +3873,21 @@ namespace Workspace1C
             var bounds = plan.BoundsValid ? plan.Bounds : default;
             var state = WindowStateRestorePolicy.ToStateName(plan.State);
 
+            // Позиция возвращается из DIP в физические пиксели (размеры остаются DIP).
+            var saveWidth = plan.BoundsValid ? bounds.Width : 0;
+            var saveHeight = plan.BoundsValid ? bounds.Height : 0;
+            var saveLeft = plan.BoundsValid ? bounds.Left * scaling : 0;
+            var saveTop = plan.BoundsValid ? bounds.Top * scaling : 0;
+
             // Ничего не изменилось: лишняя запись настроек при закрытии не нужна.
-            if (bounds.Width == _vm.SavedWindowWidth && bounds.Height == _vm.SavedWindowHeight
-                && bounds.Left == _vm.SavedWindowLeft && bounds.Top == _vm.SavedWindowTop
+            if (saveWidth == _vm.SavedWindowWidth && saveHeight == _vm.SavedWindowHeight
+                && saveLeft == _vm.SavedWindowLeft && saveTop == _vm.SavedWindowTop
                 && string.Equals(state, _vm.SavedWindowState, StringComparison.Ordinal))
             {
                 return;
             }
 
-            _vm.SaveWindowLayout(bounds.Width, bounds.Height, bounds.Left, bounds.Top, state);
+            _vm.SaveWindowLayout(saveWidth, saveHeight, saveLeft, saveTop, state);
         }
 
         /// <summary>Геометрия окна в обычном состоянии, чтобы развёрнутое

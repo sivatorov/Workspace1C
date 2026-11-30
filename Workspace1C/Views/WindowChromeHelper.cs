@@ -313,6 +313,11 @@ namespace Workspace1C
         /// </summary>
         private static void RequestGlassFrameUpdate(Window window)
         {
+            // Issue #185: при системной рамке WindowChrome нет — пересчитывать
+            // геометрию стеклянной рамки нечего.
+            if (!SystemTitleBarCompositionPolicy.UseGlassFrameCoalescing(UseSystemTitleBar))
+                return;
+
             var queue = GlassQueueFor(window);
             if (!queue.TryBeginUpdate())
                 return;
@@ -332,6 +337,14 @@ namespace Workspace1C
         {
             try
             {
+                // Issue #185: при системной рамке WindowChrome нет — тяжёлый
+                // RedrawWindow+DwmFlush не нужен, достаточно инвалидации.
+                if (!SystemTitleBarCompositionPolicy.UseGlassFrameCoalescing(UseSystemTitleBar))
+                {
+                    window.InvalidateVisual();
+                    return;
+                }
+
                 var hwnd = new WindowInteropHelper(window).Handle;
                 if (hwnd != IntPtr.Zero)
                 {
@@ -347,16 +360,59 @@ namespace Workspace1C
             }
         }
 
+        /// <summary>
+        /// Issue #185: завершает один кадр DWM без <c>RedrawWindow</c>. Используется
+        /// в системном режиме, где WindowChrome снят: после перехода состояния
+        /// достаточно одной инвалидации списка и одного <c>DwmFlush</c>.
+        /// </summary>
+        public static void FlushCompositionFrame()
+        {
+            try
+            {
+                DwmFlush();
+            }
+            catch
+            {
+                // Косметика: без DWM окно продолжает работать.
+            }
+        }
+
         // DWMWA_USE_IMMERSIVE_DARK_MODE: 20 — Windows 10 2004+/Windows 11,
         // 19 — ранние сборки Windows 10 (1809–1909). Issue #179.
         private const int DwmUseImmersiveDarkMode = 20;
         private const int DwmUseImmersiveDarkModeLegacy = 19;
 
+        // Issue #179: цвета системного заголовка Windows 11 22000+.
+        // 34 — DWMWA_BORDER_COLOR, 35 — DWMWA_CAPTION_COLOR, 36 — DWMWA_TEXT_COLOR.
+        // Значение 34 совпадает с DwmWindowCornerState: DWMWA_WINDOW_CORNER_STATE
+        // отдельного атрибута не имеет, а читается только у окон без системной рамки
+        // (там caption-атрибуты не применяются), поэтому пути не конфликтуют.
+        private const int DwmBorderColor = 34;
+        private const int DwmCaptionColor = 35;
+        private const int DwmTextColor = 36;
+
+        /// <summary>Минимальная сборка Windows 11, где поддерживаются caption-цвета DWM.</summary>
+        private const int Windows11Build = 22000;
+
+        /// <summary>Ошибка DWM при установке caption-атрибутов уже записана в журнал.</summary>
+        private static int _captionDwmErrorLogged;
+
         /// <summary>
-        /// Issue #179: включает/выключает тёмный системный заголовок окна средствами DWM.
+        /// Окна, для которых уже установлен хук переустановки caption-атрибутов
+        /// (issue #179). Ключ — само окно, поэтому подписка живёт вместе с ним.
+        /// </summary>
+        private static readonly ConditionalWeakTable<Window, CaptionHookState> CaptionHooks = new();
+
+        private sealed class CaptionHookState
+        {
+        }
+
+        /// <summary>
+        /// Issue #179: включает/выключает тёмный системный заголовок окна средствами DWM
+        /// и (на Windows 11 22000+) задаёт цвета заголовка, текста и рамки из темы.
         /// Применяется только к окнам с системной рамкой; при собственной шапке системного
-        /// заголовка нет. Ошибки DWM (старая Windows, отключённая композиция) не критичны
-        /// и не роняют окно.
+        /// заголовка нет и атрибуты не трогаются. Ошибки DWM (старая Windows, отключённая
+        /// композиция, RDP) не критичны: окно продолжает работать.
         /// </summary>
         public static void ApplySystemCaptionTheme(Window window)
         {
@@ -369,16 +425,119 @@ namespace Workspace1C
                 if (hwnd == IntPtr.Zero)
                     return;
 
+                // При собственной безрамковой шапке системного заголовка нет — не
+                // переопределяем и не сбрасываем caption-атрибуты.
+                if (!WindowCaptionTheme.ShouldApplyCaptionAttributes(UseSystemTitleBar))
+                    return;
+
+                // Issue #179: переустановка атрибутов после WM_THEMECHANGED /
+                // WM_DWMCOMPOSITIONCHANGED — иначе DWM возвращает caption системный цвет,
+                // и заголовок «плющит» после манипуляций с окном.
+                EnsureCaptionThemeMessageHook(window, hwnd);
+
                 bool dark = ThemeManager.CurrentTheme == ThemeManager.DarkThemeName;
-                int value = WindowCaptionTheme.ResolveAttributeValue(
-                    dark, systemFrameEnabled: UseSystemTitleBar);
                 int size = sizeof(int);
-                if (DwmSetWindowAttribute(hwnd, DwmUseImmersiveDarkMode, ref value, size) != 0)
-                    DwmSetWindowAttribute(hwnd, DwmUseImmersiveDarkModeLegacy, ref value, size);
+
+                // DWMWA_USE_IMMERSIVE_DARK_MODE (20, fallback 19).
+                int darkValue = WindowCaptionTheme.ResolveAttributeValue(
+                    dark, systemFrameEnabled: UseSystemTitleBar);
+                int hr = DwmSetWindowAttribute(hwnd, DwmUseImmersiveDarkMode, ref darkValue, size);
+                if (hr != 0)
+                    hr = DwmSetWindowAttribute(hwnd, DwmUseImmersiveDarkModeLegacy, ref darkValue, size);
+                if (hr != 0)
+                    LogCaptionDwmErrorOnce(window, hwnd, "immersive-dark-mode", hr);
+
+                // Windows 11 22000+: цвета заголовка/текста/рамки из темы. На Windows 10
+                // эти атрибуты не поддерживаются — DWM просто вернёт ошибку, которую
+                // игнорируем (один раз пишем в журнал).
+                if (Environment.OSVersion.Version.Build >= Windows11Build)
+                {
+                    ApplyCaptionColorAttribute(window, hwnd, DwmCaptionColor,
+                        WindowCaptionTheme.ResolveCaptionColor(dark, systemFrameEnabled: true));
+                    ApplyCaptionColorAttribute(window, hwnd, DwmTextColor,
+                        WindowCaptionTheme.ResolveTextColor(dark, systemFrameEnabled: true));
+                    ApplyCaptionColorAttribute(window, hwnd, DwmBorderColor,
+                        WindowCaptionTheme.ResolveBorderColor(dark, systemFrameEnabled: true));
+                }
             }
             catch
             {
                 // Тёмный заголовок — оформление; при сбое остаётся системный цвет.
+            }
+        }
+
+        private static void ApplyCaptionColorAttribute(
+            Window window, IntPtr hwnd, int attribute, WindowCaptionColor color)
+        {
+            if (!color.HasValue)
+                return;
+            try
+            {
+                int value = unchecked((int)color.ToColorRef());
+                int hr = DwmSetWindowAttribute(hwnd, attribute, ref value, sizeof(int));
+                if (hr != 0)
+                    LogCaptionDwmErrorOnce(window, hwnd, $"attribute-{attribute}", hr);
+            }
+            catch
+            {
+                // Цвет заголовка — косметика: окно продолжает работать.
+            }
+        }
+
+        /// <summary>
+        /// Issue #179: ставит на окно хук WM_THEMECHANGED / WM_DWMCOMPOSITIONCHANGED,
+        /// после которых DWM может сбросить caption-атрибуты. Идемпотентно: повторный
+        /// вызов для того же окна ничего не делает.
+        /// </summary>
+        private static void EnsureCaptionThemeMessageHook(Window window, IntPtr hwnd)
+        {
+            if (CaptionHooks.TryGetValue(window, out _))
+                return;
+
+            try
+            {
+                var source = HwndSource.FromHwnd(hwnd);
+                if (source is null)
+                    return;
+                source.AddHook((_, msg, _, _, ref handled) =>
+                {
+                    if (msg != WmThemeChanged && msg != WmDwmCompositionChanged)
+                        return IntPtr.Zero;
+                    try
+                    {
+                        // Не трогаем DWM внутри WndProc: переустановка — в UI-потоке
+                        // после завершения обработки сообщения.
+                        window.Dispatcher.BeginInvoke(DispatcherPriority.Background,
+                            new Action(() => ApplySystemCaptionTheme(window)));
+                    }
+                    catch
+                    {
+                        // Окно закрывается — переустановка не нужна.
+                    }
+                    return IntPtr.Zero;
+                });
+                CaptionHooks.Add(window, new CaptionHookState());
+            }
+            catch
+            {
+                // Хук недоступен — останутся вызовы на Activated/StateChanged/смене темы.
+            }
+        }
+
+        private static void LogCaptionDwmErrorOnce(
+            Window window, IntPtr hwnd, string operation, int hresult)
+        {
+            if (Interlocked.Exchange(ref _captionDwmErrorLogged, 1) != 0)
+                return;
+            try
+            {
+                Log.Info(LogCategory.Themes,
+                    $"caption-theme dwm-set {operation} window={window.GetType().Name} " +
+                    $"hwnd=0x{hwnd.ToInt64():X} hr=0x{hresult:X8}");
+            }
+            catch
+            {
+                // Журнал недоступен — диагностика не критична.
             }
         }
 
@@ -394,10 +553,21 @@ namespace Workspace1C
                     return;
                 foreach (Window window in Application.Current.Windows)
                 {
-                    if (window is null || !window.IsLoaded)
+                    if (window is null)
                         continue;
-                    if (window is MainWindow || UseSystemTitleBar)
-                        ApplySystemCaptionTheme(window);
+                    try
+                    {
+                        // Окно могло быть создано, но ещё не загружено (SourceInitialized):
+                        // HWND уже есть — атрибуты применять можно.
+                        if (new WindowInteropHelper(window).Handle == IntPtr.Zero)
+                            continue;
+                        if (window is MainWindow || UseSystemTitleBar)
+                            ApplySystemCaptionTheme(window);
+                    }
+                    catch
+                    {
+                        // Одно проблемное окно не мешает остальным.
+                    }
                 }
             }
             catch
@@ -744,12 +914,17 @@ namespace Workspace1C
             // смене DPI (перенос между мониторами 100% ↔ 125% ↔ 150%) геометрия рамки
             // тоже устаревает — пересчитываем по фактическому DPI окна.
             // Issue #185: коалесцированные запросы — не более одного применения
-            // геометрии рамки за проход диспетчера.
-            window.SizeChanged += (_, _) => RequestGlassFrameUpdate(window);
-            window.LocationChanged += (_, _) => RequestGlassFrameUpdate(window);
-            window.DpiChanged += (_, _) => RequestGlassFrameUpdate(window);
-            window.Loaded += (_, _) => RequestGlassFrameUpdate(window);
-            UpdateGlassFrameForMaximize(window, applyGlassThickness: true);
+            // геометрии рамки за проход диспетчера. При системной рамке WindowChrome
+            // снят: подписки на SizeChanged/LocationChanged/DpiChanged ради стеклянной
+            // рамки не нужны и не навешиваются.
+            if (SystemTitleBarCompositionPolicy.UseGlassFrameCoalescing(UseSystemTitleBar))
+            {
+                window.SizeChanged += (_, _) => RequestGlassFrameUpdate(window);
+                window.LocationChanged += (_, _) => RequestGlassFrameUpdate(window);
+                window.DpiChanged += (_, _) => RequestGlassFrameUpdate(window);
+                window.Loaded += (_, _) => RequestGlassFrameUpdate(window);
+                UpdateGlassFrameForMaximize(window, applyGlassThickness: true);
+            }
 
             // В развёрнутом виде скругление убираем и сбрасываем толщину стеклянной рамки.
             window.StateChanged += (_, _) =>
@@ -764,6 +939,12 @@ namespace Workspace1C
                     // В maximized-окне линия тени рамке не нужна (issue #126).
                     if (GetFrameBorder(window) is { } stateFrame)
                         ApplyWindowFrameVisual(window, stateFrame);
+
+                    // Issue #185: при системной рамке стеклянной рамки нет — не
+                    // запускаем переход и не перерисовываем всё окно на каждом
+                    // переходе (достаточно одного применения декора выше).
+                    if (!SystemTitleBarCompositionPolicy.UseGlassFrameCoalescing(UseSystemTitleBar))
+                        return;
 
                     // Issue #185: во время анимации перехода толщину стеклянной рамки
                     // не трогаем — иначе серия SizeChanged/LocationChanged переключает
@@ -1416,6 +1597,11 @@ namespace Workspace1C
         /// </summary>
         private static void ApplySystemBackdrop(Window window)
         {
+            // Issue #185: при системной рамке WindowChrome снят — acrylic/mica не
+            // включаем, фон окна непрозрачный (см. SystemTitleBarCompositionPolicy).
+            if (!SystemTitleBarCompositionPolicy.UseAcrylicBackdrop(UseSystemTitleBar))
+                return;
+
             try
             {
                 var hwnd = new System.Windows.Interop.WindowInteropHelper(window).Handle;

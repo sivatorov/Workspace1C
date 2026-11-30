@@ -103,4 +103,160 @@ public sealed class Issue185ListRepaintTests
         Assert.Contains("InvalidateVisual()", source, StringComparison.Ordinal);
         Assert.Contains("WindowState == WindowState.Maximized", source, StringComparison.Ordinal);
     }
+
+    // ===================== Issue #185 (T5, 1.0.1.138): системная рамка =====================
+
+    [Fact]
+    public void Policy_SystemFrame_DisablesAcrylicAndUsesOpaqueBackground()
+    {
+        // Системная рамка: WindowChrome снят — acrylic/mica не включаем, коалесценция
+        // стеклянной рамки не нужна, фон окна и списка непрозрачный.
+        Assert.False(SystemTitleBarCompositionPolicy.UseAcrylicBackdrop(systemFrame: true));
+        Assert.False(SystemTitleBarCompositionPolicy.UseGlassFrameCoalescing(systemFrame: true));
+        Assert.True(SystemTitleBarCompositionPolicy.RequiresOpaqueWindowBackground(systemFrame: true));
+
+        // Ровно одна инвалидация после перехода состояния, а не на каждом событии.
+        Assert.True(SystemTitleBarCompositionPolicy.ShouldForceCompositionRefresh(
+            systemFrame: true, stateChanged: true));
+        Assert.False(SystemTitleBarCompositionPolicy.ShouldForceCompositionRefresh(
+            systemFrame: true, stateChanged: false));
+    }
+
+    [Fact]
+    public void Policy_CustomFrame_KeepsAcrylicAndCoalescing()
+    {
+        // Собственная шапка: поведение #170/#185 не меняется — acrylic включён,
+        // обновления толщины стеклянной рамки коалесцируются.
+        Assert.True(SystemTitleBarCompositionPolicy.UseAcrylicBackdrop(systemFrame: false));
+        Assert.True(SystemTitleBarCompositionPolicy.UseGlassFrameCoalescing(systemFrame: false));
+        Assert.False(SystemTitleBarCompositionPolicy.RequiresOpaqueWindowBackground(systemFrame: false));
+        Assert.False(SystemTitleBarCompositionPolicy.ShouldForceCompositionRefresh(
+            systemFrame: false, stateChanged: true));
+    }
+
+    [Fact]
+    public void WpfSourceInitialized_SkipsBackdropForSystemFrame()
+    {
+        var source = ReadProjectFile("Workspace1C", "Views", "MainWindow.xaml.cs");
+        var body = ExtractMethod(source, "private void OnWindowSourceInitialized");
+
+        // Вызов ApplySystemBackdrop гейтится политикой: при системной рамке не
+        // выполняется (no-op), фон остаётся непрозрачным (ApplyGlassBackground).
+        var gate = body.IndexOf("UseAcrylicBackdrop(_usesSystemTitleBar)", StringComparison.Ordinal);
+        var call = body.IndexOf("ApplySystemBackdrop(hwnd);", StringComparison.Ordinal);
+        Assert.True(gate >= 0,
+            "OnWindowSourceInitialized не использует SystemTitleBarCompositionPolicy.");
+        Assert.True(call > gate,
+            "ApplySystemBackdrop вызывается без гейта _usesSystemTitleBar.");
+    }
+
+    [Fact]
+    public void WpfStateChanged_SystemFrame_SkipsGlassFrameUpdate()
+    {
+        var source = ReadProjectFile("Workspace1C", "Views", "MainWindow.xaml.cs");
+        var body = ExtractMethod(source, "private void OnWindowStateChanged");
+
+        var guard = body.IndexOf("if (_usesSystemTitleBar)", StringComparison.Ordinal);
+        var request = body.IndexOf("RequestGlassFrameUpdate()", StringComparison.Ordinal);
+        Assert.True(guard >= 0, "OnWindowStateChanged не гейтит системную рамку.");
+        Assert.True(request > guard,
+            "В системном режиме RequestGlassFrameUpdate не должен вызываться до гейта.");
+        Assert.DoesNotContain("_glassFrameUpdates.BeginTransition()", body[..guard],
+            StringComparison.Ordinal);
+        Assert.Contains("ScheduleSystemFrameRepaint()", body, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void WpfSystemFrame_RepaintsListExactlyOnceAfterTransition()
+    {
+        var source = ReadProjectFile("Workspace1C", "Views", "MainWindow.xaml.cs");
+        var body = ExtractMethod(source, "private void ScheduleSystemFrameRepaint");
+
+        Assert.Contains("ShouldForceCompositionRefresh", body, StringComparison.Ordinal);
+        // Ровно одна инвалидация списка и один DwmFlush; RedrawWindow не вызывается.
+        Assert.Equal(1, CountOccurrences(body, "MainTree?.InvalidateVisual()"));
+        Assert.Equal(1, CountOccurrences(body, "FlushCompositionFrame()"));
+        Assert.DoesNotContain("RedrawWindow", body, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void WpfHelper_SkipsGlassSubscriptionsForSystemFrame()
+    {
+        var source = ReadProjectFile("Workspace1C", "Views", "WindowChromeHelper.cs");
+
+        // Одна инвалидация без RedrawWindow доступна главному окну системного режима.
+        Assert.Contains("public static void FlushCompositionFrame()", source, StringComparison.Ordinal);
+        // Подписки на SizeChanged/LocationChanged/DpiChanged и переход состояния
+        // ради стеклянной рамки навешиваются только в безрамковом режиме.
+        Assert.Contains("UseGlassFrameCoalescing(UseSystemTitleBar)", source, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void WpfListContainers_HaveOpaqueBackground()
+    {
+        var xaml = ReadProjectFile("Workspace1C", "Views", "MainWindow.xaml");
+
+        AssertOpaqueBackground(xaml, "x:Name=\"DbListScroll\"");
+        AssertOpaqueBackground(xaml, "x:Name=\"ListContentGrid\"");
+    }
+
+    [Fact]
+    public void Avalonia_SystemFrame_UsesOpaqueGlass()
+    {
+        var source = ReadProjectFile("Workspace1C", "Views", "MainWindow.Avalonia.cs");
+
+        // При системной рамке прозрачный glass не включается: IsOpaqueGlass → true.
+        Assert.Contains("_opaqueWindow || _useSystemTitleBar || WindowState == WindowState.Maximized",
+            source, StringComparison.Ordinal);
+    }
+
+    private static void AssertOpaqueBackground(string xaml, string nameMarker)
+    {
+        var start = xaml.IndexOf(nameMarker, StringComparison.Ordinal);
+        Assert.True(start >= 0, $"Не найден элемент {nameMarker}.");
+        var end = xaml.IndexOf('>', start);
+        Assert.True(end > start, $"Не удалось выделить открывающий тег {nameMarker}.");
+
+        var tag = xaml[start..end];
+        Assert.Contains("Background=\"{DynamicResource CardBackgroundBrush}\"",
+            tag, StringComparison.Ordinal);
+        Assert.DoesNotContain("Background=\"Transparent\"", tag, StringComparison.Ordinal);
+    }
+
+    private static string ExtractMethod(string source, string signature)
+    {
+        var start = source.IndexOf(signature, StringComparison.Ordinal);
+        Assert.True(start >= 0, $"Не найден метод: {signature}");
+
+        var open = source.IndexOf('{', start);
+        Assert.True(open > start, $"Не найдено тело метода: {signature}");
+
+        var depth = 0;
+        for (var i = open; i < source.Length; i++)
+        {
+            if (source[i] == '{')
+                depth++;
+            else if (source[i] == '}')
+            {
+                depth--;
+                if (depth == 0)
+                    return source[start..(i + 1)];
+            }
+        }
+
+        throw new InvalidOperationException($"Не удалось выделить тело метода: {signature}");
+    }
+
+    private static int CountOccurrences(string text, string value)
+    {
+        var count = 0;
+        var index = 0;
+        while ((index = text.IndexOf(value, index, StringComparison.Ordinal)) >= 0)
+        {
+            count++;
+            index += value.Length;
+        }
+
+        return count;
+    }
 }

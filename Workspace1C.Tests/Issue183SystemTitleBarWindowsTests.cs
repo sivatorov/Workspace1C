@@ -199,6 +199,68 @@ public sealed class Issue183SystemTitleBarWindowsTests
         Assert.Contains("HookMinTrackAndMaximize(window);", code, StringComparison.Ordinal);
     }
 
+    // ===================== Issue #179: цвета системного заголовка =====================
+
+    [Fact]
+    public void SystemFrame_DarkThemeUsesDarkCaption_LightThemeUsesLightCaption()
+    {
+        var scheme = new Models.ColorScheme();
+
+        var darkCaption = WindowCaptionTheme.ResolveCaptionColor(
+            darkTheme: true, systemFrameEnabled: true, scheme);
+        var lightCaption = WindowCaptionTheme.ResolveCaptionColor(
+            darkTheme: false, systemFrameEnabled: true, scheme);
+
+        Assert.True(darkCaption.IsDark);
+        Assert.False(lightCaption.IsDark);
+        Assert.True(WindowCaptionTheme.ShouldUseDarkCaption(true, systemFrameEnabled: true));
+        Assert.False(WindowCaptionTheme.ShouldUseDarkCaption(false, systemFrameEnabled: true));
+    }
+
+    [Fact]
+    public void CustomTitleBar_DoesNotOverrideSystemCaption()
+    {
+        var scheme = new Models.ColorScheme();
+
+        // Собственная безрамковая шапка: системного заголовка нет — атрибуты не трогаем.
+        Assert.False(WindowCaptionTheme.ShouldUseDarkCaption(true, systemFrameEnabled: false));
+        Assert.False(WindowCaptionTheme.ShouldApplyCaptionAttributes(systemFrameEnabled: false));
+        Assert.Equal(WindowCaptionColor.NoOverride,
+            WindowCaptionTheme.ResolveCaptionColor(true, systemFrameEnabled: false, scheme));
+    }
+
+    [Fact]
+    public void RepeatedCaptionApplication_IsStable()
+    {
+        var scheme = new Models.ColorScheme();
+
+        // Повторное применение (StateChanged/Activated/смена темы) не меняет решение
+        // и не должно ломать окно: политика чистая и детерминированная.
+        var first = WindowCaptionTheme.ResolveCaptionColor(true, true, scheme);
+        var second = WindowCaptionTheme.ResolveCaptionColor(true, true, scheme);
+        Assert.Equal(first, second);
+        Assert.Equal(first.ToColorRef(), second.ToColorRef());
+        Assert.Equal(WindowCaptionTheme.ResolveAttributeValue(true, true),
+            WindowCaptionTheme.ResolveAttributeValue(true, true));
+    }
+
+    [Fact]
+    public void WpfHelper_ReappliesCaptionAfterWindowStateAndActivation()
+    {
+        var main = ReadProjectFile("Workspace1C", "Views", "MainWindow.xaml.cs");
+        var helper = ReadProjectFile("Workspace1C", "Views", "WindowChromeHelper.cs");
+
+        // После смены состояния и активации главное окно переустанавливает атрибуты.
+        Assert.Contains("WindowChromeHelper.ApplySystemCaptionTheme(this)",
+            main, StringComparison.Ordinal);
+        // Дочерние окна — через общий OnWindowLoaded и обход Application.Current.Windows.
+        Assert.Contains("ApplySystemCaptionTheme(window)", helper, StringComparison.Ordinal);
+        Assert.Contains("Application.Current.Windows", helper, StringComparison.Ordinal);
+        // Переустановка по сообщениям DWM живёт в помощнике.
+        Assert.Contains("WmThemeChanged", helper, StringComparison.Ordinal);
+        Assert.Contains("WmDwmCompositionChanged", helper, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void WpfStartup_ConfiguresChildWindowsBeforeMainWindow()
     {

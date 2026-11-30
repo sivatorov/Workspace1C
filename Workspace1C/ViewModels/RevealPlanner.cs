@@ -56,8 +56,10 @@ public static class RevealPlanner
     /// <item>база при revealToHome — узел во «Все базы» (настоящая группа, «Без группы»
     /// или плоский узел), см. <see cref="GroupNodeViewModel.FindInfobaseHomeNode"/> —
     /// узел «Закреплённые» пропускается;</item>
-    /// <item>база при обычной пересборке — ПЕРВЫЙ узел, содержащий базу (в т.ч. копия
-    /// в «Закреплённых») — поведение прежнее;</item>
+    /// <item>база при обычной пересборке — ВИДИМОЕ вхождение строки: копия в
+    /// «Закреплённых», если база там показана, иначе первый узел с базой (issue #187 —
+    /// для закреплённой базы домашним листом должен быть именно узел «Закреплённые»,
+    /// а не её физическая группа);</item>
     /// <item>группа — её родитель (цепочка раскрытия предков);</item>
     /// <item>прочие цели (спец-узлы) — null.</item>
     /// </list>
@@ -69,10 +71,29 @@ public static class RevealPlanner
         {
             Infobase ib => revealToHome
                 ? GroupNodeViewModel.FindInfobaseHomeNode(roots, ib)
-                : FindNodeByInfobase(roots, ib),
+                : FindVisibleOccurrenceNode(roots, ib),
             GroupNodeViewModel gn => gn.Parent,
             _ => null
         };
+    }
+
+    /// <summary>
+    /// Видимое вхождение строки базы для восстановления после перезапуска (issue #187):
+    /// если база показана в узле «Закреплённые», выбирается именно он (это то место, где
+    /// пользователь видел выделение), иначе — первый видимый узел, содержащий базу.
+    /// </summary>
+    private static GroupNodeViewModel? FindVisibleOccurrenceNode(
+        IEnumerable<GroupNodeViewModel> roots, Infobase infobase)
+    {
+        foreach (var root in roots)
+        {
+            if (!root.IsVisible || !GroupNodeViewModel.IsPinnedNode(root))
+                continue;
+            if (root.Infobases.Any(item => ReferenceEquals(item, infobase)))
+                return root;
+        }
+
+        return FindNodeByInfobase(roots, infobase);
     }
 
     /// <summary>Присутствует ли цель в текущем дереве данных (без визуального дерева): база —
