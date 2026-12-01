@@ -72,6 +72,11 @@ namespace Workspace1C
         private const int WmThemeChanged = 0x031A;
         private const int WmDwmCompositionChanged = 0x031E;
 
+        // Issue #179: активация/деактивация неклиентской области окна. При активации
+        // дочернего окна DWM может вернуть светлый системный заголовок, поэтому
+        // caption-атрибуты переустанавливаются и по этому сообщению.
+        private const int WmNcActivate = 0x0086;
+
         // WM_SIZE: регион окна (issue #126) задаётся в координатах HWND, поэтому
         // после изменения размера его нужно пересоздать — иначе углы обрежутся
         // по прежнему размеру окна.
@@ -269,6 +274,31 @@ namespace Workspace1C
         public static void SetShowWindowFrame(DependencyObject element, bool value) => element.SetValue(ShowWindowFrameProperty, value);
         public static bool GetShowWindowFrame(DependencyObject element) => (bool)element.GetValue(ShowWindowFrameProperty);
 
+        /// <summary>
+        /// Issue #179: включён ли ранний тёмный системный заголовок для окна. Неявный
+        /// стиль <c>Window</c> в <c>App.xaml</c> ставит true всем окнам приложения,
+        /// поэтому caption-атрибуты DWM применяются на <c>SourceInitialized</c> —
+        /// когда HWND уже создан, но окно ещё не видно, и белой вспышки заголовка нет.
+        /// Для окон, собираемых кодом, то же делает <c>WpfUi.SetupWindow</c>.
+        /// Обработчик идемпотентен: повторная установка значения ничего не дублирует.
+        /// </summary>
+        public static readonly DependencyProperty CaptionThemeEnabledProperty =
+            DependencyProperty.RegisterAttached(
+                "CaptionThemeEnabled", typeof(bool), typeof(WindowChromeHelper),
+                new PropertyMetadata(false, OnCaptionThemeEnabledChanged));
+
+        public static void SetCaptionThemeEnabled(DependencyObject element, bool value)
+            => element.SetValue(CaptionThemeEnabledProperty, value);
+        public static bool GetCaptionThemeEnabled(DependencyObject element)
+            => (bool)element.GetValue(CaptionThemeEnabledProperty);
+
+        private static void OnCaptionThemeEnabledChanged(
+            DependencyObject d, DependencyPropertyChangedEventArgs e)
+        {
+            if (d is Window window && e.NewValue is true)
+                EnsureCaptionThemeApplied(window);
+        }
+
         [DllImport("dwmapi.dll", PreserveSig = true)]
         private static extern int DwmSetWindowAttribute(IntPtr hwnd, int dwAttribute, ref int pvAttribute, int cbAttribute);
 
@@ -405,6 +435,65 @@ namespace Workspace1C
 
         private sealed class CaptionHookState
         {
+            /// <summary>Подписка на <c>SourceInitialized</c> (раннее применение) выполнена.</summary>
+            public bool SourceInitializedHooked { get; set; }
+
+            /// <summary>Подписка на <c>Activated</c>/<c>StateChanged</c> выполнена.</summary>
+            public bool WindowEventsHooked { get; set; }
+
+            /// <summary>Хук сообщений DWM (<c>WM_THEMECHANGED</c> и др.) установлен.</summary>
+            public bool MessageHookInstalled { get; set; }
+        }
+
+        /// <summary>
+        /// Issue #179: подключает окно к раннему применению caption-темы и к
+        /// переустановке при активации/смене состояния. Идемпотентно: повторный
+        /// вызов для того же окна не дублирует подписки, а лишь применяет атрибуты,
+        /// если HWND уже создан.
+        /// <para>
+        /// <c>SourceInitialized</c> — самый ранний момент, когда HWND уже существует,
+        /// но окно ещё не видимо: DWM принимает атрибуты до первого показа, и белой
+        /// вспышки системного заголовка дочерних окон нет. Переустановка на
+        /// <c>Activated</c>/<c>StateChanged</c>/<c>WM_NCACTIVATE</c> не даёт заголовку
+        /// «светлеть» при активации. Композиция при этом не пересоздаётся и
+        /// <c>RedrawWindow</c> не вызывается — это ограничение issue #185.
+        /// </para>
+        /// </summary>
+        public static void EnsureCaptionThemeApplied(Window window)
+        {
+            if (window is null)
+                return;
+
+            try
+            {
+                var state = CaptionHooks.GetValue(window, _ => new CaptionHookState());
+
+                // Раннее применение: HWND создан, окно ещё не показано.
+                if (!state.SourceInitializedHooked)
+                {
+                    state.SourceInitializedHooked = true;
+                    window.SourceInitialized += (_, _) => ApplySystemCaptionTheme(window);
+                }
+
+                // Активация/смена состояния: DWM может вернуть системный (светлый)
+                // цвет заголовка — переустанавливаем атрибуты без пересоздания
+                // композиции и без RedrawWindow (issue #185).
+                if (!state.WindowEventsHooked)
+                {
+                    state.WindowEventsHooked = true;
+                    window.Activated += (_, _) => ApplySystemCaptionTheme(window);
+                    window.StateChanged += (_, _) => ApplySystemCaptionTheme(window);
+                }
+
+                // Окно могло уже получить HWND (кодовое окно после Show) —
+                // применяем немедленно, не дожидаясь событий.
+                if (new WindowInteropHelper(window).Handle != IntPtr.Zero)
+                    ApplySystemCaptionTheme(window);
+            }
+            catch
+            {
+                // Ранний заголовок — оформление: сбой не должен мешать открытию окна.
+            }
         }
 
         /// <summary>
@@ -485,13 +574,14 @@ namespace Workspace1C
         }
 
         /// <summary>
-        /// Issue #179: ставит на окно хук WM_THEMECHANGED / WM_DWMCOMPOSITIONCHANGED,
-        /// после которых DWM может сбросить caption-атрибуты. Идемпотентно: повторный
-        /// вызов для того же окна ничего не делает.
+        /// Issue #179: ставит на окно хук WM_THEMECHANGED / WM_DWMCOMPOSITIONCHANGED /
+        /// WM_NCACTIVATE, после которых DWM может сбросить caption-атрибуты (в том числе
+        /// вернуть светлый заголовок при активации окна). Идемпотентно: повторный вызов
+        /// для того же окна не ставит второй хук.
         /// </summary>
         private static void EnsureCaptionThemeMessageHook(Window window, IntPtr hwnd)
         {
-            if (CaptionHooks.TryGetValue(window, out _))
+            if (CaptionHooks.TryGetValue(window, out var existing) && existing.MessageHookInstalled)
                 return;
 
             try
@@ -501,12 +591,13 @@ namespace Workspace1C
                     return;
                 source.AddHook((_, msg, _, _, ref handled) =>
                 {
-                    if (msg != WmThemeChanged && msg != WmDwmCompositionChanged)
+                    if (msg != WmThemeChanged && msg != WmDwmCompositionChanged && msg != WmNcActivate)
                         return IntPtr.Zero;
                     try
                     {
                         // Не трогаем DWM внутри WndProc: переустановка — в UI-потоке
-                        // после завершения обработки сообщения.
+                        // после завершения обработки сообщения. Без RedrawWindow и
+                        // DwmFlush — иначе возвращаются артефакты issue #185.
                         window.Dispatcher.BeginInvoke(DispatcherPriority.Background,
                             new Action(() => ApplySystemCaptionTheme(window)));
                     }
@@ -516,7 +607,7 @@ namespace Workspace1C
                     }
                     return IntPtr.Zero;
                 });
-                CaptionHooks.Add(window, new CaptionHookState());
+                CaptionHooks.GetValue(window, _ => new CaptionHookState()).MessageHookInstalled = true;
             }
             catch
             {
@@ -768,6 +859,10 @@ namespace Workspace1C
         private static void OnWindowLoaded(object sender, RoutedEventArgs e)
         {
             var window = (Window)sender;
+            // Issue #179: страховка для окон, созданных кодом без WpfUi.SetupWindow
+            // и без неявного стиля: подписка на SourceInitialized/Activated/StateChanged
+            // идемпотентна, а на Loaded HWND уже есть — атрибуты применятся сразу.
+            EnsureCaptionThemeApplied(window);
             // Главное окно оформлено собственными средствами (WindowChrome, свои кнопки),
             // поэтому общий «стеклянный» стиль ему не нужен. Но гарантию минимального
             // размера (issue #55) оно получает тем же общим механизмом WM_GETMINMAXINFO,

@@ -50,6 +50,13 @@ namespace Workspace1C
             var useSystemTitleBar = ResolveUseSystemTitleBar();
             SystemDecorations = useSystemTitleBar ? SystemDecorations.Full : SystemDecorations.None;
 
+            // Issue #179: на Windows в тёмной теме окно с системной рамкой показывается
+            // прозрачным на первый кадр, пока OnOpened не применит DWM-атрибуты — белая
+            // вспышка системного заголовка дочерних окон устранена. Переустановка темы
+            // на Activated/StateChanged — паритет с WPF (на Linux — no-op).
+            AvaloniaWindowCaptionTheme.PrepareEarlyApply(this, useSystemTitleBar);
+            AvaloniaWindowCaptionTheme.EnsureApplied(this);
+
             // Регистрируем общий механизм закрытия подсказок (issue #270): глобальный реестр
             // открытых тултипов/пользовательских Popup/ContextMenu для всех окон Avalonia.
             // Регистрация идемпотентна — повторные вызовы из других окон безопасны.
@@ -993,10 +1000,11 @@ namespace Workspace1C
         protected override void OnOpened(EventArgs e)
         {
             base.OnOpened(e);
-            // Issue #179: HWND диалога уже создан — применяем цвета системного
-            // заголовка из темы (на Windows — DWM; на Linux метод no-op, тёмный
-            // caption зависит от DE).
-            AvaloniaWindowCaptionTheme.Apply(this);
+            // Issue #179: платформенный handle диалога уже создан — применяем цвета
+            // системного заголовка из темы до первой отрисовки и снимаем гейтинг
+            // прозрачности первого кадра (на Linux метод no-op, тёмный caption
+            // зависит от DE).
+            AvaloniaWindowCaptionTheme.ApplyAndReveal(this);
             // Без системной рамки изменение размера рисуем сами — невидимые зоны по
             // краям и углам. Только для изменяемых окон: у фиксированных ресайза нет.
             if (CanResize && !_resizeZonesAdded && _glassRoot?.Child is Grid grid)

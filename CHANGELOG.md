@@ -15,6 +15,135 @@
 
 > Следующий выпуск пока не начат.
 
+## [1.0.1.140] — 2026-12-01
+
+> Issues **не закрыты** — исправления ждут подтверждения авторов после публикации релиза.
+> Версия в `Workspace1C.csproj` обновлена до `1.0.1.140` (Version, AssemblyVersion,
+> FileVersion, InformationalVersion). Issue #189 в этом выпуске не менялся: его исправление
+> вошло в 1.0.1.139.
+
+### Исправлено
+
+- **Окно: нарисованная кнопка «развернуть/восстановить» в собственном заголовке
+  соответствует фактическому состоянию окна (issue #188, вторая итерация, Windows).**
+  - Симптом (ArtyoZ): при включённой опции «Системный заголовок окна» всё нормально,
+    а в безрамковом режиме после старта с восстановленным `Maximized` в заголовке
+    рисуется 🗖 («развернуть») при фактически развёрнутом окне. Автор issue уточнил:
+    дело не в `WindowState`, а в рисуемых системных кнопках — для
+    `FormWindowState.Maximized` должен рисоваться 🗗, для `FormWindowState.Normal` — 🗖.
+  - Причина: видимость `MaximizeGlyphPath`/`RestoreGlyphPath` переключалась только
+    в обработчике `StateChanged`. При старте сохранённое состояние применяется
+    программно после `SourceInitialized`/`Loaded`/`ApplicationIdle`; если событие
+    `StateChanged` не приходило (или приходило до готовности разметки), в заголовке
+    оставался стартовый глиф. Дополнительно в безрамковом режиме возможен случай
+    «окно размером с рабочую область, но `WindowState == Normal`».
+  - Исправление:
+    - новая чистая платформенно-независимая политика `WindowControlGlyphPolicy`
+      (`Resolve`, `IsMaximizeVisible`, `IsRestoreVisible`): `Maximized` → 🗗,
+      `Normal` → 🗖, `Minimized` и невалидные значения сохраняют предыдущий глиф,
+      чтобы кнопка не мигала;
+    - в главном окне добавлен единый null-safe метод `SyncWindowControlGlyphs()`,
+      который переключает `Visibility` путей по политике; он вызывается при
+      инициализации, на `SourceInitialized`, `Loaded`, `StateChanged`, при смене
+      темы и после подтверждения `Maximized` (`EnsureSavedWindowState`/
+      `ReconfirmMaximizedState`);
+    - прямое переключение `Visibility` в `OnWindowStateChanged` заменено вызовом
+      этого метода (логика не дублируется);
+    - `WindowStateRestorePolicy.ShouldReapplyMaximizedAfterStartup` — чистый метод
+      для подтверждения `Maximized` после `ApplicationIdle`: если сохранено
+      `Maximized`, а окно оказалось в `Normal` (в том числе с границами рабочей
+      области), развёрнутость возвращается; свёрнутое окно не трогается.
+  - Затронутые файлы: `Services/WindowControlGlyphPolicy.cs` (новый),
+    `Services/WindowStateRestorePolicy.cs`, `Views/MainWindow.xaml.cs`,
+    `Views/MainWindow.Events.cs`, `Views/MainWindow.UtilitiesMenu.cs`.
+  - Тесты: новый `Issue188WindowControlGlyphTests` (все состояния политики,
+    включая `Minimized` и невалидные значения; source-guard синхронизации глифа в
+    `StateChanged`/`SourceInitialized`/`Loaded`/смене темы/подтверждении `Maximized`;
+    регресс восстановления `Maximized` в безрамковом режиме). Регрессии
+    `Issue188WindowStateRegressionTests`, `Issue171MaximizeFillTests` и
+    `Issue179WindowTitleBarTests` зелёные.
+
+- **Дочерние окна: белая вспышка системного заголовка при открытии устранена
+  (issue #179, вторая итерация, Windows и Linux).**
+  - Симптом (ArtyoZ, 01.12.2026): «Подтверждаю исправление для основного окна.
+    А в дочерних проблема остаётся. Белый заголовок появляется на некоторое время
+    при открытии дочерних окон» — например, «Назначить теги» и «Выбор родительской
+    группы»; проверять нужно все дочерние окна.
+  - Причина: caption-атрибуты DWM (`DWMWA_USE_IMMERSIVE_DARK_MODE` и цвета
+    заголовка) применялись на `Window.Loaded` (WPF) и в `OnOpened` (Avalonia),
+    то есть уже после создания HWND и показа окна. Первый кадр успевал
+    отрисоваться с системным (белым) заголовком, и только затем он темнел.
+  - Исправление WPF:
+    - новое attached-поведение `WindowChromeHelper.CaptionThemeEnabled`:
+      подписывается на `SourceInitialized` (HWND уже есть, окно ещё не видимо) и
+      применяет тему до первого показа; если HWND уже создан — применяет сразу.
+      Идемпотентно (флаги подписки/хука);
+    - неявный стиль `Window` в `App.xaml` включает поведение всем XAML-диалогам
+      без правки десятков файлов; окна, собираемые кодом, подключаются из
+      `WpfUi.SetupWindow`; `OnWindowLoaded` остаётся страховкой;
+    - переустановка атрибутов на `Activated`, `StateChanged` и `WM_NCACTIVATE`
+      (в дополнение к `WM_THEMECHANGED`/`WM_DWMCOMPOSITIONCHANGED`), чтобы при
+      активации дочернего окна заголовок не светлел. Без `RedrawWindow`/`DwmFlush`
+      и без пересоздания композиции — ограничение issue #185 соблюдено.
+  - Исправление Avalonia (паритет):
+    - `AvaloniaWindowCaptionTheme.PrepareEarlyApply` в конструкторе
+      `ModalWindowBase` гейтит первый кадр прозрачностью (только Windows, тёмная
+      тема, системная рамка), `ApplyAndReveal` в `OnOpened` применяет DWM-атрибуты
+      и снимает гейтинг на следующем кадре — белая рамка не мелькает;
+    - `EnsureApplied` переустанавливает тему на `Activated` и при изменении
+      `WindowState`; главное окно подключается к тому же механизму. На Linux —
+      no-op (тёмный caption зависит от DE).
+  - Затронутые файлы: `Views/WindowChromeHelper.cs`, `App.xaml`,
+    `Views/WpfUi.cs`, `Services/AvaloniaWindowCaptionTheme.cs`,
+    `Views/ModalWindowBase.cs`, `Views/MainWindow.Avalonia.cs`.
+  - Тесты: новый `Issue179ChildWindowCaptionTests` (политика раннего применения,
+    идемпотентность подписки/хука, покрытие XAML- и кодовых окон, переустановка на
+    активации, source-guards WPF/Avalonia, регресс-проверка отсутствия
+    `RedrawWindow`/`DwmFlush` в переустановке caption-темы). Регрессии
+    `Issue179DarkCaptionTests`, `Issue179WindowTitleBarTests`,
+    `Issue183SystemTitleBarWindowsTests`, `Issue185ListRepaintTests` зелёные.
+
+### Затронутые платформы
+
+| Область | Windows (WPF) | Linux (Avalonia) |
+|---|---|---|
+| #188 глиф кнопки «развернуть/восстановить» | да | нет (нарисованная кнопка — только WPF) |
+| #179 белая вспышка заголовка дочерних окон | да | да (гейтинг первого кадра; на Linux — no-op) |
+
+### Ссылки на issues
+
+- [#188 — кнопка «развернуть/восстановить» соответствует состоянию окна](https://github.com/sivatorov/Workspace1C/issues/188)
+- [#179 — белая вспышка системного заголовка дочерних окон](https://github.com/sivatorov/Workspace1C/issues/179)
+
+### Тесты
+
+- Новые тесты: `Issue188WindowControlGlyphTests`, `Issue179ChildWindowCaptionTests`.
+- Регрессии: `Issue188WindowStateRegressionTests`, `Issue171MaximizeFillTests`,
+  `Issue179DarkCaptionTests`, `Issue179WindowTitleBarTests`,
+  `Issue183SystemTitleBarWindowsTests`, `Issue185ListRepaintTests` — зелёные.
+- Полный `dotnet test Workspace1C/Workspace1C.slnx -c Debug` (конфигурация WPF, без RID)
+  от 1 декабря 2026 — **8938 тестов, 0 падений, 0 пропущено**
+  (лог — `docs/_t3_full_test_101140.log`).
+- `dotnet build Workspace1C/Workspace1C.slnx -c Release` — **0 ошибок** (12 предупреждений,
+  лог — `docs/_t3_build_release_101140.log`).
+
+### Сборка
+
+- Windows (WPF, win-x64, self-contained single-file, модули ПРО):
+  `build-windows-single-file.ps1 -Configuration Release` → `dist/win-x64/Workspace1C.exe`,
+  85 754 129 байт, SHA-256 `5EFFD8544D038A1B9D8B7FC4E5D8247CD0B2D22BEBBBCADA4ADD60415FC93E21`;
+  `FileVersion` = `1.0.1.140`; `--license-info --json` → `proModules=true`, `edition=pro`,
+  код возврата 0; `--list` → код возврата 0.
+- Linux (Avalonia, linux-x64, self-contained single-file, модули ПРО):
+  `FORCE_LINUX=1 build-linux-single-file.sh Release` → `dist/linux-x64/Workspace1C`
+  (публикуется как `Workspace1C-linux-x64`), 54 033 261 байт, SHA-256
+  `198E86F71231F7EC6A74C24B29B52D9DE79F95ACD346D7498B732FBDFEABFE85`; ELF 64-bit LSB
+  x86-64, строка версии `1.0.1.140` в бинаре. Локальный запуск Linux-бинаря на Windows
+  невозможен — smoke выполняется в CI.
+- Логи сборки: `docs/_t4_build_win_101140.log`, `docs/_t4_build_linux_101140.log`;
+  smoke Windows — `docs/_t4_smoke_win_101140.txt`; проверки Linux —
+  `docs/_t4_verify_linux_101140.txt`.
+
 ## [1.0.1.139] — 2026-11-30
 
 > Issues **не закрыты** — исправления ждут подтверждения авторов после публикации релиза.

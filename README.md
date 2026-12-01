@@ -1,6 +1,6 @@
 # Workspace 1C
 
-![Версия](https://img.shields.io/badge/Версия-1.0.1.139-1F6FEB) ![.NET](https://img.shields.io/badge/.NET-10-512BD4) ![Windows/WPF](https://img.shields.io/badge/Windows-WPF-4B8BBE) ![Linux/Avalonia](https://img.shields.io/badge/Linux-Avalonia%2011-8B5CF6) ![Лицензия](https://img.shields.io/badge/Лицензия-Open%20Source-success) [![Telegram](https://img.shields.io/badge/Telegram-@Workspace1C-26A5E4?logo=telegram&logoColor=white)](https://t.me/Workspace1C)
+![Версия](https://img.shields.io/badge/Версия-1.0.1.140-1F6FEB) ![.NET](https://img.shields.io/badge/.NET-10-512BD4) ![Windows/WPF](https://img.shields.io/badge/Windows-WPF-4B8BBE) ![Linux/Avalonia](https://img.shields.io/badge/Linux-Avalonia%2011-8B5CF6) ![Лицензия](https://img.shields.io/badge/Лицензия-Open%20Source-success) [![Telegram](https://img.shields.io/badge/Telegram-@Workspace1C-26A5E4?logo=telegram&logoColor=white)](https://t.me/Workspace1C)
 
 > **Кроссплатформенное десктопное приложение на .NET для управления информационными базами 1С:Предприятие 8.3**, заменяющее стандартный список баз 1С современным интерфейсом. Одна кодовая база собирается под обе ОС: **WPF** на Windows и **Avalonia 11** на Linux.
 
@@ -8,27 +8,61 @@
 
 **Workspace 1C** — новое название программы «Управление конфигурациями 1С». Возможности
 сохранены полностью, нумерация версий начата заново с **1.0.0.0** (последняя версия под
-прежним названием — 0.3.12.70); актуальная версия — **1.0.1.139**.
+прежним названием — 0.3.12.70); актуальная версия — **1.0.1.140**.
 
 Исполняемые файлы этой версии собираются как self-contained single-file:
 
 | Платформа | Файл сборки | Размер ассета релиза | Версия |
 |---|---|---|---|
-| Windows 10/11 x64 | `dist/win-x64/Workspace1C.exe` | 85 752 025 байт (81.79 MB) | `FileVersion` = `1.0.1.139` |
-| Linux x64 | `dist/linux-x64/Workspace1C` | 54 030 829 байт (51.53 MB) | `1.0.1.139` |
+| Windows 10/11 x64 | `dist/win-x64/Workspace1C.exe` | фиксируется при сборке релиза (T4) | `FileVersion` = `1.0.1.140` |
+| Linux x64 | `dist/linux-x64/Workspace1C` | фиксируется при сборке релиза (T4) | `1.0.1.140` |
 
-> Локальные single-file сборки `v1.0.1.139` (Configuration Release, self-contained, собраны 30 ноября 2026):
-> `Workspace1C.exe` — 85 752 025 байт (81.79 MB), SHA-256
-> `1690C9DAB3245E91DBE2B7F7331060A9A07ADAE0360C77F931BBEAA0D9823D36`,
-> `FileVersion` = `1.0.1.139`, `"proModules": true`; `Workspace1C-linux-x64` — ELF 64-bit
-> x86-64 self-contained (Avalonia), 54 030 829 байт (51.53 MB), SHA-256
-> `6662EAA3549464AD5A699049FC7BEB50D669FA83D83779489190B71BF5C3E497`,
-> версия `1.0.1.139`.
+> Точные размеры и SHA-256 single-file сборок `v1.0.1.140` (Configuration Release,
+> self-contained, с модулями ПРО) фиксируются на шаге сборки релиза (T4) и добавляются
+> в `rel_notes_1.0.1.140.md`.
 > Побайтовое совпадение single-file сборок между запусками не гарантируется.
 
-### Не выпущено (Unreleased)
+### Что нового в 1.0.1.140
 
-> Следующий выпуск пока не начат.
+- **#188 — нарисованная кнопка «развернуть/восстановить» в собственном заголовке
+  соответствует фактическому состоянию окна.** Симптом (ArtyoZ): при включённой
+  опции «Системный заголовок окна» всё нормально, а в безрамковом режиме после
+  старта с восстановленным `Maximized` в заголовке рисуется 🗖 при фактически
+  развёрнутом окне. Причина — видимость глифов переключалась только по событию
+  `StateChanged`, а стартовое состояние применяется программно после
+  `SourceInitialized`/`Loaded`/`ApplicationIdle`. Теперь чистая политика
+  `WindowControlGlyphPolicy` (`Maximized` → 🗗, `Normal` → 🗖, `Minimized` —
+  сохраняется предыдущий глиф), а единый `SyncWindowControlGlyphs()` вызывается
+  при инициализации, на `SourceInitialized`/`Loaded`/`StateChanged`, при смене
+  темы и после подтверждения `Maximized`; в безрамковом режиме потерянная
+  развёрнутость подтверждается на `ApplicationIdle`
+  (`WindowStateRestorePolicy.ShouldReapplyMaximizedAfterStartup`). Windows.
+  ([issue #188](https://github.com/sivatorov/Workspace1C/issues/188))
+- Тесты: новый `Issue188WindowControlGlyphTests` (все состояния политики,
+  включая `Minimized` и невалидные значения; source-guard точек синхронизации
+  глифа; регресс восстановления `Maximized` в безрамковом режиме); регрессии
+  `Issue188WindowStateRegressionTests`, `Issue171MaximizeFillTests` и
+  `Issue179WindowTitleBarTests` зелёные. Целевой прогон — 109 тестов, 0 падений.
+- **#179 — белая вспышка системного заголовка дочерних окон устранена.**
+  Симптом (ArtyoZ): у основного окна тёмный заголовок подтверждён, а у дочерних
+  окон при открытии на время появляется белый системный заголовок («Назначить
+  теги», «Выбор родительской группы» и другие диалоги). Причина — caption-атрибуты
+  DWM применялись на `Loaded`/`OnOpened`, уже после показа окна. Теперь WPF
+  применяет тему на `SourceInitialized` (HWND есть, окно ещё не видимо) через
+  attached-поведение `WindowChromeHelper.CaptionThemeEnabled`: его включает
+  неявный стиль `Window` в `App.xaml` для всех XAML-диалогов, а окна, собранные
+  кодом, подключаются из `WpfUi.SetupWindow`. Атрибуты переустанавливаются на
+  `Activated`/`StateChanged`/`WM_NCACTIVATE` без `RedrawWindow` и пересоздания
+  композиции (регресс #185 не возвращается). В Avalonia первый кадр диалога
+  гейтится прозрачностью до применения темы в `OnOpened`, переустановка — на
+  `Activated` и смене `WindowState`; на Linux — no-op. Windows и Linux.
+  ([issue #179](https://github.com/sivatorov/Workspace1C/issues/179))
+- Тесты: новый `Issue179ChildWindowCaptionTests` (раннее применение до
+  видимости окна, идемпотентность подписки/хука, XAML- и кодовые окна,
+  переустановка на активации, source-guards WPF/Avalonia, отсутствие
+  `RedrawWindow`/`DwmFlush` в переустановке темы); регрессии
+  `Issue179DarkCaptionTests`, `Issue179WindowTitleBarTests`,
+  `Issue183SystemTitleBarWindowsTests`, `Issue185ListRepaintTests` зелёные.
 
 ### Что нового в 1.0.1.139
 

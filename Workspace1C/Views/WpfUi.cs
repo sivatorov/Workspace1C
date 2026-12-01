@@ -50,6 +50,11 @@ namespace Workspace1C
                 window.Owner = owner;
 
             WindowWorkAreaLimiter.Attach(window);
+
+            // Issue #179: окна, собираемые кодом, не получают неявный стиль Window
+            // из App.xaml автоматически в момент создания HWND — подключаем раннее
+            // применение caption-темы явно (SourceInitialized, до первого показа).
+            WindowChromeHelper.EnsureCaptionThemeApplied(window);
         }
 
         /// <summary>Текстовый блок с цветом текста темы.</summary>

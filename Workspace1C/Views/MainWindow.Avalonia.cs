@@ -190,6 +190,11 @@ namespace Workspace1C
             _opaqueWindow = _useSystemTitleBar || Services.LinuxRendering.OpaqueWindow;
             ApplySystemDecorations();
 
+            // Issue #179: переустановка тёмного системного заголовка при активации и
+            // смене состояния — паритет с WPF (на Linux — no-op). Само применение
+            // при открытии/смене темы уже выполняется в OnOpened/OnThemeChanged.
+            AvaloniaWindowCaptionTheme.EnsureApplied(this);
+
             ApplySavedWindowLayout();
 
             // issue #55 (комментарий 7OH «окна сжимаются почти в ноль»): гарантированный

@@ -33,6 +33,14 @@
             <!-- Цвет точки «база запущена» (issue #310): зелёный/оранжевый/красный. -->
             <conv:RunningDotColorConverter x:Key="RunningDotColorConverter"/>
 
+            <!-- Issue #179: тёмный системный заголовок дочерних окон без правки каждого
+                 диалога. Неявный стиль Window ставит attached-поведение, которое
+                 подписывается на SourceInitialized и применяет caption-атрибуты DWM
+                 до первого показа окна (белая вспышка заголовка устранена). -->
+            <Style TargetType="{x:Type Window}">
+                <Setter Property="local:WindowChromeHelper.CaptionThemeEnabled" Value="True"/>
+            </Style>
+
             <!-- ===================== Значки PackIcon по набору иконок (0.3.12.60) =====================
                  Неявный стиль заменяет шаблон materialDesign:PackIcon: геометрия берётся из
                  активного набора иконок темы (Pack.<Kind>.<Набор> в Icons<Набор>.xaml) через

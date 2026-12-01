@@ -285,6 +285,11 @@ namespace Workspace1C
                 // Геометрия окна — вспомогательная возможность: сбой не должен мешать запуску.
             }
 
+            // Issue #188: состояние применено программно — глиф кнопки приводим к нему
+            // сразу, не полагаясь на событие StateChanged (оно могло не прийти до показа
+            // окна, из-за чего в заголовке оставался 🗖 при развёрнутом окне).
+            SyncWindowControlGlyphs();
+
             if (finalAttempt)
             {
                 // Issue #188: после Loaded ограничитель рабочей области/пересчёт
@@ -316,17 +321,29 @@ namespace Workspace1C
 
             try
             {
-                if (WindowState != WindowState.Maximized && WindowState != WindowState.Minimized)
+                // Issue #188: решение принимает чистая политика. Совпадение фактических
+                // границ с рабочей областью подтверждает сценарий «окно выглядит
+                // развёрнутым, но WindowState == Normal»; потеря сохранённого Maximized
+                // возвращается и тогда, когда применены restore-bounds (окно меньше
+                // рабочей области). Свёрнутое окно не трогаем.
+                var actual = new WindowLayoutBounds(ActualWidth, ActualHeight, Left, Top);
+                var boundsMatchWorkArea = WindowStateRestorePolicy.IsMaximizedSizedBounds(
+                    actual, GetCurrentWorkAreaBounds(), tolerance: 2);
+
+                if (WindowStateRestorePolicy.ShouldReapplyMaximizedAfterStartup(
+                        _viewModel?.SavedWindowState,
+                        WindowState.ToString(),
+                        boundsMatchWorkArea))
                 {
                     WindowStateTrace.Log(
                         "reconfirmMaximized",
                         WindowState.ToString(),
-                        new WindowLayoutBounds(ActualWidth, ActualHeight, Left, Top),
+                        actual,
                         new WindowLayoutBounds(
                             RestoreBounds.Width, RestoreBounds.Height,
                             RestoreBounds.Left, RestoreBounds.Top),
                         IsLoaded,
-                        "restoreLostMaximized");
+                        $"restoreLostMaximized boundsMatch={boundsMatchWorkArea}");
                     WindowState = WindowState.Maximized;
                 }
             }
@@ -334,6 +351,10 @@ namespace Workspace1C
             {
                 // Геометрия окна — вспомогательная возможность: сбой не должен мешать запуску.
             }
+
+            // Issue #188: после подтверждения Maximized рисуем 🗗 даже если событие
+            // StateChanged не пришло (повторная установка того же состояния его не будит).
+            SyncWindowControlGlyphs();
         }
 
         /// <summary>
@@ -586,6 +607,9 @@ namespace Workspace1C
             // состояние (Maximized/Normal), чтобы ограничитель рабочей области или
             // пересчёт размещения не оставили окно «размером как развёрнутое» в Normal.
             EnsureSavedWindowState(finalAttempt: true);
+            // Issue #188: Loaded — последняя гарантированная точка, когда разметка
+            // заголовка уже готова: синхронизируем нарисованный глиф с состоянием.
+            SyncWindowControlGlyphs();
 
             AttachTreeScrollHandler();
             // Внешний общий ScrollViewer и вынесенная вертикальная полоса (issue #309):

@@ -194,6 +194,44 @@ public static class WindowStateRestorePolicy
     }
 
     /// <summary>
+    /// Issue #188 (вторая итерация): нужно ли повторно применить <c>Maximized</c> после
+    /// старта, когда платформа уже завершила размещение окна (<c>ApplicationIdle</c>).
+    /// <para>
+    /// В безрамковом режиме стартовое восстановление могло «потеряться»: сохранено
+    /// <c>Maximized</c>, окно фактически занимает рабочую область, но
+    /// <c>WindowState == Normal</c> — тогда в собственном заголовке рисуется 🗖 вместо 🗗.
+    /// <paramref name="boundsMatchWorkArea"/> подтверждает именно этот симптом (границы
+    /// совпали с рабочей областью), но решающим остаётся потеря сохранённого состояния:
+    /// если применены restore-bounds (окно меньше рабочей области), развёрнутость всё
+    /// равно надо вернуть. Свёрнутое окно не трогаем — заголовка не видно, а разворот
+    /// из трея обрабатывается отдельно (<see cref="ShouldReapplyMaximized"/>).
+    /// </para>
+    /// </summary>
+    /// <param name="savedState">Сохранённое состояние окна (то, что восстанавливали).</param>
+    /// <param name="currentState">Текущее фактическое состояние окна.</param>
+    /// <param name="boundsMatchWorkArea">Совпадают ли фактические границы с рабочей областью.</param>
+    public static bool ShouldReapplyMaximizedAfterStartup(
+        string? savedState,
+        string? currentState,
+        bool boundsMatchWorkArea)
+    {
+        if (ParseSavedState(savedState) != WindowRestoreState.Maximized)
+            return false;
+
+        var value = currentState?.Trim();
+        if (string.Equals(value, MinimizedStateName, StringComparison.OrdinalIgnoreCase))
+            return false;
+
+        var current = ParseSavedState(value);
+        if (current == WindowRestoreState.Maximized)
+            return false;
+
+        // Normal — состояние точно потеряно. Неизвестное значение не трогаем, если
+        // границы не подтверждают сценарий «окно выглядит развёрнутым, но Normal».
+        return current == WindowRestoreState.Normal || boundsMatchWorkArea;
+    }
+
+    /// <summary>
     /// Issue #188: нормализует границы перед сохранением. Размеры меньше
     /// <paramref name="minWidth"/>/<paramref name="minHeight"/> не сохраняются,
     /// maximized-размеры не сохраняются как обычные (при наличии

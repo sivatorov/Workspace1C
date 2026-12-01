@@ -1,7 +1,9 @@
 #if LINUX
 using System;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using Avalonia.Controls;
+using Avalonia.Threading;
 using Workspace1C.Themes;
 
 namespace Workspace1C;
@@ -30,9 +32,121 @@ public static class AvaloniaWindowCaptionTheme
     private const int DwmTextColor = 36;
     private const int Windows11Build = 22000;
 
+    /// <summary>
+    /// Issue #179: состояние подписок и гейтинга первого кадра для конкретного окна.
+    /// Хранится в слабой таблице, поэтому подписки живут вместе с окном.
+    /// </summary>
+    private sealed class CaptionSubscription
+    {
+        public bool EventsHooked { get; set; }
+        public bool RevealPending { get; set; }
+        public double PreviousOpacity { get; set; } = 1;
+    }
+
+    private static readonly ConditionalWeakTable<Window, CaptionSubscription> Subscriptions = new();
+
     [DllImport("dwmapi.dll", PreserveSig = true)]
     private static extern int DwmSetWindowAttribute(
         IntPtr hwnd, int dwAttribute, ref int pvAttribute, int cbAttribute);
+
+    /// <summary>
+    /// Issue #179: подписывает окно на переустановку caption-темы при активации и
+    /// смене состояния (паритет с WPF). Идемпотентно: повторный вызов для того же
+    /// окна подписки не дублирует.
+    /// </summary>
+    public static void EnsureApplied(Window window)
+    {
+        if (window is null)
+            return;
+        try
+        {
+            var state = Subscriptions.GetValue(window, _ => new CaptionSubscription());
+            if (state.EventsHooked)
+                return;
+            state.EventsHooked = true;
+            window.Activated += (_, _) => Apply(window);
+            // В Avalonia нет события Window.StateChanged — состояние отслеживаем
+            // по изменению свойства WindowState.
+            window.PropertyChanged += (_, e) =>
+            {
+                if (e.Property == Window.WindowStateProperty)
+                    Apply(window);
+            };
+        }
+        catch
+        {
+            // Подписка — оформление; сбой не должен мешать окну.
+        }
+    }
+
+    /// <summary>
+    /// Issue #179: гейтинг первого кадра. На Windows в тёмной теме окно с системной
+    /// рамкой показывается прозрачным, пока <see cref="ApplyAndReveal"/> в
+    /// <c>OnOpened</c> не применит DWM-атрибуты: белая системная рамка не успевает
+    /// мелькнуть. На Linux (и для светлой темы/собственной шапки) — no-op.
+    /// </summary>
+    public static void PrepareEarlyApply(Window window, bool systemFrameEnabled)
+    {
+        if (window is null)
+            return;
+        try
+        {
+            if (!OperatingSystem.IsWindows() || !systemFrameEnabled)
+                return;
+            if (ThemeManager.CurrentTheme != ThemeManager.DarkThemeName)
+                return;
+            var state = Subscriptions.GetValue(window, _ => new CaptionSubscription());
+            if (state.RevealPending)
+                return;
+            state.PreviousOpacity = window.Opacity;
+            state.RevealPending = true;
+            window.Opacity = 0;
+        }
+        catch
+        {
+            // Прозрачность не критична: окно покажется обычным.
+        }
+    }
+
+    /// <summary>
+    /// Issue #179: применяет caption-тему в <c>OnOpened</c> (платформенный handle уже
+    /// создан) и снимает гейтинг прозрачности после того, как кадр с тёмным заголовком
+    /// будет собран. Если гейтинг не включался — только применяет тему.
+    /// </summary>
+    public static void ApplyAndReveal(Window window)
+    {
+        if (window is null)
+            return;
+
+        Apply(window);
+
+        CaptionSubscription? state = null;
+        try
+        {
+            Subscriptions.TryGetValue(window, out state);
+        }
+        catch
+        {
+            // Таблица недоступна — просто применяем тему.
+        }
+        if (state is null || !state.RevealPending)
+            return;
+
+        state.RevealPending = false;
+        double opacity = state.PreviousOpacity;
+        try
+        {
+            // Следующий кадр: DWM уже получил атрибуты — показываем окно.
+            Dispatcher.UIThread.Post(() =>
+            {
+                try { window.Opacity = opacity; } catch { /* окно закрывается */ }
+            }, DispatcherPriority.Render);
+        }
+        catch
+        {
+            try { window.Opacity = opacity; } catch { /* окно закрывается */ }
+        }
+    }
 
     /// <summary>
     /// Применяет цвета системного заголовка к окну Avalonia. На Linux — no-op

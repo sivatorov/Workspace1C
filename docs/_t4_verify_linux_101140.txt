@@ -1,0 +1,17 @@
+﻿T4 verification Linux 1.0.1.140
+Generated: 2026-12-01 12:57:15 +03:00
+Dist linux-x64 contents:
+  Workspace1C (54033261 bytes)
+Dist win-x64 contents:
+  Workspace1C.exe (85754129 bytes)
+LinuxFile: G:\h\Workspace1C\Workspace1C\Workspace1C\dist\linux-x64\Workspace1C
+LinuxSizeBytes: 54033261
+LinuxSizeMB: 51.53
+LinuxSHA256: 198E86F71231F7EC6A74C24B29B52D9DE79F95ACD346D7498B732FBDFEABFE85
+ELFMagicHex: 7F 45 4C 46 02 01 01 00
+ELFIs64BitLSB: True
+ELFMachineX86_64: True
+ContainsVersionString_1_0_1_140: True (index=53977944)
+ReleaseDir: G:\h\Workspace1C\_rel_101140
+  Workspace1C-linux-x64 | 54033261 bytes | SHA256 198E86F71231F7EC6A74C24B29B52D9DE79F95ACD346D7498B732FBDFEABFE85
+  Workspace1C.exe | 85754129 bytes | SHA256 5EFFD8544D038A1B9D8B7FC4E5D8247CD0B2D22BEBBBCADA4ADD60415FC93E21

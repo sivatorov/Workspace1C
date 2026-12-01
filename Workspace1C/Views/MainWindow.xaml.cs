@@ -225,6 +225,10 @@ namespace Workspace1C
             // стартовый рендер берёт Fluent/XAML-контуры, а активный набор применяется здесь
             // и при каждой смене полноценной темы (см. OnThemeChanged в MainWindow.UtilitiesMenu.cs).
             UpdateWindowControlGlyphs();
+            // Issue #188: стартовый глиф «развернуть/восстановить» сразу приводим к
+            // фактическому состоянию окна (при восстановленном Maximized XAML-разметка
+            // по умолчанию показывает 🗖, а должно быть 🗗).
+            SyncWindowControlGlyphs();
 
             // Подвал строки состояния: версия приложения и ссылки обновления (issue #116).
             InitializeFooterUpdateState();
@@ -1366,6 +1370,9 @@ namespace Workspace1C
             // (Maximized/Normal) до показа. Окончательное подтверждение — на Loaded
             // (см. OnWindowLoaded), когда окно уже размещено на экране.
             EnsureSavedWindowState(finalAttempt: false);
+            // Issue #188: HWND создан и состояние применено — сразу рисуем правильный
+            // глиф (🗗 для Maximized), не дожидаясь StateChanged/Loaded.
+            SyncWindowControlGlyphs();
         }
 
         /// <summary>
@@ -1763,6 +1770,45 @@ namespace Workspace1C
         }
 
         /// <summary>
+        /// Issue #188 (вторая итерация): единая синхронизация нарисованного глифа
+        /// «развернуть/восстановить» с фактическим состоянием окна.
+        /// <para>
+        /// Раньше видимость переключалась только в <see cref="OnWindowStateChanged"/>.
+        /// При старте с восстановленным <c>Maximized</c> состояние выставлялось
+        /// программно (после <c>SourceInitialized</c>/<c>Loaded</c>/<c>ApplicationIdle</c>),
+        /// и если событие <c>StateChanged</c> не приходило (или приходило до готовности
+        /// разметки), в собственном заголовке оставался стартовый 🗖 при фактически
+        /// развёрнутом окне. Автор issue указал: дело не в <c>WindowState</c>, а в
+        /// рисуемых кнопках — для <c>Maximized</c> должен рисоваться 🗗.
+        /// </para>
+        /// <para>
+        /// Вызывается при инициализации, на <c>SourceInitialized</c>, <c>Loaded</c>,
+        /// <c>StateChanged</c>, после подтверждения <c>Maximized</c> и при смене темы.
+        /// Для <c>Minimized</c> политика сохраняет предыдущий глиф, чтобы кнопка не мигала.
+        /// </para>
+        /// </summary>
+        private void SyncWindowControlGlyphs()
+        {
+            if (MaximizeGlyphPath is null || RestoreGlyphPath is null)
+                return;
+
+            var previous = RestoreGlyphPath.Visibility == Visibility.Visible
+                ? Services.WindowControlGlyph.Restore
+                : Services.WindowControlGlyph.Maximize;
+            var glyph = Services.WindowControlGlyphPolicy.Resolve(
+                WindowState.ToString(), previous);
+
+            MaximizeGlyphPath.Visibility =
+                Services.WindowControlGlyphPolicy.IsMaximizeVisible(glyph)
+                    ? Visibility.Visible
+                    : Visibility.Collapsed;
+            RestoreGlyphPath.Visibility =
+                Services.WindowControlGlyphPolicy.IsRestoreVisible(glyph)
+                    ? Visibility.Visible
+                    : Visibility.Collapsed;
+        }
+
+        /// <summary>
         /// Переключает значок кнопки «развернуть/восстановить» в зависимости от состояния окна
         /// (одинарный квадрат — в обычном состоянии, два квадрата — в развёрнутом).
         /// </summary>
@@ -1800,14 +1846,10 @@ namespace Workspace1C
             // дожидаясь, пока пользователь «подвинет» окно и заголовок потемнеет.
             WindowChromeHelper.ApplySystemCaptionTheme(this);
 
-            // Issue #185: переключение глифов не должно прерывать обработку системного
-            // режима ниже (в системной рамке собственные глифы могут быть недоступны).
-            if (MaximizeGlyphPath is not null && RestoreGlyphPath is not null)
-            {
-                bool maximized = WindowState == WindowState.Maximized;
-                MaximizeGlyphPath.Visibility = maximized ? Visibility.Collapsed : Visibility.Visible;
-                RestoreGlyphPath.Visibility = maximized ? Visibility.Visible : Visibility.Collapsed;
-            }
+            // Issue #188: глиф кнопки следует фактическому состоянию окна. Единый метод
+            // (политика WindowControlGlyphPolicy) не прерывает обработку системного режима
+            // ниже (в системной рамке собственные глифы могут быть недоступны).
+            SyncWindowControlGlyphs();
 
             // При развороте обнуляем скругление углов и толщину стеклянной рамки,
             // чтобы окно корректно прилегало к краям экрана и панели задач.
