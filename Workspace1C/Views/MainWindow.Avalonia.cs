@@ -341,6 +341,11 @@ namespace Workspace1C
             _vm.TreeRebuilding += () =>
             {
                 RememberTreeScroll();
+                // Issue #189: снимок выделения до пересборки. При сбросе фильтра
+                // отфильтрованный плоский список заменяется сгруппированным, и строка
+                // выбранной базы может потерять контейнер; снимок вернёт именно её.
+                _selectionBeforeRebuild =
+                    (object?)_vm.SelectedInfobase ?? _vm.SelectedGroupNode;
                 // Замер VM-части чистого переключения вкладки (issue #21, Этап E):
                 // флаг IsListModeSwitchInProgress истинен на время ApplyFilterCore.
                 if (_vm.IsListModeSwitchInProgress)
@@ -357,6 +362,11 @@ namespace Workspace1C
             _vm.TreeModalClosed += RestoreTreeScrollAfterCancel;
             _vm.TreeRebuilt += () =>
             {
+                // Issue #189: переход «фильтр активен → снят» фиксируем здесь, пока модель
+                // уже отражает НОВОЕ состояние поиска/тегов, а «прежнее» хранится в поле
+                // окна. Решение не зависит от того, найдётся ли строка с первой попытки.
+                var filterReset = UpdateFilterResetState();
+
                 // Issue #130 (7OH): пересборка дерева (фильтр/поиск/смена группировки)
                 // меняет набор строк и их низы — высоту вертикальных линий пересчитываем
                 // после раскладки, иначе они остаются высотой прежнего дерева.
@@ -369,11 +379,7 @@ namespace Workspace1C
                 if (_vm.IsRevealNavigationInProgress)
                 {
                     // Issue #189: восстановление выделения здесь не выполняется (reveal
-                    // ведёт к цели сам), но состояние фильтра для следующей пересборки
-                    // обновляем — иначе снятие фильтра внутри навигации дало бы ложный
-                    // переход filtered→unfiltered на обычной пересборке.
-                    _filterActiveBeforeRebuild = FilterResetScrollPolicy.IsFilterActive(
-                        _vm.SearchText, _vm.HasActiveTagFilter);
+                    // ведёт к цели сам); состояние фильтра уже обновлено выше.
                     return;
                 }
 
@@ -384,15 +390,15 @@ namespace Workspace1C
                 // явно, и строку нужно выделить и прокрутить даже при смене вкладки.
                 if (!_vm.IsListModeSwitchInProgress || _revealFindInListPending)
                 {
+                    // Issue #189: снимок выделения возвращаем в модель и раскрываем путь
+                    // к строке до отложенного восстановления.
+                    PrepareFilterResetSelection(filterReset);
                     RestoreTreeSelection();
                     return;
                 }
 
-                // Issue #189: чистое переключение вкладки не восстанавливает выделение —
-                // состояние фильтра обновляем, чтобы следующая пересборка не приняла
-                // снятие фильтра за переход filtered→unfiltered.
-                _filterActiveBeforeRebuild = FilterResetScrollPolicy.IsFilterActive(
-                    _vm.SearchText, _vm.HasActiveTagFilter);
+                // Issue #189: состояние фильтра для следующей пересборки уже обновлено
+                // в UpdateFilterResetState() в начале обработчика.
 
                 // Диагностика переключения вкладки (issue #21, Этап E; флаг CM_TREESWITCH):
                 // число созданных/очищенных контейнеров строк с прошлой смены вкладки и

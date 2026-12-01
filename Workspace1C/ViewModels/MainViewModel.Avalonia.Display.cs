@@ -350,8 +350,13 @@ public partial class MainViewModel : ViewModelBase
     /// <summary>Переприменяет фильтр при изменении состава запущенных баз (issue #339).</summary>
     partial void RefreshListAfterRunningFlagsChanged() => ApplyFilter();
 
-    /// <summary>Активен ли отбор «Только запущенные» (issue #339).</summary>
-    private partial bool IsRunningOnlyModeActive() => _listMode == "Running";
+    /// <summary>
+    /// Активен ли отбор «Только запущенные» (issue #339, #190). Паритет с WPF:
+    /// решение принимается по фактическому режиму списка (issue #190), а не по
+    /// отдельному флагу — после старта вкладка заполняется первым же опросом.
+    /// </summary>
+    private partial bool IsRunningOnlyModeActive()
+        => RunningTabStartupPolicy.IsRunningModeActive(ListViewModes.Parse(_listMode));
 
     public bool ShowRightPanelDetails
     {

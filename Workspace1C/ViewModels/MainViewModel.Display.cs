@@ -210,11 +210,40 @@ public partial class MainViewModel : ViewModelBase
     /// («Все»/«Избранное»/«Недавние»/«Запущенные», issue #21).</summary>
     public bool IsListModeSwitchInProgress => _listModeSwitchInProgress;
 
-    /// <summary>Пересобирает дерево при изменении состава запущенных баз (issue #339).</summary>
-    partial void RefreshListAfterRunningFlagsChanged() => RebuildGroupTree();
+    /// <summary>
+    /// Отложенная пересборка списка «Запущенные» (issue #190): первый опрос процессов
+    /// может завершиться во время стартовой инициализации, когда дерево ещё не построено
+    /// (или построено до применения флагов). Пересборка в этот момент либо бессмысленна,
+    /// либо будет перекрыта стартовой — запоминаем запрос и применяем его после неё.
+    /// </summary>
+    private bool _runningFlagsRebuildPending;
 
-    /// <summary>Активен ли отбор «Только запущенные» (issue #339).</summary>
-    private partial bool IsRunningOnlyModeActive() => _showRunningOnly;
+    /// <summary>
+    /// Пересобирает дерево при изменении состава запущенных баз (issue #339).
+    /// Во время стартовой инициализации (issue #190) пересборка откладывается:
+    /// дерево всё равно будет построено заново после применения флагов, а запрос
+    /// из гонки первого опроса применяется в конце инициализации.
+    /// </summary>
+    partial void RefreshListAfterRunningFlagsChanged()
+    {
+        if (IsLoading)
+        {
+            _runningFlagsRebuildPending = true;
+            return;
+        }
+
+        RebuildGroupTree();
+    }
+
+    /// <summary>
+    /// Активен ли отбор «Только запущенные» (issue #339, #190). Определяется по
+    /// фактическому режиму списка, а не по устаревшему флагу <c>_showRunningOnly</c>:
+    /// при старте режим восстанавливается из настроек, а флаг совместимости мог
+    /// остаться <c>false</c> — из-за этого первый опрос процессов не пересобирал
+    /// список и вкладка «Запущенные» была пустой до переключения вкладки.
+    /// </summary>
+    private partial bool IsRunningOnlyModeActive()
+        => RunningTabStartupPolicy.IsRunningModeActive(_listViewMode);
 
     /// <summary>Отбор «Только запущенные» включён (issue #339).</summary>
     public bool ShowRunningOnly => _showRunningOnly;

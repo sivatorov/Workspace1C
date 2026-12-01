@@ -18,15 +18,79 @@ public enum LastSelectionTargetKind
 }
 
 /// <summary>
+/// Секция списка, в которой пользователь выделил последнюю базу (issue #187).
+/// Закреплённая база присутствует в дереве дважды — копией в узле «Закреплённые»
+/// и строкой в физической группе; без сохранённой секции после перезапуска
+/// восстанавливалась копия из «Закреплённых», даже если пользователь работал
+/// со строкой в группе (жалоба 7OH).
+/// </summary>
+public enum LastSelectionScope
+{
+    /// <summary>Секция не сохранена/неизвестна — прежнее поведение (приоритет «Закреплённых»).</summary>
+    Auto,
+
+    /// <summary>Пользователь выделил копию строки в узле «Закреплённые».</summary>
+    Pinned,
+
+    /// <summary>Пользователь выделил строку в физической группе («Все базы»/«Без группы»).</summary>
+    Home
+}
+
+/// <summary>
+/// Разбор и форматирование строкового значения <c>AppSettings.LastSelectionScope</c>
+/// (issue #187). Неизвестные/пустые значения трактуются как
+/// <see cref="LastSelectionScope.Auto"/> — обратная совместимость со старыми settings.json.
+/// </summary>
+public static class LastSelectionScopeParser
+{
+    /// <summary>Строковое значение секции «Закреплённые».</summary>
+    public const string Pinned = "Pinned";
+
+    /// <summary>Строковое значение секции «физическая группа».</summary>
+    public const string Home = "Home";
+
+    /// <summary>Разбирает сохранённое значение (регистр не важен, пробелы обрезаются).</summary>
+    public static LastSelectionScope Parse(string? value)
+    {
+        var text = (value ?? string.Empty).Trim();
+        if (string.Equals(text, Pinned, StringComparison.OrdinalIgnoreCase))
+            return LastSelectionScope.Pinned;
+        if (string.Equals(text, Home, StringComparison.OrdinalIgnoreCase))
+            return LastSelectionScope.Home;
+        return LastSelectionScope.Auto;
+    }
+
+    /// <summary>Строковое значение для сохранения; <see cref="LastSelectionScope.Auto"/> — пусто.</summary>
+    public static string Format(LastSelectionScope scope) => scope switch
+    {
+        LastSelectionScope.Pinned => Pinned,
+        LastSelectionScope.Home => Home,
+        _ => string.Empty
+    };
+
+    /// <summary>Нормализует сохранённое значение (неизвестное становится пустой строкой).</summary>
+    public static string Normalize(string? value) => Format(Parse(value));
+}
+
+/// <summary>
 /// Цель восстановления последней активной строки списка баз (issue #182):
-/// вид строки и сохранённое значение (Id базы либо полный путь группы).
+/// вид строки, сохранённое значение (Id базы либо полный путь группы) и секция
+/// выделения (issue #187).
 /// </summary>
 /// <param name="Kind">Вид восстанавливаемой строки.</param>
 /// <param name="Value">Id базы или полный путь группы (пусто для <see cref="LastSelectionTargetKind.None"/>).</param>
-public readonly record struct LastSelectionTarget(LastSelectionTargetKind Kind, string Value)
+/// <param name="Scope">
+/// Секция, в которой строка была выделена пользователем (issue #187);
+/// <see cref="LastSelectionScope.Auto"/> — секция не сохранена.
+/// </param>
+public readonly record struct LastSelectionTarget(
+    LastSelectionTargetKind Kind,
+    string Value,
+    LastSelectionScope Scope = LastSelectionScope.Auto)
 {
     /// <summary>Восстанавливать нечего.</summary>
-    public static LastSelectionTarget None => new(LastSelectionTargetKind.None, string.Empty);
+    public static LastSelectionTarget None =>
+        new(LastSelectionTargetKind.None, string.Empty, LastSelectionScope.Auto);
 
     /// <summary>true, если цель отсутствует.</summary>
     public bool IsNone => Kind == LastSelectionTargetKind.None;
@@ -53,23 +117,29 @@ public static class LastSelectionRestorePlanner
     /// Проверка наличия базы с указанным Id в текущем списке. null — считать, что база есть
     /// (чистый выбор без обращения к данным).
     /// </param>
+    /// <param name="lastSelectionScope">
+    /// Сохранённая секция выделения (issue #187): <c>Pinned</c>/<c>Home</c>/пусто.
+    /// Пусто — автоопределение (прежнее поведение).
+    /// </param>
     /// <returns>Цель восстановления; <see cref="LastSelectionTargetKind.None"/>, если восстанавливать нечего.</returns>
     public static LastSelectionTarget Plan(
         string? lastSelectedInfobaseId,
         string? lastSelectedGroupPath,
-        Func<string, bool>? infobaseExists = null)
+        Func<string, bool>? infobaseExists = null,
+        string? lastSelectionScope = null)
     {
         var infobaseId = (lastSelectedInfobaseId ?? string.Empty).Trim();
         var groupPath = (lastSelectedGroupPath ?? string.Empty).Trim();
+        var scope = LastSelectionScopeParser.Parse(lastSelectionScope);
 
         // Приоритет базы: она восстанавливается, если Id задан и база ещё есть в списке.
         if (infobaseId.Length > 0 && (infobaseExists is null || infobaseExists(infobaseId)))
-            return new LastSelectionTarget(LastSelectionTargetKind.Infobase, infobaseId);
+            return new LastSelectionTarget(LastSelectionTargetKind.Infobase, infobaseId, scope);
 
         // База не найдена (или Id пуст) — пробуем группу: путь мог сохраниться
         // от предыдущего выбора и остаётся валидным.
         if (groupPath.Length > 0)
-            return new LastSelectionTarget(LastSelectionTargetKind.Group, groupPath);
+            return new LastSelectionTarget(LastSelectionTargetKind.Group, groupPath, scope);
 
         return LastSelectionTarget.None;
     }

@@ -186,8 +186,12 @@ public partial class MainViewModel
             var after = new HashSet<string>(
                 Infobases.Where(i => i.IsRunning).Select(RunningInfobaseMatcher.GetBaseKey),
                 StringComparer.OrdinalIgnoreCase);
-            if (IsRunningOnlyModeActive() &&
-                (before.Count != after.Count || !before.SetEquals(after)))
+            // Issue #190: решение о пересборке — по фактическому режиму списка
+            // (RunningTabStartupPolicy), а не по устаревшему флагу. После старта режим
+            // уже восстановлен из настроек, поэтому первый же опрос заполняет вкладку
+            // «Запущенные» без переключения на другую вкладку.
+            if (RunningTabStartupPolicy.ShouldRebuildAfterRunningFlagsChanged(
+                    IsRunningOnlyModeActive(), before, after))
                 RefreshListAfterRunningFlagsChanged();
         }
         catch
@@ -309,8 +313,10 @@ public partial class MainViewModel
     partial void RefreshListAfterRunningFlagsChanged();
 
     /// <summary>
-    /// Активен ли отбор «Только запущенные» (issue #339). Платформенная реализация:
-    /// WPF — флаг <c>_showRunningOnly</c>, Avalonia — режим списка <c>_listMode</c>.
+    /// Активен ли отбор «Только запущенные» (issue #339, #190). Платформенная
+    /// реализация: WPF — фактический режим <c>_listViewMode</c>, Avalonia — режим
+    /// списка <c>_listMode</c>. Устаревший флаг <c>_showRunningOnly</c> для решения
+    /// не используется (issue #190).
     /// </summary>
     private partial bool IsRunningOnlyModeActive();
 

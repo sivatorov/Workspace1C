@@ -885,6 +885,9 @@ public partial class MainViewModel : ViewModelBase
         s.ElementFonts = _elementFonts;
         s.LastSelectedInfobaseId = _lastSelectedInfobaseId;
         s.LastSelectedGroupPath = _lastSelectedGroupPath;
+        // issue #187: где именно было выделение (Pinned/Home), чтобы после перезапуска
+        // восстановить нужную копию строки, а не всегда «Закреплённые».
+        s.LastSelectionScope = LastSelectionScope;
         s.CustomLaunchParameters = _customLaunchParameters.ToList();
         // Глобальное действие по двойному щелчку на базе (функция №28 StartManager).
         s.DefaultDoubleClickAction = _defaultDoubleClickAction;

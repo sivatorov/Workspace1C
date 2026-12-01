@@ -229,11 +229,17 @@ public static class SelectionRestoreSequence
     /// <param name="restorePending">Идёт восстановление последней активной строки.</param>
     /// <param name="treeChanging">Идёт пересборка дерева (TreeRebuilding..TreeRebuilt).</param>
     /// <param name="groupExpansionInProgress">Идёт раскрытие/сворачивание группы.</param>
+    /// <param name="filterResetPending">
+    /// Зафиксирован сброс фильтра и идёт возврат строки в видимую область (issue #189).
+    /// Пустой <c>SelectedItem</c> здесь — следствие перехода из плоского списка в
+    /// сгруппированный; выбор нельзя терять, пока reveal не завершится.
+    /// </param>
     public static bool ShouldPreserveModelSelection(
         bool restorePending,
         bool treeChanging,
-        bool groupExpansionInProgress)
-        => restorePending || treeChanging || groupExpansionInProgress;
+        bool groupExpansionInProgress,
+        bool filterResetPending = false)
+        => restorePending || treeChanging || groupExpansionInProgress || filterResetPending;
 
     /// <summary>Есть ли ещё попытки восстановления после текущей.</summary>
     /// <param name="attempt">Номер завершившейся попытки.</param>

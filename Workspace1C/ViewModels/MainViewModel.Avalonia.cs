@@ -828,6 +828,8 @@ public partial class MainViewModel : ViewModelBase
     {
         _settings.LastSelectedInfobaseId = _lastSelectedInfobaseId;
         _settings.LastSelectedGroupPath = _lastSelectedGroupPath;
+        // issue #187: секция выделения (Pinned/Home) сохраняется вместе со строкой.
+        _settings.LastSelectionScope = LastSelectionScope;
 
         var cts = _settingsSaveDebouncer.Schedule();
         _ = RunDelayedSaveSettingsAsync(cts);
@@ -870,7 +872,19 @@ public partial class MainViewModel : ViewModelBase
         _settingsSaveDebouncer.CancelPending();
         _settings.LastSelectedInfobaseId = _lastSelectedInfobaseId;
         _settings.LastSelectedGroupPath = _lastSelectedGroupPath;
+        // issue #187: секция выделения гарантированно попадает в settings.json.
+        _settings.LastSelectionScope = LastSelectionScope;
         SaveSettingsSilently();
+    }
+
+    /// <summary>
+    /// Изменение секции выделения (issue #187): обновляем кэш настроек и сохраняем его
+    /// отложенно тем же механизмом, что и саму последнюю строку.
+    /// </summary>
+    partial void OnSelectionScopeChanged()
+    {
+        _settings.LastSelectionScope = LastSelectionScope;
+        ScheduleSaveSelection();
     }
 
     /// <summary>
@@ -919,13 +933,15 @@ public partial class MainViewModel : ViewModelBase
             ? Infobases.FirstOrDefault(i => string.Equals(i.Id, target.Value, StringComparison.Ordinal))
             : null;
         var mode = ResolveSelectionListMode();
-        var occurrences = SelectionOccurrenceBuilder.Build(GroupNodes, target, mode, infobase);
-        // Свёрнутый узел «Закреплённые» раскрывается первым: без этого его строки не
-        // материализуются и восстановление закреплённой базы не находит контейнер
-        // (issue #187). Физическая группа при этом по-прежнему не раскрывается.
+        // issue #187: порядок вхождений и раскрытие зависят от сохранённой секции —
+        // для Home первой идёт строка физической группы, для Pinned/Auto — «Закреплённые».
+        var occurrences = SelectionOccurrenceBuilder.Build(GroupNodes, target, mode, infobase, target.Scope);
+        // Свёрнутый узел «Закреплённые» раскрывается только для закреплённого вхождения:
+        // без этого его строки не материализуются (issue #187). Физическая группа при
+        // этом по-прежнему не раскрывается.
         var pinnedSectionPath = SelectionOccurrenceBuilder.ResolvePinnedSectionPath(GroupNodes);
         return SelectionRestoreExpansionPlanner.Plan(
-            target, occurrences, mode, pinnedSectionPath);
+            target, occurrences, mode, pinnedSectionPath, target.Scope);
     }
 
     /// <summary>
@@ -1129,6 +1145,9 @@ public partial class MainViewModel : ViewModelBase
             // выделения и прокрутки после запуска (в Avalonia не сохранялась вовсе).
             _lastSelectedInfobaseId = _settings.LastSelectedInfobaseId ?? string.Empty;
             _lastSelectedGroupPath = _settings.LastSelectedGroupPath ?? string.Empty;
+            // issue #187: секция выделения (Pinned/Home); пусто — автоопределение
+            // для старых settings.json.
+            LoadSelectionScope(_settings.LastSelectionScope);
             // issue #145: доли цвета строки-папки применяются к ThemeManager до
             // построения дерева, чтобы строки сразу получили правильные кисти.
             Themes.ThemeManager.ConfigureGroupRowTint(

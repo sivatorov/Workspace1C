@@ -139,7 +139,10 @@ public readonly record struct SelectionExpansionPlan(
 /// <item>плоские режимы (Favorites/Recent/Running/Search/Tags) → ничего не раскрывается;</item>
 /// <item>режим «только закреплённые» → раскрывается только «Закреплённые» (физических
 /// групп на экране нет), цель-группа в нём не видна;</item>
-/// <item>цель встречается и в «Закреплённых», и в группе → приоритет у «Закреплённых»;</item>
+/// <item>цель встречается и в «Закреплённых», и в группе → выбирается вхождение
+/// сохранённой секции выделения (issue #187): для <see cref="LastSelectionScope.Home"/>
+/// раскрывается цепочка физической группы, для <see cref="LastSelectionScope.Pinned"/>
+/// и <see cref="LastSelectionScope.Auto"/> — «Закреплённые»;</item>
 /// <item>цель не найдена → пустой список, <see cref="SelectionExpansionReason.NotFound"/>.</item>
 /// </list>
 /// <para>
@@ -168,12 +171,19 @@ public static class SelectionRestoreExpansionPlanner
     /// узел корневой и раскрывать его не нужно. Значение не является физической группой
     /// и применяется только в ветке <see cref="SelectionExpansionReason.PinnedVisible"/>.
     /// </param>
+    /// <param name="scope">
+    /// Сохранённая секция выделения (issue #187). Для <see cref="LastSelectionScope.Home"/>
+    /// приоритет отдаётся строке физической группы (даже если копия видна в
+    /// «Закреплённых»); для <see cref="LastSelectionScope.Pinned"/> и
+    /// <see cref="LastSelectionScope.Auto"/> — прежний приоритет «Закреплённых».
+    /// </param>
     /// <returns>Пути для раскрытия и причина решения для <see cref="RevealTrace"/>.</returns>
     public static SelectionExpansionPlan Plan(
         LastSelectionTarget target,
         IReadOnlyList<SelectionOccurrence>? occurrences,
         SelectionListMode mode,
-        string? pinnedSectionPath = null)
+        string? pinnedSectionPath = null,
+        LastSelectionScope scope = LastSelectionScope.Auto)
     {
         // Плоские режимы не показывают дерево групп: раскрывать нечего независимо от
         // того, где ещё встречается цель (issue #187). Проверяется первым: даже для
@@ -216,8 +226,18 @@ public static class SelectionRestoreExpansionPlanner
         if (target.Kind != LastSelectionTargetKind.Infobase)
             return SelectionExpansionPlan.None(SelectionExpansionReason.NotFound);
 
-        // Приоритет «Закреплённых»: если копия видна там, физическую группу НЕ раскрываем
-        // (issue #187 — именно это раскрывало лишнюю папку после перезапуска).
+        // issue #187: если пользователь работал со строкой в физической группе,
+        // восстанавливаем именно её — раскрываем цепочку её предков и НЕ разворачиваем
+        // «Закреплённые». Секция Auto/Pinned сохраняет прежний приоритет «Закреплённых»
+        // (именно он раскрывал лишнюю папку после перезапуска, issue #187).
+        if (scope == LastSelectionScope.Home
+            && TryGetGroupPath(list, out var preferredHomePath))
+        {
+            var preferredAncestors = LastSelectionRestorePlanner.GetGroupAncestorPaths(preferredHomePath);
+            return new SelectionExpansionPlan(preferredAncestors, SelectionExpansionReason.GroupPath);
+        }
+
+        // Приоритет «Закреплённых»: если копия видна там, физическую группу НЕ раскрываем.
         if (HasOccurrence(list, SelectionOccurrenceKind.Pinned))
             return PinnedPlan(pinnedSectionPath);
 

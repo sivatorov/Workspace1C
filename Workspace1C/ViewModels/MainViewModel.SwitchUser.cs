@@ -160,12 +160,19 @@ public partial class MainViewModel
             // Единый режим списка (issue #52): восстанавливаем выбранную вкладку, включая
             // «Недавние». Старые файлы мигрируются в NormalizeForLoad из флагов.
             _listViewMode = ListViewModes.Parse(settings.ListMode);
+            // Issue #190: при смене профиля флаги совместимости синхронизируются с
+            // фактическим режимом списка — так же, как при старте приложения. Иначе
+            // «Запущенные» нового профиля оставались бы пустыми до переключения вкладки.
+            _showFavoritesOnly = RunningTabStartupPolicy.ResolveShowFavoritesOnly(_listViewMode);
+            _showRunningOnly = RunningTabStartupPolicy.ResolveShowRunningOnly(_listViewMode);
             _groupByGroup = settings.GroupByGroup;
             _showEmptyGroups = settings.ShowEmptyGroups;
             _sortField = string.IsNullOrWhiteSpace(settings.SortField) ? "Name" : settings.SortField;
             _sortAscending = settings.SortAscending;
             _lastSelectedInfobaseId = settings.LastSelectedInfobaseId ?? string.Empty;
             _lastSelectedGroupPath = settings.LastSelectedGroupPath ?? string.Empty;
+            // issue #187: секция выделения нового профиля.
+            LoadSelectionScope(settings.LastSelectionScope);
 
             // Горячие клавиши нового профиля.
             _hotkeyEnterprise = string.IsNullOrWhiteSpace(settings.HotkeyEnterprise) ? "F3" : settings.HotkeyEnterprise.Trim();

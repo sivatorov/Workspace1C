@@ -843,6 +843,14 @@ public class AppSettings
     public string LastSelectedGroupPath { get; set; } = string.Empty;
 
     /// <summary>
+    /// Секция списка, в которой пользователь выделил последнюю базу (issue #187):
+    /// <c>Pinned</c> — копия в узле «Закреплённые», <c>Home</c> — строка в физической
+    /// группе («Все базы», «Без группы»). Пусто — автоопределение: поведение прежних
+    /// версий (приоритет «Закреплённых») и обратная совместимость старых settings.json.
+    /// </summary>
+    public string LastSelectionScope { get; set; } = string.Empty;
+
+    /// <summary>
     /// Упорядоченный список идентификаторов избранных баз для горячих клавиш Alt+1…Alt+9.
     /// Индекс 0 → Alt+1, индекс 1 → Alt+2 и т.д. (максимум 9).
     /// </summary>

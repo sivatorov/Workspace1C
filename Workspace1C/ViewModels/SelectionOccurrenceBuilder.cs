@@ -28,18 +28,25 @@ public static class SelectionOccurrenceBuilder
     /// Найденная база для <see cref="LastSelectionTargetKind.Infobase"/>; null — база
     /// отсутствует в списке (вхождений нет).
     /// </param>
+    /// <param name="scope">
+    /// Секция, в которой пользователь выделил строку (issue #187). Определяет порядок
+    /// вхождений: <see cref="LastSelectionScope.Home"/> — сначала строка физической
+    /// группы, затем копия в «Закреплённых»; <see cref="LastSelectionScope.Pinned"/> и
+    /// <see cref="LastSelectionScope.Auto"/> — сначала «Закреплённые» (прежнее поведение).
+    /// </param>
     /// <returns>
     /// Для плоского режима — единственное <see cref="SelectionOccurrenceKind.Flat"/>;
     /// для базы — <see cref="SelectionOccurrenceKind.Pinned"/>, если она видна в
     /// «Закреплённых», и <see cref="SelectionOccurrenceKind.Group"/> с путём её домашнего
     /// узла (физическая группа, «Без группы» — пустой путь). Для группы — её собственный
-    /// путь, если узел есть в дереве.
+    /// путь, если узел есть в дереве. Порядок зависит от <paramref name="scope"/>.
     /// </returns>
     public static IReadOnlyList<SelectionOccurrence> Build(
         IEnumerable<GroupNodeViewModel>? roots,
         LastSelectionTarget target,
         SelectionListMode mode,
-        Infobase? targetInfobase = null)
+        Infobase? targetInfobase = null,
+        LastSelectionScope scope = LastSelectionScope.Auto)
     {
         var occurrences = new List<SelectionOccurrence>(2);
 
@@ -58,16 +65,28 @@ public static class SelectionOccurrenceBuilder
             if (targetInfobase is null)
                 return occurrences;
 
-            // Копия в «Закреплённых» видна пользователю — приоритетное вхождение.
-            if (HasPinnedOccurrence(tree, targetInfobase))
-                occurrences.Add(SelectionOccurrence.Pinned);
-
-            // Домашний узел во «Все базы»: физическая группа, «Без группы» или плоский узел.
-            // Для закреплённой базы он тоже нужен планировщику, чтобы отличить «есть только
-            // закрепление» от «есть строка в группе».
+            // Вхождения базы: копия в «Закреплённых» и строка домашнего узла во «Все базы»
+            // (физическая группа, «Без группы» — пустой путь). Порядок отражает сохранённую
+            // секцию выделения (issue #187): для Home строка группы идёт первой, чтобы
+            // планировщик раскрыл именно её и не разворачивал «Закреплённые».
+            var pinned = HasPinnedOccurrence(tree, targetInfobase);
             var home = GroupNodeViewModel.FindInfobaseHomeNode(tree, targetInfobase);
-            if (home is not null)
-                occurrences.Add(SelectionOccurrence.Group(home.FullPath));
+
+            if (scope == LastSelectionScope.Home)
+            {
+                if (home is not null)
+                    occurrences.Add(SelectionOccurrence.Group(home.FullPath));
+                if (pinned)
+                    occurrences.Add(SelectionOccurrence.Pinned);
+            }
+            else
+            {
+                // Auto и Pinned: приоритет «Закреплённых» (прежнее поведение).
+                if (pinned)
+                    occurrences.Add(SelectionOccurrence.Pinned);
+                if (home is not null)
+                    occurrences.Add(SelectionOccurrence.Group(home.FullPath));
+            }
 
             return occurrences;
         }

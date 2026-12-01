@@ -15,6 +15,141 @@
 
 > Следующий выпуск пока не начат.
 
+## [1.0.1.139] — 2026-11-30
+
+> Issues **не закрыты** — исправления ждут подтверждения авторов после публикации релиза.
+
+### Исправлено
+
+- **Список: после перезапуска восстанавливается та копия строки, где работал
+  пользователь (issue #187, Windows и Linux).**
+  - Симптом (7OH): закреплённая база есть в дереве дважды — в узле «Закреплённые»
+    и строкой в физической группе. После перезапуска всегда выделялась копия из
+    «Закреплённых», даже если пользователь работал со строкой в группе.
+  - Причина: в настройках хранились только `LastSelectedInfobaseId` и
+    `LastSelectedGroupPath`; `SelectionOccurrenceBuilder` всегда ставил вхождение
+    `Pinned` первым, а `LastSelectionRestorePlanner` и окна не знали секцию выделения
+    и искали строку через домашний узел (первое совпадение).
+  - Исправление:
+    - в `AppSettings` добавлено поле `LastSelectionScope` (`Pinned` / `Home`, пусто —
+      автоопределение) с сохранением и загрузкой; старые `settings.json` без поля
+      читаются как «авто»;
+    - `MainViewModel` (общий partial `MainViewModel.SelectionScope.cs` + WPF/Avalonia)
+      запоминает секцию пользовательского выбора: клик по `PinnedInfobaseItem` →
+      `Pinned`, по обычной строке `Infobase` → `Home`; программное восстановление
+      выделения запись подавляет (`SelectionScopeTracker.Suppress`);
+    - `LastSelectionRestorePlanner.Plan` возвращает цель с сохранённой секцией,
+      `SelectionOccurrenceBuilder.Build` упорядочивает вхождения (Pinned-first только
+      для `Pinned`/`Auto`, Home-first для `Home`);
+    - `SelectionRestoreExpansionPlanner.Plan` для `Home` раскрывает цепочку физической
+      группы и не разворачивает «Закреплённые», для `Pinned`/`Auto` — прежнее поведение;
+    - WPF и Avalonia при восстановлении выбирают контейнер нужного вхождения
+      (`RevealPlanner.PlanRestoreLeaf` + поиск только в домашнем узле секции), поэтому
+      для строки группы не разворачивается «Закреплённые», а для закреплённой строки —
+      физическая папка.
+  - Затронутые файлы: `Models/AppSettings.cs`, `Services/LastSelectionRestorePlanner.cs`,
+    `Services/SelectionRestoreExpansionPlanner.cs`, `Services/SelectionScopeTracker.cs`
+    (новый), `ViewModels/SelectionOccurrenceBuilder.cs`, `ViewModels/RevealPlanner.cs`,
+    `ViewModels/MainViewModel.SelectionScope.cs` (новый), `ViewModels/MainViewModel.cs`,
+    `ViewModels/MainViewModel.Avalonia.cs`, `ViewModels/MainViewModel.SwitchUser.cs`,
+    `ViewModels/MainViewModel.Launch.cs`, `Views/MainWindow.Tree.cs`,
+    `Views/MainWindow.Scroll.cs`, `Views/MainWindow.Avalonia.Scroll.cs`,
+    `Views/MainWindow.Avalonia.Events.cs`, `Workspace1C.csproj`.
+  - Тест: новый `Issue187SelectionScopeTests` (настройка и обратная совместимость,
+    порядок вхождений, выбор секции, подавление записи, паритет оболочек); регрессии
+    `Issue182SelectionRestoreTests` и `Issue187SelectionExpansionTests` зелёные.
+    Целевой прогон — `docs/_t1_issue187_targeted_101139.log`, полный —
+    `docs/_t1_issue187_full_101139.log`.
+
+- **Список: после снятия фильтра выделенная строка сохраняется, остаётся видимой и
+  получает фокус — в том числе база, которой нет в «Закреплённых» (issue #189,
+  Windows и Linux).**
+  - Симптом (7OH): при активном поиске выделена строка, затем поиск очищен. Если
+    выделена первая строка — она оказывается в видимой области; если любая другая —
+    выделение остаётся, но список уходит в начало. Для базы, которой нет в
+    «Закреплённых», текущая строка не сохранялась.
+  - Причина: переход «фильтр активен → снят» определялся в конце восстановления
+    прокрутки и только если строка уже была найдена. При отсутствии выделения в
+    момент ввода/недостижимой цели состояние фильтра «залипало» в значении
+    предыдущей пересборки, и снятие фильтра восстанавливало offset короткого
+    плоского списка (0) — список прокручивался в начало. Кроме того, после замены
+    плоского списка сгруппированным дерево могло прислать пустой `SelectedItem` уже
+    после `TreeRebuilt`, и модель теряла выбранную базу; свёрнутая группа скрывала
+    контейнер строки от reveal.
+  - Исправление:
+    - `FilterResetScrollPolicy`: переход вычисляется один раз
+      (`IsFilterReset`), решение о reveal не зависит от числа попыток
+      (`ShouldRevealSelectionOnFilterReset`), цель при потере выбора берётся из
+      снимка (`ResolveSelectionAfterFilterReset`);
+    - WPF/Avalonia в `TreeRebuilt` обновляют состояние фильтра, сохраняют снимок
+      выделения до пересборки, возвращают его в модель при сбросе фильтра и
+      раскрывают путь к строке (`ExpandRestorePathForNode`), чтобы её контейнер
+      материализовался в сгруппированном дереве;
+    - `SelectionRestoreSequence.ShouldPreserveModelSelection` учитывает
+      `filterResetPending`: пустой `SelectedItem` во время возврата строки не
+      очищает `SelectedInfobase`/`SelectedGroupNode` и не перезаписывает
+      `LastSelectedInfobaseId`/`LastSelectionScope`;
+    - reveal при сбросе фильтра ищет строку в сохранённой секции
+      (`RevealPlanner.PlanRestoreLeaf`): для «Закреплённых» — закреплённая копия,
+      для физической группы — её строка; прокрутка (`BringIntoView`) и фокус
+      выполняются для найденной строки, сохранённый offset не применяется;
+    - выбор пользователя во время возврата строки важнее снимка: обработчики
+      выбора снимают ожидание reveal (`CancelFilterResetIfOther` в WPF,
+      `CancelAvaloniaFilterResetIfOther` в Avalonia).
+  - Затронутые файлы: `Services/FilterResetScrollPolicy.cs`,
+    `Services/SelectionRestoreSequence.cs`, `ViewModels/MainViewModel.SelectionScope.cs`,
+    `Views/MainWindow.Scroll.cs`, `Views/MainWindow.Tree.cs`,
+    `Views/MainWindow.xaml.cs`, `Views/MainWindow.Avalonia.Scroll.cs`,
+    `Views/MainWindow.Avalonia.cs`, `Views/MainWindow.Avalonia.Events.cs`.
+  - Тест: дополнен `Issue189FilterResetScrollTests` (первая/средняя/последняя
+    строка, база в «Закреплённых» и без них, сохранение
+    `LastSelectedInfobaseId`/`LastSelectionScope`, source-guard WPF и Avalonia);
+    регрессии `Issue187SelectionScopeTests`, `Issue182SelectionRestoreTests`,
+    `Issue187SelectionExpansionTests` зелёные. Целевые прогоны —
+    `docs/_t2_test_targeted_win_101139.log` и
+    `docs/_t2_test_targeted_linux_101139.log`, полный —
+    `docs/_t2_full_test_101139.log`.
+
+- **Вкладка «Запущенные» заполняется сразу после старта, без переключения на другую
+  вкладку (issue #190, Windows и Linux).**
+  - Симптом: после перезапуска активной остаётся вкладка «Запущенные», но её
+    содержимое пустое до переключения на любую другую вкладку и обратно.
+  - Причина: при загрузке настроек режим списка восстанавливался в `_listViewMode`,
+    а устаревший флаг `_showRunningOnly` оставался `false`. Признак активности отбора
+    (`IsRunningOnlyModeActive`) вычислялся по флагу, поэтому первый опрос процессов
+    (`ApplyRunningProcesses`) не вызывал пересборку списка; флаг выставлялся только
+    сеттером `ListViewMode` при переключении вкладки.
+  - Исправление:
+    - новая чистая политика `RunningTabStartupPolicy`: активность отбора — по
+      фактическому режиму списка (`ListViewMode.Running`), пересборка — только при
+      реальном изменении состава запущенных баз, флаги совместимости выводятся из
+      режима;
+    - WPF `IsRunningOnlyModeActive` возвращает
+      `RunningTabStartupPolicy.IsRunningModeActive(_listViewMode)` — устаревший флаг
+      больше не влияет на решение;
+    - при старте и смене профиля `_showRunningOnly`/`_showFavoritesOnly`
+      синхронизируются с восстановленным режимом списка (иначе флаг сбрасывался при
+      следующем сохранении настроек);
+    - учтена гонка первого опроса: если опрос завершился во время стартовой
+      инициализации, пересборка откладывается (`_runningFlagsRebuildPending`) и
+      применяется до `StartupInitializationCompleted`, чтобы окно получило уже
+      актуальный список;
+    - Avalonia-паритет: `IsRunningOnlyModeActive` также определяется по `_listMode`
+      через общую политику, вкладка заполняется первым опросом.
+  - Затронутые файлы: `Services/RunningTabStartupPolicy.cs` (новый),
+    `ViewModels/MainViewModel.Running.cs`, `ViewModels/MainViewModel.Display.cs`,
+    `ViewModels/MainViewModel.cs`, `ViewModels/MainViewModel.SwitchUser.cs`,
+    `ViewModels/MainViewModel.Tools.cs`, `ViewModels/MainViewModel.Avalonia.Display.cs`.
+  - Тест: новый `Issue190RunningTabStartupTests` (политика режима и флагов, сценарий
+    «режим Running сохранён при старте», пересборка при появлении/исчезновении
+    запущенной базы, WPF-политика по сохранённому режиму, source-guard гонки старта
+    и паритет Avalonia); регрессии `Issue189FilterResetScrollTests`,
+    `Issue187SelectionScopeTests`, `Issue182SelectionRestoreTests`,
+    `Issue187SelectionExpansionTests` зелёные. Целевые прогоны —
+    `docs/_t3_issue190_regress_win_101139.log` (160) и
+    `docs/_t3_issue190_regress_linux_101139.log` (159), полный —
+    `docs/_t3_issue190_full_101139.log` (8886).
+
 ## [1.0.1.138] — 2026-11-30
 
 > Issues **не закрыты** — исправления ждут подтверждения авторов после публикации релиза.

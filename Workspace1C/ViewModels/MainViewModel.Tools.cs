@@ -1916,6 +1916,10 @@ public partial class MainViewModel : ViewModelBase
             // Строим дерево групп — самая затратная операция при большом числе баз.
             LoadingMessage = LocalizationManager.T("Main.LoadingTree");
             RebuildGroupTree();
+            // Issue #190: всё, что первый опрос процессов успел применить ДО этой
+            // пересборки, уже учтено в ней. Запрос на пересборку, пришедший после
+            // (во время awaits ниже), будет применён в finally.
+            _runningFlagsRebuildPending = false;
             await System.Threading.Tasks.Task.Delay(1);
 
             // Восстанавливаем ветку, содержащую последнюю выбранную строку (issue #182).
@@ -1940,6 +1944,23 @@ public partial class MainViewModel : ViewModelBase
         }
         finally
         {
+            // Issue #190: применяем отложенную пересборку «Запущенных», если первый
+            // опрос процессов завершился уже после стартовой пересборки дерева, но до
+            // завершения инициализации. Пересборка выполняется до события — окно
+            // получает уже актуальный список и восстанавливает выделение по нему.
+            if (_runningFlagsRebuildPending)
+            {
+                _runningFlagsRebuildPending = false;
+                try
+                {
+                    RebuildGroupTree();
+                }
+                catch (Exception ex)
+                {
+                    _logger.Warn("Отложенная пересборка списка «Запущенные» не выполнена: " + ex.Message);
+                }
+            }
+
             StartupInitializationCompleted?.Invoke(this, EventArgs.Empty);
             IsLoading = false;
             LoadingMessage = string.Empty;

@@ -38,7 +38,50 @@ public static class FilterResetScrollPolicy
         bool wasFilterActive,
         bool isFilterActive,
         bool selectionVisible)
-        => wasFilterActive && !isFilterActive && selectionVisible;
+        => IsFilterReset(wasFilterActive, isFilterActive) && selectionVisible;
+
+    /// <summary>
+    /// Переход «фильтр был активен → фильтр снят» (issue #189). Именно этот переход
+    /// (а не любая пересборка) требует довести список до выделенной строки вместо
+    /// восстановления сохранённого offset/якоря.
+    /// <para>
+    /// Вычисляется один раз в обработчике <c>TreeRebuilt</c>, когда модель уже отражает
+    /// НОВОЕ состояние поиска/тегов, а «прежнее» хранится в окне. Так решение не зависит
+    /// от того, нашлась ли цель reveal с первой попытки: раньше состояние фильтра
+    /// обновлялось только в конце успешного восстановления прокрутки, и при отсутствии
+    /// выделения/недостижимой цели флаг «залипал» в значении предыдущей пересборки.
+    /// </para>
+    /// </summary>
+    /// <param name="wasFilterActive">Фильтр был активен до пересборки.</param>
+    /// <param name="isFilterActive">Фильтр активен после пересборки.</param>
+    public static bool IsFilterReset(bool wasFilterActive, bool isFilterActive)
+        => wasFilterActive && !isFilterActive;
+
+    /// <summary>
+    /// Нужно ли довести выделенную строку до видимой области при сбросе фильтра
+    /// (issue #189). Флаг перехода вычисляется в <c>TreeRebuilt</c>
+    /// (<see cref="IsFilterReset"/>) и передаётся в восстановление прокрутки, поэтому
+    /// решение не зависит от порядка/числа попыток reveal.
+    /// </summary>
+    /// <param name="filterReset">Зафиксирован переход «фильтр активен → снят».</param>
+    /// <param name="selectionVisible">Выделенная строка сохранилась (или восстановлена из снимка).</param>
+    public static bool ShouldRevealSelectionOnFilterReset(bool filterReset, bool selectionVisible)
+        => filterReset && selectionVisible;
+
+    /// <summary>
+    /// Восстанавливает цель выделения после пересборки со сбросом фильтра (issue #189):
+    /// если модель потеряла выбор (дерево прислало пустой <c>SelectedItem</c> уже после
+    /// <c>TreeRebuilt</c>), берётся снимок, сделанный перед пересборкой. При обычной
+    /// пересборке возвращается текущее значение без изменений.
+    /// </summary>
+    /// <typeparam name="T">Тип цели (база или узел группы).</typeparam>
+    /// <param name="current">Текущее выделение модели (может быть null).</param>
+    /// <param name="snapshot">Выделение, снятое перед пересборкой.</param>
+    /// <param name="filterReset">Зафиксирован переход «фильтр активен → снят».</param>
+    public static T? ResolveSelectionAfterFilterReset<T>(
+        T? current, T? snapshot, bool filterReset)
+        where T : class
+        => filterReset ? current ?? snapshot : current;
 
     /// <summary>
     /// Активен ли фильтр списка по текущему состоянию поиска и тегов (issue #189).

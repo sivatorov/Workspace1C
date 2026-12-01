@@ -108,13 +108,14 @@ namespace Workspace1C
         /// </summary>
         private void RestoreTreeScrollAfterRebuild()
         {
-            // Issue #189: определяем переход «фильтр активен → фильтр снят» по состоянию,
-            // сохранённому на предыдущей пересборке, и текущему состоянию поиска/тегов.
-            // Поле обновляем здесь же — на входе в TreeRebuilding SearchText уже очищен,
-            // поэтому «прежнее» состояние нигде больше не сохранить.
-            var wasFilterActive = _filterActiveBeforeRebuild;
-            var isFilterActive = IsTreeFilterActive();
-            _filterActiveBeforeRebuild = isFilterActive;
+            // Issue #189: переход «фильтр активен → снят» зафиксирован в TreeRebuilt
+            // (UpdateFilterResetState) и хранится в _filterResetPending. Здесь решение
+            // больше не зависит от того, нашлась ли строка с первой попытки reveal:
+            // при отсутствии выделения флаг раньше «залипал» и снятие фильтра
+            // восстанавливало offset короткого списка (список уходил в начало).
+            var filterReset = _filterResetPending;
+            _filterResetPending = false;
+            _filterResetTarget = null;
             var selectionVisible = _viewModel?.SelectedInfobase is not null
                 || _viewModel?.SelectedGroupNode is not null;
 
@@ -128,8 +129,8 @@ namespace Workspace1C
                 // восстановление прокрутило бы список к началу и спрятало выделенную
                 // строку. Вместо этого одним синхронным проходом доводим до видимой
                 // области именно выделенную строку.
-                if (FilterResetScrollPolicy.ShouldRevealSelectionOnRebuild(
-                        wasFilterActive, isFilterActive, selectionVisible))
+                if (FilterResetScrollPolicy.ShouldRevealSelectionOnFilterReset(
+                        filterReset, selectionVisible))
                 {
                     RevealSelectedAfterFilterReset();
                     return;
@@ -201,6 +202,83 @@ namespace Workspace1C
                 _viewModel?.SearchText, _viewModel?.HasActiveTagFilter == true);
 
         /// <summary>
+        /// Обновляет сохранённое состояние фильтра и сообщает, был ли переход
+        /// «фильтр активен → снят» (issue #189). Вызывается в <c>TreeRebuilt</c>, когда
+        /// модель уже отражает НОВОЕ состояние поиска/тегов, а прежнее хранится в
+        /// <see cref="_filterActiveBeforeRebuild"/>.
+        /// </summary>
+        private bool UpdateFilterResetState()
+        {
+            var wasFilterActive = _filterActiveBeforeRebuild;
+            var isFilterActive = IsTreeFilterActive();
+            _filterActiveBeforeRebuild = isFilterActive;
+            return FilterResetScrollPolicy.IsFilterReset(wasFilterActive, isFilterActive);
+        }
+
+        /// <summary>
+        /// Issue #189: после сброса фильтра возвращает в модель выделение, снятое перед
+        /// пересборкой, и раскрывает путь к строке, чтобы её контейнер материализовался
+        /// в сгруппированном дереве. Вызывается до закрытия окна сохранения выбора
+        /// (<c>_treeChanging</c>), поэтому поздний пустой <c>SelectedItem</c> уже не
+        /// теряет выбранную строку.
+        /// </summary>
+        private void PrepareFilterResetSelection(bool filterReset)
+        {
+            _filterResetTarget = null;
+            _filterResetPending = false;
+            if (!filterReset || _viewModel is null)
+                return;
+
+            var current = (object?)_viewModel.SelectedInfobase ?? _viewModel.SelectedGroupNode;
+            var snapshot = _selectionBeforeRebuild;
+            // Узлы групп пересоздаются пересборкой — ссылка из снимка устарела,
+            // восстанавливаем группу по её полному пути.
+            if (snapshot is GroupNodeViewModel group)
+                snapshot = _viewModel.FindGroupNodeByPath(group.FullPath) ?? group;
+
+            var target = FilterResetScrollPolicy.ResolveSelectionAfterFilterReset(
+                current, snapshot, filterReset: true);
+            if (target is null)
+                return;
+
+            if (!ReferenceEquals(current, target))
+            {
+                switch (target)
+                {
+                    case Infobase infobase:
+                        _viewModel.SelectedInfobase = infobase;
+                        _viewModel.SelectedGroupNode = null;
+                        break;
+                    case GroupNodeViewModel node:
+                        _viewModel.SelectedInfobase = null;
+                        _viewModel.SelectedGroupNode = node;
+                        break;
+                }
+            }
+
+            _filterResetTarget = target;
+            _filterResetPending = true;
+
+            // После снятия фильтра группы возвращаются в сохранённое свёрнутое
+            // состояние. Если строка внутри свёрнутой группы, её контейнер не
+            // создаётся — раскрываем только путь к выбранной строке.
+            switch (target)
+            {
+                case Infobase infobase:
+                    _viewModel.ExpandRestorePathForNode(RevealPlanner.PlanRestoreLeaf(
+                        _viewModel.GroupNodes, infobase, _viewModel.SavedSelectionScope));
+                    break;
+                case GroupNodeViewModel node:
+                    _viewModel.ExpandRestorePathForNode(node.Parent);
+                    break;
+            }
+
+            RevealTrace.Log($"WPF FilterReset: target={DescribeRevealTarget(target)}, " +
+                            $"scope={_viewModel.SavedSelectionScope}, " +
+                            $"selectionRestored={!ReferenceEquals(current, target)}");
+        }
+
+        /// <summary>
         /// Issue #189: после снятия фильтра доводит ВЫДЕЛЕННУЮ строку до видимой области
         /// и возвращает ей клавиатурный фокус, не восстанавливая прежний offset/якорь.
         /// Один синхронный проход: если контейнер строки ещё не материализован
@@ -212,13 +290,16 @@ namespace Workspace1C
             if (target is null)
                 return;
 
-            if (FindTargetContainer(target, null) is not { } item)
+            // issue #187: строка ищется в секции, где пользователь её выделил.
+            var home = ResolveCurrentSelectionHome(target);
+
+            if (FindTargetContainer(target, home) is not { } item)
             {
                 // Контейнер вне реализованного диапазона виртуализации — доводим строку
                 // существующим механизмом восстановления (с материализацией при необходимости).
-                if (!ScrollRestoreToTarget(target))
+                if (!ScrollRestoreToTarget(target, home))
                     return;
-                item = FindTargetContainer(target, null);
+                item = FindTargetContainer(target, home);
                 if (item is null)
                     return;
             }

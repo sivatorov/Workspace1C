@@ -485,6 +485,12 @@ public partial class MainViewModel : ViewModelBase
         // «Недавние». Старые файлы мигрируются в NormalizeForLoad из флагов
         // ShowFavoritesOnly/ShowRunningOnly; Parse — страховка от неизвестных значений.
         _listViewMode = ListViewModes.Parse(settings.ListMode);
+        // Issue #190: флаги совместимости синхронизируем с фактическим режимом списка.
+        // Раньше «Запущенные» восстанавливались только в _listViewMode, а _showRunningOnly
+        // оставался false — первый опрос процессов не пересобирал список, и вкладка была
+        // пустой до переключения на любую другую.
+        _showFavoritesOnly = RunningTabStartupPolicy.ResolveShowFavoritesOnly(_listViewMode);
+        _showRunningOnly = RunningTabStartupPolicy.ResolveShowRunningOnly(_listViewMode);
         _showEmptyGroups = settings.ShowEmptyGroups;
         _noGroupColor = string.IsNullOrWhiteSpace(settings.NoGroupColor) ? "#6B7280" : settings.NoGroupColor;
         _noGroupIconColor = string.IsNullOrWhiteSpace(settings.NoGroupIconColor) ? "#FFFFFF" : settings.NoGroupIconColor;
@@ -791,6 +797,9 @@ public partial class MainViewModel : ViewModelBase
         _sortAscending = settings.SortAscending;
         _lastSelectedInfobaseId = settings.LastSelectedInfobaseId ?? string.Empty;
         _lastSelectedGroupPath = settings.LastSelectedGroupPath ?? string.Empty;
+        // issue #187: секция выделения (Pinned/Home) — где именно пользователь работал
+        // со строкой; пусто — автоопределение для старых settings.json.
+        LoadSelectionScope(settings.LastSelectionScope);
         if (settings.FavoriteHotkeyIds != null)
         {
             foreach (var id in settings.FavoriteHotkeyIds.Take(9))
@@ -1219,6 +1228,12 @@ public partial class MainViewModel : ViewModelBase
     public string LastSelectedGroupPath => _lastSelectedGroupPath;
 
     /// <summary>
+    /// Изменение секции выделения (issue #187) сохраняется тем же отложенным механизмом,
+    /// что и остальные настройки главной модели.
+    /// </summary>
+    partial void OnSelectionScopeChanged() => ScheduleSaveSettings();
+
+    /// <summary>
     /// Рекурсивно ищет узел группы по полному пути в текущем дереве групп.
     /// </summary>
     public GroupNodeViewModel? FindGroupNodeByPath(string fullPath)
@@ -1262,7 +1277,8 @@ public partial class MainViewModel : ViewModelBase
         var target = LastSelectionRestorePlanner.Plan(
             _lastSelectedInfobaseId,
             _lastSelectedGroupPath,
-            id => Infobases.Any(i => string.Equals(i.Id, id, StringComparison.Ordinal)));
+            id => Infobases.Any(i => string.Equals(i.Id, id, StringComparison.Ordinal)),
+            LastSelectionScope);
 
         if (target.IsNone)
             return;
@@ -1288,13 +1304,15 @@ public partial class MainViewModel : ViewModelBase
             ? Infobases.FirstOrDefault(i => string.Equals(i.Id, target.Value, StringComparison.Ordinal))
             : null;
         var mode = ResolveSelectionListMode();
-        var occurrences = SelectionOccurrenceBuilder.Build(GroupNodes, target, mode, infobase);
-        // Свёрнутый узел «Закреплённые» раскрывается первым: без этого его строки не
-        // материализуются и восстановление закреплённой базы не находит контейнер
-        // (issue #187). Физическая группа при этом по-прежнему не раскрывается.
+        // issue #187: порядок вхождений и раскрытие зависят от сохранённой секции —
+        // для Home первой идёт строка физической группы, для Pinned/Auto — «Закреплённые».
+        var occurrences = SelectionOccurrenceBuilder.Build(GroupNodes, target, mode, infobase, target.Scope);
+        // Свёрнутый узел «Закреплённые» раскрывается только для закреплённого вхождения:
+        // без этого его строки не материализуются (issue #187). Физическая группа при
+        // этом по-прежнему не раскрывается.
         var pinnedSectionPath = SelectionOccurrenceBuilder.ResolvePinnedSectionPath(GroupNodes);
         return SelectionRestoreExpansionPlanner.Plan(
-            target, occurrences, mode, pinnedSectionPath);
+            target, occurrences, mode, pinnedSectionPath, target.Scope);
     }
 
     /// <summary>

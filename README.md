@@ -1,6 +1,6 @@
 # Workspace 1C
 
-![Версия](https://img.shields.io/badge/Версия-1.0.1.138-1F6FEB) ![.NET](https://img.shields.io/badge/.NET-10-512BD4) ![Windows/WPF](https://img.shields.io/badge/Windows-WPF-4B8BBE) ![Linux/Avalonia](https://img.shields.io/badge/Linux-Avalonia%2011-8B5CF6) ![Лицензия](https://img.shields.io/badge/Лицензия-Open%20Source-success) [![Telegram](https://img.shields.io/badge/Telegram-@Workspace1C-26A5E4?logo=telegram&logoColor=white)](https://t.me/Workspace1C)
+![Версия](https://img.shields.io/badge/Версия-1.0.1.139-1F6FEB) ![.NET](https://img.shields.io/badge/.NET-10-512BD4) ![Windows/WPF](https://img.shields.io/badge/Windows-WPF-4B8BBE) ![Linux/Avalonia](https://img.shields.io/badge/Linux-Avalonia%2011-8B5CF6) ![Лицензия](https://img.shields.io/badge/Лицензия-Open%20Source-success) [![Telegram](https://img.shields.io/badge/Telegram-@Workspace1C-26A5E4?logo=telegram&logoColor=white)](https://t.me/Workspace1C)
 
 > **Кроссплатформенное десктопное приложение на .NET для управления информационными базами 1С:Предприятие 8.3**, заменяющее стандартный список баз 1С современным интерфейсом. Одна кодовая база собирается под обе ОС: **WPF** на Windows и **Avalonia 11** на Linux.
 
@@ -8,26 +8,71 @@
 
 **Workspace 1C** — новое название программы «Управление конфигурациями 1С». Возможности
 сохранены полностью, нумерация версий начата заново с **1.0.0.0** (последняя версия под
-прежним названием — 0.3.12.70); актуальная версия — **1.0.1.138**.
+прежним названием — 0.3.12.70); актуальная версия — **1.0.1.139**.
 
 Исполняемые файлы этой версии собираются как self-contained single-file:
 
 | Платформа | Файл сборки | Размер ассета релиза | Версия |
 |---|---|---|---|
-| Windows 10/11 x64 | `dist/win-x64/Workspace1C.exe` | 81.77 MB (85 747 087 байт) | `FileVersion` = `1.0.1.138` |
-| Linux x64 | `dist/linux-x64/Workspace1C` | 51.53 MB (54 028 204 байт) | `1.0.1.138` |
+| Windows 10/11 x64 | `dist/win-x64/Workspace1C.exe` | 85 752 025 байт (81.79 MB) | `FileVersion` = `1.0.1.139` |
+| Linux x64 | `dist/linux-x64/Workspace1C` | 54 030 829 байт (51.53 MB) | `1.0.1.139` |
 
-> Локальные single-file сборки `v1.0.1.138` (Configuration Release, self-contained):
-> `Workspace1C.exe` — размер 81.77 MB (85 747 087 байт),
-> SHA-256 `514628D07F0324C9CBDAFA41DCE5479FE75B850E1B9D75F8F48EF9A9DE7B9EE9`,
-> `FileVersion` = `1.0.1.138`, `"proModules": true`; `Workspace1C-linux-x64` — ELF 64-bit
-> x86-64 self-contained (Avalonia), размер 51.53 MB (54 028 204 байт), SHA-256
-> `8E11AC0847A1611239AE2C559AA8C39B587514736005C4AF5FC3379DAC4F0F77`, версия `1.0.1.138`.
+> Локальные single-file сборки `v1.0.1.139` (Configuration Release, self-contained, собраны 30 ноября 2026):
+> `Workspace1C.exe` — 85 752 025 байт (81.79 MB), SHA-256
+> `1690C9DAB3245E91DBE2B7F7331060A9A07ADAE0360C77F931BBEAA0D9823D36`,
+> `FileVersion` = `1.0.1.139`, `"proModules": true`; `Workspace1C-linux-x64` — ELF 64-bit
+> x86-64 self-contained (Avalonia), 54 030 829 байт (51.53 MB), SHA-256
+> `6662EAA3549464AD5A699049FC7BEB50D669FA83D83779489190B71BF5C3E497`,
+> версия `1.0.1.139`.
 > Побайтовое совпадение single-file сборок между запусками не гарантируется.
 
 ### Не выпущено (Unreleased)
 
 > Следующий выпуск пока не начат.
+
+### Что нового в 1.0.1.139
+
+- **#187 — после перезапуска восстанавливается та копия строки, где работал
+  пользователь.** Закреплённая база есть в дереве дважды; теперь в настройках
+  сохраняется секция выделения (`LastSelectionScope`: `Pinned`/`Home`), и WPF с
+  Avalonia выделяют нужное вхождение: для строки группы не разворачиваются
+  «Закреплённые», для закреплённой строки — физическая папка. Старые `settings.json`
+  читаются как «авто» (Windows и Linux).
+  ([issue #187](https://github.com/sivatorov/Workspace1C/issues/187))
+- Тесты: новый `Issue187SelectionScopeTests`; регрессии `Issue182SelectionRestoreTests`
+  и `Issue187SelectionExpansionTests` зелёные. Полный прогон — 8855 тестов,
+  лог `docs/_t1_issue187_full_101139.log`.
+- **#189 — при сбросе фильтра активная строка сохраняется и остаётся видимой.**
+  Переход «фильтр активен → снят» фиксируется один раз в `TreeRebuilt`, поэтому
+  прокрутка к строке не зависит от того, нашлась ли она с первой попытки; снимок
+  выделения возвращает строку, даже если дерево уже прислало пустой `SelectedItem`
+  (включая базу, которой нет в «Закреплённых»), путь к строке раскрывается, фокус
+  возвращается списку. Общая логика — `FilterResetScrollPolicy`
+  (`IsFilterReset`, `ShouldRevealSelectionOnFilterReset`,
+  `ResolveSelectionAfterFilterReset`); сохранённый offset короткого списка больше
+  не применяется. Windows и Linux.
+  ([issue #189](https://github.com/sivatorov/Workspace1C/issues/189))
+- Тесты: `Issue189FilterResetScrollTests` дополнен сценариями первой/средней/
+  последней строки, базы в «Закреплённых» и без них, сохранения
+  `LastSelectedInfobaseId`/`LastSelectionScope` и source-guard WPF/Avalonia;
+  регрессии #182/#187 зелёные. Полный прогон — 8868 тестов,
+  логи `docs/_t2_full_test_101139.log` и `docs/_t2_test_targeted_win_101139.log`.
+- **#190 — вкладка «Запущенные» заполняется сразу после старта.** При загрузке
+  настроек режим списка восстанавливался в `_listViewMode`, а устаревший флаг
+  `_showRunningOnly` оставался `false`; признак активности отбора вычислялся по
+  флагу, поэтому первый опрос процессов не пересобирал список и вкладка была пустой
+  до переключения. Теперь активность определяется фактическим режимом через общую
+  `RunningTabStartupPolicy`, флаги совместимости синхронизируются при старте и смене
+  профиля, а пересборка от первого опроса, пришедшая во время стартовой
+  инициализации, безопасно применяется до `StartupInitializationCompleted`.
+  Avalonia-паритет сохранён (Windows и Linux).
+  ([issue #190](https://github.com/sivatorov/Workspace1C/issues/190))
+- Тесты: новый `Issue190RunningTabStartupTests` (политика режима и флагов, сценарий
+  сохранённого режима Running при старте, пересборка при изменении состава
+  запущенных, WPF-политика, source-guard гонки старта и паритет Avalonia);
+  регрессии #182/#187/#189 зелёные. Целевые прогоны — 160 (Windows) и 159 (Linux),
+  полный — 8886 тестов, логи `docs/_t3_issue190_regress_win_101139.log`,
+  `docs/_t3_issue190_regress_linux_101139.log`, `docs/_t3_issue190_full_101139.log`.
 
 ### Что нового в 1.0.1.138
 
@@ -65,9 +110,9 @@
   прокручивают к выделенной строке. Отдельная причина, общая для обеих платформ
   (Windows и Linux). ([issue #189](https://github.com/sivatorov/Workspace1C/issues/189))
 
-Подробности по каждому issue — в [`CHANGELOG.md`](CHANGELOG.md) (раздел `[1.0.1.138]`)
-и `rel_notes_1.0.1.138.md`. Полный прогон тестов 1.0.1.138 фиксируется в T11
-(лог — `docs/_t11_full_test_101138.log`).
+Подробности по каждому issue — в [`CHANGELOG.md`](CHANGELOG.md) (раздел `[1.0.1.139]`)
+и `rel_notes_1.0.1.139.md`. Полный прогон тестов 1.0.1.139 — **8886 тестов, 0 падений**
+(лог — [`docs/_t4_full_test_101139.log`](docs/_t4_full_test_101139.log)).
 
 ### Что нового в 1.0.1.137
 

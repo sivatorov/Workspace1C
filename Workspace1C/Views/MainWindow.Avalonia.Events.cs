@@ -1069,6 +1069,11 @@ namespace Workspace1C
             {
                 _selectionHighlightDirty = false;
                 EndGroupExpansionSelectionGuard();
+                // issue #187: пользователь перехватил выбор у программного восстановления.
+                CancelAvaloniaSelectionRestoreIfOther(selected);
+                // issue #189: новый выбор пользователя отменяет возврат строки после
+                // сброса фильтра — отложенный проход не должен перехватить строку.
+                CancelAvaloniaFilterResetIfOther(selected);
             }
 
             switch (selected)
@@ -1076,10 +1081,15 @@ namespace Workspace1C
                 // Обёртка строки узла «Закреплённые» (issue #301): во вьюмодель отдаём
                 // реальную базу, чтобы правая панель и команды работали как раньше.
                 case PinnedInfobaseItem pinned:
+                    // issue #187: запоминаем, что выделение было в «Закреплённых»;
+                    // во время программного восстановления запись подавлена.
+                    _vm.RememberSelectionScope(LastSelectionScope.Pinned);
                     _vm.SelectedInfobase = pinned.Base;
                     _vm.SelectedGroupNode = null;
                     break;
                 case Infobase ib:
+                    // issue #187: обычная строка — физическая группа («Все базы»).
+                    _vm.RememberSelectionScope(LastSelectionScope.Home);
                     _vm.SelectedInfobase = ib;
                     _vm.SelectedGroupNode = null;
                     break;
@@ -1101,6 +1111,60 @@ namespace Workspace1C
                 default:
                     break;
             }
+        }
+
+        /// <summary>
+        /// Пользователь выбрал другую строку, пока шёл возврат строки после сброса
+        /// фильтра (issue #189): новый выбор важнее снимка, ожидание reveal снимается.
+        /// Выбор той же цели (собственный reveal) игнорируется.
+        /// </summary>
+        private void CancelAvaloniaFilterResetIfOther(object selected)
+        {
+            if (!_filterResetPending || _filterResetTarget is null)
+                return;
+
+            var same = selected switch
+            {
+                PinnedInfobaseItem pinned =>
+                    _filterResetTarget is Infobase target && ReferenceEquals(pinned.Base, target),
+                Infobase infobase =>
+                    _filterResetTarget is Infobase target && ReferenceEquals(infobase, target),
+                GroupNodeViewModel group => ReferenceEquals(_filterResetTarget, group),
+                _ => false
+            };
+            if (same)
+                return;
+
+            _filterResetPending = false;
+            _filterResetTarget = null;
+            RevealTrace.Log("Avalonia FilterReset: cancelled by user selection");
+        }
+
+        /// <summary>
+        /// Пользователь выбрал другую строку во время программного восстановления
+        /// (issue #187): прекращаем попытки и снимаем подавление записи секции, чтобы
+        /// выбор пользователя сохранился. Выбор той же цели восстановления игнорируется.
+        /// </summary>
+        private void CancelAvaloniaSelectionRestoreIfOther(object selected)
+        {
+            if (!_selectionRestorePending || _selectionRestoreTarget is null)
+                return;
+
+            var same = selected switch
+            {
+                PinnedInfobaseItem pinned =>
+                    _selectionRestoreTarget is Infobase target && ReferenceEquals(pinned.Base, target),
+                Infobase ib =>
+                    _selectionRestoreTarget is Infobase target && ReferenceEquals(ib, target),
+                GroupNodeViewModel gn =>
+                    _selectionRestoreTarget is GroupNodeViewModel target && ReferenceEquals(gn, target),
+                _ => false
+            };
+            if (same)
+                return;
+
+            EndAvaloniaSelectionRestoreState();
+            RevealTrace.Log($"Avalonia RestoreLastSelection: cancelled by user selection {selected.GetType().Name}");
         }
     }
 }
