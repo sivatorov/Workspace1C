@@ -1,6 +1,6 @@
 # Workspace 1C
 
-![Версия](https://img.shields.io/badge/Версия-1.0.1.140-1F6FEB) ![.NET](https://img.shields.io/badge/.NET-10-512BD4) ![Windows/WPF](https://img.shields.io/badge/Windows-WPF-4B8BBE) ![Linux/Avalonia](https://img.shields.io/badge/Linux-Avalonia%2011-8B5CF6) ![Лицензия](https://img.shields.io/badge/Лицензия-Open%20Source-success) [![Telegram](https://img.shields.io/badge/Telegram-@Workspace1C-26A5E4?logo=telegram&logoColor=white)](https://t.me/Workspace1C)
+![Версия](https://img.shields.io/badge/Версия-1.0.1.141-1F6FEB) ![.NET](https://img.shields.io/badge/.NET-10-512BD4) ![Windows/WPF](https://img.shields.io/badge/Windows-WPF-4B8BBE) ![Linux/Avalonia](https://img.shields.io/badge/Linux-Avalonia%2011-8B5CF6) ![Лицензия](https://img.shields.io/badge/Лицензия-Open%20Source-success) [![Telegram](https://img.shields.io/badge/Telegram-@Workspace1C-26A5E4?logo=telegram&logoColor=white)](https://t.me/Workspace1C)
 
 > **Кроссплатформенное десктопное приложение на .NET для управления информационными базами 1С:Предприятие 8.3**, заменяющее стандартный список баз 1С современным интерфейсом. Одна кодовая база собирается под обе ОС: **WPF** на Windows и **Avalonia 11** на Linux.
 
@@ -8,19 +8,59 @@
 
 **Workspace 1C** — новое название программы «Управление конфигурациями 1С». Возможности
 сохранены полностью, нумерация версий начата заново с **1.0.0.0** (последняя версия под
-прежним названием — 0.3.12.70); актуальная версия — **1.0.1.140**.
+прежним названием — 0.3.12.70); актуальная версия — **1.0.1.141**.
 
 Исполняемые файлы этой версии собираются как self-contained single-file:
 
-| Платформа | Файл сборки | Размер ассета релиза | Версия |
-|---|---|---|---|
-| Windows 10/11 x64 | `dist/win-x64/Workspace1C.exe` | фиксируется при сборке релиза (T4) | `FileVersion` = `1.0.1.140` |
-| Linux x64 | `dist/linux-x64/Workspace1C` | фиксируется при сборке релиза (T4) | `1.0.1.140` |
+| Платформа | Файл сборки | Размер ассета релиза | SHA-256 | Версия |
+|---|---|---|---|---|
+| Windows 10/11 x64 | `dist/win-x64/Workspace1C.exe` | 85 755 043 байт (81,78 МБ) | `AEAAE728652F0B3CA575D21CA4C886F4F719F0913F89A9AC581684B5F60BEC4C` | `FileVersion` = `1.0.1.141` |
+| Linux x64 | `dist/linux-x64/Workspace1C` | 54 035 244 байт (51,53 МБ) | `41CC6D3892D4FFC2AA1017A08105177E8E7B321AD8B1DB9A75098FB16336BA48` | `1.0.1.141` |
 
-> Точные размеры и SHA-256 single-file сборок `v1.0.1.140` (Configuration Release,
-> self-contained, с модулями ПРО) фиксируются на шаге сборки релиза (T4) и добавляются
-> в `rel_notes_1.0.1.140.md`.
+> Фактические размеры и SHA-256 single-file сборок `v1.0.1.141` (Configuration Release,
+> self-contained, с модулями ПРО) зафиксированы при сборке релиза (T9) и продублированы
+> в `rel_notes_1.0.1.141.md`.
 > Побайтовое совпадение single-file сборок между запусками не гарантируется.
+
+### Что нового в 1.0.1.141
+
+- **#191 — устранена «Ошибка интерфейса» при открытии окна «Что нового» /
+  «Доступна новая версия».** Симптом (7OH): иногда при открытии окна о наличии
+  обновления по зелёной галочке в статус-баре вылетает
+  `System.InvalidOperationException` — «"System.Windows.Documents.Paragraph"
+  не является Visual или Visual3D». Причина — при деактивации главного окна
+  `ToolTipCloser` обходил цепочку родителей от `Keyboard.FocusedElement`/
+  `Mouse.DirectlyOver` и вызывал `VisualTreeHelper.GetParent` для произвольного
+  `DependencyObject`; если фокус/курсор попадали на `Paragraph`/`Run` из
+  FlowDocument, WPF бросал исключение. Теперь в `CloseToolTipByMouseOrFocus`
+  и `CloseToolTipsIn` перед `GetParent`/`GetChildrenCount`/`GetChild` стоит
+  проверка на `Visual`/`Visual3D`: не-визуальные узлы не раскрываются, а обход
+  нормальных визуальных узлов и логика закрытия подсказок (#131/#270/#275)
+  сохранены. Windows.
+  ([issue #191](https://github.com/sivatorov/Workspace1C/issues/191))
+- Тесты: новый `Issue191ToolTipVisualGuardTests` (source-guard проверки
+  Visual/Visual3D перед `GetParent` и `GetChildrenCount`/`GetChild`, отсутствие
+  небезопасного цикла); регрессии `Issue131*`/`Issue270*`/`Issue275*` (при
+  наличии) зелёные.
+- **#179 — убрана белая вспышка системного заголовка дочерних окон (вторая
+  итерация).** Симптом (ArtyoZ, 01.12.2026): после 1.0.1.140 при открытии
+  «Назначить теги», «Выбор родительской группы», Настроек, сценариев резервного
+  копирования, заданий по расписанию, Центра обслуживания, «Серверов», «Моих
+  программ» на время появлялся белый заголовок, затем темнел. Причина — неявный
+  стиль `Window` из `App.xaml` в WPF применяется только к экземплярам ровно типа
+  `Window` (поиск по точному типу, без обхода базовых классов), поэтому
+  attached-поведение раннего применения не подключалось ко всем XAML-диалогам
+  (производным окнам), и заголовок применялся лишь на `Loaded` — после первого
+  кадра. Теперь стили раннего применения регистрируются программно для каждого
+  типа окна; добавлены `WM_NCCALCSIZE`/`WM_NCPAINT` для первого кадра и фон из
+  темы до показа; в Avalonia окна вне `ModalWindowBase` подключаются общим
+  `Attach` (фон до показа, применение на `Opened`). Без `RedrawWindow`/`DwmFlush`
+  (регрессы #183/#185 сохранены). Windows и Linux.
+  ([issue #179](https://github.com/sivatorov/Workspace1C/issues/179))
+- Тесты: новый `Issue179ChildWindowCaptionEarlyTests`; регрессы
+  `Issue179DarkCaptionTests`, `Issue179ChildWindowCaptionTests`,
+  `Issue179WindowTitleBarTests`, `Issue183SystemTitleBarWindowsTests`,
+  `Issue185ListRepaintTests` зелёные.
 
 ### Что нового в 1.0.1.140
 

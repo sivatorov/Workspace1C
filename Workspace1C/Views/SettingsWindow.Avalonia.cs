@@ -6125,6 +6125,10 @@ namespace Workspace1C
                 Height = Math.Min(bmp.PixelSize.Height, 1000)
             };
 
+            // Issue #179 (1.0.1.141): окно собрано кодом напрямую — подключаем
+            // фон/заголовок из темы до показа общим помощником.
+            AvaloniaWindowCaptionTheme.Attach(win, systemFrameEnabled: true);
+
             await win.ShowDialog(owner);
         }
 

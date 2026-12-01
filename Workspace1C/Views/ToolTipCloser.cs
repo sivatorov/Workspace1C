@@ -712,6 +712,13 @@ namespace Workspace1C
                     SuppressToolTipOwner(ui, suppressReopen);
                 }
 
+                // Issue #191: в очередь может попасть не-Visual узел (например, Paragraph/Run
+                // из FlowDocument окна «Что нового»). VisualTreeHelper работает только с
+                // Visual/Visual3D и на прочих DependencyObject бросает InvalidOperationException,
+                // поэтому не-визуальные узлы просто не раскрываем.
+                if (node is not Visual && node is not System.Windows.Media.Media3D.Visual3D)
+                    continue;
+
                 for (var i = VisualTreeHelper.GetChildrenCount(node) - 1; i >= 0; i--)
                     queue.Enqueue(VisualTreeHelper.GetChild(node, i));
             }
@@ -742,6 +749,13 @@ namespace Workspace1C
                         closed = true;
                         SuppressToolTipOwner(node, suppressReopen);
                     }
+
+                    // Issue #191: Mouse.DirectlyOver/Keyboard.FocusedElement могут указывать на
+                    // Paragraph/Run из FlowDocument (окно «Что нового»). VisualTreeHelper.GetParent
+                    // принимает только Visual/Visual3D и на прочих DependencyObject бросает
+                    // InvalidOperationException — дальше по цепочке не поднимаемся.
+                    if (node is not Visual && node is not System.Windows.Media.Media3D.Visual3D)
+                        break;
                 }
             }
 

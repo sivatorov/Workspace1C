@@ -77,6 +77,15 @@ namespace Workspace1C
         // caption-атрибуты переустанавливаются и по этому сообщению.
         private const int WmNcActivate = 0x0086;
 
+        // Issue #179 (1.0.1.141): калибровка неклиентской области и её отрисовка —
+        // самые первые сообщения, на которых DWM собирает системный заголовок.
+        // Пока окно ещё не видимо (первый показ), атрибуты переустанавливаются прямо
+        // в WndProc: DWM получает их до того, как кадр с заголовком будет показан,
+        // поэтому белой вспышки нет. После показа окна эти сообщения не трогаем —
+        // лишние вызовы DWM на каждой перерисовке не нужны (issue #185).
+        private const int WmNcCalcSize = 0x0083;
+        private const int WmNcPaint = 0x0085;
+
         // WM_SIZE: регион окна (issue #126) задаётся в координатах HWND, поэтому
         // после изменения размера его нужно пересоздать — иначе углы обрежутся
         // по прежнему размеру окна.
@@ -275,10 +284,22 @@ namespace Workspace1C
         public static bool GetShowWindowFrame(DependencyObject element) => (bool)element.GetValue(ShowWindowFrameProperty);
 
         /// <summary>
-        /// Issue #179: включён ли ранний тёмный системный заголовок для окна. Неявный
-        /// стиль <c>Window</c> в <c>App.xaml</c> ставит true всем окнам приложения,
-        /// поэтому caption-атрибуты DWM применяются на <c>SourceInitialized</c> —
-        /// когда HWND уже создан, но окно ещё не видно, и белой вспышки заголовка нет.
+        /// Issue #179: включён ли ранний тёмный системный заголовок для окна.
+        /// Стиль ставит true всем окнам приложения, поэтому caption-атрибуты DWM
+        /// применяются на <c>SourceInitialized</c> — когда HWND уже создан, но окно
+        /// ещё не видимо (WPF вызывает это событие из <c>CreateSourceWindow</c> до
+        /// <c>ShowWindow</c>), и белой вспышки заголовка нет.
+        /// <para>
+        /// ВАЖНО (1.0.1.141): неявный стиль <c>TargetType="{x:Type Window}"</c> в
+        /// <c>App.xaml</c> применяется ТОЛЬКО к экземплярам ровно типа
+        /// <see cref="Window"/>: WPF ищет неявный стиль по <c>this.GetType()</c>
+        /// (FrameworkElement.FindImplicitStyleResource), без обхода базовых типов.
+        /// Поэтому для всех производных классов окон стили с этим вложенным
+        /// свойством регистрируются программно в
+        /// <see cref="RegisterGlobalWindowStyling"/> — иначе поведение не
+        /// подключалось и заголовок применялся только на <c>Loaded</c> (после
+        /// первого кадра) — это и была причина белой вспышки.
+        /// </para>
         /// Для окон, собираемых кодом, то же делает <c>WpfUi.SetupWindow</c>.
         /// Обработчик идемпотентен: повторная установка значения ничего не дублирует.
         /// </summary>
@@ -468,6 +489,11 @@ namespace Workspace1C
             {
                 var state = CaptionHooks.GetValue(window, _ => new CaptionHookState());
 
+                // Issue #179 (1.0.1.141): фон окна из темы до показа. У окон, собранных
+                // кодом без WpfUi.SetupWindow, Background оставался системным белым до
+                // применения стиля/темы — вторая часть «белой вспышки» дочерних окон.
+                EnsureThemeBackground(window);
+
                 // Раннее применение: HWND создан, окно ещё не показано.
                 if (!state.SourceInitializedHooked)
                 {
@@ -591,10 +617,23 @@ namespace Workspace1C
                     return;
                 source.AddHook((_, msg, _, _, ref handled) =>
                 {
-                    if (msg != WmThemeChanged && msg != WmDwmCompositionChanged && msg != WmNcActivate)
+                    if (msg != WmThemeChanged && msg != WmDwmCompositionChanged &&
+                        msg != WmNcActivate && msg != WmNcCalcSize && msg != WmNcPaint)
                         return IntPtr.Zero;
                     try
                     {
+                        // Issue #179 (1.0.1.141): первый кадр. Пока окно не видимо
+                        // (идёт первый показ), переустанавливаем атрибуты синхронно
+                        // прямо в WndProc — DWM соберёт заголовок уже тёмным, без
+                        // белой вспышки. После показа окна WM_NCCALCSIZE/WM_NCPAINT
+                        // не трогаем: лишние вызовы DWM на каждой перерисовке не нужны.
+                        if (msg == WmNcCalcSize || msg == WmNcPaint)
+                        {
+                            if (!IsWindowVisible(hwnd))
+                                ApplySystemCaptionTheme(window);
+                            return IntPtr.Zero;
+                        }
+
                         // Не трогаем DWM внутри WndProc: переустановка — в UI-потоке
                         // после завершения обработки сообщения. Без RedrawWindow и
                         // DwmFlush — иначе возвращаются артефакты issue #185.
@@ -835,7 +874,8 @@ namespace Workspace1C
 
         /// <summary>
         /// Регистрирует обработчик класса <c>Window.Loaded</c>, который применяет
-        /// «стеклянный» стиль ко всем окнам приложения. Вызывается один раз из
+        /// «стеклянный» стиль ко всем окнам приложения, и стили раннего применения
+        /// caption-темы для всех типов окон. Вызывается один раз из
         /// <c>App.OnStartup</c> до показа первого окна.
         /// </summary>
         public static void RegisterGlobalWindowStyling()
@@ -844,6 +884,13 @@ namespace Workspace1C
                 typeof(Window),
                 Window.LoadedEvent,
                 new RoutedEventHandler(OnWindowLoaded));
+
+            // Issue #179 (1.0.1.141): неявный стиль TargetType="{x:Type Window}" из
+            // App.xaml применяется только к экземплярам ровно типа Window — WPF ищет
+            // неявный стиль по this.GetType() без обхода базовых типов. Поэтому всем
+            // производным классам окон (диалоги «Назначить теги», «Выбор родительской
+            // группы», Настройки и др.) ставим стиль с CaptionThemeEnabled=true явно.
+            RegisterCaptionThemeStyles();
 
             // Issue #179: при смене темы переставляем тёмный системный заголовок всем
             // открытым окнам (главному и дочерним) без перезапуска приложения.
@@ -855,6 +902,113 @@ namespace Workspace1C
         }
 
         private static bool _captionThemeSubscribed;
+
+        /// <summary>
+        /// Issue #179 (1.0.1.141): регистрирует неявные стили для КАЖДОГО конкретного
+        /// типа окон приложения, включая производные от <see cref="Window"/>.
+        /// <para>
+        /// Причина: WPF ищет неявный стиль по точному типу элемента
+        /// (<c>FrameworkElement.FindImplicitStyleResource(this, this.GetType())</c>,
+        /// см. reference source), базовые типы не перебираются. Стиль
+        /// <c>TargetType="{x:Type Window}"</c> из <c>App.xaml</c> попадал только в
+        /// экземпляры ровно <see cref="Window"/> (например, окно картинки-доната),
+        /// а все XAML-диалоги — производные классы — оставались без поведения:
+        /// caption-тема применялась лишь на <c>Loaded</c> (класс-обработчик), уже
+        /// после первого кадра, отсюда белая вспышка заголовка. Здесь стиль создаётся
+        /// программно для каждого типа, поэтому поведение подключается в общем месте
+        /// до показа любого окна — без правки каждого диалога.
+        /// </para>
+        /// Идемпотентно: повторная регистрация не заменяет уже существующие стили.
+        /// </summary>
+        private static void RegisterCaptionThemeStyles()
+        {
+            try
+            {
+                var app = Application.Current;
+                if (app?.Resources is not { } resources)
+                    return;
+
+                var assembly = typeof(WindowChromeHelper).Assembly;
+                Type[] types;
+                try
+                {
+                    types = assembly.GetTypes();
+                }
+                catch (System.Reflection.ReflectionTypeLoadException ex)
+                {
+                    // Частично загруженная сборка: берём то, что удалось загрузить.
+                    var loaded = new System.Collections.Generic.List<Type>();
+                    foreach (var loadedType in ex.Types)
+                    {
+                        if (loadedType is not null)
+                            loaded.Add(loadedType);
+                    }
+                    types = loaded.ToArray();
+                }
+
+                foreach (var type in types)
+                {
+                    if (type is null || type.IsAbstract || !typeof(Window).IsAssignableFrom(type))
+                        continue;
+                    EnsureCaptionThemeStyle(resources, type);
+                }
+
+                // Экземпляры ровно System.Windows.Window (окна, собранные кодом).
+                EnsureCaptionThemeStyle(resources, typeof(Window));
+            }
+            catch
+            {
+                // Стили — оформление: сбой регистрации не должен мешать запуску.
+            }
+        }
+
+        /// <summary>
+        /// Issue #179: добавляет неявный стиль для конкретного типа окна, если его ещё
+        /// нет. Существующий стиль (например, <c>Window</c> из <c>App.xaml</c>) не
+        /// перетирается — иначе можно потерять другие сеттеры.
+        /// </summary>
+        private static void EnsureCaptionThemeStyle(ResourceDictionary resources, Type windowType)
+        {
+            try
+            {
+                if (resources.Contains(windowType))
+                    return;
+
+                var style = new Style(windowType);
+                style.Setters.Add(new Setter(CaptionThemeEnabledProperty, true));
+                resources.Add(windowType, style);
+            }
+            catch
+            {
+                // Стиль для этого типа уже добавлен или ресурс запечатан — не критично.
+            }
+        }
+
+        /// <summary>
+        /// Issue #179 (1.0.1.141): выставляет фон окна из темы до показа, если окно не
+        /// задало его само (XAML или <c>WpfUi.SetupWindow</c>). У окон, собранных кодом
+        /// без общей настройки, Background оставался системным белым до загрузки
+        /// ресурсов — это вторая часть «белой вспышки» дочерних окон.
+        /// </summary>
+        private static void EnsureThemeBackground(Window window)
+        {
+            try
+            {
+                // Главное окно оформляет фон собственными средствами (собственный
+                // WindowChrome/стеклянная подложка) — не перетираем его фон.
+                if (window is MainWindow)
+                    return;
+                if (window.ReadLocalValue(Window.BackgroundProperty) != DependencyProperty.UnsetValue)
+                    return;
+                if (Application.Current?.TryFindResource("ContentBackgroundBrush") is not Brush)
+                    return;
+                window.SetResourceReference(Control.BackgroundProperty, "ContentBackgroundBrush");
+            }
+            catch
+            {
+                // Фон — оформление: сбой не должен мешать открытию окна.
+            }
+        }
 
         private static void OnWindowLoaded(object sender, RoutedEventArgs e)
         {

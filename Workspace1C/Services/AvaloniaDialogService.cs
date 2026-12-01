@@ -344,6 +344,13 @@ namespace Workspace1C.Services
         /// </summary>
         private static bool ShowModalSync(Window window)
         {
+            // Issue #179 (1.0.1.141): окна, собранные кодом напрямую (сообщения,
+            // прогресс обновления, ручное обновление), не наследуют ModalWindowBase.
+            // Подключаем фон/заголовок из темы до показа — общий путь для всех таких
+            // диалогов, а не правка каждого окна.
+            AvaloniaWindowCaptionTheme.Attach(
+                window, window.SystemDecorations == Avalonia.Controls.SystemDecorations.Full);
+
             var owner = CurrentOwner();
             bool result = true;
             // Кадр снимается и по скрытию окна, а не только по закрытию: Window.Hide()

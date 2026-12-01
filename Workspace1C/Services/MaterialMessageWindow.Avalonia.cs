@@ -117,6 +117,10 @@ internal sealed class MaterialMessageWindowAvalonia : Window
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         SystemDecorations = SystemDecorations.Full;
 
+        // Issue #179 (1.0.1.141): окно собрано кодом напрямую (не ModalWindowBase) —
+        // фон/заголовок из темы подключаются до показа общим помощником.
+        AvaloniaWindowCaptionTheme.Attach(this, systemFrameEnabled: true);
+
         // Issue #139 (1.0.1.84): после открытия ограничиваем окно рабочей областью
         // монитора — оконный менеджер Linux мог изменить ширину, и кнопки обрезались.
         Opened += (_, _) => ClampToScreen();

@@ -36,7 +36,14 @@
             <!-- Issue #179: тёмный системный заголовок дочерних окон без правки каждого
                  диалога. Неявный стиль Window ставит attached-поведение, которое
                  подписывается на SourceInitialized и применяет caption-атрибуты DWM
-                 до первого показа окна (белая вспышка заголовка устранена). -->
+                 до первого показа окна (SourceInitialized WPF вызывает до ShowWindow).
+                 ВАЖНО: этот стиль покрывает только экземпляры ровно типа Window —
+                 WPF ищет неявный стиль по точному типу, без обхода базовых типов.
+                 Производные окна (все XAML-диалоги) получают такой же стиль
+                 программно: WindowChromeHelper.RegisterCaptionThemeStyles (вызывается
+                 из RegisterGlobalWindowStyling в App.OnStartup). Иначе поведение не
+                 подключалось, и заголовок применялся только на Loaded — после первого
+                 кадра, что и давало белую вспышку (issue #179, 1.0.1.141). -->
             <Style TargetType="{x:Type Window}">
                 <Setter Property="local:WindowChromeHelper.CaptionThemeEnabled" Value="True"/>
             </Style>

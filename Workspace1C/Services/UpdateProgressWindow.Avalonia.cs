@@ -37,6 +37,9 @@ internal sealed class UpdateProgressWindowAvalonia : Window
         ShowInTaskbar = false;
         SystemDecorations = SystemDecorations.Full;
 
+        // Issue #179 (1.0.1.141): фон/заголовок из темы до показа (окно вне ModalWindowBase).
+        AvaloniaWindowCaptionTheme.Attach(this, systemFrameEnabled: true);
+
         ThemeBrushes.Bind(this, TemplatedControl.BackgroundProperty, "ContentBackgroundColorBrush");
 
         _caption = new TextBlock

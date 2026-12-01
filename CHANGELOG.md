@@ -15,6 +15,94 @@
 
 > Следующий выпуск пока не начат.
 
+## [1.0.1.141] — 2026-12-01
+
+> Issues **не закрыты** — исправления ждут подтверждения авторов после публикации релиза.
+> Версия в `Workspace1C.csproj` обновлена до `1.0.1.141` (Version, AssemblyVersion,
+> FileVersion, InformationalVersion).
+
+### Исправлено
+
+- **Ошибка интерфейса при открытии окна «Доступна новая версия» / «Что нового»
+  (`InvalidOperationException`: «Paragraph» не является Visual или Visual3D)
+  (issue #191, Windows).**
+  - Симптом (7OH): иногда при открытии окна о наличии обновления по зелёной галочке
+    в статус-баре вылетает «Ошибка интерфейса»:
+    `System.InvalidOperationException` — «"System.Windows.Documents.Paragraph"
+    не является Visual или Visual3D». Воспроизводится нестабильно.
+  - Причина: при деактивации главного окна `ToolTipCloser.CloseAll` →
+    `CloseOpenToolTips` → `CloseToolTipByMouseOrFocus` обходил цепочку родителей
+    от `Keyboard.FocusedElement`/`Mouse.DirectlyOver` и вызывал
+    `VisualTreeHelper.GetParent` для произвольного `DependencyObject`. Если фокус
+    или курсор попадали на `Paragraph`/`Run` из FlowDocument окна «Что нового»,
+    WPF бросал `InvalidOperationException`. Аналогичный риск был в
+    `CloseToolTipsIn` при обходе детей.
+  - Исправление:
+    - в `CloseToolTipByMouseOrFocus` перед `VisualTreeHelper.GetParent` добавлена
+      проверка `node is not Visual && node is not Media3D.Visual3D` — на
+      не-визуальном узле обход прерывается (`break`) после `TryCloseToolTip`;
+    - в `CloseToolTipsIn` такая же проверка перед
+      `VisualTreeHelper.GetChildrenCount`/`GetChild`: не-визуальные узлы очереди
+      не раскрываются (`continue`), обход нормальных визуальных узлов не изменён;
+    - существующая логика закрытия подсказок (#131/#270/#275) сохранена.
+  - Затронутые файлы: `Views/ToolTipCloser.cs`.
+  - Тесты: новый `Issue191ToolTipVisualGuardTests` (source-guard проверки
+    Visual/Visual3D перед `GetParent` и `GetChildrenCount`/`GetChild`, отсутствие
+    небезопасного цикла). Регрессии `Issue131*`/`Issue270*`/`Issue275*` (при
+    наличии) зелёные.
+
+- **Белая вспышка системного заголовка дочерних окон при открытии
+  (issue #179, вторая итерация, Windows/WPF и Avalonia/Linux).**
+  - Симптом (ArtyoZ, 01.12.2026): после 1.0.1.140 при открытии дочерних окон
+    («Назначить теги», «Выбор родительской группы», Настройки, Сценарии
+    резервного копирования, Задания по расписанию, Центр обслуживания, Серверы,
+    Мои программы и др.) на некоторое время появляется БЕЛЫЙ заголовок, затем
+    темнеет. Основное окно исправлено ещё в 1.0.1.138.
+  - Причина (подтверждена по исходникам WPF): неявный стиль
+    `TargetType="{x:Type Window}"` из `App.xaml` применяется только к экземплярам
+    ровно типа `System.Windows.Window`. WPF ищет неявный стиль по точному типу
+    (`FrameworkElement.FindImplicitStyleResource(this, this.GetType())`) и НЕ
+    перебирает базовые типы. Все XAML-диалоги — производные классы, поэтому
+    attached-поведение `CaptionThemeEnabled` к ним не подключалось; единственным
+    путём оставался класс-обработчик `Loaded`, то есть применение caption-атрибутов
+    DWM уже после первого кадра — заголовок успевал показаться белым и затем
+    темнел. (Сам `SourceInitialized` WPF вызывает из `CreateSourceWindow` до
+    `ShowWindow`, поэтому он как момент применения корректен.)
+  - Исправление (WPF):
+    - `WindowChromeHelper.RegisterCaptionThemeStyles` регистрирует неявные стили
+      с `CaptionThemeEnabled=true` программно для КАЖДОГО конкретного типа окон
+      приложения (`RegisterGlobalWindowStyling`, до показа первого окна);
+      существующие стили не перетираются, повторная регистрация идемпотентна;
+    - в хук сообщений добавлены `WM_NCCALCSIZE`/`WM_NCPAINT`: пока окно ещё не
+      видимо (первый кадр), caption-атрибуты переустанавливаются синхронно в
+      WndProc — DWM собирает заголовок уже тёмным;
+    - фон окна из темы (`ContentBackgroundBrush`) выставляется до показа, если
+      окно не задало его само (вторая часть «белой вспышки» у окон, собранных
+      кодом без `WpfUi.SetupWindow`);
+    - переустановка на `Activated`/`StateChanged`/`WM_NCACTIVATE`/
+      `WM_THEMECHANGED`/`WM_DWMCOMPOSITIONCHANGED` сохранена; `RedrawWindow`/
+      `DwmFlush` не вызываются (регресс #185).
+  - Исправление (Avalonia/Linux): единый `AvaloniaWindowCaptionTheme.Attach`
+    (фон из темы до показа + применение на `Opened` — самое раннее доступное
+    событие с платформенным handle в Avalonia 11.3; отдельного `HandleCreated`
+    нет) подключён в `ModalWindowBase`/`EnsureApplied`, в
+    `AvaloniaDialogService.ShowModalSync` и в окнах вне `ModalWindowBase`
+    (сообщение, прогресс обновления, ручное обновление, просмотр картинки).
+    Сам системный caption на Linux рисует оконный менеджер — перекраска
+    недоступна (документированное ограничение, no-op DWM-атрибутов).
+  - Затронутые файлы: `Views/WindowChromeHelper.cs`, `Views/WpfUi.cs`,
+    `App.xaml`, `Services/AvaloniaWindowCaptionTheme.cs`,
+    `Services/AvaloniaDialogService.cs`, `Services/MaterialMessageWindow.Avalonia.cs`,
+    `Services/UpdateProgressWindow.Avalonia.cs`,
+    `Services/ManualUpdateWindow.Avalonia.cs`, `Views/SettingsWindow.Avalonia.cs`.
+  - Тесты: новый `Issue179ChildWindowCaptionEarlyTests` (регистрация стилей для
+    всех типов окон и её идемпотентность, раннее применение на
+    `SourceInitialized`, `WM_NCCALCSIZE`/`WM_NCPAINT`, фон до показа, паритет
+    Avalonia, отсутствие `RedrawWindow`/`DwmFlush`). Регрессы
+    `Issue179DarkCaptionTests`, `Issue179ChildWindowCaptionTests`,
+    `Issue179WindowTitleBarTests`, `Issue183SystemTitleBarWindowsTests`,
+    `Issue185ListRepaintTests` — зелёные.
+
 ## [1.0.1.140] — 2026-12-01
 
 > Issues **не закрыты** — исправления ждут подтверждения авторов после публикации релиза.

@@ -3,6 +3,7 @@ using System;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Threading;
 using Workspace1C.Themes;
 
@@ -39,6 +40,13 @@ public static class AvaloniaWindowCaptionTheme
     private sealed class CaptionSubscription
     {
         public bool EventsHooked { get; set; }
+
+        /// <summary>Подписка на <c>Opened</c> (самый ранний доступный момент handle) выполнена.</summary>
+        public bool OpenedHooked { get; set; }
+
+        /// <summary>Фон окна уже привязан к кисти темы (issue #179, 1.0.1.141).</summary>
+        public bool BackgroundBound { get; set; }
+
         public bool RevealPending { get; set; }
         public double PreviousOpacity { get; set; } = 1;
     }
@@ -50,9 +58,26 @@ public static class AvaloniaWindowCaptionTheme
         IntPtr hwnd, int dwAttribute, ref int pvAttribute, int cbAttribute);
 
     /// <summary>
+    /// Issue #179 (1.0.1.141): единая точка подготовки окна к показу — фон из темы
+    /// до первого кадра, ранний гейтинг и переустановка caption-темы. Вызывается
+    /// базой диалогов (<c>ModalWindowBase</c>) и сервисом показа окон
+    /// (<c>AvaloniaDialogService</c>), поэтому покрывает и окна, собранные кодом
+    /// напрямую (сообщения, прогресс обновления, ручное обновление). Идемпотентно.
+    /// </summary>
+    public static void Attach(Window window, bool systemFrameEnabled)
+    {
+        if (window is null)
+            return;
+        PrepareEarlyApply(window, systemFrameEnabled);
+        EnsureApplied(window);
+    }
+
+    /// <summary>
     /// Issue #179: подписывает окно на переустановку caption-темы при активации и
-    /// смене состояния (паритет с WPF). Идемпотентно: повторный вызов для того же
-    /// окна подписки не дублирует.
+    /// смене состояния (паритет с WPF), а также на самое раннее доступное событие
+    /// с созданным платформенным handle (<c>Opened</c>; отдельного <c>HandleCreated</c>
+    /// в Avalonia 11.3 нет). Идемпотентно: повторный вызов для того же окна подписки
+    /// не дублирует.
     /// </summary>
     public static void EnsureApplied(Window window)
     {
@@ -60,7 +85,21 @@ public static class AvaloniaWindowCaptionTheme
             return;
         try
         {
+            // Фон из темы до показа: у окон без локального Background до применения
+            // темы оставался системный белый прямоугольник (issue #179, 1.0.1.141).
+            EnsureThemeBackground(window);
+
             var state = Subscriptions.GetValue(window, _ => new CaptionSubscription());
+
+            // Самый ранний доступный момент, когда платформенный handle уже создан:
+            // в Avalonia 11.3 нет HandleCreated, поэтому используем Opened и
+            // применяем атрибуты сразу — до первой отрисовки клиентской области.
+            if (!state.OpenedHooked)
+            {
+                state.OpenedHooked = true;
+                window.Opened += (_, _) => ApplyAndReveal(window);
+            }
+
             if (state.EventsHooked)
                 return;
             state.EventsHooked = true;
@@ -76,6 +115,36 @@ public static class AvaloniaWindowCaptionTheme
         catch
         {
             // Подписка — оформление; сбой не должен мешать окну.
+        }
+    }
+
+    /// <summary>
+    /// Issue #179 (1.0.1.141): выставляет фон окна из темы до показа, если окно не
+    /// задало его само (например, <c>Background = Brushes.Black</c> у просмотрщика
+    /// картинки не перетирается). На Linux это единственная часть «оформления
+    /// заголовка», доступная приложению: сам системный caption рисует оконный
+    /// менеджер, перекрасить его через X11/Wayland нельзя.
+    /// </summary>
+    private static void EnsureThemeBackground(Window window)
+    {
+        try
+        {
+            // Главное окно оформляет фон собственными средствами (собственный chrome
+            // и «стеклянная» подложка) — не перетираем его фон.
+            if (window is MainWindow)
+                return;
+
+            var state = Subscriptions.GetValue(window, _ => new CaptionSubscription());
+            if (state.BackgroundBound)
+                return;
+            if (window.IsSet(TemplatedControl.BackgroundProperty))
+                return;
+            state.BackgroundBound = true;
+            ThemeBrushes.Bind(window, TemplatedControl.BackgroundProperty, "ContentBackgroundColorBrush");
+        }
+        catch
+        {
+            // Фон — оформление: сбой не должен мешать открытию окна.
         }
     }
 
