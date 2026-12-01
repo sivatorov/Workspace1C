@@ -14,13 +14,14 @@
 
 | Платформа | Файл сборки | Размер ассета релиза | SHA-256 | Версия |
 |---|---|---|---|---|
-| Windows 10/11 x64 | `dist/win-x64/Workspace1C.exe` | 85 755 043 байт (81,78 МБ) | `AEAAE728652F0B3CA575D21CA4C886F4F719F0913F89A9AC581684B5F60BEC4C` | `FileVersion` = `1.0.1.141` |
-| Linux x64 | `dist/linux-x64/Workspace1C` | 54 035 244 байт (51,53 МБ) | `41CC6D3892D4FFC2AA1017A08105177E8E7B321AD8B1DB9A75098FB16336BA48` | `1.0.1.141` |
+| Windows 10/11 x64 | `Workspace1C.exe` | 85 645 260 байт (81,68 МБ) | `84a27634e84adb67e29302076e0e68d9dfb384f4ffa4c67f93db6f1e7ad37e38` | `FileVersion` = `1.0.1.141` |
+| Linux x64 | `Workspace1C-linux-x64` | 53 928 487 байт (51,43 МБ) | `b7a0f826089d7a51ca3541d2309c204e0843095015cd2acceb72fcf1048616da` | `1.0.1.141` |
 
-> Фактические размеры и SHA-256 single-file сборок `v1.0.1.141` (Configuration Release,
-> self-contained, с модулями ПРО) зафиксированы при сборке релиза (T9) и продублированы
-> в `rel_notes_1.0.1.141.md`.
-> Побайтовое совпадение single-file сборок между запусками не гарантируется.
+> Приведены фактические размеры и SHA-256 asset'ов GitHub Release `v1.0.1.141`
+> (`Workspace1C.exe` и `Workspace1C-linux-x64`; Configuration Release, self-contained,
+> с модулями ПРО) и продублированы в `rel_notes_1.0.1.141.md`.
+> Побайтовое совпадение single-file сборок между запусками не гарантируется,
+> поэтому ориентиром служат именно опубликованные asset'ы релиза.
 
 ### Что нового в 1.0.1.141
 

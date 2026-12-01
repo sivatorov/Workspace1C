@@ -104,8 +104,8 @@
 
 | Платформа | Файл | Размер | SHA-256 | Описание |
 |---|---|---|---|---|
-| Windows 10/11 x64 | `Workspace1C.exe` | 85 755 043 байт (81,78 МБ) | `AEAAE728652F0B3CA575D21CA4C886F4F719F0913F89A9AC581684B5F60BEC4C` | self-contained single-file (WPF), `proModules=true`, `FileVersion` = `1.0.1.141` |
-| Linux x64 | `Workspace1C-linux-x64` | 54 035 244 байт (51,53 МБ) | `41CC6D3892D4FFC2AA1017A08105177E8E7B321AD8B1DB9A75098FB16336BA48` | ELF 64-bit LSB x86-64, self-contained single-file (Avalonia), строка версии `1.0.1.141` в бинаре |
+| Windows 10/11 x64 | `Workspace1C.exe` | 85 645 260 байт (81,68 МБ) | `84a27634e84adb67e29302076e0e68d9dfb384f4ffa4c67f93db6f1e7ad37e38` | self-contained single-file (WPF), `proModules=true`, `FileVersion` = `1.0.1.141` |
+| Linux x64 | `Workspace1C-linux-x64` | 53 928 487 байт (51,43 МБ) | `b7a0f826089d7a51ca3541d2309c204e0843095015cd2acceb72fcf1048616da` | ELF 64-bit LSB x86-64, self-contained single-file (Avalonia), строка версии `1.0.1.141` в бинаре |
 
 Команды сборки (из каталога проекта `Workspace1C/`):
 
@@ -119,10 +119,12 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\build-windows-single-file.
 FORCE_LINUX=1 bash ./build-linux-single-file.sh Release
 ```
 
-> Размеры и SHA-256 выше зафиксированы по собранным артефактам (T9). Smoke Windows
+> Размеры и SHA-256 выше — фактические значения asset'ов CI GitHub Release `v1.0.1.141`
+> (`Workspace1C.exe`, `Workspace1C-linux-x64`). Smoke Windows
 > (`--license-info --json` → `proModules=true`, `--list`, `FileVersion` = `1.0.1.141`)
 > пройден; smoke Linux (`--license-info`/`--list`) выполняет CI на Linux.
-> Побайтовое совпадение single-file сборок между запусками не гарантируется.
+> Побайтовое совпадение single-file сборок между запусками не гарантируется,
+> поэтому ориентиром служат именно опубликованные asset'ы релиза.
 
 ### Тесты
 
