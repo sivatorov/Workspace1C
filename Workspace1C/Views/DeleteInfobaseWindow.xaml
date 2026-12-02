@@ -6,7 +6,7 @@
         xmlns:loc="clr-namespace:Workspace1C.Localization"
         Title="{loc:Loc DeleteInfobase.Title}"
         Icon="{StaticResource AppIcon}"
-        MinWidth="520" MaxHeight="620" Height="Auto" SizeToContent="Height"
+        Width="600" MinWidth="520" MaxWidth="700" MaxHeight="620" Height="Auto" SizeToContent="Height"
         WindowStartupLocation="CenterOwner"
         ResizeMode="NoResize"
         FontSize="13"
@@ -24,6 +24,7 @@
         </Style>
     </Window.Resources>
 
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
     <Grid Margin="20">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
@@ -145,4 +146,5 @@
             </Button>
         </StackPanel>
     </Grid>
+    </ScrollViewer>
 </Window>

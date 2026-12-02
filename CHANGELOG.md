@@ -15,6 +15,45 @@
 
 > Следующий выпуск пока не начат.
 
+## [1.0.1.143] — 2026-12-02
+
+> Версия в `Workspace1C.csproj` обновлена до `1.0.1.143` (Version, AssemblyVersion,
+> FileVersion, InformationalVersion).
+
+### Исправлено
+
+- **«Перейти по ссылке» доступна всегда (Windows/WPF и Linux/Avalonia).** Кнопка
+  «Перейти по ссылке» ошибочно привязывалась к `IsInfobaseSelected`: при выборе группы
+  (когда `SelectedInfobase == null`) она становилась недоступной, хотя открытие по
+  ссылке не требует выбранной базы.
+  - WPF: убраны `IsEnabled="{Binding IsInfobaseSelected}"` и disabled-триггер у кнопки
+    ([`Views/MainWindow.xaml`](Workspace1C/Views/MainWindow.xaml)); подсказка всегда
+    `Main.OpenLinkTooltip`.
+  - Avalonia: убран вызов `BindActionAvailability` для `byLinkButton`
+    ([`Views/MainWindow.Avalonia.Tree.cs`](Workspace1C/Views/MainWindow.Avalonia.Tree.cs));
+    подсказку задаёт `CompactActionButtonBound`.
+  - Кнопки запуска «1С:Предприятие»/«Конфигуратор» и стрелка меню по-прежнему зависят
+    от выбора базы — это корректно.
+  - Тест `AuditP13ActionsPanelTests` обновлён под новое поведение.
+
+- **Адекватный размер модальных окон (Windows/WPF и Linux/Avalonia).**
+  - Диалог «Удаление информационной базы»
+    ([`Views/DeleteInfobaseWindow.xaml`](Workspace1C/Views/DeleteInfobaseWindow.xaml),
+    [`Views/DeleteInfobaseWindow.axaml`](Workspace1C/Views/DeleteInfobaseWindow.axaml))
+    задавал только `MinWidth` при `SizeToContent="Height"` без явного `Width`: ширина
+    растягивалась по самой длинной строке (пути, пояснения), и окно открывалось
+    «гигантским». Добавлены явные `Width="600"` и `MaxWidth="700"`, содержимое обёрнуто
+    в `ScrollViewer`.
+  - Введён системный потолок ширины content-sized окон:
+    [`WindowBoundsPolicy.DefaultContentWidth`](Workspace1C/Services/WindowBoundsPolicy.cs) = 680 DIP;
+    в [`ModalWindowBase`](Workspace1C/Views/ModalWindowBase.cs) на `Opened` окно без
+    явной `Width` ограничивается этим потолком и получает фиксированную ширину, чтобы
+    включился перенос текста. Окна с явной шириной не затрагиваются.
+  - Проведён аудит всех модальных окон: остальные content-sized диалоги уже задают явную
+    ширину; дополнительных нарушителей не выявлено (отчёт `docs/_audit_143.md`).
+  - Тесты: новый `Issue143ModalWindowSizeTests` (политика, размеры окна удаления,
+    доступность «Перейти по ссылке»).
+
 ## [1.0.1.142] — 2026-12-02
 
 > Issues **не закрыты** — исправление ждёт подтверждения автора после публикации релиза.

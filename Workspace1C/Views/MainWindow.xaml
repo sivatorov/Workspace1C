@@ -3713,8 +3713,7 @@
                             </Border.Style>
                         </Border>
 
-                        <Button Command="{Binding OpenInfobaseByLinkCommand}"
-                                IsEnabled="{Binding IsInfobaseSelected}">
+                        <Button Command="{Binding OpenInfobaseByLinkCommand}">
                             <Button.Style>
                                 <Style TargetType="Button" BasedOn="{StaticResource ActionPanelSecondaryButton}">
                                     <!-- Высота выровнена с кнопками запуска (аудит UI, P1-3). -->
@@ -3728,13 +3727,8 @@
                                             <Setter Property="Padding" Value="6,0"/>
                                             <Setter Property="Margin" Value="0,0,0,0"/>
                                         </DataTrigger>
-                                        <!-- Без выбранной базы действие недоступно: явный disabled-вид
-                                             и подсказка вместо обычной (аудит UI, P1-3). -->
-                                        <Trigger Property="IsEnabled" Value="False">
-                                            <Setter Property="Opacity" Value="0.5"/>
-                                            <Setter Property="Cursor" Value="Arrow"/>
-                                            <Setter Property="ToolTip" Value="{loc:Loc Main.SelectInfobaseHint}"/>
-                                        </Trigger>
+                                        <!-- «Перейти по ссылке» открывает диалог ввода ссылки и не
+                                             требует выбранной базы — кнопка активна всегда. -->
                                     </Style.Triggers>
                                 </Style>
                             </Button.Style>

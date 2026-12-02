@@ -275,6 +275,21 @@ namespace Workspace1C
                 if (window.WindowState != WindowState.Normal)
                     return;
 
+                // Окна, которые меряются по содержимому (нет явного Width при
+                // SizeToContent=Height), иначе растягиваются по самой длинной строке и
+                // открываются «гигантскими»: при бесконечной доступной ширине перенос
+                // текста не включается. Ограничиваем ширину разумным потолком контента и
+                // фиксируем Width, чтобы включился перенос. Окна с явной шириной (она
+                // задана в конструкторе до Opened) не трогаем.
+                if (window is ModalWindowBase
+                    && (double.IsNaN(window.Width) || window.Width <= 0))
+                {
+                    var contentWidth = Services.WindowBoundsPolicy.DefaultContentWidth;
+                    if (double.IsNaN(window.MaxWidth) || window.MaxWidth > contentWidth)
+                        window.MaxWidth = contentWidth;
+                    window.Width = Math.Min(contentWidth, window.MaxWidth);
+                }
+
                 var screens = window.Screens;
                 var screen = screens?.ScreenFromWindow(window) ?? screens?.Primary;
                 if (screen is null || screen.Scaling <= 0)

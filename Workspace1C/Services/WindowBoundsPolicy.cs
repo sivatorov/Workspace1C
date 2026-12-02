@@ -28,6 +28,14 @@ public static class WindowBoundsPolicy
     public const double DefaultMaxHeight = 800;
 
     /// <summary>
+    /// Потолок ширины для модальных окон, которые меряются по содержимому (нет явного
+    /// <c>Width</c> при <c>SizeToContent=Height</c>): без него ширина растягивается по
+    /// самой длинной строке (пути, пояснения) и окно открывается «гигантским», так как
+    /// <c>TextWrapping</c> при бесконечной доступной ширине не срабатывает. DIP.
+    /// </summary>
+    public const double DefaultContentWidth = 680;
+
+    /// <summary>
     /// Рекомендованные размеры окна: стартовые <see cref="Width"/>/<see cref="Height"/>,
     /// границы <see cref="MinWidth"/>/<see cref="MinHeight"/>/<see cref="MaxWidth"/>/
     /// <see cref="MaxHeight"/> и признак <see cref="RequiresScrolling"/>.

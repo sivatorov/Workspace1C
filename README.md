@@ -1,6 +1,6 @@
 # Workspace 1C
 
-![Версия](https://img.shields.io/badge/Версия-1.0.1.142-1F6FEB) ![.NET](https://img.shields.io/badge/.NET-10-512BD4) ![Windows/WPF](https://img.shields.io/badge/Windows-WPF-4B8BBE) ![Linux/Avalonia](https://img.shields.io/badge/Linux-Avalonia%2011-8B5CF6) ![Лицензия](https://img.shields.io/badge/Лицензия-Open%20Source-success) [![Telegram](https://img.shields.io/badge/Telegram-@Workspace1C-26A5E4?logo=telegram&logoColor=white)](https://t.me/Workspace1C)
+![Версия](https://img.shields.io/badge/Версия-1.0.1.143-1F6FEB) ![.NET](https://img.shields.io/badge/.NET-10-512BD4) ![Windows/WPF](https://img.shields.io/badge/Windows-WPF-4B8BBE) ![Linux/Avalonia](https://img.shields.io/badge/Linux-Avalonia%2011-8B5CF6) ![Лицензия](https://img.shields.io/badge/Лицензия-Open%20Source-success) [![Telegram](https://img.shields.io/badge/Telegram-@Workspace1C-26A5E4?logo=telegram&logoColor=white)](https://t.me/Workspace1C)
 
 > **Кроссплатформенное десктопное приложение на .NET для управления информационными базами 1С:Предприятие 8.3**, заменяющее стандартный список баз 1С современным интерфейсом. Одна кодовая база собирается под обе ОС: **WPF** на Windows и **Avalonia 11** на Linux.
 
@@ -8,23 +8,30 @@
 
 **Workspace 1C** — новое название программы «Управление конфигурациями 1С». Возможности
 сохранены полностью, нумерация версий начата заново с **1.0.0.0** (последняя версия под
-прежним названием — 0.3.12.70); актуальная версия — **1.0.1.142**.
+прежним названием — 0.3.12.70); актуальная версия — **1.0.1.143**.
 
 Исполняемые файлы этой версии собираются как self-contained single-file:
 
-| Платформа | Файл сборки | Размер ассета релиза | SHA-256 | Версия |
+| Платформа | Файл сборки | Размер (локальная сборка 1.0.1.143) | SHA-256 | Версия |
 |---|---|---|---|---|
-| Windows 10/11 x64 | `Workspace1C.exe` | 85 645 224 байта (81,68 МБ) | `C38EAB99D62A5053577BA80DB7FF1FE466BA5DD81BE7FC803A877F0F7D696C9D` | `FileVersion` = `1.0.1.142` |
-| Linux x64 | `Workspace1C-linux-x64` | 53 928 295 байт (51,43 МБ) | `8C5266C2635AE1EBBE9F44CBDDE932EA937B2459C84301D7DF71FFFA5BCFDA1D` | `1.0.1.142` |
+| Windows 10/11 x64 | `Workspace1C.exe` | 85 755 428 байт (81,79 МБ) | `F98FC376C498D756515904BD4AB2A9584EEDF1BFFBE7B1C85A28D27B64BFFD9A` | `FileVersion` = `1.0.1.143` |
+| Linux x64 | `Workspace1C-linux-x64` | 54 034 349 байт (51,53 МБ) | `1121D92B0A4434FE79BB7B6115B4E6AE8767FDFCDF1424728AB8CD88D3951ECB` | `1.0.1.143` |
 
-> Приведены размеры и SHA-256 **asset'ов GitHub Release `v1.0.1.142`** (сборка CI,
-> опубликованы 2026-12-02T06:57:00Z), версия — **1.0.1.142**. Локальная сборка
-> T6 (`_rel_101142`) может отличаться побайтово, поэтому ориентиром служат именно
-> опубликованные asset'ы релиза. Windows: `FileVersion` = `1.0.1.142`,
-> `--license-info --json` → `proModules=true`, `--list` — без ошибок. Linux:
-> ELF 64-bit LSB x86-64, строка версии `1.0.1.142` в бинаре; smoke-запуск
-> выполняет CI. Побайтовое совпадение single-file сборок между запусками не
-> гарантируется.
+> Приведены размеры и SHA-256 **локальной сборки 1.0.1.143** (Windows/WPF win-x64 и
+> Linux/Avalonia linux-x64, self-contained single-file). Windows: `FileVersion` =
+> `1.0.1.143`, `--license-info --json` → `proModules=true`. Linux: ELF 64-bit LSB
+> x86-64. Побайтовое совпадение single-file сборок между запусками не гарантируется;
+> фактические размеры и SHA-256 asset'ов GitHub Release `v1.0.1.143` публикует CI —
+> они уточняются после релиза.
+
+### Что нового в 1.0.1.143
+
+- **«Перейти по ссылке» доступна всегда.** Кнопка больше не зависит от выбора базы:
+  при выбранной группе она остаётся активной и открывает диалог ввода ссылки.
+  Windows и Linux.
+- **Адекватный размер модальных окон.** Диалог «Удаление информационной базы» получил
+  явную ширину и прокрутку; добавлен общий потолок ширины для окон, которые меряются
+  по содержимому. Проведён аудит всех модальных окон. Windows и Linux.
 
 ### Что нового в 1.0.1.142
 

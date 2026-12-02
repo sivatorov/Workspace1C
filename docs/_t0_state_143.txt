@@ -1,0 +1,27 @@
+T0 — проверка состояния и доступа перед релизом 1.0.1.143
+Дата (UTC): 2026-12-02T07:58:55Z
+Git-корень: g:/h/Workspace1C/Workspace1C
+
+ВЕТКА:            main
+HEAD:             1e150b56  "Docs 1.0.1.142: фактические размеры и SHA-256 asset'ов релиза"
+ПОСЛЕДНИЙ ТЕГ:    v1.0.1.142
+ТЕГ НА HEAD:      нет (HEAD — docs-коммит поверх релизного тега, это норма)
+
+РАБОЧЕЕ ДЕРЕВО:
+  - Изменённых отслеживаемых файлов НЕТ (в status только строки "??" — untracked-логи/отчёты).
+  - Untracked-артефакты в релиз не включаются (добавляем только осмысленные файлы).
+
+GITHUB:
+  - gh auth: sivatorov (keyring), scopes: gist, read:org, repo, workflow.
+  - repo: sivatorov/Workspace1C, default branch = main.
+  - remote origin: https://github.com/sivatorov/Workspace1C.git
+
+РЕЛИЗ v1.0.1.142:
+  - publishedAt: 2026-12-02T06:57:00Z
+  - asset Workspace1C.exe           size=85645224  sha256=c38eab99d62a5053577ba80db7ff1fe466ba5dd81be7fc803a877f0f7d696c9d
+  - asset Workspace1C-linux-x64     size=53928295  sha256=8c5266c2635ae1ebbe9f44cbdde932ea937b2459c84301d7df71fffa5bcfda1d
+
+ЦЕЛЬ: релиз 1.0.1.143 (следующая версия — только последнее число).
+План: plans/plan-v1.0.1.143.md
+
+Версия НЕ менялась на этом шаге.

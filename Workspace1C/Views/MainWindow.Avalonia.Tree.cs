@@ -1488,11 +1488,11 @@ namespace Workspace1C
             // где его можно переименовать, скрыть или удалить.
 
             // Переход по ссылке идёт после карточки сессии, как в разметке.
-            // Аудит UI, P1-3 (1.0.1.90): действие доступно только при выбранной базе.
+            // «Перейти по ссылке» открывает диалог ввода ссылки и не требует выбранной
+            // базы, поэтому кнопка активна всегда (подсказку задаёт CompactActionButtonBound).
             var byLinkButton = CompactActionButtonBound("IconLink", "OpenByLinkCaption", "OpenInfobaseByLinkCommand",
                 LocalizationManager.T("Main.OpenLinkTooltip"), "@InfoBrush", "IconArrowRight", colorTextToo: false,
                 iconSize: UiMetrics.Scaled(16), widePadding: new Thickness(14, 0), narrowPadding: new Thickness(6, 0));
-            BindActionAvailability(byLinkButton, LocalizationManager.T("Main.OpenLinkTooltip"));
             var byLinkBlock = BuildActionList(byLinkButton);
 
             // Бейджи «Избранное» и «Закреплено», как в разметке WPF: цвета там

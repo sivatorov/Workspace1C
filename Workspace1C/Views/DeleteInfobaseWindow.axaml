@@ -9,12 +9,15 @@
                        xmlns:controls="clr-namespace:Workspace1C.Controls"
                        x:Class="Workspace1C.DeleteInfobaseWindow"
                        Title="{loc:Loc DeleteInfobase.Title}"
+                       Width="600"
                        MinWidth="520"
+                       MaxWidth="700"
                        SizeToContent="Height"
                        MaxHeight="620"
                        FontSize="13"
                        CanResize="False"
                        SystemDecorations="None">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
     <Grid Margin="20" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto">
 
         <!-- Заголовок со значком предупреждения 28 и отступом 12
@@ -152,4 +155,5 @@
         </StackPanel>
 
     </Grid>
+    </ScrollViewer>
 </local:ModalWindowBase>

@@ -9,8 +9,8 @@ namespace Workspace1C.Tests;
 /// <list type="bullet">
 /// <item>ровно один акцент на экран — акцентная заливка только у «1С:Предприятие»;</item>
 /// <item>«Выход» нейтральный: без <c>DangerBrush</c>/<c>ErrorBrush</c> и без #DC2626;</item>
-/// <item>при отсутствии выбранной базы кнопки запуска и «Перейти по ссылке» получают
-/// <c>IsEnabled = false</c> с явным disabled-видом и подсказкой;</item>
+/// <item>при отсутствии выбранной базы кнопки запуска получают <c>IsEnabled = false</c>
+/// с явным disabled-видом и подсказкой, а «Перейти по ссылке» активна всегда;</item>
 /// <item>высоты кнопок панели одинаковы (34) в WPF и Avalonia.</item>
 /// </list>
 /// <para>Проверки — source-гварды по WPF-разметке и Avalonia-коду, как в
@@ -136,13 +136,20 @@ public sealed class AuditP13ActionsPanelTests
     {
         var panel = WpfRightPanel();
 
-        // «1С:Предприятие», «Конфигуратор» и «Перейти по ссылке» доступны только
-        // при выбранной базе; у недоступных — opacity 0.5 и подсказка.
+        // «1С:Предприятие» и «Конфигуратор» доступны только при выбранной базе;
+        // у недоступных — opacity 0.5 и подсказка.
         Assert.True(
-            CountOccurrences(panel, "IsEnabled=\"{Binding IsInfobaseSelected}\"") >= 3,
-            "ожидались привязки IsEnabled к IsInfobaseSelected у кнопок запуска и перехода по ссылке");
+            CountOccurrences(panel, "IsEnabled=\"{Binding IsInfobaseSelected}\"") >= 2,
+            "ожидались привязки IsEnabled к IsInfobaseSelected у кнопок запуска");
         Assert.Contains("Main.SelectInfobaseHint", panel, StringComparison.Ordinal);
         Assert.Contains("Opacity\" Value=\"0.5\"", panel, StringComparison.Ordinal);
+
+        // «Перейти по ссылке» открывает диалог ввода ссылки и НЕ зависит от выбора базы:
+        // кнопка активна всегда, без disabled-привязки.
+        var byLink = Slice(panel, "Command=\"{Binding OpenInfobaseByLinkCommand}\"", "</Button>",
+            "кнопка перехода по ссылке");
+        Assert.DoesNotContain("IsInfobaseSelected", byLink, StringComparison.Ordinal);
+        Assert.DoesNotContain("Main.SelectInfobaseHint", byLink, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -155,10 +162,15 @@ public sealed class AuditP13ActionsPanelTests
         Assert.Contains("new Binding(\"IsInfobaseSelected\")", source, StringComparison.Ordinal);
         Assert.Contains("Main.SelectInfobaseHint", source, StringComparison.Ordinal);
         Assert.Contains("ToolTip.SetShowOnDisabled", source, StringComparison.Ordinal);
-        // Вызовы: главная кнопка запуска, стрелка меню и «Перейти по ссылке».
+        // Вызовы: главная кнопка запуска и стрелка меню (не «Перейти по ссылке»).
         Assert.True(
-            CountOccurrences(source, "BindActionAvailability(") >= 4,
-            "ожидались вызовы BindActionAvailability для кнопок запуска и перехода по ссылке");
+            CountOccurrences(source, "BindActionAvailability(") >= 3,
+            "ожидались вызовы BindActionAvailability для кнопок запуска и стрелки меню");
+
+        // «Перейти по ссылке» активна всегда: для неё BindActionAvailability не вызывается.
+        var byLinkBlock = Slice(source, "var byLinkButton = CompactActionButtonBound(",
+            "var byLinkBlock", "кнопка перехода по ссылке Avalonia");
+        Assert.DoesNotContain("BindActionAvailability", byLinkBlock, StringComparison.Ordinal);
     }
 
     [Fact]
