@@ -892,6 +892,21 @@ namespace Workspace1C
             grid.ClipToBounds = true;
             glass.Child = grid;
 
+            // Issue #195 п.2: ClipToBounds обрезает по прямоугольнику, а не по
+            // скруглённому контуру, поэтому содержимое/фон могли выходить за рамку
+            // в четырёх углах. Задаём явный скруглённый клип и обновляем его при
+            // изменении размера окна.
+            void UpdateGlassClip()
+            {
+                var size = glass.Bounds.Size;
+                var radius = WindowState == WindowState.Maximized ? 0 : GlassCornerRadius;
+                glass.Clip = size.Width > 0 && size.Height > 0 && radius > 0
+                    ? new RectangleGeometry(new Rect(size), radius, radius)
+                    : null;
+            }
+            glass.SizeChanged += (_, _) => UpdateGlassClip();
+            UpdateGlassClip();
+
             // В развёрнутом виде скругление убираем: в углах окна не должно
             // просвечивать содержимое рабочего стола под рамкой соседних окон.
             // WindowStateObserver берёт Action без параметра и читает состояние сам.
@@ -907,6 +922,8 @@ namespace Workspace1C
                         : new CornerRadius(GlassCornerRadius);
                     // В maximized-окне линия тени рамке не нужна (issue #126).
                     ApplyFrameVisual(glass);
+                    // Issue #195 п.2: клип следует за скруглением (в maximized — прямой).
+                    UpdateGlassClip();
                     // Issue #185: в развёрнутом окне полупрозрачная подложка не нужна
                     // (как и в WPF, где стеклянная рамка обнуляется) — непрозрачный фон
                     // убирает остаточные участки композиции после серии разворотов.

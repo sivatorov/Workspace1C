@@ -782,6 +782,21 @@ namespace Workspace1C
             ApplyGlassBackground(glass);
             _glassRoot = glass;
 
+            // Issue #195 п.2: ClipToBounds обрезает по прямоугольнику, а не по
+            // скруглённому контуру, поэтому содержимое/фон могли выходить за рамку
+            // в четырёх углах. Задаём явный скруглённый клип и обновляем его при
+            // изменении размера окна.
+            void UpdateGlassClip()
+            {
+                var size = glass.Bounds.Size;
+                var radius = WindowState == WindowState.Maximized ? 0 : GlassCornerRadius;
+                glass.Clip = size.Width > 0 && size.Height > 0 && radius > 0
+                    ? new RectangleGeometry(new Rect(size), radius, radius)
+                    : null;
+            }
+            glass.SizeChanged += (_, _) => UpdateGlassClip();
+            UpdateGlassClip();
+
             var grid = new Grid();
             grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             // Для окон с SizeToContent по высоте строка содержимого тоже Auto: звёздная
@@ -812,6 +827,8 @@ namespace Workspace1C
                         : new CornerRadius(GlassCornerRadius);
                     // В maximized-окне линия тени рамке не нужна (issue #126).
                     ApplyFrameVisual(glass);
+                    // Issue #195 п.2: клип следует за скруглением (в maximized — прямой).
+                    UpdateGlassClip();
                 }));
 
             return glass;

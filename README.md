@@ -1,6 +1,6 @@
 # Workspace 1C
 
-![Версия](https://img.shields.io/badge/Версия-1.0.1.145-1F6FEB) ![.NET](https://img.shields.io/badge/.NET-10-512BD4) ![Windows/WPF](https://img.shields.io/badge/Windows-WPF-4B8BBE) ![Linux/Avalonia](https://img.shields.io/badge/Linux-Avalonia%2011-8B5CF6) ![Лицензия](https://img.shields.io/badge/Лицензия-Open%20Source-success) [![Telegram](https://img.shields.io/badge/Telegram-@Workspace1C-26A5E4?logo=telegram&logoColor=white)](https://t.me/Workspace1C)
+![Версия](https://img.shields.io/badge/Версия-1.0.1.146-1F6FEB) ![.NET](https://img.shields.io/badge/.NET-10-512BD4) ![Windows/WPF](https://img.shields.io/badge/Windows-WPF-4B8BBE) ![Linux/Avalonia](https://img.shields.io/badge/Linux-Avalonia%2011-8B5CF6) ![Лицензия](https://img.shields.io/badge/Лицензия-Open%20Source-success) [![Telegram](https://img.shields.io/badge/Telegram-@Workspace1C-26A5E4?logo=telegram&logoColor=white)](https://t.me/Workspace1C)
 
 > **Кроссплатформенное десктопное приложение на .NET для управления информационными базами 1С:Предприятие 8.3**, заменяющее стандартный список баз 1С современным интерфейсом. Одна кодовая база собирается под обе ОС: **WPF** на Windows и **Avalonia 11** на Linux.
 
@@ -8,21 +8,36 @@
 
 **Workspace 1C** — новое название программы «Управление конфигурациями 1С». Возможности
 сохранены полностью, нумерация версий начата заново с **1.0.0.0** (последняя версия под
-прежним названием — 0.3.12.70); актуальная версия — **1.0.1.145**.
+прежним названием — 0.3.12.70); актуальная версия — **1.0.1.146**.
 
 Исполняемые файлы этой версии собираются как self-contained single-file:
 
 | Платформа | Файл сборки | Размер ассета релиза | SHA-256 | Версия |
 |---|---|---|---|---|
-| Windows 10/11 x64 | `Workspace1C.exe` | 85 645 866 байт (81,68 МБ) | `081B568185337AE71092CACB80C00685C28B114BD4C182723146C445C56FD254` | `FileVersion` = `1.0.1.145` |
-| Linux x64 | `Workspace1C-linux-x64` | 53 928 679 байт (51,43 МБ) | `DA96E38D225FAB578C08681519B3D32921FE89210A44702445E31ECDCF5C715F` | `1.0.1.145` |
+| Windows 10/11 x64 | `Workspace1C.exe` | 85 755 945 байт (81,77 МБ) | `48201444ED58CA409293F4540901C34A5EB5717C799722F6BD09398843034ACC` | `FileVersion` = `1.0.1.146` |
+| Linux x64 | `Workspace1C-linux-x64` | 54 035 053 байт (51,53 МБ) | `E034A1F3AD9B8279CA5F750D13DF114C32789495B866F9BE35A49D43A1FB9F9F` | `1.0.1.146` |
 
-> Приведены размеры и SHA-256 **asset'ов GitHub Release `v1.0.1.145`** (сборка CI,
-> опубликованы 2026-12-02T14:15:17Z), версия — **1.0.1.145**. Локальная сборка
-> может отличаться побайтово, поэтому ориентиром служат опубликованные asset'ы релиза.
-> Windows: `FileVersion` = `1.0.1.145`, `--license-info --json` → `proModules=true`.
-> Linux: ELF 64-bit LSB x86-64, версия `1.0.1.145`. Побайтовое совпадение single-file
+> Приведены размеры и SHA-256 **локальной сборки `v1.0.1.146`** (Windows x64 и Linux x64).
+> Ассеты GitHub Release `v1.0.1.146` собираются CI и могут отличаться побайтово —
+> ориентиром служат опубликованные asset'ы релиза.
+> Windows: `FileVersion` = `1.0.1.146`, `--license-info --json` → `proModules=true`.
+> Linux: ELF 64-bit LSB x86-64, версия `1.0.1.146`. Побайтовое совпадение single-file
 > сборок между запусками не гарантируется.
+
+### Что нового в 1.0.1.146
+
+- **#194.3 / #195.1 — одинаковые кнопки заголовка и одинаковые скругления углов на
+  всех окнах и платформах.** Причина расхождения — на Windows по умолчанию рисовалась
+  системная полоса ОС с кнопками ~46 DIP, а в собственной шапке (Linux) — кнопки 40 DIP:
+  совпадали лишь правый край и «крестик», кнопки левее стояли по-разному. С 1.0.1.146
+  собственная темизируемая шапка используется по умолчанию на обеих платформах
+  (системная рамка — явная настройка), поэтому главное и дочерние окна, Windows и Linux
+  имеют идентичные промежутки между кнопками и одинаковое скругление углов.
+  ([issue #194](https://github.com/sivatorov/Workspace1C/issues/194),
+  [issue #195](https://github.com/sivatorov/Workspace1C/issues/195))
+- **#195.2 — за рамкой в четырёх углах больше ничего не рисуется (Avalonia/Linux).**
+  Добавлен явный скруглённый клип содержимого у главного и модальных окон.
+  ([issue #195](https://github.com/sivatorov/Workspace1C/issues/195))
 
 ### Что нового в 1.0.1.145
 

@@ -16,8 +16,9 @@ namespace Workspace1C.Tests;
 /// кнопками «свернуть/развернуть/закрыть».
 /// <para>
 /// Тесты проверяют: чтение/запись настройки (включая признак явного выбора), выбор
-/// оформления окна при true/false, платформенный дефолт (Windows — системная рамка,
-/// Linux — собственная шапка), инварианты метрик и source-гварды WPF-реализации.
+/// оформления окна при true/false, платформенный дефолт (с 1.0.1.146 и на Windows,
+/// и на Linux — собственная шапка, issues #194/#195), инварианты метрик и
+/// source-гварды WPF-реализации.
 /// UI-дерево не поднимается — в стиле <c>Issue179WindowTitleBarTests</c>.
 /// </para>
 /// </summary>
@@ -77,13 +78,14 @@ public sealed class Issue183SystemTitleBarWindowsTests
     // ===================== Дефолт по платформам =====================
 
     [Fact]
-    public void Windows_UnconfiguredDefaultsToSystemFrame()
+    public void Windows_UnconfiguredDefaultsToCustomTitleBar()
     {
-        // Старые файлы настроек и новые профили: флаг «задано» отсутствует — на Windows
-        // действует системная рамка, внешний вид у существующих пользователей не меняется.
-        Assert.True(SystemTitleBarPolicy.ResolveEffective(
+        // С 1.0.1.146 (issues #194 п.3, #195 п.1): старые файлы и новые профили без
+        // флага «задано» получают собственную темизируемую шапку и на Windows — так
+        // кнопки и скругление совпадают с Linux. Системная рамка — явный выбор.
+        Assert.False(SystemTitleBarPolicy.ResolveEffective(
             storedUseSystemTitleBar: false, explicitlyConfigured: false, isWindows: true));
-        Assert.True(SystemTitleBarPolicy.WindowsDefault);
+        Assert.False(SystemTitleBarPolicy.WindowsDefault);
     }
 
     [Fact]
@@ -108,9 +110,10 @@ public sealed class Issue183SystemTitleBarWindowsTests
     }
 
     [Fact]
-    public void NullSettingsFallBackToWindowsDefault()
+    public void NullSettingsFallBackToPlatformDefault()
     {
-        Assert.True(SystemTitleBarPolicy.ResolveEffective(settings: null, isWindows: true));
+        // С 1.0.1.146 дефолт обеих платформ — собственная шапка (false).
+        Assert.False(SystemTitleBarPolicy.ResolveEffective(settings: null, isWindows: true));
         Assert.False(SystemTitleBarPolicy.ResolveEffective(settings: null, isWindows: false));
     }
 
@@ -118,10 +121,10 @@ public sealed class Issue183SystemTitleBarWindowsTests
     public void SettingsObjectResolvesEffectiveValue()
     {
         var settings = new AppSettings();
-        Assert.True(SystemTitleBarPolicy.ResolveEffective(settings, isWindows: true));
-
-        SystemTitleBarPolicy.Configure(settings, useSystemTitleBar: false);
         Assert.False(SystemTitleBarPolicy.ResolveEffective(settings, isWindows: true));
+
+        SystemTitleBarPolicy.Configure(settings, useSystemTitleBar: true);
+        Assert.True(SystemTitleBarPolicy.ResolveEffective(settings, isWindows: true));
     }
 
     // ===================== Выбор стиля окна =====================
