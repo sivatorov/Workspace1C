@@ -1,0 +1,24 @@
+T8 — комментарий в issue #192 без закрытия (релиз 1.0.1.142)
+Дата проверки (UTC): 2026-12-02T07:00:14Z
+Репозиторий: sivatorov/Workspace1C
+
+===== gh issue view 192 --json state,comments =====
+state: OPEN
+comments_count: 1
+
+Последний комментарий (опубликован в T8):
+  id: IC_kwDOVL3nBs8AAAABtVusDQ
+  databaseId: 7337651213
+  url: https://github.com/sivatorov/Workspace1C/issues/192#issuecomment-7337651213
+  author: sivatorov
+  body содержит "1.0.1.142": true
+  release_url: https://github.com/sivatorov/Workspace1C/releases/tag/v1.0.1.142
+
+===== Итог =====
+- Комментарий опубликован: https://github.com/sivatorov/Workspace1C/issues/192#issuecomment-7337651213
+- state issue #192: OPEN (issue не закрыт)
+- Текст комментария: _comment_192_v101142.md (UTF-8 без BOM)
+- Issues #191 и #189 не комментировались и не изменялись
+- Код/версия/доки не изменялись; commit/push не выполнялись
+
+T8 завершена, issue #192 не закрыт.
