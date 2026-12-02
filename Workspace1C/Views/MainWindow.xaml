@@ -305,7 +305,9 @@
                                 </Style.Triggers>
                             </Style>
                         </Button.Style>
-                        <Path x:Name="MinimizeGlyphPath" Width="14" Height="14" Stretch="Uniform"
+                        <Path x:Name="MinimizeGlyphPath"
+                              Width="{x:Static themes:WindowChromeMetrics.WindowButtonGlyphSize}"
+                              Height="{x:Static themes:WindowChromeMetrics.WindowButtonGlyphSize}" Stretch="Uniform"
                               Data="M3,7 L11,7"
                               StrokeThickness="2"
                               StrokeStartLineCap="Round" StrokeEndLineCap="Round"
@@ -325,7 +327,8 @@
                                 </Style.Triggers>
                             </Style>
                         </Button.Style>
-                        <Grid Width="14" Height="14">
+                        <Grid Width="{x:Static themes:WindowChromeMetrics.WindowButtonGlyphSize}"
+                              Height="{x:Static themes:WindowChromeMetrics.WindowButtonGlyphSize}">
                             <Path x:Name="MaximizeGlyphPath" Stretch="Uniform"
                                   StrokeThickness="1.6" StrokeLineJoin="Round" Fill="Transparent"
                                   Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
@@ -351,7 +354,9 @@
                                 </Style.Triggers>
                             </Style>
                         </Button.Style>
-                        <Path x:Name="CloseGlyphPath" Width="14" Height="14" Stretch="Uniform"
+                        <Path x:Name="CloseGlyphPath"
+                              Width="{x:Static themes:WindowChromeMetrics.WindowButtonGlyphSize}"
+                              Height="{x:Static themes:WindowChromeMetrics.WindowButtonGlyphSize}" Stretch="Uniform"
                               Data="M3.5,3.5 L10.5,10.5 M10.5,3.5 L3.5,10.5"
                               StrokeThickness="1.7"
                               StrokeStartLineCap="Round" StrokeEndLineCap="Round"

@@ -933,8 +933,11 @@ namespace Workspace1C
                 // Прежний локальный зазор в 2 DIP делал его шире, чем на главной.
                 Spacing = UiMetrics.WindowButtonSpacing,
                 VerticalAlignment = VerticalAlignment.Center,
-                // Правый отступ группы кнопок — как у главного окна (issue #179):
-                // кнопки не «прилипают» к краю и не выглядят смещёнными вправо.
+                // Правый отступ группы кнопок — как у главного окна (issue #179).
+                // С 1.0.1.145 он выведен из видимого глифа (issue #194, п.3):
+                // RightInset = (Width − GlyphSize) / 2, поэтому зазор от последней
+                // кнопки до правого края равен видимому промежутку между глифами
+                // (Width − GlyphSize) — все горизонтальные промежутки совпадают.
                 Margin = new Thickness(0, 0, UiMetrics.WindowButtonRightInset, 0)
             };
 
@@ -1824,10 +1827,12 @@ namespace Workspace1C
                     }
                 };
 
+                // Видимый размер глифа — общая метрика (14 DIP), как у главного окна
+                // и WPF: промежутки между кнопками одинаковы (issue #194, п.3).
                 _glyph = new Avalonia.Controls.Shapes.Path
                 {
-                    Width = UiMetrics.Scaled(UiMetrics.IconControl),
-                    Height = UiMetrics.Scaled(UiMetrics.IconControl),
+                    Width = UiMetrics.WindowButtonGlyphSize,
+                    Height = UiMetrics.WindowButtonGlyphSize,
                     Stretch = Stretch.Uniform,
                     StrokeThickness = _kind is DialogWindowControlKind.Close or DialogWindowControlKind.Maximize ? 1.7 : 2.0,
                     StrokeLineCap = PenLineCap.Round,

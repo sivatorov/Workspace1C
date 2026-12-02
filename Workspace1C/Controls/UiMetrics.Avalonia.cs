@@ -352,13 +352,22 @@ namespace Workspace1C.Controls
             : Themes.WindowChromeMetrics.WindowButtonSideGap;
 
         /// <summary>
-        /// Правый отступ группы кнопок управления окном (issue #179): одинаков у
-        /// главного окна и диалогов, чтобы кнопки не выглядели смещёнными вправо.
-        /// В компактном режиме — компактное значение (равно боковому отступу полосы).
+        /// Правый отступ группы кнопок управления окном (issue #179, #194 п.3):
+        /// одинаков у главного окна и диалогов. Выведен из видимого глифа —
+        /// <c>(Width − GlyphSize) / 2</c>, поэтому зазор до правого края равен
+        /// видимому промежутку между кнопками. В компактном режиме — компактное
+        /// значение (та же формула от компактной ширины).
         /// </summary>
         public static double WindowButtonRightInset => Compact
             ? Themes.WindowChromeMetrics.CompactWindowButtonRightInset
             : Themes.WindowChromeMetrics.WindowButtonRightInset;
+
+        /// <summary>
+        /// Единый видимый размер глифа кнопок окна (issue #194, п.3): 14 DIP на обеих
+        /// платформах. Глифы кнопок окна не масштабируются компактным режимом —
+        /// иначе видимые промежутки расходились бы с WPF.
+        /// </summary>
+        public static double WindowButtonGlyphSize => Themes.WindowChromeMetrics.WindowButtonGlyphSize;
 
         /// <summary>Минимальная ширина правой панели сведений.</summary>
         public static double RightPanelMin => Compact ? 200 : 280;

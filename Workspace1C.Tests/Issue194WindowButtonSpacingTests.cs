@@ -66,6 +66,67 @@ public sealed class Issue194WindowButtonSpacingTests
         Assert.Contains("WindowChromeMetrics.WindowButtonSpacing", helper, StringComparison.Ordinal);
     }
 
+    // ===================== Видимый глиф и правый зазор (1.0.1.145) =====================
+
+    [Fact]
+    public void Metrics_WindowButtonGlyphSizeIsShared()
+    {
+        // Единый видимый размер глифа кнопок окна на WPF и Avalonia (issue #194, п.3).
+        Assert.Equal(14, WindowChromeMetrics.WindowButtonGlyphSize);
+    }
+
+    [Fact]
+    public void Metrics_RightInsetMatchesVisibleGlyphGap()
+    {
+        // RightInset выведен из глифа: (Width − GlyphSize) / 2 = 13, а не прежние 12.
+        Assert.Equal(
+            (WindowChromeMetrics.WindowButtonWidth - WindowChromeMetrics.WindowButtonGlyphSize) / 2,
+            WindowChromeMetrics.WindowButtonRightInset);
+        Assert.Equal(13, WindowChromeMetrics.WindowButtonRightInset);
+
+        // Видимый зазор от последнего глифа до правого края =
+        // RightInset + (Width − GlyphSize) / 2 = Width − GlyphSize — ровно как между
+        // соседними глифами (кнопки вплотную, глиф центрирован).
+        var visibleRightGap = WindowChromeMetrics.WindowButtonRightInset
+            + (WindowChromeMetrics.WindowButtonWidth - WindowChromeMetrics.WindowButtonGlyphSize) / 2;
+        var visibleInterButtonGap = WindowChromeMetrics.WindowButtonSpacing
+            + (WindowChromeMetrics.WindowButtonWidth - WindowChromeMetrics.WindowButtonGlyphSize);
+        Assert.Equal(visibleInterButtonGap, visibleRightGap);
+    }
+
+    [Fact]
+    public void Metrics_CompactRightInsetMatchesVisibleGlyphGap()
+    {
+        // Компактный режим — та же формула от компактной ширины: (34 − 14) / 2 = 10.
+        Assert.Equal(
+            (WindowChromeMetrics.CompactWindowButtonWidth - WindowChromeMetrics.WindowButtonGlyphSize) / 2,
+            WindowChromeMetrics.CompactWindowButtonRightInset);
+        Assert.Equal(10, WindowChromeMetrics.CompactWindowButtonRightInset);
+
+        var visibleRightGap = WindowChromeMetrics.CompactWindowButtonRightInset
+            + (WindowChromeMetrics.CompactWindowButtonWidth - WindowChromeMetrics.WindowButtonGlyphSize) / 2;
+        var visibleInterButtonGap = WindowChromeMetrics.CompactWindowButtonSpacing
+            + (WindowChromeMetrics.CompactWindowButtonWidth - WindowChromeMetrics.WindowButtonGlyphSize);
+        Assert.Equal(visibleInterButtonGap, visibleRightGap);
+    }
+
+    // ===================== WPF =====================
+
+    [Fact]
+    public void Wpf_GlyphsUseSharedGlyphSize()
+    {
+        var xaml = ReadProjectFile("Workspace1C", "Views", "MainWindow.xaml");
+        var helper = ReadProjectFile("Workspace1C", "Views", "WindowChromeHelper.cs");
+
+        // Главное окно: глифы «свернуть/развернуть/закрыть» — из общей метрики.
+        Assert.Contains("{x:Static themes:WindowChromeMetrics.WindowButtonGlyphSize}",
+            xaml, StringComparison.Ordinal);
+        // Диалоги: кнопки «развернуть» и «закрыть» строятся кодом из той же метрики.
+        Assert.Contains("WindowChromeMetrics.WindowButtonGlyphSize", helper, StringComparison.Ordinal);
+        Assert.DoesNotContain("Width = 14", helper, StringComparison.Ordinal);
+        Assert.DoesNotContain("Height = 14", helper, StringComparison.Ordinal);
+    }
+
     // ===================== Avalonia =====================
 
     [Fact]
@@ -77,5 +138,23 @@ public sealed class Issue194WindowButtonSpacingTests
         // Оба используют общий UiMetrics.WindowButtonSpacing (0), без локальных чисел.
         Assert.Contains("Spacing = UiMetrics.WindowButtonSpacing", main, StringComparison.Ordinal);
         Assert.Contains("Spacing = UiMetrics.WindowButtonSpacing", modal, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Avalonia_GlyphsUseSharedGlyphSize()
+    {
+        // Source-guard: глифы кнопок окна берут единую метрику 14 DIP, а не
+        // Scaled(IconControl) = 16/12.8, из-за которого Avalonia расходилась с WPF.
+        var main = ReadProjectFile("Workspace1C", "Views", "MainWindow.Avalonia.Controls.cs");
+        var modal = ReadProjectFile("Workspace1C", "Views", "ModalWindowBase.cs");
+
+        foreach (var code in new[] { main, modal })
+        {
+            Assert.Contains("UiMetrics.WindowButtonGlyphSize", code, StringComparison.Ordinal);
+            Assert.DoesNotContain("Scaled(UiMetrics.IconControl)", code, StringComparison.Ordinal);
+        }
+
+        var uiMetrics = ReadProjectFile("Workspace1C", "Controls", "UiMetrics.Avalonia.cs");
+        Assert.Contains("public static double WindowButtonGlyphSize", uiMetrics, StringComparison.Ordinal);
     }
 }

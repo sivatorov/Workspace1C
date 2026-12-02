@@ -68,6 +68,18 @@ public static class WindowChromeMetrics
     public const double WindowButtonCircleRadius = WindowButtonCircleDiameter / 2;
 
     /// <summary>
+    /// Единый ВИДИМЫЙ размер глифа кнопок управления окном (DIP), одинаковый для WPF
+    /// и Avalonia и для главного/дочерних окон. Раньше Avalonia рисовала глиф 16 DIP
+    /// (<c>IconControl</c>), а WPF — 14 DIP, из-за чего визуальные промежутки между
+    /// кнопками расходились (issue #194, п.3). Глиф центрируется в кнопке
+    /// (<see cref="WindowButtonWidth"/>/<see cref="CompactWindowButtonWidth"/>),
+    /// поэтому видимый зазор между соседними глифами равен
+    /// <c>Width − GlyphSize</c> — как и зазор от последнего глифа до правого края
+    /// (см. <see cref="WindowButtonRightInset"/>).
+    /// </summary>
+    public const double WindowButtonGlyphSize = 14;
+
+    /// <summary>
     /// Видимый горизонтальный зазор вокруг подложки кнопки (DIP):
     /// (<see cref="WindowButtonWidth"/> − <see cref="WindowButtonCircleDiameter"/>) / 2.
     /// Одинаков у главного и дочерних окон; не больше разумного предела (≤ 6 DIP),
@@ -87,9 +99,19 @@ public static class WindowChromeMetrics
 
     /// <summary>
     /// Правый отступ группы кнопок управления окном от правого края полосы (DIP).
-    /// Одинаков для главного окна и диалогов — кнопки не «прилипают» к краю.
+    /// Одинаков для главного окна и диалогов. Выведен из видимого глифа:
+    /// <c>(<see cref="WindowButtonWidth"/> − <see cref="WindowButtonGlyphSize"/>) / 2</c>.
+    /// <para>
+    /// Обоснование (issue #194, п.3): кнопки стоят вплотную
+    /// (<see cref="WindowButtonSpacing"/> = 0), а глиф центрирован в кнопке, поэтому
+    /// видимый зазор между глифами равен <c>Width − GlyphSize</c>. Зазор от последнего
+    /// глифа до правого края = <c>RightInset + (Width − GlyphSize) / 2</c>; при
+    /// <c>RightInset = (Width − GlyphSize) / 2</c> он тоже равен <c>Width − GlyphSize</c>,
+    /// то есть ВСЕ видимые горизонтальные промежутки совпадают.
+    /// </para>
     /// </summary>
-    public const double WindowButtonRightInset = 12;
+    public const double WindowButtonRightInset =
+        (WindowButtonWidth - WindowButtonGlyphSize) / 2;
 
     // ===================== Полоса заголовка =====================
 
@@ -170,8 +192,14 @@ public static class WindowChromeMetrics
     public const double CompactTitleBarSideInset = 8;
 
     /// <summary>
-    /// Правый отступ группы кнопок окна в компактном режиме (DIP). Тот же боковой
-    /// отступ, что и у полосы, — правый зазор не «прыгает» при включении компактного режима.
+    /// Правый отступ группы кнопок окна в компактном режиме (DIP). Выведен из видимого
+    /// глифа так же, как в обычном режиме:
+    /// <c>(<see cref="CompactWindowButtonWidth"/> − <see cref="WindowButtonGlyphSize"/>) / 2</c>.
+    /// Глиф единого размера, поэтому видимый зазор между компактными глифами
+    /// (<c>CompactWidth − GlyphSize</c>) совпадает с зазором до правого края
+    /// (<c>RightInset + (CompactWidth − GlyphSize) / 2</c>) — отступы не «прыгают»
+    /// при включении компактного режима (issue #194, п.3).
     /// </summary>
-    public const double CompactWindowButtonRightInset = CompactTitleBarSideInset;
+    public const double CompactWindowButtonRightInset =
+        (CompactWindowButtonWidth - WindowButtonGlyphSize) / 2;
 }

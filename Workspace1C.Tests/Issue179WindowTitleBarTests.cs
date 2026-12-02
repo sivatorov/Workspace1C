@@ -76,9 +76,14 @@ public sealed class Issue179WindowTitleBarTests
         Assert.Equal(WindowChromeMetrics.MainTitleBarHeight, WindowChromeMetrics.ChildTitleBarHeight);
         Assert.Equal(WindowChromeMetrics.CompactMainTitleBarHeight,
             WindowChromeMetrics.CompactChildTitleBarHeight);
-        Assert.Equal(WindowChromeMetrics.WindowButtonRightInset, 12);
-        Assert.Equal(WindowChromeMetrics.CompactWindowButtonRightInset,
-            WindowChromeMetrics.CompactTitleBarSideInset);
+        // Правый отступ выведен из видимого глифа (issue #194, п.3), а не из
+        // бокового отступа полосы: (Width − GlyphSize) / 2.
+        Assert.Equal(
+            (WindowChromeMetrics.WindowButtonWidth - WindowChromeMetrics.WindowButtonGlyphSize) / 2,
+            WindowChromeMetrics.WindowButtonRightInset);
+        Assert.Equal(
+            (WindowChromeMetrics.CompactWindowButtonWidth - WindowChromeMetrics.WindowButtonGlyphSize) / 2,
+            WindowChromeMetrics.CompactWindowButtonRightInset);
         Assert.True(WindowChromeMetrics.WindowButtonCircleDiameter <= WindowChromeMetrics.WindowButtonHeight);
         Assert.True(WindowChromeMetrics.WindowButtonCircleDiameter <= WindowChromeMetrics.WindowButtonWidth);
     }
@@ -89,7 +94,9 @@ public sealed class Issue179WindowTitleBarTests
         // Одинаковый правый отступ кнопок у главного окна и диалогов.
         Assert.True(WindowChromeMetrics.WindowButtonRightInset > 0);
         Assert.True(WindowChromeMetrics.TitleBarLeftInset > 0);
-        Assert.Equal(WindowChromeMetrics.CompactTitleBarSideInset,
+        // Компактный правый отступ — та же формула от компактной ширины (issue #194, п.3).
+        Assert.Equal(
+            (WindowChromeMetrics.CompactWindowButtonWidth - WindowChromeMetrics.WindowButtonGlyphSize) / 2,
             WindowChromeMetrics.CompactWindowButtonRightInset);
     }
 

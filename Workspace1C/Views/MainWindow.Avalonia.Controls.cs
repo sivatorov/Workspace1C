@@ -637,12 +637,13 @@ namespace Workspace1C
                     }
                 };
 
-                // Значок в координатном поле 14 на 14 (как в MainWindow.xaml:205-231):
-                // черта толще квадратов, крест чуть толще, концы скруглены.
+                // Значок в едином координатном поле 14 на 14 (как в MainWindow.xaml):
+                // видимый размер глифа — общая метрика WindowButtonGlyphSize, поэтому
+                // промежутки между кнопками одинаковы на WPF и Avalonia (issue #194, п.3).
                 _glyph = new Avalonia.Controls.Shapes.Path
                 {
-                    Width = UiMetrics.Scaled(UiMetrics.IconControl),
-                    Height = UiMetrics.Scaled(UiMetrics.IconControl),
+                    Width = UiMetrics.WindowButtonGlyphSize,
+                    Height = UiMetrics.WindowButtonGlyphSize,
                     Stretch = Stretch.Uniform,
                     StrokeThickness = _kind switch
                     {

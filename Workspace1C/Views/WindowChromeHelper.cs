@@ -1736,8 +1736,10 @@ namespace Workspace1C
 
             var path = new Path
             {
-                Width = 14,
-                Height = 14,
+                // Единый видимый размер глифа (14 DIP) — общий с Avalonia и главным окном
+                // (issue #194, п.3): промежутки между кнопками одинаковы на обеих платформах.
+                Width = WindowChromeMetrics.WindowButtonGlyphSize,
+                Height = WindowChromeMetrics.WindowButtonGlyphSize,
                 Stretch = Stretch.Uniform,
                 StrokeThickness = 1.6,
                 StrokeLineJoin = PenLineJoin.Round,
@@ -1788,12 +1790,13 @@ namespace Workspace1C
             var style = (Style?)window.TryFindResource(ThemeManager.WindowButtonStyleKey(close: true, onAccent: true))
                         ?? (Style?)window.TryFindResource(ThemeManager.WindowButtonStyleKey(close: true, onAccent: false));
 
-            // Значок креста в координатном поле 14 на 14 (как в MainWindow.xaml):
-            // округлённые концы и толщина 1.7 — выразительнее прежней тонкой обводки.
+            // Значок креста в едином координатном поле WindowButtonGlyphSize = 14 DIP
+            // (как в MainWindow.xaml): округлённые концы и толщина 1.7 — выразительнее
+            // прежней тонкой обводки. Размер глифа общий для WPF и Avalonia (issue #194, п.3).
             var path = new Path
             {
-                Width = 14,
-                Height = 14,
+                Width = WindowChromeMetrics.WindowButtonGlyphSize,
+                Height = WindowChromeMetrics.WindowButtonGlyphSize,
                 Stretch = Stretch.Uniform,
                 StrokeThickness = 1.7,
                 StrokeStartLineCap = PenLineCap.Round,

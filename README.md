@@ -1,6 +1,6 @@
 # Workspace 1C
 
-![Версия](https://img.shields.io/badge/Версия-1.0.1.144-1F6FEB) ![.NET](https://img.shields.io/badge/.NET-10-512BD4) ![Windows/WPF](https://img.shields.io/badge/Windows-WPF-4B8BBE) ![Linux/Avalonia](https://img.shields.io/badge/Linux-Avalonia%2011-8B5CF6) ![Лицензия](https://img.shields.io/badge/Лицензия-Open%20Source-success) [![Telegram](https://img.shields.io/badge/Telegram-@Workspace1C-26A5E4?logo=telegram&logoColor=white)](https://t.me/Workspace1C)
+![Версия](https://img.shields.io/badge/Версия-1.0.1.145-1F6FEB) ![.NET](https://img.shields.io/badge/.NET-10-512BD4) ![Windows/WPF](https://img.shields.io/badge/Windows-WPF-4B8BBE) ![Linux/Avalonia](https://img.shields.io/badge/Linux-Avalonia%2011-8B5CF6) ![Лицензия](https://img.shields.io/badge/Лицензия-Open%20Source-success) [![Telegram](https://img.shields.io/badge/Telegram-@Workspace1C-26A5E4?logo=telegram&logoColor=white)](https://t.me/Workspace1C)
 
 > **Кроссплатформенное десктопное приложение на .NET для управления информационными базами 1С:Предприятие 8.3**, заменяющее стандартный список баз 1С современным интерфейсом. Одна кодовая база собирается под обе ОС: **WPF** на Windows и **Avalonia 11** на Linux.
 
@@ -8,7 +8,7 @@
 
 **Workspace 1C** — новое название программы «Управление конфигурациями 1С». Возможности
 сохранены полностью, нумерация версий начата заново с **1.0.0.0** (последняя версия под
-прежним названием — 0.3.12.70); актуальная версия — **1.0.1.144**.
+прежним названием — 0.3.12.70); актуальная версия — **1.0.1.145**.
 
 Исполняемые файлы этой версии собираются как self-contained single-file:
 
@@ -23,6 +23,21 @@
 > Windows: `FileVersion` = `1.0.1.144`, `--license-info --json` → `proModules=true`.
 > Linux: ELF 64-bit LSB x86-64. Побайтовое совпадение single-file сборок между
 > запусками не гарантируется.
+>
+> **Ассеты 1.0.1.145:** размеры и SHA-256 для релиза `v1.0.1.145` будут добавлены
+> в таблицу после публикации релиза (их обновит задача T10). Заранее эти значения
+> не приводятся.
+
+### Что нового в 1.0.1.145
+
+- **#194.3 — равные видимые промежутки кнопок заголовка.** Зазор между кнопками
+  «свернуть/развернуть/закрыть» и зазор до правого края окна теперь одинаковы:
+  промежутки между кнопками были равны, но правый зазор оказывался меньше, а глиф
+  на Avalonia отличался по размеру от WPF. Введён единый размер глифа
+  `WindowButtonGlyphSize = 14` и рассчитаны правые отступы по формуле равных
+  зазоров (13 в обычном и 10 в компактном режиме). Затронуты главное и дочерние
+  окна, обычный и компактный режимы. Windows и Linux.
+  ([issue #194](https://github.com/sivatorov/Workspace1C/issues/194))
 
 ### Что нового в 1.0.1.144
 
