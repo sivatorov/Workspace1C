@@ -2,8 +2,8 @@
 
 > **Версия: 1.0.1.142.** Дата выпуска: **2 декабря 2026** (единый бамп версии в `csproj` выполнен в задаче T4).
 > Issues **не закрыты** — исправление ждёт подтверждения автора после публикации релиза.
-> Размеры и SHA-256 single-file артефактов зафиксированы в разделе «Состав релиза»
-> по фактически собранным локально файлам (задача T6).
+> Размеры и SHA-256 в разделе «Состав релиза» соответствуют опубликованным asset'ам
+> GitHub Release `v1.0.1.142` (сборка CI).
 
 Релиз содержит одно точечное исправление интерфейса: подсказка кнопки 🗗 в собственном
 заголовке окна теперь соответствует состоянию окна («Развернуть» / «Свернуть в окно»)
@@ -52,13 +52,17 @@ Windows/WPF и Linux/Avalonia).**
 
 Оба артефакта — self-contained single-file, собраны с модулями ПРО (`PRO_MODULES`,
 `HasProModules=true`), в каталоге `dist` каждой платформы остаётся ровно один файл.
-Собранные копии для публикации положены в `_rel_101142/` (`Workspace1C.exe` и
-`Workspace1C-linux-x64`).
+Опубликованные asset'ы релиза собирает CI; локальные копии в `_rel_101142/`
+(`Workspace1C.exe` и `Workspace1C-linux-x64`) могут отличаться побайтово.
 
 | Платформа | Файл | Размер | SHA-256 | Описание |
 |---|---|---|---|---|
-| Windows 10/11 x64 | `Workspace1C.exe` | 85 755 278 байт (81,78 МБ) | `745E9EF78F2CECDCCCDA9A25203637BAE5ED656344D54E818E319D43611A5615` | self-contained single-file (WPF), `proModules=true`, `FileVersion` = `1.0.1.142` |
-| Linux x64 | `Workspace1C-linux-x64` | 54 034 093 байта (51,53 МБ) | `F57DA5FEB9393BD3E243F60D81BD806E7A9DFCAF8442EA8B962AE81E95AB6403` | ELF 64-bit LSB x86-64, self-contained single-file (Avalonia), строка версии `1.0.1.142` в бинаре |
+| Windows 10/11 x64 | `Workspace1C.exe` | 85 645 224 байта (81,68 МБ) | `C38EAB99D62A5053577BA80DB7FF1FE466BA5DD81BE7FC803A877F0F7D696C9D` | self-contained single-file (WPF), `proModules=true`, `FileVersion` = `1.0.1.142` |
+| Linux x64 | `Workspace1C-linux-x64` | 53 928 295 байт (51,43 МБ) | `8C5266C2635AE1EBBE9F44CBDDE932EA937B2459C84301D7DF71FFFA5BCFDA1D` | ELF 64-bit LSB x86-64, self-contained single-file (Avalonia), строка версии `1.0.1.142` в бинаре |
+
+Размеры и SHA-256 соответствуют опубликованным asset'ам GitHub Release
+`v1.0.1.142` (сборка CI, опубликованы 2026-12-02T06:57:00Z); локальные копии
+в `_rel_101142/` могут отличаться побайтово.
 
 Команды сборки (из каталога проекта `Workspace1C/`):
 
@@ -72,13 +76,13 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\build-windows-single-file.
 FORCE_LINUX=1 bash ./build-linux-single-file.sh Release
 ```
 
-> Размеры и SHA-256 выше сняты с фактически собранных локально single-file артефактов
-> `v1.0.1.142` (`Workspace1C.exe`, `Workspace1C-linux-x64`; задача T6).
+> Размеры и SHA-256 выше сняты с опубликованных asset'ов GitHub Release `v1.0.1.142`
+> (сборка CI): `Workspace1C.exe` и `Workspace1C-linux-x64`. Локальная сборка T6
+> в `_rel_101142/` может отличаться побайтово.
 > Windows: `FileVersion` = `1.0.1.142`, `--license-info --json` → `proModules=true`,
 > `--list` — без ошибок. Linux: ELF 64-bit LSB x86-64, строка версии `1.0.1.142`
 > в бинаре; smoke-запуск выполняет CI. Побайтовое совпадение single-file сборок
-> между запусками не гарантируется, поэтому ориентиром служат именно опубликованные
-> asset'ы релиза.
+> между запусками не гарантируется.
 
 ### Что проверить
 
