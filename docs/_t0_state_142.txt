@@ -1,0 +1,367 @@
+T0 — ПРОВЕРКА СОСТОЯНИЯ ПЕРЕД РЕЛИЗОМ 1.0.1.142
+=================================================
+Дата проверки: 2026-12-02 (UTC), время запуска 06:14:44Z
+Репозиторий: sivatorov/Workspace1C
+Git-корень: g:/h/Workspace1C/Workspace1C (рабочая область g:/h/Workspace1C)
+Режим задачи: только проверка. Правки кода НЕ выполнялись, версия НЕ менялась.
+
+1. GH AUTH И ДОСТУП
+-------------------
+gh auth status:
+  github.com
+  ✓ Logged in to github.com account sivatorov (keyring)
+  - Active account: true
+  - Git operations protocol: https
+  - Token scopes: 'gist', 'read:org', 'repo', 'workflow'
+
+gh repo view sivatorov/Workspace1C --json nameWithOwner,defaultBranchRef:
+  {"defaultBranchRef":{"name":"main"},"nameWithOwner":"sivatorov/Workspace1C"}
+
+Итог: авторизация есть, доступ к репозиторию есть, ветка по умолчанию — main.
+
+2. СОСТОЯНИЕ GIT
+----------------
+git remote -v:
+  origin  https://github.com/sivatorov/Workspace1C.git (fetch)
+  origin  https://github.com/sivatorov/Workspace1C.git (push)
+
+Ветка (git branch --show-current): main
+
+HEAD:
+  cc88f8d9279fcdf5ceab470e04b23836f4080179
+  cc88f8d9 Docs 1.0.1.141: фактические размеры и SHA-256 asset'ов релиза
+
+git fetch --tags: выполнен успешно (FETCH_OK), новых изменений не потребовалось.
+
+Теги, указывающие на HEAD (git tag --points-at HEAD): отсутствуют.
+
+Тег релиза v1.0.1.141 указывает на коммит:
+  ba15e838d864577ab3b47629f3f57b9733fab80b
+  189c588e Release 1.0.1.141: #191 защита обхода визуального дерева в ToolTipCloser, #179 ранняя тема заголовка дочерних окон, версия и документация
+
+Соотношение HEAD и коммита релиза 1.0.1.141:
+  HEAD (cc88f8d) НЕ совпадает с коммитом тега v1.0.1.141 (ba15e83),
+  но v1.0.1.141 является предком HEAD (merge-base --is-ancestor → да).
+  Разница — один docs-коммит поверх релиза 1.0.1.141; это соответствует
+  ожидаемому состоянию из plans/plan-v1.0.1.142.md («HEAD = cc88f8d или новее»).
+  Расхождением/блокером НЕ считается; ничего не исправлялось.
+
+Чистота дерева (git status --porcelain):
+  Изменённые/проиндексированные отслеживаемые файлы: НЕТ (git status --porcelain -uno — пусто).
+  Неотслеживаемые файлы: 271 (все строки вида "??", рабочие логи/артефакты и отчёты,
+  в т.ч. docs/_t0_state_101138.txt и прочие ранее созданные служебные файлы).
+  Полный список неотслеживаемых файлов — в приложении в конце отчёта.
+
+Вывод по чистоте: отслеживаемое дерево чистое; присутствуют только неотслеживаемые
+служебные файлы (логи, временные отчёты), которые в коммит не входят.
+
+3. РЕЛИЗ v1.0.1.141 (GitHub)
+----------------------------
+gh release view v1.0.1.141 --repo sivatorov/Workspace1C --json tagName,publishedAt,assets:
+  tagName:     v1.0.1.141
+  publishedAt: 2026-12-01T14:27:44Z
+  assets:
+    1) Workspace1C-linux-x64
+       size: 53928487 байт (≈51,4 MiB)
+       contentType: application/octet-stream
+       digest: sha256:b7a0f826089d7a51ca3541d2309c204e0843095015cd2acceb72fcf1048616da
+       downloadCount: 2
+    2) Workspace1C.exe
+       size: 85645260 байт (≈81,7 MiB)
+       contentType: application/x-msdos-program
+       digest: sha256:84a27634e84adb67e29302076e0e68d9dfb384f4ffa4c67f93db6f1e7ad37e38
+       downloadCount: 21
+
+Итог: релиз v1.0.1.141 опубликован, оба ожидаемых ассета на месте.
+
+4. ВЕРСИЯ В CSPROJ
+------------------
+Файл: Workspace1C/Workspace1C/Workspace1C.csproj (строки 62-65)
+  <Version>1.0.1.141</Version>
+  <AssemblyVersion>1.0.1.141</AssemblyVersion>
+  <FileVersion>1.0.1.141</FileVersion>
+  <InformationalVersion>1.0.1.141</InformationalVersion>
+
+Версия = 1.0.1.141, НЕ изменялась (бамп до 1.0.1.142 — только на шаге T4 плана).
+
+5. ОГРАНИЧЕНИЯ, СОБЛЮДЁННЫЕ В T0
+--------------------------------
+- commit/push не выполнялись;
+- теги и релизы не создавались;
+- Workspace1C.csproj, README.md, CHANGELOG.md не изменялись;
+- HEAD/дерево не исправлялись — только зафиксированы факты.
+
+ИТОГ T0: проверка выполнена, блокеров нет (gh авторизован, отслеживаемое дерево чистое,
+тег v1.0.1.141 — предок HEAD, релиз и ассеты на месте, версия csproj 1.0.1.141).
+Версия НЕ менялась.
+
+=================================================
+ПРИЛОЖЕНИЕ: неотслеживаемые файлы (git status --porcelain)
+=================================================
+?? _t13_build_linux_101135.log
+?? _t13_build_win_101135.log
+?? _t13_full_test_101135.log
+?? docs/_build_101107.log
+?? docs/_build_101107b.log
+?? docs/_build_101107c.log
+?? docs/_build_101108.log
+?? docs/_build_101108a.log
+?? docs/_build_101108b.log
+?? docs/_build_101109.log
+?? docs/_build_101109b.log
+?? docs/_build_linux_101113.log
+?? docs/_build_linux_101116.log
+?? docs/_build_linux_101117.log
+?? docs/_build_linux_101118.log
+?? docs/_build_linux_101134.log
+?? docs/_build_linux_local_101108.log
+?? docs/_build_linux_local_101109.log
+?? docs/_build_linux_local_101109b.log
+?? docs/_build_win_101107.log
+?? docs/_build_win_101108.log
+?? docs/_build_win_101109.log
+?? docs/_build_win_101113.log
+?? docs/_build_win_101116.log
+?? docs/_build_win_101117.log
+?? docs/_build_win_101118.log
+?? docs/_build_win_101134.log
+?? docs/_comment_134.md
+?? docs/_comment_134_v101097.md
+?? docs/_comment_134_v101103.md
+?? docs/_comment_134_v101107.md
+?? docs/_comment_138.md
+?? docs/_comment_139.md
+?? docs/_comment_139_v101097.md
+?? docs/_comment_139_v101103.md
+?? docs/_comment_141.md
+?? docs/_comment_142_v101097.md
+?? docs/_comment_143_v101097.md
+?? docs/_comment_143_v101107.md
+?? docs/_comment_143_v101115.md
+?? docs/_comment_144_v101097.md
+?? docs/_comment_146_v101103.md
+?? docs/_comment_146_v101107.md
+?? docs/_comment_146_v101114.md
+?? docs/_comment_146_v101115.md
+?? docs/_comment_146_v101116.md
+?? docs/_comment_146_v101118.md
+?? docs/_comment_147_v101103.md
+?? docs/_comment_148_v101103.md
+?? docs/_comment_149_v101103.md
+?? docs/_comment_153_v101107.md
+?? docs/_comment_153_v101115.md
+?? docs/_comment_154_v101114.md
+?? docs/_comment_155_v101115.md
+?? docs/_comment_156_v101117.md
+?? docs/_comment_157_v101118.md
+?? docs/_comment_174_v101132.md
+?? docs/_comment_178_v101137.md
+?? docs/_comment_179_v1.0.1.136.md
+?? docs/_comment_179_v101132.md
+?? docs/_comment_179_v101137.md
+?? docs/_comment_179_v101138.md
+?? docs/_comment_182_v1.0.1.135.md
+?? docs/_comment_182_v101132.md
+?? docs/_comment_184_v1.0.1.135.md
+?? docs/_comment_185_v101137.md
+?? docs/_comment_185_v101138.md
+?? docs/_comment_186_v101137.md
+?? docs/_comment_186_v101138.md
+?? docs/_comment_187_v101138.md
+?? docs/_comment_188_v101138.md
+?? docs/_comment_189_v101138.md
+?? docs/_dump_146.ps1
+?? docs/_dump_146_157.ps1
+?? docs/_dump_issue.ps1
+?? docs/_fetch_issues.ps1
+?? docs/_fetch_issues_md.ps1
+?? docs/_fetch_target_issues.ps1
+?? docs/_fix_icons_101103.ps1
+?? docs/_full_test_101116.log
+?? docs/_full_test_101117.log
+?? docs/_full_test_101118.log
+?? docs/_gh_issue_134.txt
+?? docs/_gh_issue_136.txt
+?? docs/_gh_issue_139.txt
+?? docs/_gh_issue_142.txt
+?? docs/_gh_issue_143.txt
+?? docs/_gh_issue_146.txt
+?? docs/_gh_issue_147.txt
+?? docs/_gh_issue_149.txt
+?? docs/_gh_issue_150.txt
+?? docs/_issue_134.json
+?? docs/_issue_134.md
+?? docs/_issue_134_full.txt
+?? docs/_issue_138.json
+?? docs/_issue_138.md
+?? docs/_issue_139.json
+?? docs/_issue_139.md
+?? docs/_issue_141.json
+?? docs/_issue_141.md
+?? docs/_issue_146_full.txt
+?? docs/_issue_146_last_comments_20261124.md
+?? docs/_issue_146_live2.json
+?? docs/_issue_146_live_20261124.json
+?? docs/_issue_156_live.json
+?? docs/_issue_157_live.json
+?? docs/_issues_121/_posted_101121.md
+?? docs/_issues_127/
+?? docs/_issues_146_157_20261124.md
+?? docs/_issues_all_20261124.json
+?? docs/_issues_all_20261124.txt
+?? docs/_issues_status.json
+?? docs/_issues_status.ps1
+?? docs/_issues_summary.ps1
+?? docs/_issues_summary_20261124.txt
+?? docs/_linux_job_101107.log
+?? docs/_open_issues_20261124.json
+?? docs/_release_job_101107.log
+?? docs/_release_job_101108.log
+?? docs/_release_job_101117.log
+?? docs/_release_job_101121.log
+?? docs/_run_101108.log
+?? docs/_run_101109.log
+?? docs/_show_last_comments.ps1
+?? docs/_smoke_win_101113.txt
+?? docs/_smoke_win_101116.err.txt
+?? docs/_smoke_win_101116.txt
+?? docs/_smoke_win_101117.err.txt
+?? docs/_smoke_win_101117.txt
+?? docs/_smoke_win_101118.err.txt
+?? docs/_smoke_win_101118.txt
+?? docs/_summary_issues_20261124.ps1
+?? docs/_t0_full_test_125.log
+?? docs/_t0_state_101138.txt
+?? docs/_t0_state_142.txt
+?? docs/_t10_final_report_101139.md
+?? docs/_t10_version_101138.md
+?? docs/_t11_IconSetCoverageTests_101138.log
+?? docs/_t11_IconSetResolutionTests_101138.log
+?? docs/_t11_Issue170ListArtifactsTests_101138.log
+?? docs/_t11_Issue170WindowGlassFrameTests_101138.log
+?? docs/_t11_Issue171MaximizeFillTests_101138.log
+?? docs/_t11_Issue171WindowStateRestoreTests_101138.log
+?? docs/_t11_Issue172MaximizedFrameTests_101138.log
+?? docs/_t11_Issue179DarkCaptionTests_101138.log
+?? docs/_t11_Issue182SelectionRestoreTests_101138.log
+?? docs/_t11_Issue183SystemTitleBarWindowsTests_101138.log
+?? docs/_t11_Issue185ListRepaintTests_101138.log
+?? docs/_t11_Issue186ToolbarIconsTests_101138.log
+?? docs/_t11_Issue187SelectionExpansionTests_101138.log
+?? docs/_t11_Issue188WindowStateRegressionTests_101138.log
+?? docs/_t11_Issue189FilterResetScrollTests_101138.log
+?? docs/_t11_build_101138.log
+?? docs/_t11_ci_log_101137.txt
+?? docs/_t11_full_test_101138.log
+?? docs/_t11_tests_101138.md
+?? docs/_t12_build_win_101138.log
+?? docs/_t12_windows_101138.md
+?? docs/_t13_build_linux_101138.log
+?? docs/_t13_final_141.md
+?? docs/_t13_linux_101138.md
+?? docs/_t14_release_101138.md
+?? docs/_t15_comments_101138.md
+?? docs/_t16_telegram_101138.md
+?? docs/_t1_build_129_linux.log
+?? docs/_t1_build_129_win.log
+?? docs/_t1_build_181.log
+?? docs/_t1_issues_101138.md
+?? docs/_t1_test_129.log
+?? docs/_t1_test_181.log
+?? docs/_t2_build_101138.log
+?? docs/_t2_build_129_linux.log
+?? docs/_t2_build_129_win.log
+?? docs/_t2_issue186_101138.md
+?? docs/_t2_related_tests_101138.log
+?? docs/_t2_test_129.log
+?? docs/_t2_tests_101138.log
+?? docs/_t3_build_101138.log
+?? docs/_t3_build_126.log
+?? docs/_t3_build_129_linux.log
+?? docs/_t3_build_129_win.log
+?? docs/_t3_build_171.log
+?? docs/_t3_build_linux_126.log
+?? docs/_t3_build_linux_171.log
+?? docs/_t3_full_test_126.log
+?? docs/_t3_issue187_policy_101138.md
+?? docs/_t3_test_119_regress_171.log
+?? docs/_t3_test_129.log
+?? docs/_t3_tests_101138.log
+?? docs/_t3_tests_issue187_101138.log
+?? docs/_t4_build_101138.log
+?? docs/_t4_build_linux_129.log
+?? docs/_t4_build_win_129.log
+?? docs/_t4_issue187_integration_101138.md
+?? docs/_t4_test_129.log
+?? docs/_t4_test_187_182_101138.log
+?? docs/_t4_test_gotorow_101138.log
+?? docs/_t4_test_issue182_101138.log
+?? docs/_t4_test_issue187_101138.log
+?? docs/_t5_Issue170ListArtifactsTests_101138.log
+?? docs/_t5_Issue170WindowGlassFrameTests_101138.log
+?? docs/_t5_Issue172MaximizedFrameTests_101138.log
+?? docs/_t5_Issue183SystemTitleBarWindowsTests_101138.log
+?? docs/_t5_Issue185ListRepaintTests_101138.log
+?? docs/_t5_build_101138.log
+?? docs/_t5_build_linux_129.log
+?? docs/_t5_build_win_129.log
+?? docs/_t5_issue185_101138.md
+?? docs/_t5_test_129.log
+?? docs/_t5_tests_101138.log
+?? docs/_t6_build_101138.log
+?? docs/_t6_build_linux_129_issue143.log
+?? docs/_t6_build_win_129_issue143.log
+?? docs/_t6_ci_release_101139.log
+?? docs/_t6_issue179_101138.md
+?? docs/_t6_test_101138.log
+?? docs/_t6_test_129_issue143.log
+?? docs/_t6_test_129_issue143_wide.log
+?? docs/_t7_build_101138.log
+?? docs/_t7_build_linux_129.log
+?? docs/_t7_build_win_129.log
+?? docs/_t7_full_test_134.log
+?? docs/_t7_issue188_policy_101138.md
+?? docs/_t7_tests_101138.log
+?? docs/_t8_build_101138.log
+?? docs/_t8_build_linux_129.log
+?? docs/_t8_build_win_129.log
+?? docs/_t8_full_test_129.log
+?? docs/_t8_issue188_integration_101138.md
+?? docs/_t8_test_101138.log
+?? docs/_t8a_build_101138.log
+?? docs/_t8a_issue189_101138.md
+?? docs/_t8a_test_101138.log
+?? docs/_t9_docs_101138.md
+?? docs/_tag_msg_101138.txt
+?? docs/_target_issue_134.json
+?? docs/_target_issue_139.json
+?? docs/_target_issue_142.json
+?? docs/_target_issue_143.json
+?? docs/_target_issue_144.json
+?? docs/_telegram_msg_192.txt
+?? docs/_test_101107.log
+?? docs/_test_101108.log
+?? docs/_test_101109.log
+?? docs/_test_101109b.log
+?? docs/_test_101113.log
+?? docs/_test_clone_dialog.log
+?? docs/_test_nameinput.log
+?? docs/_tg_verify_101116.txt
+?? docs/_tg_verify_101117.txt
+?? docs/_tg_verify_101118.txt
+?? docs/_tg_verify_101121.txt
+?? docs/_tg_verify_101133.txt
+?? docs/_tg_verify_101134.txt
+?? docs/_tg_verify_101137.txt
+?? docs/_tg_verify_101138.txt
+?? docs/_tmp_issue134_detail.md
+?? issue134.json
+?? issue134_comments.txt
+?? issue138.json
+?? issue139.json
+?? issue140.json
+?? issues_brief.json
+?? issues_full_tmp.json
+?? issues_open.json
+?? main_failed.txt
+?? pr151_failed.txt

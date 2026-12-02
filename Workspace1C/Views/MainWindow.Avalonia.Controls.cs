@@ -14,6 +14,7 @@ using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.VisualTree;
 using Workspace1C.Controls;
+using Workspace1C.Localization;
 using Workspace1C.Themes;
 
 namespace Workspace1C
@@ -742,7 +743,24 @@ namespace Workspace1C
                 return IconHelper.Geometry(key) ?? StreamGeometry.Parse(MinimizeData);
             }
 
-            private void UpdateGlyph() => _glyph.Data = BuildGeometry();
+            private void UpdateGlyph()
+            {
+                _glyph.Data = BuildGeometry();
+
+                // Issue #192: подсказка кнопки 🗗 едина с дочерними окнами —
+                // «Свернуть в окно» в развёрнутом состоянии, «Развернуть» в обычном.
+                // Для Minimized подсказку не меняем (как и глиф): заголовка нет,
+                // и сброс дал бы мигание при сворачивании.
+                if (_kind == WindowControlKind.Maximize &&
+                    _window.WindowState != WindowState.Minimized)
+                {
+                    ToolTip.SetTip(this, LocalizationManager.T(
+                        _window.WindowState == WindowState.Maximized
+                            ? "Window.RestoreInWindow"
+                            : "Window.Maximize"));
+                    UiAutomation.SetNameFromTip(this);
+                }
+            }
 
             private void ApplyState()
             {

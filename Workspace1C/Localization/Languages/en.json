@@ -10,6 +10,7 @@
     "Window.Minimize": "Minimize",
     "Window.Maximize": "Maximize",
     "Window.Restore": "Restore",
+    "Window.RestoreInWindow": "Restore Down",
 
     "Common.Ok": "OK",
     "Common.Cancel": "Cancel",

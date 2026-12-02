@@ -10,6 +10,7 @@
     "Window.Minimize": "Свернуть",
     "Window.Maximize": "Развернуть",
     "Window.Restore": "Восстановить",
+    "Window.RestoreInWindow": "Свернуть в окно",
 
     "Common.Ok": "ОК",
     "Common.Cancel": "Отмена",

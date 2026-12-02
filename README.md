@@ -1,6 +1,6 @@
 # Workspace 1C
 
-![Версия](https://img.shields.io/badge/Версия-1.0.1.141-1F6FEB) ![.NET](https://img.shields.io/badge/.NET-10-512BD4) ![Windows/WPF](https://img.shields.io/badge/Windows-WPF-4B8BBE) ![Linux/Avalonia](https://img.shields.io/badge/Linux-Avalonia%2011-8B5CF6) ![Лицензия](https://img.shields.io/badge/Лицензия-Open%20Source-success) [![Telegram](https://img.shields.io/badge/Telegram-@Workspace1C-26A5E4?logo=telegram&logoColor=white)](https://t.me/Workspace1C)
+![Версия](https://img.shields.io/badge/Версия-1.0.1.142-1F6FEB) ![.NET](https://img.shields.io/badge/.NET-10-512BD4) ![Windows/WPF](https://img.shields.io/badge/Windows-WPF-4B8BBE) ![Linux/Avalonia](https://img.shields.io/badge/Linux-Avalonia%2011-8B5CF6) ![Лицензия](https://img.shields.io/badge/Лицензия-Open%20Source-success) [![Telegram](https://img.shields.io/badge/Telegram-@Workspace1C-26A5E4?logo=telegram&logoColor=white)](https://t.me/Workspace1C)
 
 > **Кроссплатформенное десктопное приложение на .NET для управления информационными базами 1С:Предприятие 8.3**, заменяющее стандартный список баз 1С современным интерфейсом. Одна кодовая база собирается под обе ОС: **WPF** на Windows и **Avalonia 11** на Linux.
 
@@ -8,20 +8,32 @@
 
 **Workspace 1C** — новое название программы «Управление конфигурациями 1С». Возможности
 сохранены полностью, нумерация версий начата заново с **1.0.0.0** (последняя версия под
-прежним названием — 0.3.12.70); актуальная версия — **1.0.1.141**.
+прежним названием — 0.3.12.70); актуальная версия — **1.0.1.142**.
 
 Исполняемые файлы этой версии собираются как self-contained single-file:
 
 | Платформа | Файл сборки | Размер ассета релиза | SHA-256 | Версия |
 |---|---|---|---|---|
-| Windows 10/11 x64 | `Workspace1C.exe` | 85 645 260 байт (81,68 МБ) | `84a27634e84adb67e29302076e0e68d9dfb384f4ffa4c67f93db6f1e7ad37e38` | `FileVersion` = `1.0.1.141` |
-| Linux x64 | `Workspace1C-linux-x64` | 53 928 487 байт (51,43 МБ) | `b7a0f826089d7a51ca3541d2309c204e0843095015cd2acceb72fcf1048616da` | `1.0.1.141` |
+| Windows 10/11 x64 | `Workspace1C.exe` | 85 755 278 байт (81,78 МБ) | `745E9EF78F2CECDCCCDA9A25203637BAE5ED656344D54E818E319D43611A5615` | `FileVersion` = `1.0.1.142` |
+| Linux x64 | `Workspace1C-linux-x64` | 54 034 093 байта (51,53 МБ) | `F57DA5FEB9393BD3E243F60D81BD806E7A9DFCAF8442EA8B962AE81E95AB6403` | `1.0.1.142` |
 
-> Приведены фактические размеры и SHA-256 asset'ов GitHub Release `v1.0.1.141`
-> (`Workspace1C.exe` и `Workspace1C-linux-x64`; Configuration Release, self-contained,
-> с модулями ПРО) и продублированы в `rel_notes_1.0.1.141.md`.
-> Побайтовое совпадение single-file сборок между запусками не гарантируется,
-> поэтому ориентиром служат именно опубликованные asset'ы релиза.
+> Размеры и SHA-256 зафиксированы по фактически собранным локально single-file
+> артефактам `v1.0.1.142` (`Workspace1C.exe` и `Workspace1C-linux-x64`;
+> Configuration Release, self-contained, с модулями ПРО, задача T6) и
+> продублированы в `rel_notes_1.0.1.142.md`. Windows: `FileVersion` = `1.0.1.142`,
+> `--license-info --json` → `proModules=true`, `--list` — без ошибок. Linux:
+> ELF 64-bit LSB x86-64, строка версии `1.0.1.142` в бинаре; smoke-запуск
+> выполняет CI. Побайтовое совпадение single-file сборок между запусками не
+> гарантируется, поэтому ориентиром служат именно опубликованные asset'ы релиза.
+
+### Что нового в 1.0.1.142
+
+- **#192 — единая подсказка «Свернуть в окно» для кнопки 🗗 в собственном
+  заголовке окна.** В главном окне WPF подсказка теперь обновляется по
+  `WindowState` (`Maximized` → «Свернуть в окно», `Normal` → «Развернуть»),
+  в Avalonia глиф и подсказка обновляются вместе, а дочерние окна используют
+  новый ключ `Window.RestoreInWindow` вместо «Восстановить». Windows и Linux.
+  ([issue #192](https://github.com/sivatorov/Workspace1C/issues/192))
 
 ### Что нового в 1.0.1.141
 

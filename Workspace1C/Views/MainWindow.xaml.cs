@@ -1806,6 +1806,19 @@ namespace Workspace1C
                 Services.WindowControlGlyphPolicy.IsRestoreVisible(glyph)
                     ? Visibility.Visible
                     : Visibility.Collapsed;
+
+            // Issue #192: подсказка кнопки 🗗 следует фактическому состоянию окна и
+            // едина с дочерними окнами — «Свернуть в окно» в развёрнутом состоянии.
+            // Для Minimized прежнюю подсказку не трогаем (как и глиф): заголовок не
+            // виден, и сброс на «Развернуть» дал бы мигание при сворачивании.
+            if (MaximizeButton is not null && WindowState != WindowState.Minimized)
+            {
+                MaximizeButton.ToolTip = LocalizationManager.T(
+                    WindowState == WindowState.Maximized
+                        ? "Window.RestoreInWindow"
+                        : "Window.Maximize");
+                UiAutomation.SetNameFromTip(MaximizeButton);
+            }
         }
 
         /// <summary>

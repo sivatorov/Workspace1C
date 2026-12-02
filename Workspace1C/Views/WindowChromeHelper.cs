@@ -1754,7 +1754,7 @@ namespace Workspace1C
             window.StateChanged += (_, _) =>
             {
                 bool maximized = window.WindowState == WindowState.Maximized;
-                button.ToolTip = LocalizationManager.T(maximized ? "Window.Restore" : "Window.Maximize");
+                button.ToolTip = LocalizationManager.T(maximized ? "Window.RestoreInWindow" : "Window.Maximize");
                 UiAutomation.SetNameFromTip(button);
                 path.SetResourceReference(Path.DataProperty,
                     maximized ? "GlyphWindowRestore" : "GlyphWindowMaximize");

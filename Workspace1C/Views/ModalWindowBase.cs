@@ -932,7 +932,7 @@ namespace Workspace1C
                 // Подсказка меняется вместе с состоянием окна: развернуть ↔ свернуть в окно.
                 void UpdateMaximizeTooltip() => ToolTip.SetTip(maximize,
                     WindowState == WindowState.Maximized
-                        ? LocalizationManager.T("Window.Restore")
+                        ? LocalizationManager.T("Window.RestoreInWindow")
                         : LocalizationManager.T("Window.Maximize"));
                 UpdateMaximizeTooltip();
                 UiAutomation.SetNameFromTip(maximize);
