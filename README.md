@@ -12,17 +12,17 @@
 
 Исполняемые файлы этой версии собираются как self-contained single-file:
 
-| Платформа | Файл сборки | Размер (локальная сборка 1.0.1.143) | SHA-256 | Версия |
+| Платформа | Файл сборки | Размер ассета релиза | SHA-256 | Версия |
 |---|---|---|---|---|
-| Windows 10/11 x64 | `Workspace1C.exe` | 85 755 428 байт (81,79 МБ) | `F98FC376C498D756515904BD4AB2A9584EEDF1BFFBE7B1C85A28D27B64BFFD9A` | `FileVersion` = `1.0.1.143` |
-| Linux x64 | `Workspace1C-linux-x64` | 54 034 349 байт (51,53 МБ) | `1121D92B0A4434FE79BB7B6115B4E6AE8767FDFCDF1424728AB8CD88D3951ECB` | `1.0.1.143` |
+| Windows 10/11 x64 | `Workspace1C.exe` | 85 645 150 байт (81,68 МБ) | `B815944E1C043486823480B532DCAD1FDB361CFE6086A006A4E5E36EC0DC2860` | `FileVersion` = `1.0.1.143` |
+| Linux x64 | `Workspace1C-linux-x64` | 53 928 807 байт (51,43 МБ) | `B46D27A6A35DAC87063A64E501189F9FC3DC1BA71C45295FD694A0595D221145` | `1.0.1.143` |
 
-> Приведены размеры и SHA-256 **локальной сборки 1.0.1.143** (Windows/WPF win-x64 и
-> Linux/Avalonia linux-x64, self-contained single-file). Windows: `FileVersion` =
-> `1.0.1.143`, `--license-info --json` → `proModules=true`. Linux: ELF 64-bit LSB
-> x86-64. Побайтовое совпадение single-file сборок между запусками не гарантируется;
-> фактические размеры и SHA-256 asset'ов GitHub Release `v1.0.1.143` публикует CI —
-> они уточняются после релиза.
+> Приведены размеры и SHA-256 **asset'ов GitHub Release `v1.0.1.143`** (сборка CI,
+> опубликованы 2026-12-02T08:35:08Z), версия — **1.0.1.143**. Локальная сборка (T10)
+> может отличаться побайтово, поэтому ориентиром служат опубликованные asset'ы релиза.
+> Windows: `FileVersion` = `1.0.1.143`, `--license-info --json` → `proModules=true`.
+> Linux: ELF 64-bit LSB x86-64. Побайтовое совпадение single-file сборок между
+> запусками не гарантируется.
 
 ### Что нового в 1.0.1.143
 
