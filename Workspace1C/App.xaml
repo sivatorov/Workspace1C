@@ -173,6 +173,14 @@
                 <Setter Property="Height" Value="{x:Static themes:WindowChromeMetrics.WindowButtonHeight}"/>
                 <Setter Property="Cursor" Value="Hand"/>
                 <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+                <!-- Issue #194.1: кнопки заголовка не должны попадать в клавиатурный
+                     фокус. Раньше Tab/Alt+Tab оставляли на кнопке акцентную рамку
+                     (триггер IsKeyboardFocused), из-за чего заголовок выглядел
+                     «обречённым» лишним контуром. Кнопки окна — указательные
+                     действия: Focusable=False и IsTabStop=False полностью убирают
+                     их из цепочки фокуса, сохраняя доступность через Automation. -->
+                <Setter Property="Focusable" Value="False"/>
+                <Setter Property="IsTabStop" Value="False"/>
                 <Setter Property="ToolTipService.InitialShowDelay" Value="400"/>
                 <!-- Аудит UI P3a: доступное имя и справка берутся из той же строки ToolTip. -->
                 <Setter Property="AutomationProperties.Name" Value="{Binding ToolTip, RelativeSource={RelativeSource Self}}"/>

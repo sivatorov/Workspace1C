@@ -15,6 +15,57 @@
 
 > Следующий выпуск пока не начат.
 
+## [1.0.1.144] — 2026-12-02
+
+> Issues **не закрыты** — исправления ждут подтверждения авторов после публикации релиза.
+> Версия в `Workspace1C.csproj` обновлена до `1.0.1.144` (Version, AssemblyVersion,
+> FileVersion, InformationalVersion).
+
+### Исправлено
+
+- **#193 — единый цвет фона главного и дочерних окон в тёмной теме.** У главного окна
+  видимый фон — `CardBackgroundColor #1E293B`, у диалогов был `#252C3D`. Причина:
+  полупрозрачная «стеклянная» подложка диалогов — `ContentBackgroundColor #0F172A`
+  с альфой `0xE8` (232/255); поверх белого рабочего стола это даёт ровно `#252C3D`,
+  а на тёмных обоях цвет отличался снова.
+  - Введена единая политика [`ChildWindowSurfacePolicy`](Workspace1C/Services/ChildWindowSurfacePolicy.cs):
+    тёмная тема — `CardBackgroundColor` (`#1E293B`, как у главного окна), светлая —
+    `ContentBackgroundColor` (`#F1F5F9`, вид диалогов не меняется). Альфа — `255`.
+  - Кисть `ChildWindowSurfaceBrush` создаётся в `ThemeManager.ApplyColors` обеих платформ
+    и пересоздаётся при смене темы/схемы; `DynamicResource` подхватывает её сам.
+  - WPF ([`WindowChromeHelper`](Workspace1C/Views/WindowChromeHelper.cs)): фон до показа
+    и «стеклянная» подложка берут `ChildWindowSurfaceBrush` с альфой 255.
+  - Avalonia ([`ModalWindowBase`](Workspace1C/Views/ModalWindowBase.cs)): непрозрачный
+    фон окна и подложки — из той же кисти; прежняя константа `GlassBackgroundAlpha`
+    удалена. Windows и Linux.
+  - Тесты: новый `Issue193ChildWindowSurfaceTests` (политика, воспроизведение `#252C3D`,
+    source-guard WPF/Avalonia); `Issue179ChildWindowCaptionEarlyTests` обновлён.
+
+- **#194.1 — лишняя рамка фокуса на кнопках заголовка.** Tab/Alt+Tab оставляли на
+  кнопке окна акцентное кольцо фокуса.
+  - WPF ([`App.xaml`](Workspace1C/App.xaml)): в стиль `WindowControlButton` добавлены
+    `Focusable=False` и `IsTabStop=False`.
+  - Avalonia: в конструкторах `WindowControlButton`
+    ([`MainWindow.Avalonia.Controls.cs`](Workspace1C/Views/MainWindow.Avalonia.Controls.cs))
+    и `DialogWindowControlButton`
+    ([`ModalWindowBase.cs`](Workspace1C/Views/ModalWindowBase.cs)) — `Focusable=false`
+    и `FocusAdorner=null`. Windows и Linux.
+
+- **#194.2 — белая рамка по краям развёрнутого окна.** В `Maximized`
+  [`WindowFramePolicy.Resolve`](Workspace1C/Services/WindowFramePolicy.cs) возвращал рамку
+  1 DIP и мог усиливать контраст, из-за чего по краям оставалась светлая линия.
+  Теперь в развёрнутом окне локальная рамка полностью отключена (толщина 0, без
+  усиления контраста, линии тени и привязки к пикселям) — края рисует ОС. Windows и Linux.
+
+- **#194.3 — отступы между кнопками заголовка.** Зазор уже унифицирован в 1.0.1.136
+  (`WindowButtonSpacing = 0`, видимый промежуток даёт подложка `WindowButtonSideGap`);
+  добавлены регрессионные тесты, чтобы локальный `Spacing` снова не разошёлся у главного
+  и дочерних окон. Единственное допустимое различие — количество кнопок (3/2/1).
+
+- Тесты: новые `Issue194MaximizedWindowFrameTests`, `Issue194WindowControlFocusTests`,
+  `Issue194WindowButtonSpacingTests`; `Issue126FrameVisibilityTests` обновлён под
+  нулевую рамку в `Maximized`.
+
 ## [1.0.1.143] — 2026-12-02
 
 > Версия в `Workspace1C.csproj` обновлена до `1.0.1.143` (Version, AssemblyVersion,

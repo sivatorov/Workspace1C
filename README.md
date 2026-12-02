@@ -1,6 +1,6 @@
 # Workspace 1C
 
-![Версия](https://img.shields.io/badge/Версия-1.0.1.143-1F6FEB) ![.NET](https://img.shields.io/badge/.NET-10-512BD4) ![Windows/WPF](https://img.shields.io/badge/Windows-WPF-4B8BBE) ![Linux/Avalonia](https://img.shields.io/badge/Linux-Avalonia%2011-8B5CF6) ![Лицензия](https://img.shields.io/badge/Лицензия-Open%20Source-success) [![Telegram](https://img.shields.io/badge/Telegram-@Workspace1C-26A5E4?logo=telegram&logoColor=white)](https://t.me/Workspace1C)
+![Версия](https://img.shields.io/badge/Версия-1.0.1.144-1F6FEB) ![.NET](https://img.shields.io/badge/.NET-10-512BD4) ![Windows/WPF](https://img.shields.io/badge/Windows-WPF-4B8BBE) ![Linux/Avalonia](https://img.shields.io/badge/Linux-Avalonia%2011-8B5CF6) ![Лицензия](https://img.shields.io/badge/Лицензия-Open%20Source-success) [![Telegram](https://img.shields.io/badge/Telegram-@Workspace1C-26A5E4?logo=telegram&logoColor=white)](https://t.me/Workspace1C)
 
 > **Кроссплатформенное десктопное приложение на .NET для управления информационными базами 1С:Предприятие 8.3**, заменяющее стандартный список баз 1С современным интерфейсом. Одна кодовая база собирается под обе ОС: **WPF** на Windows и **Avalonia 11** на Linux.
 
@@ -8,21 +8,35 @@
 
 **Workspace 1C** — новое название программы «Управление конфигурациями 1С». Возможности
 сохранены полностью, нумерация версий начата заново с **1.0.0.0** (последняя версия под
-прежним названием — 0.3.12.70); актуальная версия — **1.0.1.143**.
+прежним названием — 0.3.12.70); актуальная версия — **1.0.1.144**.
 
 Исполняемые файлы этой версии собираются как self-contained single-file:
 
 | Платформа | Файл сборки | Размер ассета релиза | SHA-256 | Версия |
 |---|---|---|---|---|
-| Windows 10/11 x64 | `Workspace1C.exe` | 85 645 150 байт (81,68 МБ) | `B815944E1C043486823480B532DCAD1FDB361CFE6086A006A4E5E36EC0DC2860` | `FileVersion` = `1.0.1.143` |
-| Linux x64 | `Workspace1C-linux-x64` | 53 928 807 байт (51,43 МБ) | `B46D27A6A35DAC87063A64E501189F9FC3DC1BA71C45295FD694A0595D221145` | `1.0.1.143` |
+| Windows 10/11 x64 | `Workspace1C.exe` | 85 755 864 байт (81,78 МБ) | `CE2E8BB4F83BA25456A1D665697C0967FF3220331EB7235886C4F2D6658691D3` | `FileVersion` = `1.0.1.144` |
+| Linux x64 | `Workspace1C-linux-x64` | 54 034 605 байт (51,53 МБ) | `E58149C0134E198178FC02658509C1636F7AA2CB0A7230D0E782F7C3BBF98546` | `1.0.1.144` |
 
-> Приведены размеры и SHA-256 **asset'ов GitHub Release `v1.0.1.143`** (сборка CI,
-> опубликованы 2026-12-02T08:35:08Z), версия — **1.0.1.143**. Локальная сборка (T10)
-> может отличаться побайтово, поэтому ориентиром служат опубликованные asset'ы релиза.
-> Windows: `FileVersion` = `1.0.1.143`, `--license-info --json` → `proModules=true`.
+> Приведены размеры и SHA-256 **локальной сборки 1.0.1.144** (скрипты
+> `build-windows-single-file.ps1` / `build-linux-single-file.ps1`). Сборка CI может
+> отличаться побайтово, поэтому ориентиром служат опубликованные asset'ы GitHub Release
+> `v1.0.1.144`.
+> Windows: `FileVersion` = `1.0.1.144`, `--license-info --json` → `proModules=true`.
 > Linux: ELF 64-bit LSB x86-64. Побайтовое совпадение single-file сборок между
 > запусками не гарантируется.
+
+### Что нового в 1.0.1.144
+
+- **#193 — единый фон главного и дочерних окон.** Диалоги в тёмной теме больше не
+  выглядят светлее главного окна: фон берётся из общей непрозрачной поверхности
+  (`#1E293B`, как у главного окна), а не из полупрозрачной подложки, дававшей `#252C3D`
+  поверх белого рабочего стола. Windows и Linux.
+  ([issue #193](https://github.com/sivatorov/Workspace1C/issues/193))
+- **#194 — рамка и кнопки заголовка окна.** Кнопки окна больше не получают рамку
+  клавиатурного фокуса; в развёрнутом окне убрана светлая линия по краям (края рисует
+  ОС); отступы между кнопками главного и дочерних окон зафиксированы едиными тестами.
+  Windows и Linux.
+  ([issue #194](https://github.com/sivatorov/Workspace1C/issues/194))
 
 ### Что нового в 1.0.1.143
 

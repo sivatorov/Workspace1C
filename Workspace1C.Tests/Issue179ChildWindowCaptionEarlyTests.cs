@@ -165,7 +165,10 @@ public sealed class Issue179ChildWindowCaptionEarlyTests
         var background = ExtractMethod(code, "private static void EnsureThemeBackground(Window window)");
         Assert.Contains("ReadLocalValue(Window.BackgroundProperty)", background, StringComparison.Ordinal);
         Assert.Contains("DependencyProperty.UnsetValue", background, StringComparison.Ordinal);
-        Assert.Contains("SetResourceReference(Control.BackgroundProperty, \"ContentBackgroundBrush\")",
+        // Issue #193: фон дочерних окон — непрозрачная ChildWindowSurfaceBrush;
+        // ContentBackgroundBrush остаётся только фолбэком до применения темы.
+        Assert.Contains("ChildWindowSurfacePolicy.BrushKey", background, StringComparison.Ordinal);
+        Assert.Contains("SetResourceReference(Control.BackgroundProperty, key)",
             background, StringComparison.Ordinal);
     }
 

@@ -565,6 +565,13 @@ namespace Workspace1C
                 VerticalContentAlignment = VerticalAlignment.Center;
                 Cursor = new Cursor(StandardCursorType.Hand);
 
+                // Issue #194.1: кнопки заголовка не должны получать клавиатурный
+                // фокус — иначе Tab/Alt+Tab оставляли акцентное кольцо фокуса на
+                // кнопке окна. Focusable=false убирает кнопку из цепочки фокуса,
+                // FocusAdorner=null подавляет Fluent-рамку фокуса.
+                Focusable = false;
+                FocusAdorner = null;
+
                 // Кастомный шаблон: круглая подложка + ContentPresenter (без Fluent-хрома).
                 // Цвет подложки меняется плавно через BrushTransition, а тактильные
                 // отклики масштаба — через DoubleTransition на ScaleTransform.

@@ -595,6 +595,14 @@ namespace Workspace1C.Themes
                 }
             }
 
+            // Issue #193: единая непрозрачная поверхность дочерних окон. В тёмной теме —
+            // CardBackgroundColor (#1E293B, как у главного окна), в светлой —
+            // ContentBackgroundColor. Полупрозрачная «стеклянная» подложка давала #252C3D
+            // поверх белого рабочего стола. Кисть пересоздаётся при каждой схеме, поэтому
+            // DynamicResource/Observe в окнах обновляются сами.
+            if (TryParseColor(ChildWindowSurfacePolicy.ResolveHex(scheme, dark), out var childSurfaceColor))
+                app.Resources[ChildWindowSurfacePolicy.BrushKey] = new SolidColorBrush(childSurfaceColor);
+
             // Контрастный текст на акцентной и на выбранной (TreeSelected) заливке
             // выбирается по WCAG-контрасту с фактическим фоном (issue #26): у светлого
             // акцента — чёрный, у тёмного пользовательского акцента — белый. Иначе

@@ -1000,9 +1000,15 @@ namespace Workspace1C
                     return;
                 if (window.ReadLocalValue(Window.BackgroundProperty) != DependencyProperty.UnsetValue)
                     return;
-                if (Application.Current?.TryFindResource("ContentBackgroundBrush") is not Brush)
+                // Issue #193: поверхность дочерних окон — непрозрачная кисть
+                // ChildWindowSurfaceBrush (тёмная тема #1E293B, светлая #F1F5F9).
+                // Фолбэк на ContentBackgroundBrush — только если тема ещё не применилась.
+                var key = Application.Current?.TryFindResource(ChildWindowSurfacePolicy.BrushKey) is Brush
+                    ? ChildWindowSurfacePolicy.BrushKey
+                    : "ContentBackgroundBrush";
+                if (Application.Current?.TryFindResource(key) is not Brush)
                     return;
-                window.SetResourceReference(Control.BackgroundProperty, "ContentBackgroundBrush");
+                window.SetResourceReference(Control.BackgroundProperty, key);
             }
             catch
             {
@@ -1045,6 +1051,10 @@ namespace Workspace1C
                 // Помечаем окно, чтобы повторный Loaded не навешивал хук дважды;
                 // собственный chrome в этом режиме не применяется.
                 MarkApplied(window);
+                // Issue #193: страница диалога и в системной рамке должна совпадать
+                // с главным окном — непрозрачная ChildWindowSurfaceBrush вместо
+                // локального ContentBackgroundBrush из XAML.
+                window.SetResourceReference(Control.BackgroundProperty, ChildWindowSurfacePolicy.BrushKey);
                 // Issue #179: системная рамка + тёмная тема → тёмный заголовок DWM.
                 ApplySystemCaptionTheme(window);
                 HookMinTrackAndMaximize(window);
@@ -1805,10 +1815,15 @@ namespace Workspace1C
         }
 
         /// <summary>
-        /// Полупрозрачная подложка окна: берём текущий цвет темы (ContentBackgroundBrush,
-        /// обновляется для светлой/тёмной темы и любой цветовой схемы) и пересчитываем его
-        /// с альфой ~0xE8. Именно эта подложка остаётся основным фоном, а размытие DWM
-        /// добавляет эффект «стекла» сквозь прозрачные области.
+        /// Подложка окна: берём текущий цвет темы из <see cref="ChildWindowSurfacePolicy.BrushKey"/>
+        /// (тёмная тема — <c>CardBackgroundColor #1E293B</c>, светлая —
+        /// <c>ContentBackgroundColor</c>) и применяем его непрозрачно
+        /// (<see cref="ChildWindowSurfacePolicy.Alpha"/> = 255).
+        /// <para>
+        /// Issue #193: раньше здесь был <c>ContentBackgroundBrush</c> с альфой <c>0xE8</c>.
+        /// Поверх белого рабочего стола это давало <c>#252C3D</c> вместо <c>#1E293B</c>
+        /// у главного окна; теперь цвет диалога не зависит от рабочего стола.
+        /// </para>
         /// <para>
         /// issue #126: подложка переносится на контейнер содержимого (<c>contentHost</c>),
         /// который обрезан по скруглению. Фон самого окна заливал весь прямоугольник HWND,
@@ -1819,11 +1834,14 @@ namespace Workspace1C
         /// </summary>
         private static void ApplyGlassBackground(Window window)
         {
-            if (window.TryFindResource("ContentBackgroundBrush") is not SolidColorBrush brush)
+            var key = window.TryFindResource(ChildWindowSurfacePolicy.BrushKey) is SolidColorBrush
+                ? ChildWindowSurfacePolicy.BrushKey
+                : "ContentBackgroundBrush";
+            if (window.TryFindResource(key) is not SolidColorBrush brush)
                 return;
 
             var c = brush.Color;
-            var glassColor = Color.FromArgb(GlassBackgroundAlpha, c.R, c.G, c.B);
+            var glassColor = Color.FromArgb(ChildWindowSurfacePolicy.Alpha, c.R, c.G, c.B);
 
             // Подложка содержимого: внутри скругления вид не меняется, но вне него
             // больше ничего не заливается (клип контейнера + прозрачный фон окна).

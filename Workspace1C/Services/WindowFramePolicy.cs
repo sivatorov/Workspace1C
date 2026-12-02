@@ -124,6 +124,19 @@ public static class WindowFramePolicy
     /// </summary>
     public static WindowFrameVisual Resolve(WindowFrameInputs inputs)
     {
+        // Issue #194.2: в развёрнутом окне собственная рамка не нужна вовсе.
+        // Раньше толщина оставалась 1 DIP, и по краям максимального окна
+        // появлялась белая/светлая линия, не совпадающая с DWM-ребром. При
+        // maximized окно прижато к рабочей области — отдаём отрисовку краёв ОС.
+        if (inputs.Maximized)
+        {
+            return new WindowFrameVisual(
+                ThicknessDip: 0,
+                StrengthenContrast: false,
+                AddOuterShadowLine: false,
+                SnapToPixels: false);
+        }
+
         bool dwmDrawsEdge = inputs.CompositionEnabled &&
                             !inputs.RemoteSession &&
                             (inputs.DwmStateKnown ? inputs.DwmRounded : inputs.OsRoundsWindows);

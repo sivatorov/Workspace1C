@@ -163,25 +163,36 @@ public sealed class Issue126FrameVisibilityTests
     }
 
     [Fact]
-    public void Resolve_Maximized_HidesShadowLineButKeepsStrengthenRule()
+    public void Resolve_Maximized_DisablesLocalFrameEntirely()
     {
-        // Максимизированное окно прижато к краям рабочей области: дополнительная
-        // линия тени не нужна (иначе рамка «утолщается»). Правило усиления контраста
-        // при этом сохраняется: без ребра DWM линия всё равно должна быть видна.
+        // Issue #194.2: в развёрнутом окне локальная рамка полностью отключена —
+        // толщина 0, контраст не усиливается, линия тени и привязка к пикселям
+        // выключены. Иначе по краям максимального окна оставалась светлая линия,
+        // не совпадающая с ребром DWM (белая рамка на скриншоте issue).
         var fallback = WindowFramePolicy.Resolve(Inputs(
             compositionEnabled: false, osRoundsWindows: false, maximized: true));
 
-        Assert.True(fallback.StrengthenContrast);
+        Assert.Equal(0, fallback.ThicknessDip);
+        Assert.False(fallback.StrengthenContrast);
         Assert.False(fallback.AddOuterShadowLine);
+        Assert.False(fallback.SnapToPixels);
 
-        // На Windows 11 со скруглением ребро DWM есть — усиление не нужно ни в
-        // обычном, ни в развёрнутом окне; линия тени скрыта в обоих случаях.
+        // То же и для Windows 11 со скруглением: в maximized отдаём края ОС.
         var win11Maximized = WindowFramePolicy.Resolve(Inputs(
             compositionEnabled: true, osRoundsWindows: true,
             dwmStateKnown: true, dwmRounded: true, maximized: true));
 
+        Assert.Equal(0, win11Maximized.ThicknessDip);
         Assert.False(win11Maximized.StrengthenContrast);
         Assert.False(win11Maximized.AddOuterShadowLine);
+        Assert.False(win11Maximized.SnapToPixels);
+
+        // Удалённый сеанс не меняет правило: maximized остаётся нулевым.
+        var remoteMaximized = WindowFramePolicy.Resolve(Inputs(
+            compositionEnabled: true, osRoundsWindows: true,
+            dwmStateKnown: true, dwmRounded: true, maximized: true, remoteSession: true));
+
+        Assert.Equal(0, remoteMaximized.ThicknessDip);
     }
 
     [Fact]

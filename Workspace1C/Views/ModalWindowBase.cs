@@ -122,11 +122,11 @@ namespace Workspace1C
                     // системным заголовком окна (SystemDecorations.Full) «стеклянной»
                     // подложки у диалога нет, см. UseGlassChrome, и фон окна виден
                     // насквозь: в светлой теме диалог выглядел чёрным прямоугольником
-                    // с нечитаемым тёмным текстом. Кисть та же, что у подложки и у
-                    // MaterialMessageWindow, поэтому смена темы и цветовой схемы
-                    // подхватывается сама.
+                    // с нечитаемым тёмным текстом. Issue #193: кисть поверхности
+                    // дочерних окон (тёмная тема #1E293B, светлая #F1F5F9) — та же,
+                    // что у подложки, поэтому смена темы/схемы подхватывается сама.
                     ThemeBrushes.Bind(this, TemplatedControl.BackgroundProperty,
-                        "ContentBackgroundColorBrush");
+                        ChildWindowSurfacePolicy.BrushKey);
                 }
                 else
                 {
@@ -865,23 +865,20 @@ namespace Workspace1C
         }
 
         /// <summary>
-        /// Альфа полупрозрачной «стеклянной» подложки: ~91% непрозрачности сохраняет
-        /// контраст текста, но при этом сквозь неё проступает acrylic/размытие фона.
-        /// </summary>
-        private const byte GlassBackgroundAlpha = 0xE8;
-
-        /// <summary>
-        /// Подписка стеклянного контейнера на цвет фона темы: берём текущий
-        /// <c>ContentBackgroundColorBrush</c> и делаем из него (полу)прозрачную версию,
-        /// чтобы обе темы и все цветовые схемы выглядели как «стекло» своего цвета.
-        /// В непрозрачном режиме (X11 без композитора/виртуализация, issue #153)
-        /// подложка рисуется полностью непрозрачной: полупрозрачный слой поверх окна
-        /// в этих окружениях тоже способен включать лишнюю компоновку кадра.
+        /// Подписка стеклянного контейнера на кисть поверхности дочерних окон
+        /// (<see cref="ChildWindowSurfacePolicy.BrushKey"/>). Issue #193: подложка
+        /// непрозрачная (<see cref="ChildWindowSurfacePolicy.Alpha"/> = 255), иначе
+        /// цвет диалога зависел от рабочего стола: <c>ContentBackgroundColor</c>
+        /// с альфой <c>0xE8</c> поверх белого давал <c>#252C3D</c> вместо
+        /// <c>#1E293B</c> у главного окна. В тёмной теме кисть равна
+        /// <c>CardBackgroundColor</c>, в светлой — <c>ContentBackgroundColor</c>.
+        /// Непрозрачность заодно исключает лишнюю компоновку кадра на X11 без
+        /// композитора (issue #153).
         /// </summary>
         private void ApplyGlassBackground(Border glass)
         {
-            var alpha = ShouldRenderOpaque ? (byte)0xFF : GlassBackgroundAlpha;
-            ThemeBrushes.Observe(glass, "ContentBackgroundColorBrush",
+            const byte alpha = ChildWindowSurfacePolicy.Alpha;
+            ThemeBrushes.Observe(glass, ChildWindowSurfacePolicy.BrushKey,
                 brush => glass.Background = ThemeBrushes.WithAlpha(brush, alpha));
         }
 
@@ -1756,6 +1753,13 @@ namespace Workspace1C
                 HorizontalContentAlignment = HorizontalAlignment.Center;
                 VerticalContentAlignment = VerticalAlignment.Center;
                 Cursor = new Cursor(StandardCursorType.Hand);
+
+                // Issue #194.1: кнопки заголовка диалога не должны получать
+                // клавиатурный фокус — иначе Tab/Alt+Tab оставляли акцентное кольцо
+                // на кнопке окна. Focusable=false убирает кнопку из цепочки фокуса,
+                // FocusAdorner=null подавляет Fluent-рамку фокуса.
+                Focusable = false;
+                FocusAdorner = null;
 
                 // Кастомный шаблон: круглая подложка + ContentPresenter (без Fluent-хрома).
                 // Цвет подложки меняется плавно через BrushTransition, тактильные

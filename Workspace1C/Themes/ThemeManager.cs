@@ -1011,6 +1011,14 @@ namespace Workspace1C.Themes
             // к фактическому SidebarColor — SidebarBrush всегда тёмный, но пользовательская
             // схема может его осветлить (issue #26).
             SetContrastBrush(dict, scheme, dark, "SidebarTextBrush", "SidebarColor");
+
+            // Issue #193: единая непрозрачная поверхность дочерних окон. В тёмной теме —
+            // CardBackgroundColor (#1E293B, как у главного окна), в светлой —
+            // ContentBackgroundColor. Полупрозрачная «стеклянная» подложка давала #252C3D
+            // поверх белого рабочего стола. Кисть пересоздаётся при каждой схеме, поэтому
+            // DynamicResource в окнах обновляется сам.
+            if (TryParseColor(ChildWindowSurfacePolicy.ResolveHex(scheme, dark), out var childSurfaceColor))
+                dict[ChildWindowSurfacePolicy.BrushKey] = new SolidColorBrush(childSurfaceColor);
         }
 
         // ---- Строка группы (аудит UI P1-2): пастельные кисти из цвета группы ----
