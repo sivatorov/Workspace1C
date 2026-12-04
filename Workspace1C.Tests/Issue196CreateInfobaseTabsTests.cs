@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Text.Json;
+using Workspace1C.Services;
 using Xunit;
 
 namespace Workspace1C.Tests;
@@ -292,5 +293,236 @@ public sealed class Issue196CreateInfobaseTabsTests
 
         Assert.Equal("Данные ИБ", strings.GetProperty("CreateInfobase.GroupDataIb").GetString());
         Assert.Equal("Шаблон", strings.GetProperty("CreateInfobase.GroupTemplate").GetString());
+    }
+
+    // ===================== Issue #196, п.1: заголовки групп не обрезаются =====================
+
+    private static string LightTheme() =>
+        ReadProjectFile("Workspace1C", "Themes", "LightTheme.xaml");
+
+    private static string DarkTheme() =>
+        ReadProjectFile("Workspace1C", "Themes", "DarkTheme.xaml");
+
+    /// <summary>
+    /// Вырезает XAML-блок стиля по ключу (от открывающего <Style ... до парного </Style>).
+    /// </summary>
+    private static string ExtractStyleBlock(string xaml, string styleKey)
+    {
+        var startMarker = $"x:Key=\"{styleKey}\"";
+        var start = xaml.IndexOf(startMarker, StringComparison.Ordinal);
+        Assert.True(start >= 0, $"Стиль {styleKey} не найден.");
+        var open = xaml.LastIndexOf("<Style", start, StringComparison.Ordinal);
+        Assert.True(open >= 0, $"Открывающий тег стиля {styleKey} не найден.");
+        var close = xaml.IndexOf("</Style>", open, StringComparison.Ordinal);
+        Assert.True(close > open, $"Закрывающий тег стиля {styleKey} не найден.");
+        return xaml.Substring(open, close - open + "</Style>".Length);
+    }
+
+    private static int CountOccurrences(string text, string value)
+    {
+        var count = 0;
+        var index = 0;
+        while ((index = text.IndexOf(value, index, StringComparison.Ordinal)) >= 0)
+        {
+            count++;
+            index += value.Length;
+        }
+        return count;
+    }
+
+    [Theory]
+    [InlineData("LightTheme.xaml")]
+    [InlineData("DarkTheme.xaml")]
+    public void Wpf_GroupExpanderHeader_OptsOutOfImplicitToggleStyle(string themeFile)
+    {
+        // Issue #196 (п.1): на кнопку-заголовок Expander накладывался неявный стиль
+        // MaterialDesign ToggleButton («переключатель»: Width=52, Height=32). Из-за
+        // фиксированной ширины 52 заголовок сжимался и обрезался («Данные ИБ» → «Дан»),
+        // а кнопка центрировалась. Style="{x:Null}" отключает неявный стиль.
+        var xaml = ReadProjectFile("Workspace1C", "Themes", themeFile);
+        var block = ExtractStyleBlock(xaml, "GroupExpanderStyle");
+
+        Assert.Contains("x:Name=\"HeaderSite\"", block, StringComparison.Ordinal);
+        Assert.Contains("Style=\"{x:Null}\"", block, StringComparison.Ordinal);
+        // Заголовок не должен наследовать фиксированную ширину неявного стиля.
+        Assert.DoesNotContain("Width=\"52\"", block, StringComparison.Ordinal);
+        Assert.DoesNotContain("Height=\"32\"", block, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("LightTheme.xaml")]
+    [InlineData("DarkTheme.xaml")]
+    public void Wpf_GroupExpanderHeader_FullWidthAndWraps(string themeFile)
+    {
+        // Issue #196 (п.1): заголовок занимает всю ширину строки и переносится при узком
+        // окне, а не обрезается; обрезки (TextTrimming) быть не должно.
+        var xaml = ReadProjectFile("Workspace1C", "Themes", themeFile);
+        var block = ExtractStyleBlock(xaml, "GroupExpanderStyle");
+
+        Assert.Contains(
+            "Content=\"{Binding Header, RelativeSource={RelativeSource AncestorType=Expander}}\"",
+            block, StringComparison.Ordinal);
+        Assert.Contains("HorizontalAlignment=\"Stretch\"", block, StringComparison.Ordinal);
+        Assert.Contains("TextWrapping=\"Wrap\"", block, StringComparison.Ordinal);
+        Assert.DoesNotContain("TextTrimming", block, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Wpf_GroupExpanderStylePresentInBothThemes()
+    {
+        // Обе темы (светлая/тёмная) содержат одинаково исправленный стиль групп.
+        Assert.Contains("x:Key=\"GroupExpanderStyle\"", LightTheme(), StringComparison.Ordinal);
+        Assert.Contains("x:Key=\"GroupExpanderStyle\"", DarkTheme(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Avalonia_GroupExpanders_StretchToFullWidth()
+    {
+        // Issue #196 (п.1): неявная Fluent-тема задаёт Expander HorizontalAlignment=Left —
+        // группы получали разную ширину (346 vs 566) и «разъезжались», заголовок мог
+        // обрезаться при узком окне. Оба Expander'а («Данные ИБ» и «Шаблон») растягиваются
+        // на всю ширину — как в WPF.
+        var src = AvaloniaCode();
+        var stretch = CountOccurrences(src, "HorizontalAlignment = HorizontalAlignment.Stretch");
+        Assert.True(stretch >= 2,
+            "Оба Expander'а («Данные ИБ» и «Шаблон») должны растягиваться на всю ширину (Stretch).");
+
+        // Растягивание задано именно в блоках создания групп (рядом с их заголовками).
+        var dataPos = src.IndexOf("CreateInfobase.GroupDataIb", StringComparison.Ordinal);
+        var tplPos = src.IndexOf("CreateInfobase.GroupTemplate", StringComparison.Ordinal);
+        Assert.Contains("HorizontalAlignment = HorizontalAlignment.Stretch", src.Substring(dataPos, 200), StringComparison.Ordinal);
+        Assert.Contains("HorizontalAlignment = HorizontalAlignment.Stretch", src.Substring(tplPos, 200), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("ru.json")]
+    [InlineData("en.json")]
+    public void Localization_GroupTitlesPresentAndNotTruncated(string langFile)
+    {
+        // Issue #196 (п.1): заголовки групп заданы в обеих локалях (RU/EN), не пусты и
+        // без обрезающих многоточий — надписи должны читаться целиком.
+        using var doc = JsonDocument.Parse(
+            ReadProjectFile("Workspace1C", "Localization", "Languages", langFile));
+        var strings = doc.RootElement.GetProperty("strings");
+
+        var data = strings.GetProperty("CreateInfobase.GroupDataIb").GetString();
+        var template = strings.GetProperty("CreateInfobase.GroupTemplate").GetString();
+
+        Assert.False(string.IsNullOrWhiteSpace(data), $"{langFile}: пустой заголовок «Данные ИБ».");
+        Assert.False(string.IsNullOrWhiteSpace(template), $"{langFile}: пустой заголовок «Шаблон».");
+        Assert.DoesNotContain("…", data);
+        Assert.DoesNotContain("...", data);
+        Assert.DoesNotContain("…", template);
+        Assert.DoesNotContain("...", template);
+    }
+
+    // ============ Issue #196, п.2: развёрнута одна верхняя группа, окно в экран ============
+
+    [Fact]
+    public void Wpf_TemplateGroupCollapsed_DataGroupExpandedByDefault()
+    {
+        // Issue #196 (п.2): по умолчанию развёрнута только верхняя группа «Данные ИБ»,
+        // группа «Шаблон» — свёрнута, поэтому окно ниже и помещается в экран без прокрутки.
+        var xaml = WpfXaml();
+
+        var data = xaml.IndexOf("x:Name=\"DataGroupExpander\"", StringComparison.Ordinal);
+        Assert.True(data >= 0, "Группа «Данные ИБ» не найдена.");
+        Assert.Contains("IsExpanded=\"True\"", xaml.Substring(data, 160), StringComparison.Ordinal);
+
+        var tpl = xaml.IndexOf("x:Name=\"TemplateGroup\"", StringComparison.Ordinal);
+        Assert.True(tpl >= 0, "Группа «Шаблон» не найдена.");
+        Assert.Contains("IsExpanded=\"False\"", xaml.Substring(tpl, 160), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Wpf_GroupState_FromSharedPolicy()
+    {
+        // Начальное состояние групп и сворачивание считаются общей политикой
+        // CreateInfobaseGroupState — одинаково для WPF и Avalonia.
+        var code = WpfCode();
+
+        Assert.Contains("CreateInfobaseGroupState.VisibleGroupCount", code, StringComparison.Ordinal);
+        Assert.Contains("CreateInfobaseGroupState.IsExpandedInitially", code, StringComparison.Ordinal);
+        Assert.Contains("CreateInfobaseGroupState.IsCollapsible", code, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Wpf_SingleGroup_NotCollapsible()
+    {
+        // Issue #196 (п.2): единственная группа (пустая файловая база) не сворачивается —
+        // присоединённое свойство ExpanderExtensions.CanCollapse выключает сворачивание.
+        var code = WpfCode();
+        Assert.Contains("ExpanderExtensions.SetCanCollapse", code, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Wpf_StartHeight_FromSharedPolicy()
+    {
+        // Issue #196 (п.2): стартовая высота окна берётся из общей политики (под одну группу).
+        var code = WpfCode();
+        Assert.Contains("CreateInfobaseWindowLayout.StartHeight", code, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Wpf_ExpanderHeader_RespectsCanCollapse()
+    {
+        // Обе темы: кнопка-заголовок привязана к CanCollapse, а символ сворачивания
+        // скрывается, когда группа несворачиваемая.
+        foreach (var themeFile in new[] { "LightTheme.xaml", "DarkTheme.xaml" })
+        {
+            var xaml = ReadProjectFile("Workspace1C", "Themes", themeFile);
+            var block = ExtractStyleBlock(xaml, "GroupExpanderStyle");
+
+            Assert.Contains("controls:ExpanderExtensions.CanCollapse", block, StringComparison.Ordinal);
+            Assert.Contains("Property=\"IsHitTestVisible\" Value=\"False\"", block, StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
+    public void Avalonia_TemplateGroupCollapsed_DataGroupExpandedByDefault()
+    {
+        // Issue #196 (п.2): верхняя группа «Данные ИБ» развёрнута (DataGroupIndex),
+        // группа «Шаблон» свёрнута (TemplateGroupIndex) — через общую политику.
+        var src = AvaloniaCode();
+
+        var data = src.IndexOf("CreateInfobase.GroupDataIb", StringComparison.Ordinal);
+        Assert.True(data >= 0, "Группа «Данные ИБ» не найдена.");
+        Assert.Contains("CreateInfobaseGroupState.DataGroupIndex", src.Substring(data, 260), StringComparison.Ordinal);
+
+        var tpl = src.IndexOf("CreateInfobase.GroupTemplate", StringComparison.Ordinal);
+        Assert.True(tpl >= 0, "Группа «Шаблон» не найдена.");
+        Assert.Contains("CreateInfobaseGroupState.TemplateGroupIndex", src.Substring(tpl, 260), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Avalonia_SingleGroup_NotCollapsible()
+    {
+        // Issue #196 (п.2): единственная группа не сворачивается — класс «nocollapse»
+        // и страховочный возврат в развёрнутое состояние.
+        var src = AvaloniaCode();
+
+        Assert.Contains("CreateInfobaseGroupState.IsCollapsible", src, StringComparison.Ordinal);
+        Assert.Contains("MakeExpanderNonCollapsible", src, StringComparison.Ordinal);
+        Assert.Contains("Classes.Add(\"nocollapse\")", src, StringComparison.Ordinal);
+        Assert.Contains("Expander.IsExpandedProperty", src, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Avalonia_NonCollapseStylePresent()
+    {
+        // Стиль «Expander.nocollapse» (ControlDefaults.axaml) отключает кнопку-заголовок
+        // и прячет шеврон Fluent-темы у несворачиваемой группы.
+        var axaml = ReadProjectFile("Workspace1C", "Themes", "ControlDefaults.axaml");
+        Assert.Contains("Expander.nocollapse", axaml, StringComparison.Ordinal);
+        Assert.Contains("IsHitTestVisible", axaml, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Avalonia_StartHeight_FromSharedPolicy()
+    {
+        // Issue #196 (п.2): стартовые размеры окна берутся из общей политики.
+        var src = AvaloniaCode();
+        Assert.Contains("CreateInfobaseWindowLayout.StartHeight", src, StringComparison.Ordinal);
+        Assert.Contains("CreateInfobaseWindowLayout.MinHeight", src, StringComparison.Ordinal);
     }
 }

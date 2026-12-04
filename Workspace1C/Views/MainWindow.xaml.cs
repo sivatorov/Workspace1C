@@ -1372,7 +1372,13 @@ namespace Workspace1C
                 // максимизации и при смене темы/композиции. При системной рамке
                 // (issue #183) оверлей-рамки нет — системный каркас рисует DWM.
                 if (!_usesSystemTitleBar)
+                {
                     WindowChromeHelper.AttachFrameCornerTracking(this, WindowFrameBorder);
+                    // Issue #195: главное окно клипуется по скруглённому контуру тем
+                    // же радиусом, что и видимая рамка, — скругление одинаково с
+                    // дочерними окнами, за рамкой в четырёх углах ничего не рисуется.
+                    WindowChromeHelper.AttachOwnContentRounding(this, RootContentHost);
+                }
             }
             catch
             {
@@ -1402,10 +1408,25 @@ namespace Workspace1C
                 // Issue #183/#185: при системной рамке «стеклянная» полупрозрачность
                 // не нужна (она рассчитана на расширенную рамку WindowChrome) — фон
                 // делаем непрозрачным, чтобы окно не просвечивало рабочим столом.
-                Background = SystemTitleBarCompositionPolicy
-                    .RequiresOpaqueWindowBackground(_usesSystemTitleBar)
+                var opaque = SystemTitleBarCompositionPolicy
+                    .RequiresOpaqueWindowBackground(_usesSystemTitleBar);
+                var surface = opaque
                     ? new SolidColorBrush(Color.FromRgb(c.R, c.G, c.B))
                     : new SolidColorBrush(Color.FromArgb(GlassBackgroundAlpha, c.R, c.G, c.B));
+                // Issue #195: подложка темы лежит на корневом контейнере содержимого
+                // (RootContentHost), обрезанном по скруглённому контуру, а фон самого
+                // окна прозрачный — иначе непрозрачная подложка вылезала бы за круглую
+                // рамку в четырёх углах. При системной рамке (окно непрозрачно,
+                // скругления нет) фон остаётся на самом окне, как раньше.
+                if (!opaque && RootContentHost is not null)
+                {
+                    RootContentHost.Background = surface;
+                    Background = Brushes.Transparent;
+                }
+                else
+                {
+                    Background = surface;
+                }
             }
         }
 

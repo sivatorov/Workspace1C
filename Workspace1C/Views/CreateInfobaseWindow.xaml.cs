@@ -7,6 +7,7 @@ using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using Workspace1C.Controls;
 using Workspace1C.Localization;
 using Workspace1C.Models;
 using Workspace1C.Services;
@@ -85,6 +86,18 @@ namespace Workspace1C
             // серверные поля — в «Данные ИБ». Группа шаблона существует только при создании
             // из шаблона (окно пустого создания — без неё).
             TemplateGroup.Visibility = fromTemplate ? Visibility.Visible : Visibility.Collapsed;
+
+            // Issue #196 (п.2): по умолчанию развёрнута только верхняя группа («Данные ИБ»),
+            // группа «Шаблон» — свёрнута; так окно ниже и помещается в экран без прокрутки.
+            // Если группа одна (пустая файловая база), сворачивание не применяется: единственная
+            // группа всегда развёрнута и не сворачивается (символ сворачивания скрыт).
+            var groupCount = CreateInfobaseGroupState.VisibleGroupCount(fromTemplate);
+            DataGroupExpander.IsExpanded = CreateInfobaseGroupState.IsExpandedInitially(
+                CreateInfobaseGroupState.DataGroupIndex);
+            TemplateGroup.IsExpanded = CreateInfobaseGroupState.IsExpandedInitially(
+                CreateInfobaseGroupState.TemplateGroupIndex);
+            ExpanderExtensions.SetCanCollapse(
+                DataGroupExpander, CreateInfobaseGroupState.IsCollapsible(groupCount));
             GroupPathBox.Text = string.IsNullOrWhiteSpace(_selectedGroupPath)
                 ? LocalizationManager.T("Connection.NoGroup")
                 : _selectedGroupPath;
@@ -94,6 +107,10 @@ namespace Workspace1C
             HintText.Text = LocalizationManager.T("CreateInfobase.HintTemplate");
             EmptyHintText.Text = LocalizationManager.T("CreateInfobase.HintEmpty");
             EmptyHintText.Visibility = fromTemplate ? Visibility.Collapsed : Visibility.Visible;
+
+            // Issue #196 (п.2): стартовая высота — под одну развёрнутую верхнюю группу,
+            // чтобы окно помещалось в экран без прокрутки. Политика общая с Avalonia.
+            Height = CreateInfobaseWindowLayout.StartHeight;
 
             // Issue #196: окно не должно выходить за рабочую область монитора — иначе
             // закреплённые внизу кнопки «Создать»/«Отмена» уходят за край экрана.

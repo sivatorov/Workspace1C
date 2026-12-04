@@ -128,6 +128,18 @@ namespace Workspace1C
         private static Border? GetContentBorder(DependencyObject d) => (Border?)d.GetValue(ContentBorderProperty);
         private static void SetContentBorder(DependencyObject d, Border? value) => d.SetValue(ContentBorderProperty, value);
 
+        // Корневой элемент содержимого окна, оформленного собственными средствами
+        // (главное окно WPF: Apply/BuildChrome для него не вызываются). Клипуется по
+        // скруглённому контуру тем же радиусом, что и видимая рамка (issue #195):
+        // главное окно скругляется одинаково с дочерними на системах, где DWM не
+        // скругляет окно (Windows 10/RDP, отключённое скругление). Регистрируется
+        // методом AttachOwnContentRounding.
+        private static readonly DependencyProperty ContentRootProperty =
+            DependencyProperty.RegisterAttached(
+                "ContentRoot", typeof(FrameworkElement), typeof(WindowChromeHelper), new PropertyMetadata(null));
+        private static FrameworkElement? GetContentRoot(DependencyObject d) => (FrameworkElement?)d.GetValue(ContentRootProperty);
+        private static void SetContentRoot(DependencyObject d, FrameworkElement? value) => d.SetValue(ContentRootProperty, value);
+
         private static readonly DependencyProperty TitleBarBorderProperty =
             DependencyProperty.RegisterAttached(
                 "TitleBarBorder", typeof(Border), typeof(WindowChromeHelper), new PropertyMetadata(null));
@@ -1856,6 +1868,15 @@ namespace Workspace1C
 
             bool ownRounding = GetFrameTracking(window)?.OwnRounding == true;
             var desired = ownRounding ? Colors.Transparent : glassColor;
+            // Issue #195: пока окно рисует собственное скруглённое содержимое
+            // (радиус > 0), фон окна обязан быть прозрачным — иначе непрозрачная
+            // подложка темы вылезает за круглую рамку в четырёх углах («основное
+            // окно с углом, а подчинённые со скруглением и непрозрачной подложкой за
+            // границами круглой рамки»). Это же лечит случай, когда DWM заявляет
+            // скругление, но фактически окно не клипует.
+            if (WindowContentRoundingPolicy.ShouldWindowBackgroundBeTransparent(
+                    GetFrameTracking(window)?.LastRadius ?? 0))
+                desired = Colors.Transparent;
             if (window.Background is not SolidColorBrush windowBrush || windowBrush.Color != desired)
                 window.Background = new SolidColorBrush(desired);
         }
@@ -1950,6 +1971,12 @@ namespace Workspace1C
                 // остаётся прямой, как и содержимое (нет «круглых углов с квадратной
                 // рамкой» и наоборот).
                 double contentRadius = GetContentBorder(window) is not null ? FrameContentCornerRadius : 0;
+                // Issue #195: главное окно тоже рисует собственное скруглённое
+                // содержимое (корневой контейнер зарегистрирован как ContentRoot) —
+                // рамка и содержимое скругляются тем же радиусом, что и у диалогов,
+                // поэтому главное и дочерние окна выглядят одинаково.
+                if (contentRadius <= 0 && GetContentRoot(window) is not null)
+                    contentRadius = FrameContentCornerRadius;
                 // Единая политика скругления (issue #126): чистая функция, покрытая
                 // тестами. В RDP/Windows 10 DWM не сообщает состояние — рамка
                 // повторяет радиус собственного содержимого, а не остаётся квадратной.
@@ -2001,6 +2028,11 @@ namespace Workspace1C
                         content.CornerRadius = new CornerRadius(radius);
                         ApplyRoundedContentClip(content, radius);
                     }
+                    // Issue #195: главное окно клипуется по скруглённому контуру тем
+                    // же радиусом — за круглой рамкой в четырёх углах ничего не
+                    // рисуется, в развёрнутом окне углы прямые (radius = 0).
+                    if (GetContentRoot(window) is { } contentRoot)
+                        ApplyRoundedContentClip(contentRoot, radius);
                     // Полоса заголовка повторяет геометрию верхних углов окна (issue #135):
                     // при скруглённом окне — скруглённая (включая фолбэк RDP/Win10 по радиусу
                     // содержимого), при maximized/прямых углах — прямая.
@@ -2634,6 +2666,43 @@ namespace Workspace1C
             ApplyFrameCornerRadius(window, "attach");
             // Видимость рамки главного окна (issue #126): та же политика, что у диалогов.
             ApplyWindowFrameVisual(window, frame);
+        }
+
+        /// <summary>
+        /// Issue #195: подключает скругление содержимого окна, оформленного
+        /// собственными средствами (главное окно: <see cref="Apply"/> и
+        /// <see cref="BuildChrome"/> для него не вызываются). Регистрирует корневой
+        /// контейнер содержимого как <c>ContentRoot</c>: его клип и радиус рамки
+        /// синхронизируются с фактическим состоянием DWM тем же механизмом, что и у
+        /// дочерних окон, поэтому главное окно скругляется одинаково с диалогами —
+        /// в том числе на Windows 10/RDP, где DWM окно не скругляет.
+        /// Идемпотентно: повторный вызов только обновляет ссылку на контейнер.
+        /// </summary>
+        /// <param name="window">Окно, которому принадлежит содержимое.</param>
+        /// <param name="contentRoot">Корневой контейнер содержимого окна.</param>
+        public static void AttachOwnContentRounding(Window window, FrameworkElement contentRoot)
+        {
+            if (window is null || contentRoot is null)
+                return;
+
+            bool firstHook = GetContentRoot(window) is null;
+            SetContentRoot(window, contentRoot);
+            if (firstHook)
+            {
+                try
+                {
+                    // Клип зависит от фактического размера контейнера: пересчитываем
+                    // при изменении размера тем же радиусом, что и видимая рамка.
+                    contentRoot.SizeChanged += (_, _) =>
+                        ApplyRoundedContentClip(contentRoot, GetFrameTracking(window)?.LastRadius ?? 0);
+                }
+                catch
+                {
+                    // Подписка — улучшение: сбой не ломает окно.
+                }
+            }
+
+            ApplyRoundedContentClip(contentRoot, GetFrameTracking(window)?.LastRadius ?? 0);
         }
 
         /// <summary>

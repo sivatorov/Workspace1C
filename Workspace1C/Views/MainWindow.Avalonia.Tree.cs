@@ -2918,20 +2918,98 @@ namespace Workspace1C
 
             AppendAvaloniaNodes(menu.Items, layout.Root);
 
+            // Issue #198: обе стартовые опции («Автозапуск при старте ОС» и «Сворачивать
+            // после запуска») доступны прямо из меню «Утилиты» — не только в окне
+            // «Настройки». Показываем их только в самом меню «Утилиты», не засоряя
+            // разделы «Серверы»/«Обслуживание»/«Инструменты».
+            if (sectionGroupId is null
+                || string.Equals(sectionGroupId, UtilitiesMenuCatalog.GroupUtilities, StringComparison.Ordinal))
+            {
+                AppendStartupOptionsItems(menu.Items);
+            }
+
             // issue #146 (1.0.1.103): сноска «* — доступно в версии PRO» убрана
             // (непонятно, к какому пункту относится); у закрытых функций остаётся
             // подсказка о редакции PRO.
 
             // Меню строится один раз при старте (в отличие от WPF, где оно пересобирается
             // при каждом открытии), поэтому динамическую доступность «Отменить последнюю
-            // замену строк подключения» обновляем при открытии меню.
+            // замену строк подключения» и галочки стартовых опций обновляем при открытии меню.
             menu.Opening += (_, _) =>
             {
                 if (_undoConnectionReplaceItem is not null)
                     _undoConnectionReplaceItem.IsEnabled = vm.CanUndoConnectionReplace;
+                RefreshStartupOptionsItems();
             };
 
             return menu;
+        }
+
+        /// <summary>
+        /// Пункт меню «Автозапуск при старте ОС» (issue #198) — для обновления галочки при
+        /// открытии меню (в Avalonia меню строится один раз при старте).
+        /// </summary>
+        private MenuItem? _autoStartMenuItem;
+
+        /// <summary>Пункт меню «Сворачивать после запуска» (issue #198).</summary>
+        private MenuItem? _minimizeOnStartupMenuItem;
+
+        /// <summary>
+        /// Issue #198: добавляет в меню «Утилиты» два переключаемых пункта стартовых опций —
+        /// «Автозапуск при старте ОС» и «Сворачивать после запуска». Перед построением
+        /// автозапуск сверяется с фактическим состоянием системы (файл автозапуска), чтобы
+        /// галочка отражала реальность. Переключение применяется сразу и сохраняется
+        /// (<c>ApplyAutoStart</c> / <c>ApplyMinimizeOnStartup</c>).
+        /// </summary>
+        private void AppendStartupOptionsItems(ItemCollection target)
+        {
+            if (_vm is null || target is null)
+                return;
+
+            // Галочка автозапуска — по фактическому состоянию системы, а не только по настройке.
+            _vm.SyncAutoStartState();
+
+            var options = StartupOptionsMenu.Build(_vm.AutoStartEnabled, _vm.MinimizeOnStartup);
+            if (options.Count == 0)
+                return;
+
+            target.Add(new Separator());
+            foreach (var option in options)
+            {
+                var item = new MenuItem
+                {
+                    Header = option.Text,
+                    ToggleType = MenuItemToggleType.CheckBox,
+                    IsChecked = option.IsChecked,
+                };
+                if (option.Id == StartupOptionsMenu.AutoStartId)
+                {
+                    _autoStartMenuItem = item;
+                    item.Click += (_, _) => _vm.ApplyAutoStart(item.IsChecked == true);
+                }
+                else if (option.Id == StartupOptionsMenu.MinimizeOnStartupId)
+                {
+                    _minimizeOnStartupMenuItem = item;
+                    item.Click += (_, _) => _vm.ApplyMinimizeOnStartup(item.IsChecked == true);
+                }
+                target.Add(item);
+            }
+        }
+
+        /// <summary>
+        /// Issue #198: обновляет галочки стартовых опций по актуальному состоянию — настройке
+        /// «Сворачивать после запуска» и фактическому состоянию автозапуска в системе.
+        /// Вызывается при каждом открытии меню «Утилиты».
+        /// </summary>
+        private void RefreshStartupOptionsItems()
+        {
+            if (_vm is null)
+                return;
+            _vm.SyncAutoStartState();
+            if (_autoStartMenuItem is not null)
+                _autoStartMenuItem.IsChecked = _vm.AutoStartEnabled;
+            if (_minimizeOnStartupMenuItem is not null)
+                _minimizeOnStartupMenuItem.IsChecked = _vm.MinimizeOnStartup;
         }
 
         /// <summary>Рекурсивно добавляет узлы компоновки в целевой список пунктов меню (issue #374).</summary>

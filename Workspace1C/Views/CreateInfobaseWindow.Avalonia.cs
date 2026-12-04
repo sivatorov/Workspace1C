@@ -121,11 +121,13 @@ namespace Workspace1C
                 ? LocalizationManager.T("CreateInfobase.TitleFromTemplate")
                 : LocalizationManager.T("CreateInfobase.TitleEmpty");
             Width = 560;
-            // Issue #196: стартовая высота уменьшена (группы сворачиваемые), чтобы окно
-            // помещалось в экран; верхняя граница дополнительно клампится по рабочей области.
-            Height = 560;
-            MinHeight = 360;
-            MaxHeight = 800;
+            // Issue #196 (п.2): стартовая высота уменьшена — по умолчанию развёрнута одна
+            // верхняя группа, поэтому окно помещается в экран без прокрутки. Границы высоты
+            // берутся из общей с WPF политики CreateInfobaseWindowLayout; верхняя граница
+            // дополнительно клампится по рабочей области монитора при показе окна.
+            Height = CreateInfobaseWindowLayout.StartHeight;
+            MinHeight = CreateInfobaseWindowLayout.MinHeight;
+            MaxHeight = CreateInfobaseWindowLayout.MaxHeight;
             // Окно без максимизации (issue #3): в Avalonia кнопка разворота в системном
             // заголовке управляется через CanResize — выставляем false (ресайз некритичен).
             CanResize = false;
@@ -417,12 +419,25 @@ namespace Workspace1C
             dataContent.Children.Add(emptyHint);
             dataContent.Children.Add(dataPanel);
 
-            fields.Children.Add(new Expander
+            // Issue #196 (п.2): по умолчанию развёрнута только верхняя группа («Данные ИБ»),
+            // остальные («Шаблон») — свёрнуты; так окно ниже и помещается в экран без прокрутки.
+            // Если группа одна (пустая файловая база), сворачивание не применяется: единственная
+            // группа всегда развёрнута и не сворачивается (класс «nocollapse»).
+            // Неявная тема Fluent задаёт Expander HorizontalAlignment=Left, из-за чего группы
+            // получали разную ширину (346 vs 566) и «разъезжались», а заголовок мог обрезаться
+            // при узком окне. Растягиваем группу на всю ширину — как в WPF.
+            var groupCount = CreateInfobaseGroupState.VisibleGroupCount(_fromTemplate);
+            var dataExpander = new Expander
             {
                 Header = LocalizationManager.T("CreateInfobase.GroupDataIb"),
-                IsExpanded = true,
+                HorizontalAlignment = HorizontalAlignment.Stretch,
+                IsExpanded = CreateInfobaseGroupState.IsExpandedInitially(
+                    CreateInfobaseGroupState.DataGroupIndex),
                 Content = dataContent
-            });
+            };
+            if (!CreateInfobaseGroupState.IsCollapsible(groupCount))
+                MakeExpanderNonCollapsible(dataExpander);
+            fields.Children.Add(dataExpander);
 
             // Шаблон: дерево установленных поставок из манифестов 1cv8.mft плюс ручной выбор файла.
             if (_fromTemplate)
@@ -515,11 +530,14 @@ namespace Workspace1C
                 tplRow.Children.Add(tplButtons);
                 tplPanel.Children.Add(tplRow);
 
-                // Issue #196: данные шаблона — в сворачиваемой группе «Шаблон».
+                // Issue #196 (п.2): данные шаблона — в сворачиваемой группе «Шаблон»,
+                // по умолчанию свёрнутой (развёрнута только верхняя группа «Данные ИБ»).
                 fields.Children.Add(new Expander
                 {
                     Header = LocalizationManager.T("CreateInfobase.GroupTemplate"),
-                    IsExpanded = true,
+                    HorizontalAlignment = HorizontalAlignment.Stretch,
+                    IsExpanded = CreateInfobaseGroupState.IsExpandedInitially(
+                        CreateInfobaseGroupState.TemplateGroupIndex),
                     Content = tplPanel
                 });
             }
@@ -645,6 +663,24 @@ namespace Workspace1C
                 if (newTopPx != Position.Y)
                     Position = new PixelPoint(Position.X, newTopPx);
             }
+        }
+
+        /// <summary>
+        /// Issue #196 (п.2): делает группу несворачиваемой — единственная группа
+        /// (создание пустой базы) всегда развёрнута, содержимое нельзя скрыть.
+        /// Класс «nocollapse» отключает кнопку-заголовок и прячет шеврон (стили
+        /// «Expander.nocollapse» в ControlDefaults.axaml); дополнительно страхуемся
+        /// возвратом группы в развёрнутое состояние.
+        /// </summary>
+        private static void MakeExpanderNonCollapsible(Expander expander)
+        {
+            expander.Classes.Add("nocollapse");
+            expander.IsExpanded = true;
+            expander.PropertyChanged += (_, e) =>
+            {
+                if (e.Property == Expander.IsExpandedProperty && !expander.IsExpanded)
+                    expander.IsExpanded = true;
+            };
         }
 
         private static Control BuildTemplateRow(object? item)

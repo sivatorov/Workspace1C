@@ -26,4 +26,14 @@
     <Style Selector="CheckBox">
         <Setter Property="Theme" Value="{DynamicResource ModernMaterialCheckBox}"/>
     </Style>
+    <!-- Issue #196 (п.2): единственная группа окна «Создание информационной базы»
+         (создание пустой файловой базы) не сворачивается. Класс «nocollapse»
+         отключает кнопку-заголовок и прячет шеврон Fluent-темы — группа всегда
+         развёрнута, содержимое нельзя скрыть. -->
+    <Style Selector="Expander.nocollapse /template/ ToggleButton#ExpanderHeader">
+        <Setter Property="IsHitTestVisible" Value="False"/>
+    </Style>
+    <Style Selector="Expander.nocollapse /template/ ToggleButton#ExpanderHeader /template/ Border#ExpandCollapseChevronBorder">
+        <Setter Property="IsVisible" Value="False"/>
+    </Style>
 </Styles>

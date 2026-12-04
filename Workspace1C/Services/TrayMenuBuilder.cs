@@ -36,6 +36,18 @@ public enum TrayItemKind
     /// <summary>Разделитель.</summary>
     Separator,
 
+    /// <summary>
+    /// Фиксированный пункт «Автозапуск при старте ОС» (issue #198): переключаемый
+    /// (галочка синхронизируется с настройкой и фактическим состоянием системы).
+    /// </summary>
+    AutoStart,
+
+    /// <summary>
+    /// Фиксированный пункт «Сворачивать после запуска» (issue #198): переключаемый
+    /// (галочка синхронизируется с настройкой).
+    /// </summary>
+    MinimizeOnStartup,
+
     /// <summary>Фиксированный пункт «Настройки» (всегда перед последним разделителем).</summary>
     Settings,
 
@@ -117,6 +129,13 @@ public sealed class TrayMenuBuilder
         var effective = TrayMenuResolver.BuildEffective(layout ?? TrayMenuLayouts.Default());
         foreach (var node in effective.Root)
             AppendNode(list, node);
+
+        // Issue #198: обе стартовые опции доступны прямо из меню трея (не только в окне
+        // «Настройки»). Пункты фиксированные (не редактируются) и переключаемые — галочку
+        // и обработчик задаёт платформенный адаптер по настройке/фактическому состоянию.
+        list.Add(Separator());
+        list.Add(new TrayMenuItem { Kind = TrayItemKind.AutoStart, Text = _t("Settings.AutoStartEnable") });
+        list.Add(new TrayMenuItem { Kind = TrayItemKind.MinimizeOnStartup, Text = _t("Settings.MinimizeOnStartupEnable") });
 
         // Фиксированный хвост: разделитель, «Настройки», разделитель, «Выход»
         // (как в старом меню трея; пункты не редактируются — issue #62).

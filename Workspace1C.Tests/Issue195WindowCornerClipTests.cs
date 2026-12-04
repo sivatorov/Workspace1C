@@ -7,12 +7,19 @@ using Xunit;
 namespace Workspace1C.Tests;
 
 /// <summary>
-/// Issue #195 (1.0.1.147): одинаковое скругление главного и дочерних окон Avalonia и
-/// отсутствие рисунка за рамкой в четырёх углах. «Стеклянный» корень окна клипуется
-/// по СКРУГЛЁННОМУ контуру (<c>RectangleGeometry</c>) общим радиусом
-/// <see cref="WindowSizeMath.DefaultContentCornerRadius"/>, а не по прямоугольнику
-/// (<c>ClipToBounds</c>): в развёрнутом окне углы прямые, в обычном — скруглённые,
-/// клип обновляется при изменении размера и состояния окна.
+/// Issue #195 «Края окна 2»: одинаковое скругление главного и дочерних окон (WPF и
+/// Avalonia) и отсутствие рисунка за рамкой в четырёх углах.
+/// <para>
+/// 1.0.1.147 уже ввёл скруглённый клип «стеклянного» корня Avalonia и контейнера
+/// содержимого WPF-диалогов. Уточнение 1.0.1.152: главное окно WPF тоже считается
+/// окном с собственным скруглённым содержимым (регистрирует корневой контейнер как
+/// <c>ContentRoot</c>) и скругляется той же общей константой
+/// <see cref="WindowSizeMath.DefaultContentCornerRadius"/>, что и дочерние, — раньше
+/// оно оставалось квадратным там, где DWM окно не скругляет. Непрозрачная подложка
+/// больше не вылезает за круглую рамку: пока рисуется собственное скругление, фон
+/// самого окна прозрачный (подложка темы лежит на обрезанном по скруглению
+/// контейнере). В развёрнутом окне углы прямые.
+/// </para>
 /// </summary>
 public sealed class Issue195WindowCornerClipTests
 {
@@ -66,5 +73,116 @@ public sealed class Issue195WindowCornerClipTests
         // WPF-контент диалогов клипуется по скруглённому контуру тем же радиусом.
         Assert.Contains("WindowSizeMath.DefaultContentCornerRadius", helper, StringComparison.Ordinal);
         Assert.Contains("RectangleGeometry", helper, StringComparison.Ordinal);
+    }
+
+    // ===================== Единая политика радиуса (issue #195, 1.0.1.152) =====================
+
+    [Fact]
+    public void ContentRoundingPolicy_MainAndChild_RoundIdentically()
+    {
+        // Главное и дочернее окна в одном режиме (собственная шапка, прозрачная
+        // подложка, не развёрнуто) скругляются одинаково — общей константой.
+        var main = WindowContentRoundingPolicy.ResolveRadius(
+            ownChrome: true, systemFrame: false, opaqueMode: false, maximized: false);
+        var child = WindowContentRoundingPolicy.ResolveRadius(
+            ownChrome: true, systemFrame: false, opaqueMode: false, maximized: false);
+
+        Assert.Equal(WindowSizeMath.DefaultContentCornerRadius, main);
+        Assert.Equal(main, child);
+    }
+
+    [Theory]
+    [InlineData(true, false, false, false, 10.0)]   // собственный каркас, прозрачно — скруглено
+    [InlineData(true, true, false, false, 0.0)]     // системная рамка — прямые углы
+    [InlineData(true, false, true, false, 0.0)]     // непрозрачный режим — прямые углы
+    [InlineData(true, false, false, true, 0.0)]     // развёрнуто — прямые углы
+    [InlineData(false, false, false, false, 0.0)]   // нет собственного каркаса — прямые углы
+    public void ContentRoundingPolicy_ResolveRadius(
+        bool ownChrome, bool systemFrame, bool opaqueMode, bool maximized, double expected)
+    {
+        Assert.Equal(expected, WindowContentRoundingPolicy.ResolveRadius(
+            ownChrome, systemFrame, opaqueMode, maximized));
+    }
+
+    [Fact]
+    public void ContentRoundingPolicy_Maximized_HasNoClip()
+    {
+        // В развёрнутом окне углы прямые: клип по скруглённому контуру не нужен.
+        Assert.False(WindowContentRoundingPolicy.ShouldClipContent(
+            WindowSizeMath.DefaultContentCornerRadius, maximized: true));
+        Assert.True(WindowContentRoundingPolicy.ShouldClipContent(
+            WindowSizeMath.DefaultContentCornerRadius, maximized: false));
+        Assert.False(WindowContentRoundingPolicy.ShouldClipContent(0, maximized: false));
+    }
+
+    [Fact]
+    public void ContentRoundingPolicy_WindowBackgroundTransparentWhenRounded()
+    {
+        // Пока окно рисует собственное скругление, фон самого окна прозрачный —
+        // за круглой рамкой в четырёх углах ничего не рисуется.
+        Assert.True(WindowContentRoundingPolicy.ShouldWindowBackgroundBeTransparent(
+            WindowSizeMath.DefaultContentCornerRadius));
+        Assert.False(WindowContentRoundingPolicy.ShouldWindowBackgroundBeTransparent(0));
+    }
+
+    // ===================== WPF: главное окно == дочерние (issue #195, 1.0.1.152) =====================
+
+    [Fact]
+    public void WpfMainWindow_ClipsOwnContentToRoundedContour()
+    {
+        // Главное окно WPF регистрирует корневой контейнер содержимого как ContentRoot
+        // и клипуется по скруглённому контуру тем же механизмом, что и диалоги.
+        var code = ReadProjectFile("Workspace1C", "Views", "MainWindow.xaml.cs");
+        Assert.Contains("WindowChromeHelper.AttachOwnContentRounding(this, RootContentHost)",
+            code, StringComparison.Ordinal);
+
+        var xaml = ReadProjectFile("Workspace1C", "Views", "MainWindow.xaml");
+        Assert.Contains("x:Name=\"RootContentHost\"", xaml, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void WpfHelper_RoundsOwnContentRootWithSharedRadius()
+    {
+        // Окно с собственным каркасом (главное) считается окном с собственным
+        // скруглённым содержимым — рамка и содержимое скругляются общей константой.
+        var code = ReadProjectFile("Workspace1C", "Views", "WindowChromeHelper.cs");
+        Assert.Contains("ContentRootProperty", code, StringComparison.Ordinal);
+        Assert.Contains("public static void AttachOwnContentRounding", code, StringComparison.Ordinal);
+        Assert.Contains("if (contentRadius <= 0 && GetContentRoot(window) is not null)",
+            code, StringComparison.Ordinal);
+        Assert.Contains("ApplyRoundedContentClip(contentRoot, radius)", code, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void WpfHelper_NoOpaqueBackingBehindRoundedFrame()
+    {
+        // Непрозрачная подложка не вылезает за круглую рамку: пока рисуется собственное
+        // скругление, фон самого окна прозрачный (единая политика), а подложка темы
+        // лежит на контейнере, обрезанном по скруглению.
+        var code = ReadProjectFile("Workspace1C", "Views", "WindowChromeHelper.cs");
+        Assert.Contains("WindowContentRoundingPolicy.ShouldWindowBackgroundBeTransparent(",
+            code, StringComparison.Ordinal);
+        Assert.Contains("desired = Colors.Transparent;", code, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void WpfMainWindow_MovesSurfaceToContentRoot()
+    {
+        // Подложка темы перенесена на корневой контейнер (клип по скруглению), фон
+        // окна прозрачный — в углах за круглой рамкой пусто.
+        var code = ReadProjectFile("Workspace1C", "Views", "MainWindow.xaml.cs");
+        Assert.Contains("RootContentHost.Background = surface;", code, StringComparison.Ordinal);
+        Assert.Contains("Background = Brushes.Transparent;", code, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void BothPlatforms_ShareContentCornerRadius()
+    {
+        // Обе платформы используют одну константу радиуса содержимого: главное и
+        // дочерние окна скруглены одинаково (WPF и Avalonia).
+        var mainAvalonia = ReadProjectFile("Workspace1C", "Views", "MainWindow.Avalonia.cs");
+        var modalAvalonia = ReadProjectFile("Workspace1C", "Views", "ModalWindowBase.cs");
+        Assert.Contains("WindowSizeMath.DefaultContentCornerRadius", mainAvalonia, StringComparison.Ordinal);
+        Assert.Contains("WindowSizeMath.DefaultContentCornerRadius", modalAvalonia, StringComparison.Ordinal);
     }
 }

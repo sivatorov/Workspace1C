@@ -232,7 +232,9 @@ namespace Workspace1C
             {
                 Font = new Drawing.Font("Segoe UI", 9.5f, Drawing.FontStyle.Regular),
                 ShowImageMargin = true,
-                ShowCheckMargin = false,
+                // Issue #198: переключаемые стартовые опции («Автозапуск при старте ОС»,
+                // «Сворачивать после запуска») показывают галочку — для неё нужен отступ.
+                ShowCheckMargin = true,
                 ImageScalingSize = new Drawing.Size(TrayMenuIconSize, TrayMenuIconSize),
                 Padding = new Forms.Padding(2, 4, 2, 4),
                 Renderer = new ModernTrayMenuRenderer()
@@ -251,6 +253,10 @@ namespace Workspace1C
         private void RebuildTrayMenu(Forms.ContextMenuStrip menu)
         {
             menu.Items.Clear();
+
+            // Issue #198: галочка «Автозапуск при старте ОС» — по фактическому состоянию
+            // системы (реестр мог быть изменён вне приложения).
+            _viewModel?.SyncAutoStartState();
 
             var store = AppServices.TryGetService<ITrayMenuLayoutStore>();
             var settings = new AppSettings();
@@ -289,6 +295,20 @@ namespace Workspace1C
 
                 case TrayItemKind.Submenu:
                     AppendTraySubmenu(menu, item);
+                    break;
+
+                // Issue #198: переключаемые стартовые опции в меню трея — состояние
+                // синхронизировано с настройками/системой, клик применяет сразу.
+                case TrayItemKind.AutoStart:
+                    menu.Items.Add(CreateStartupToggleItem(
+                        item.Text, _viewModel?.AutoStartEnabled == true,
+                        isChecked => _viewModel?.ApplyAutoStart(isChecked)));
+                    break;
+
+                case TrayItemKind.MinimizeOnStartup:
+                    menu.Items.Add(CreateStartupToggleItem(
+                        item.Text, _viewModel?.MinimizeOnStartup == true,
+                        isChecked => _viewModel?.ApplyMinimizeOnStartup(isChecked)));
                     break;
 
                 case TrayItemKind.Settings:
@@ -699,6 +719,25 @@ namespace Workspace1C
             };
             if (onClick != null)
                 item.Click += onClick;
+            return item;
+        }
+
+        /// <summary>
+        /// Issue #198: переключаемый пункт меню трея для стартовой опции. Галочка берётся из
+        /// настройки/фактического состояния, клик применяет новое значение сразу
+        /// (<c>ApplyAutoStart</c> / <c>ApplyMinimizeOnStartup</c>).
+        /// </summary>
+        private static Forms.ToolStripMenuItem CreateStartupToggleItem(
+            string text, bool isChecked, Action<bool> apply)
+        {
+            var item = new Forms.ToolStripMenuItem(text)
+            {
+                Checked = isChecked,
+                CheckOnClick = true,
+                AutoSize = true,
+                Padding = new Forms.Padding(2, 3, 4, 3),
+            };
+            item.Click += (_, _) => apply(item.Checked);
             return item;
         }
 

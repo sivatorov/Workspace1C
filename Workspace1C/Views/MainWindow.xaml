@@ -186,7 +186,12 @@
         </Style>
     </Window.Resources>
 
-    <Grid>
+    <!-- Issue #195: корневой контейнер содержимого. Клипуется по скруглённому
+         контуру тем же радиусом, что и видимая рамка (WindowFrameBorder) — главное
+         окно скругляется одинаково с дочерними (WindowChromeHelper.AttachOwnContentRounding
+         в MainWindow.xaml.cs). Подложка темы лежит здесь, а фон самого окна прозрачный,
+         поэтому за круглой рамкой в четырёх углах ничего не рисуется. -->
+    <Grid x:Name="RootContentHost">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>

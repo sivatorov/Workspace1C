@@ -212,4 +212,100 @@ public sealed class Issue198StartupOptionsTests
         // Вызов — после SetupTray и восстановления блокировки.
         Assert.Contains("ApplyStartupMinimize()", events, StringComparison.Ordinal);
     }
+
+    // ===================== Чистый построитель опций (issue #198) =====================
+
+    [Fact]
+    public void StartupOptionsMenu_BuildsBothOptionsWithState()
+    {
+        // Обе опции идут в фиксированном порядке; галочки берутся из переданного состояния.
+        var items = Workspace1C.Services.StartupOptionsMenu.Build(
+            autoStartChecked: true, minimizeOnStartupChecked: false, t: key => key);
+
+        Assert.Equal(2, items.Count);
+        Assert.Equal(Workspace1C.Services.StartupOptionsMenu.AutoStartId, items[0].Id);
+        Assert.Equal("Settings.AutoStartEnable", items[0].Text);
+        Assert.True(items[0].IsChecked);
+        Assert.Equal(Workspace1C.Services.StartupOptionsMenu.MinimizeOnStartupId, items[1].Id);
+        Assert.Equal("Settings.MinimizeOnStartupEnable", items[1].Text);
+        Assert.False(items[1].IsChecked);
+    }
+
+    [Fact]
+    public void StartupOptionsMenu_BuildReflectsUncheckedState()
+    {
+        var items = Workspace1C.Services.StartupOptionsMenu.Build(
+            autoStartChecked: false, minimizeOnStartupChecked: true, t: key => key);
+
+        Assert.False(items[0].IsChecked);
+        Assert.True(items[1].IsChecked);
+    }
+
+    // ===================== Опции доступны из меню самой программы =====================
+
+    [Fact]
+    public void Wpf_UtilitiesMenu_ShowsBothStartupOptions()
+    {
+        // Issue #198: опции выведены в меню «Утилиты» главного окна (WPF), а не только
+        // в окно «Настройки». Переключение применяется сразу (ApplyAutoStart/
+        // ApplyMinimizeOnStartup), галочка автозапуска синхронизируется с системой.
+        var menu = ReadProjectFile("Workspace1C", "Views", "MainWindow.UtilitiesMenu.cs");
+
+        Assert.Contains("AppendStartupOptionsItems", menu, StringComparison.Ordinal);
+        Assert.Contains("StartupOptionsMenu.Build", menu, StringComparison.Ordinal);
+        Assert.Contains("SyncAutoStartState", menu, StringComparison.Ordinal);
+        Assert.Contains("ApplyAutoStart", menu, StringComparison.Ordinal);
+        Assert.Contains("ApplyMinimizeOnStartup", menu, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Avalonia_UtilitiesMenu_ShowsBothStartupOptions()
+    {
+        // Issue #198: то же меню «Утилиты» в Avalonia-версии.
+        var menu = ReadProjectFile("Workspace1C", "Views", "MainWindow.Avalonia.Tree.cs");
+
+        Assert.Contains("AppendStartupOptionsItems", menu, StringComparison.Ordinal);
+        Assert.Contains("StartupOptionsMenu.Build", menu, StringComparison.Ordinal);
+        Assert.Contains("SyncAutoStartState", menu, StringComparison.Ordinal);
+        Assert.Contains("ApplyAutoStart", menu, StringComparison.Ordinal);
+        Assert.Contains("ApplyMinimizeOnStartup", menu, StringComparison.Ordinal);
+        // Галочки обновляются при каждом открытии меню (меню строится один раз).
+        Assert.Contains("RefreshStartupOptionsItems", menu, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Wpf_TrayMenu_ShowsBothStartupOptions()
+    {
+        var tray = ReadProjectFile("Workspace1C", "Views", "MainWindow.Tray.cs");
+
+        Assert.Contains("TrayItemKind.AutoStart", tray, StringComparison.Ordinal);
+        Assert.Contains("TrayItemKind.MinimizeOnStartup", tray, StringComparison.Ordinal);
+        Assert.Contains("CreateStartupToggleItem", tray, StringComparison.Ordinal);
+        Assert.Contains("ApplyAutoStart", tray, StringComparison.Ordinal);
+        Assert.Contains("ApplyMinimizeOnStartup", tray, StringComparison.Ordinal);
+        Assert.Contains("SyncAutoStartState", tray, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Avalonia_TrayMenu_ShowsBothStartupOptions()
+    {
+        var tray = ReadProjectFile("Workspace1C", "Views", "MainWindow.Avalonia.Tray.cs");
+
+        Assert.Contains("TrayItemKind.AutoStart", tray, StringComparison.Ordinal);
+        Assert.Contains("TrayItemKind.MinimizeOnStartup", tray, StringComparison.Ordinal);
+        Assert.Contains("ApplyAutoStart", tray, StringComparison.Ordinal);
+        Assert.Contains("ApplyMinimizeOnStartup", tray, StringComparison.Ordinal);
+        Assert.Contains("SyncAutoStartState", tray, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void TrayMenuBuilder_IncludesBothStartupOptions()
+    {
+        // Чистый построитель трея отдаёт обе стартовые опции — обе платформы
+        // получают их из одного источника.
+        var items = new Workspace1C.Services.TrayMenuBuilder(k => k).Build(layout: null);
+
+        Assert.Contains(items, i => i.Kind == Workspace1C.Services.TrayItemKind.AutoStart);
+        Assert.Contains(items, i => i.Kind == Workspace1C.Services.TrayItemKind.MinimizeOnStartup);
+    }
 }

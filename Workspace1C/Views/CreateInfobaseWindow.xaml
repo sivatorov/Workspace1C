@@ -6,7 +6,7 @@
         xmlns:loc="clr-namespace:Workspace1C.Localization"
         Title="{loc:Loc CreateInfobase.Title}"
         Icon="{StaticResource AppIcon}"
-        Width="620" Height="560" MinWidth="540" MinHeight="360"
+        Width="620" Height="480" MinWidth="540" MinHeight="360"
         WindowStartupLocation="CenterOwner"
         ResizeMode="CanResizeWithGrip"
         MaxHeight="800"
@@ -196,8 +196,10 @@
                 </StackPanel>
             </Expander>
 
-            <!-- ===== Сворачиваемая группа «Шаблон» (issue #196, только создание из шаблона) ===== -->
-            <Expander x:Name="TemplateGroup" IsExpanded="True" Margin="0,8,0,0" Visibility="Collapsed"
+            <!-- ===== Сворачиваемая группа «Шаблон» (issue #196, только создание из шаблона) =====
+                 По умолчанию свёрнута: развёрнута только верхняя группа «Данные ИБ»,
+                 чтобы окно было ниже и помещалось в экран без прокрутки (issue #196, п.2). -->
+            <Expander x:Name="TemplateGroup" IsExpanded="False" Margin="0,8,0,0" Visibility="Collapsed"
                       Header="{loc:Loc CreateInfobase.GroupTemplate}"
                       Style="{DynamicResource GroupExpanderStyle}">
                 <StackPanel Margin="0,6,0,0">
