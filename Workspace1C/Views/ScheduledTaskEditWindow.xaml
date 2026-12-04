@@ -74,8 +74,14 @@
                           ItemTemplate="{StaticResource ScheduleOptionTemplate}"
                           SelectionChanged="KindCombo_SelectionChanged"/>
 
-                <TextBlock Grid.Row="3" Text="{loc:Loc Schedule.Time}" VerticalAlignment="Center" Margin="0,0,8,8"/>
-                <TextBox x:Name="TimeBox" Grid.Row="3" Grid.Column="1" Margin="0,0,0,8"/>
+                <TextBlock Grid.Row="3" Text="{loc:Loc Schedule.Time}" VerticalAlignment="Top" Margin="0,6,8,8"/>
+                <!-- Issue #199: время можно задать списком через запятую; подсказка с примером. -->
+                <StackPanel Grid.Row="3" Grid.Column="1" Margin="0,0,0,8">
+                    <TextBox x:Name="TimeBox"/>
+                    <TextBlock x:Name="TimeHint" Text="{loc:Loc Schedule.TimeHint}"
+                               Foreground="{DynamicResource TextSecondaryBrush}" FontSize="11"
+                               TextWrapping="Wrap" Margin="2,2,0,0"/>
+                </StackPanel>
 
                 <TextBlock Grid.Row="4" Text="{loc:Loc Schedule.DaysTitle}" VerticalAlignment="Top" Margin="0,6,8,8"/>
                 <StackPanel x:Name="DaysPanel" Grid.Row="4" Grid.Column="1" Orientation="Horizontal" Margin="0,0,0,8">

@@ -22,6 +22,12 @@ namespace Workspace1C
         /// </summary>
         private CheckBox? _dbmsBackupDiagnosticsCheck;
 
+        /// <summary>
+        /// Переключатель «Подробное логирование создания ИБ» (issue #197):
+        /// включает create-infobase-debug.log и хранится в settings.json.
+        /// </summary>
+        private CheckBox? _createInfobaseVerboseLoggingCheck;
+
         /// <summary>Соответствие «категория → флажок» вкладки «Логирование» (issue #80).</summary>
         private readonly Dictionary<string, CheckBox> _loggingCategoryChecks = new();
 
@@ -71,6 +77,13 @@ namespace Workspace1C
                 helpTextKey: "Settings.Logging.DbmsDiagnosticsDesc");
             _dbmsBackupDiagnosticsCheck.Margin = new Thickness(0, 8, 0, 0);
             diagnostics.Children.Add(_dbmsBackupDiagnosticsCheck);
+
+            // issue #197: подробное логирование создания ИБ (create-infobase-debug.log).
+            _createInfobaseVerboseLoggingCheck = LoggingCheck(
+                "Settings.Logging.CreateInfobaseVerbose", _viewModel.CreateInfobaseVerboseLogging,
+                helpTextKey: "Settings.Logging.CreateInfobaseVerboseDesc");
+            _createInfobaseVerboseLoggingCheck.Margin = new Thickness(0, 8, 0, 0);
+            diagnostics.Children.Add(_createInfobaseVerboseLoggingCheck);
 
             panel.Children.Add(SettingsGroup(
                 LocalizationManager.T("Settings.Logging.Diagnostics"),
@@ -198,6 +211,10 @@ namespace Workspace1C
             // применяется сразу в сеттере MainViewModel.
             if (_dbmsBackupDiagnosticsCheck != null)
                 _viewModel.DbmsBackupDiagnosticsEnabled = _dbmsBackupDiagnosticsCheck.IsChecked == true;
+
+            // issue #197: подробное логирование создания ИБ — тоже в settings.json.
+            if (_createInfobaseVerboseLoggingCheck != null)
+                _viewModel.CreateInfobaseVerboseLogging = _createInfobaseVerboseLoggingCheck.IsChecked == true;
         }
     }
 }

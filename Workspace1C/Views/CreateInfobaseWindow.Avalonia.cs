@@ -121,8 +121,10 @@ namespace Workspace1C
                 ? LocalizationManager.T("CreateInfobase.TitleFromTemplate")
                 : LocalizationManager.T("CreateInfobase.TitleEmpty");
             Width = 560;
-            Height = 640;
-            MinHeight = 420;
+            // Issue #196: стартовая высота уменьшена (группы сворачиваемые), чтобы окно
+            // помещалось в экран; верхняя граница дополнительно клампится по рабочей области.
+            Height = 560;
+            MinHeight = 360;
             MaxHeight = 800;
             // Окно без максимизации (issue #3): в Avalonia кнопка разворота в системном
             // заголовке управляется через CanResize — выставляем false (ресайз некритичен).
@@ -133,7 +135,12 @@ namespace Workspace1C
             // контент (FitHeightToContent) и удерживается в рабочей области; MaxHeight
             // ограничивает рост, MinHeight — слишком сильное сжатие.
             Opened += (_, _) =>
+            {
+                // Issue #196: сначала ограничиваем окно рабочей областью (монитор известен
+                // только при показе), затем подгоняем высоту под содержимое.
+                ApplyWorkAreaLimits();
                 Avalonia.Threading.Dispatcher.UIThread.Post(FitHeightToContent, Avalonia.Threading.DispatcherPriority.Background);
+            };
 
             _groupPathBox.Text = string.IsNullOrWhiteSpace(_selectedGroupPath)
                 ? LocalizationManager.T("Connection.NoGroup")
@@ -148,24 +155,14 @@ namespace Workspace1C
                 LoadInstalledTemplates();
         }
 
-        private string HintText => _fromTemplate
-            ? LocalizationManager.T("CreateInfobase.HintTemplate")
-            : LocalizationManager.T("CreateInfobase.HintEmpty");
-
         private Control BuildRoot()
         {
             var grid = new Grid { Margin = new Thickness(16) };
             _rootGrid = grid;
-            grid.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
-            grid.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
-            // Область полей растягивается, когда окно фиксированной высоты
-            // с деревом шаблонов, и сжимается по содержимому в пустом режиме.
-            grid.RowDefinitions.Add(_fromTemplate
-                ? new RowDefinition(new GridLength(1, GridUnitType.Star)) { MinHeight = 200 }
-                : new RowDefinition(GridLength.Auto));
-            grid.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
-            grid.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
-            grid.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
+            grid.RowDefinitions.Add(new RowDefinition(GridLength.Auto));   // 0: заголовок
+            // 1: прокручиваемые поля (issue #196). Кнопки внизу закреплены вне прокрутки.
+            grid.RowDefinitions.Add(new RowDefinition(new GridLength(1, GridUnitType.Star)) { MinHeight = 160 });
+            grid.RowDefinitions.Add(new RowDefinition(GridLength.Auto));   // 2: кнопки
 
             var header = new StackPanel
             {
@@ -188,16 +185,6 @@ namespace Workspace1C
             Grid.SetRow(header, 0);
             grid.Children.Add(header);
 
-            var hint = new TextBlock
-            {
-                Text = HintText,
-                TextWrapping = TextWrapping.Wrap,
-                FontSize = 12,
-                Margin = new Thickness(0, 0, 0, 12)
-            };
-            Grid.SetRow(hint, 1);
-            grid.Children.Add(hint);
-
             var fields = new StackPanel { Spacing = 10 };
 
             // Тип базы
@@ -206,7 +193,9 @@ namespace Workspace1C
             _typeBox.Items.Add(new ComboBoxItem { Content = LocalizationManager.T("CreateInfobase.TypeClientServer") });
             _typeBox.SelectedIndex = 0;
             _typeBox.SelectionChanged += (_, _) => OnTypeChanged();
-            fields.Children.Add(Field(LocalizationManager.T("CreateInfobase.TypeLabel"), _typeBox));
+            // Issue #196: тип базы добавляется в сворачиваемую группу «Данные ИБ» ниже,
+            // чтобы всегда видимый верх начинался с «Наименование».
+            var typeField = Field(LocalizationManager.T("CreateInfobase.TypeLabel"), _typeBox);
 
             // Наименование (кнопка копирования перенесена к полю «Имя базы данных», issue #306).
             fields.Children.Add(Field(LocalizationManager.T("CreateInfobase.NameLabel"), _nameBox));
@@ -407,14 +396,47 @@ namespace Workspace1C
             // создания такой сценарий не покрывало.
             Closed += OnWindowClosed;
 
-            fields.Children.Add(_filePanel);
-            fields.Children.Add(_serverPanel);
+            // Issue #196: серверные поля (и тип базы) — в сворачиваемой группе «Данные ИБ».
+            // Для файловой базы из этой группы видна только строка «Каталог базы» (FilePanel),
+            // серверные поля скрыты (ServerPanel).
+            var dataPanel = new StackPanel { Spacing = 10 };
+            dataPanel.Children.Add(typeField);
+            dataPanel.Children.Add(_filePanel);
+            dataPanel.Children.Add(_serverPanel);
             _serverPanel.IsVisible = false;
+
+            var emptyHint = new TextBlock
+            {
+                Text = LocalizationManager.T("CreateInfobase.HintEmpty"),
+                TextWrapping = TextWrapping.Wrap,
+                FontSize = 12,
+                Margin = new Thickness(0, 0, 0, 8),
+                IsVisible = !_fromTemplate
+            };
+            var dataContent = new StackPanel();
+            dataContent.Children.Add(emptyHint);
+            dataContent.Children.Add(dataPanel);
+
+            fields.Children.Add(new Expander
+            {
+                Header = LocalizationManager.T("CreateInfobase.GroupDataIb"),
+                IsExpanded = true,
+                Content = dataContent
+            });
 
             // Шаблон: дерево установленных поставок из манифестов 1cv8.mft плюс ручной выбор файла.
             if (_fromTemplate)
             {
                 var tplPanel = new StackPanel();
+                // Issue #196: подсказка «Выберите шаблон…» перенесена из-под «Группа в списке»
+                // в группу «Шаблон».
+                tplPanel.Children.Add(new TextBlock
+                {
+                    Text = LocalizationManager.T("CreateInfobase.HintTemplate"),
+                    TextWrapping = TextWrapping.Wrap,
+                    FontSize = 12,
+                    Margin = new Thickness(0, 0, 0, 8)
+                });
                 tplPanel.Children.Add(new TextBlock
                 {
                     Text = LocalizationManager.T("CreateInfobase.TemplateManifestsLabel"),
@@ -493,7 +515,13 @@ namespace Workspace1C
                 tplRow.Children.Add(tplButtons);
                 tplPanel.Children.Add(tplRow);
 
-                fields.Children.Add(tplPanel);
+                // Issue #196: данные шаблона — в сворачиваемой группе «Шаблон».
+                fields.Children.Add(new Expander
+                {
+                    Header = LocalizationManager.T("CreateInfobase.GroupTemplate"),
+                    IsExpanded = true,
+                    Content = tplPanel
+                });
             }
 
             var fieldsHost = new ScrollViewer
@@ -503,7 +531,7 @@ namespace Workspace1C
                 VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
                 Padding = new Thickness(0, 0, 4, 0)
             };
-            Grid.SetRow(fieldsHost, 2);
+            Grid.SetRow(fieldsHost, 1);
             grid.Children.Add(fieldsHost);
 
             var buttons = new StackPanel
@@ -543,7 +571,7 @@ namespace Workspace1C
             buttons.Children.Add(create);
             buttons.Children.Add(BuildCancelActionButton(130));
 
-            Grid.SetRow(buttons, 5);
+            Grid.SetRow(buttons, 2);
             grid.Children.Add(buttons);
 
             return grid;
@@ -567,6 +595,23 @@ namespace Workspace1C
             // в рабочей области (issue #305). Отложенный вызов — панели должны сначала
             // перестроиться по новому типу.
             Avalonia.Threading.Dispatcher.UIThread.Post(FitHeightToContent, Avalonia.Threading.DispatcherPriority.Background);
+        }
+
+        /// <summary>
+        /// Issue #196: ограничивает высоту окна рабочей областью монитора общей политикой
+        /// <see cref="DialogWorkAreaPolicy"/> — на маленьком экране окно 800 DIP не помещалось
+        /// и нижние кнопки «Создать»/«Отмена» уходили за край. Вызывается при показе окна,
+        /// когда монитор уже известен.
+        /// </summary>
+        private void ApplyWorkAreaLimits()
+        {
+            var screen = Screens.ScreenFromWindow(this) ?? Screens.Primary;
+            if (screen is null)
+                return;
+            var dipHeight = screen.WorkingArea.Height / screen.Scaling;
+            MaxHeight = DialogWorkAreaPolicy.MaxHeight(dipHeight);
+            MinHeight = DialogWorkAreaPolicy.ClampMinHeight(MinHeight, dipHeight);
+            Height = DialogWorkAreaPolicy.ClampHeight(Height, MinHeight, dipHeight);
         }
 
         /// <summary>
@@ -1035,6 +1080,10 @@ namespace Workspace1C
         {
             var message = string.Format(
                 LocalizationManager.T("CreateInfobase.CreateFailed"), result.ErrorMessage ?? "");
+            // issue #197: для серверной базы платформа могла создать пустую базу и не
+            // загрузить шаблон — предупреждаем проверить/удалить её вручную.
+            if (result.InfobasePossiblyCreated)
+                message += LocalizationManager.T("CreateInfobase.PartiallyCreatedServer");
             return string.IsNullOrWhiteSpace(serverPort)
                 ? message
                 : message + LocalizationManager.T("CreateInfobase.CreateFailedPortHint");
@@ -1112,6 +1161,13 @@ namespace Workspace1C
                     if (!proceed)
                         return;
                     result = _createService.TryCreate(request, confirmVersionMismatch: true);
+                    if (result.Kind == CreateInfobaseResultKind.AlreadyExists)
+                    {
+                        _dialogs.ShowWarning(
+                            result.ErrorMessage ?? LocalizationManager.T("CreateInfobase.AlreadyExistsTitle"),
+                            LocalizationManager.T("CreateInfobase.AlreadyExistsTitle"));
+                        return;
+                    }
                     if (result.Kind == CreateInfobaseResultKind.CreateFailed)
                     {
                         _dialogs.ShowError(BuildCreateFailedMessage(result, serverPort), LocalizationManager.T("CreateInfobase.CreateTitle"));
@@ -1119,6 +1175,13 @@ namespace Workspace1C
                     }
                     break;
                 }
+                case CreateInfobaseResultKind.AlreadyExists:
+                    // issue #197: понятная причина вместо «код 1» — база уже существует
+                    // (проверено заранее или 1С сообщила «База данных уже существует»).
+                    _dialogs.ShowWarning(
+                        result.ErrorMessage ?? LocalizationManager.T("CreateInfobase.AlreadyExistsTitle"),
+                        LocalizationManager.T("CreateInfobase.AlreadyExistsTitle"));
+                    return;
                 case CreateInfobaseResultKind.CreateFailed:
                     _dialogs.ShowError(BuildCreateFailedMessage(result, serverPort), LocalizationManager.T("CreateInfobase.CreateTitle"));
                     return;

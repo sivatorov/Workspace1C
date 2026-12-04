@@ -64,7 +64,9 @@ public class ScheduledTaskEditViewModel : ViewModelBase
         Name = task?.Name ?? "";
         Enabled = task?.Enabled ?? true;
         Kind = task?.Kind ?? ScheduledTaskKind.Backup;
-        Time = string.IsNullOrWhiteSpace(task?.Time) ? "02:00" : task!.Time.Trim();
+        // Issue #199: время может быть списком через запятую — нормализуем к «HH:mm, HH:mm».
+        var normalizedTime = ScheduleTimeList.Normalize(task?.Time);
+        Time = string.IsNullOrEmpty(normalizedTime) ? "02:00" : normalizedTime;
         ConfigFilePath = task?.ConfigFilePath ?? "";
         SelectedScenarioId = task?.ScenarioId ?? "";
         SelectedInfobaseId = task?.InfobaseId ?? "";
@@ -304,7 +306,9 @@ public class ScheduledTaskEditViewModel : ViewModelBase
         if (string.IsNullOrWhiteSpace(Name))
             return "Schedule.NameRequired";
 
-        if (!TimeSpan.TryParse(Time, out _))
+        // Issue #199: допускается несколько времён через запятую (строгая проверка — все
+        // значения валидны, хотя бы одно задано).
+        if (!ScheduleTimeList.IsValid(Time))
             return "Schedule.InvalidTime";
 
         switch (Kind)
@@ -346,7 +350,9 @@ public class ScheduledTaskEditViewModel : ViewModelBase
         task.Name = Name.Trim();
         task.Enabled = Enabled;
         task.Kind = Kind;
-        task.Time = TimeSpan.TryParse(Time, out var t) ? t.ToString(@"hh\:mm") : "00:00";
+        // Issue #199: сохраняем нормализованный список времён; при пустом/невалидном — «00:00».
+        var normalizedTime = ScheduleTimeList.Normalize(Time);
+        task.Time = string.IsNullOrEmpty(normalizedTime) ? "00:00" : normalizedTime;
         task.ScenarioId = string.IsNullOrWhiteSpace(SelectedScenarioId) ? null : SelectedScenarioId.Trim();
         task.InfobaseId = string.IsNullOrWhiteSpace(SelectedInfobaseId) ? null : SelectedInfobaseId.Trim();
         task.ConfigFilePath = string.IsNullOrWhiteSpace(ConfigFilePath) ? null : ConfigFilePath.Trim();

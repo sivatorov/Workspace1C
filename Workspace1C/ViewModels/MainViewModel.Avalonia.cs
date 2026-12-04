@@ -325,6 +325,25 @@ public partial class MainViewModel : ViewModelBase
     }
 
     /// <summary>
+    /// Подробное логирование создания информационной базы (issue #197): включает журнал
+    /// <c>create-infobase-debug.log</c> из окна «Настройки → Логирование». В журнал пишутся
+    /// команда CREATEINFOBASE (пароль СУБД маскируется), код возврата, stdout/stderr и этап
+    /// операции. Применяется сразу, сохраняется в общем файле настроек.
+    /// </summary>
+    public bool CreateInfobaseVerboseLogging
+    {
+        get => _settings.CreateInfobaseVerboseLogging;
+        set
+        {
+            if (_settings.CreateInfobaseVerboseLogging == value)
+                return;
+            _settings.CreateInfobaseVerboseLogging = value;
+            CreateInfobaseTrace.ApplySettings(value);
+            SaveSettingsSilently();
+        }
+    }
+
+    /// <summary>
     /// Разрешено ли несколько экземпляров: от этого зависит, вернётся ли
     /// спрятанное окно повторным запуском приложения.
     /// </summary>

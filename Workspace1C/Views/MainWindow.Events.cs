@@ -523,6 +523,13 @@ namespace Workspace1C
                 QueueHeaderAlign();
                 // Issue #130: в компактном режиме линии сетки чуть контрастнее.
                 RefreshGridLines();
+                // Issue #194 (1.0.1.147): ThemeManager.ApplyCompact (и, значит,
+                // ThemeManager.IsCompactMode) выполняется ПОСЛЕ установки свойства
+                // CompactMode, поэтому пересчёт геометрии кнопок шапки из политики
+                // откладываем до Loaded-приоритета — к этому моменту IsCompactMode уже
+                // актуален.
+                Dispatcher.BeginInvoke(new Action(ApplyTitleBarButtonMetrics),
+                    System.Windows.Threading.DispatcherPriority.Loaded);
             }
             else if (e.PropertyName == nameof(MainViewModel.SearchText))
             {
@@ -668,6 +675,12 @@ namespace Workspace1C
                 ThemeManager.ApplyCompact(true);
                 QueueHeaderAlign();
             }
+
+            // Issue #194 (1.0.1.147): после применения компактного режима пересчитываем
+            // геометрию кнопок шапки из общей политики — она не зависит от того, заменён
+            // ли Style кнопок (UpdateTitleBarAppearance), поэтому компактные метрики
+            // больше не теряются.
+            ApplyTitleBarButtonMetrics();
 
             // Финальная стабилизация после полной материализации строк дерева: ApplicationIdle
             // (и повторные проходы стабилизирующего цикла) гарантируют, что строки уже

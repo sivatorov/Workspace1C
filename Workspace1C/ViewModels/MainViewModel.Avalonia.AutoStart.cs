@@ -26,6 +26,21 @@ public partial class MainViewModel
         }
     }
 
+    /// <summary>
+    /// «Сворачивать после запуска» (issue #198): при старте окно уходит в трей/панель задач.
+    /// </summary>
+    public bool MinimizeOnStartup
+    {
+        get => _settings.MinimizeOnStartup;
+        set
+        {
+            if (_settings.MinimizeOnStartup == value)
+                return;
+            _settings.MinimizeOnStartup = value;
+            OnPropertyChanged(nameof(MinimizeOnStartup));
+        }
+    }
+
     /// <summary>Горячая клавиша сохранения копии экрана (функция №30). Пусто — не назначена.</summary>
     public string ScreenshotHotkey
     {
@@ -74,6 +89,41 @@ public partial class MainViewModel
         }
 
         AutoStartEnabled = enabled;
+        SaveSettingsSilently();
+    }
+
+    /// <summary>
+    /// Issue #198: приводит настройку автозапуска в соответствие с фактическим состоянием
+    /// системы (файл автозапуска десктоп-окружения). Вызывается при открытии настроек,
+    /// чтобы галочка отражала реальность, даже если файл менялся вне приложения.
+    /// </summary>
+    public void SyncAutoStartState()
+    {
+        try
+        {
+            var service = AppServices.GetRequiredService<IAutoStartService>();
+            if (!service.IsAvailable)
+                return;
+            var actual = service.IsEnabled();
+            if (actual == AutoStartEnabled)
+                return;
+            AutoStartEnabled = actual;
+            SaveSettingsSilently();
+        }
+        catch (Exception ex)
+        {
+            try { _logger.Warn("[autostart] Не удалось прочитать состояние автозапуска: " + ex.Message); }
+            catch { /* ignore */ }
+        }
+    }
+
+    /// <summary>
+    /// Issue #198: применяет настройку «Сворачивать после запуска» и сохраняет её.
+    /// Свёртывание при старте выполняется главным окном (см. <c>ApplyStartupMinimize</c>).
+    /// </summary>
+    public void ApplyMinimizeOnStartup(bool enabled)
+    {
+        MinimizeOnStartup = enabled;
         SaveSettingsSilently();
     }
 

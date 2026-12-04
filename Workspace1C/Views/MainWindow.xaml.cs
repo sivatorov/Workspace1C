@@ -205,6 +205,14 @@ namespace Workspace1C
         {
             InitializeComponent();
 
+            // Issue #194 (1.0.1.147): полоса заголовка главного окна сама переключает
+            // метрики кнопок на компактные (из WindowButtonMetricsPolicy). Общий обход
+            // ApplyCompact иначе умножал бы её отступы ещё на 0.7, и в компактном режиме
+            // группа кнопок главного окна смещалась относительно дочерних. Исключаем полосу
+            // из обхода — её метрики берутся ровно из политики.
+            ThemeManager.ExcludeFromCompactScaling(TitleBarBorder);
+            ApplyTitleBarButtonMetrics();
+
             // Дефект «пустое поле внизу программы» (1.0.1.122): толщина стеклянной рамки
             // зависит от фактического положения окна относительно рабочей области, поэтому
             // пересчитываем её не только при StateChanged (OnWindowStateChanged), но и при
@@ -736,6 +744,11 @@ namespace Workspace1C
                 // с оверлеем и окном ввода пароля. Блокировка снимается только верным
                 // паролем; закрытие запроса уводит окно обратно в трей.
                 try { _viewModel.RestoreAppLockOnStartup(); } catch { /* не блокируем запуск */ }
+
+                // Issue #198: «Сворачивать после запуска» — окно уходит в трей/панель
+                // задач. Выполняется после инициализации трея (выше) и восстановления
+                // блокировки, чтобы не прятать окно с запросом пароля.
+                try { ApplyStartupMinimize(); } catch { /* не блокируем запуск */ }
 
                 // Раскрытие/сворачивание группы меняет глубину первой видимой базы,
                 // из-за чего выравнивание заголовка с данными устаревает и колонки
@@ -1452,10 +1465,45 @@ namespace Workspace1C
                         MaximizeButton.ClearValue(WindowChromeHelper.HoverBrushProperty);
                     }
                 }
+
+                // Issue #194 (1.0.1.147): после замены Style кнопок заново применяем
+                // геометрию из общей политики — замена стиля снимала XAML-триггеры
+                // компактного режима, и кнопки главного окна оставались 40×34, пока
+                // у дочерних становились 34×30.
+                ApplyTitleBarButtonMetrics();
             }
             catch
             {
                 // Не ломаем окно из-за сбоя перекраски шапки.
+            }
+        }
+
+        /// <summary>
+        /// Issue #194 (1.0.1.147): единая геометрия кнопок шапки главного окна из
+        /// <see cref="WindowButtonMetricsPolicy"/> — ширина/высота кнопок и правый отступ
+        /// группы задаются ЛОКАЛЬНО, чтобы они не терялись при замене <c>Style</c> кнопок
+        /// на акцентный/обычный вариант (<see cref="UpdateTitleBarAppearance"/>). Прежде
+        /// замена стиля снимала XAML-триггеры компактного режима, и в компактном режиме
+        /// кнопки главного окна оставались 40×34, а у дочерних становились 34×30 — именно
+        /// это видел пользователь (в обычном режиме расхождения не было). Теперь и главное,
+        /// и дочерние окна берут размеры из одной политики.
+        /// </summary>
+        private void ApplyTitleBarButtonMetrics()
+        {
+            var metrics = WindowButtonMetricsPolicy.Resolve(ThemeManager.IsCompactMode);
+
+            if (TitleBarButtonsPanel is not null)
+            {
+                TitleBarButtonsPanel.Margin = new Thickness(0, 0, metrics.RightInset, 0);
+                WindowChromeHelper.ApplyWindowButtonSpacing(TitleBarButtonsPanel, metrics.Compact);
+            }
+
+            foreach (var button in new[] { MinimizeButton, MaximizeButton, CloseButton })
+            {
+                if (button is null)
+                    continue;
+                button.Width = metrics.Width;
+                button.Height = metrics.Height;
             }
         }
 

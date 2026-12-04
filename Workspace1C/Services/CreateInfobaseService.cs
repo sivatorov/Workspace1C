@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using Workspace1C.Localization;
 using Workspace1C.Models;
 
 namespace Workspace1C.Services;
@@ -25,6 +26,9 @@ public sealed class CreateInfobaseService : ICreateInfobaseService
         if (string.IsNullOrWhiteSpace(name))
             return new CreateInfobaseResult { Kind = CreateInfobaseResultKind.EnterName };
 
+        CreateInfobaseTrace.Log("try.start",
+            $"isFile={request.IsFile}; fromTemplate={request.FromTemplate}; name={name}");
+
         string? templatePath = null;
         if (request.FromTemplate)
         {
@@ -44,6 +48,21 @@ public sealed class CreateInfobaseService : ICreateInfobaseService
             if (string.IsNullOrWhiteSpace(filePath))
                 return new CreateInfobaseResult { Kind = CreateInfobaseResultKind.EnterFilePath };
 
+            // Предварительная проверка (issue #197): если в каталоге уже есть файловая
+            // база (файл 1Cv8.1CD), не запускаем CREATEINFOBASE — возвращаем понятную
+            // причину «уже существует» до попытки создания.
+            if (FileBaseExists(filePath))
+            {
+                CreateInfobaseTrace.Warn("exists.file", filePath);
+                return new CreateInfobaseResult
+                {
+                    Kind = CreateInfobaseResultKind.AlreadyExists,
+                    ErrorMessage = string.Format(
+                        LocalizationManager.T("CreateInfobase.AlreadyExistsFileFormat"), filePath)
+                };
+            }
+
+            CreateInfobaseTrace.Log("create.file", filePath);
             var (ok, error) = OneCLauncher.CreateInfoBase(
                 platformVersion: platform,
                 isFile: true,
@@ -53,11 +72,7 @@ public sealed class CreateInfobaseService : ICreateInfobaseService
                 templatePath: templatePath,
                 forbidSpeechRecognition: request.ForbidSpeechRecognition);
             if (!ok)
-                return new CreateInfobaseResult
-                {
-                    Kind = CreateInfobaseResultKind.CreateFailed,
-                    ErrorMessage = error
-                };
+                return ClassifyCreateFailure(request, error);
 
             connection = new ConnectionSettings
             {
@@ -78,6 +93,22 @@ public sealed class CreateInfobaseService : ICreateInfobaseService
             var refName = (request.DatabaseName ?? string.Empty).Trim();
             if (string.IsNullOrWhiteSpace(server) || string.IsNullOrWhiteSpace(refName))
                 return new CreateInfobaseResult { Kind = CreateInfobaseResultKind.EnterServerAndDb };
+
+            // Предварительная проверка (issue #197): база с таким Ref уже есть в списке
+            // баз на том же сервере 1С — не запускаем CREATEINFOBASE, возвращаем понятную
+            // причину «уже существует» до попытки создания.
+            if (ServerBaseExists(server, serverPort, refName))
+            {
+                CreateInfobaseTrace.Warn("exists.server",
+                    $"{Format1CServer(server, serverPort)}; ref={refName}");
+                return new CreateInfobaseResult
+                {
+                    Kind = CreateInfobaseResultKind.AlreadyExists,
+                    ErrorMessage = string.Format(
+                        LocalizationManager.T("CreateInfobase.AlreadyExistsServerFormat"),
+                        Format1CServer(server, serverPort), refName)
+                };
+            }
 
             // Вариант 2 (#91): заранее предупреждаем, если выбранная версия платформы
             // отличается (по major.minor) от версий, которыми уже работают
@@ -129,11 +160,7 @@ public sealed class CreateInfobaseService : ICreateInfobaseService
                 forbidSpeechRecognition: forbidSpeechRecognition,
                 serverPort: serverPort);
             if (!ok)
-                return new CreateInfobaseResult
-                {
-                    Kind = CreateInfobaseResultKind.CreateFailed,
-                    ErrorMessage = error
-                };
+                return ClassifyCreateFailure(request, error);
 
             // Создание прошло успешно — запоминаем сервер СУБД, порт и тип для подстановки (issue #305).
             // Ветка выполняется только для клиент-серверного режима.
@@ -178,11 +205,121 @@ public sealed class CreateInfobaseService : ICreateInfobaseService
         // Создание прошло успешно — запоминаем версию для подстановки по умолчанию.
         SaveLastPlatformVersion(request.IsFile, platform);
 
+        CreateInfobaseTrace.Log("create.ok", $"isFile={request.IsFile}; name={name}");
         return new CreateInfobaseResult
         {
             Kind = CreateInfobaseResultKind.Success,
             CreatedInfobase = created
         };
+    }
+
+    /// <summary>
+    /// Классифицирует неудачу CREATEINFOBASE (issue #197): если вывод 1С сообщает
+    /// «база данных уже существует» — возвращаем <see cref="CreateInfobaseResultKind.AlreadyExists"/>
+    /// с понятным локализованным текстом; иначе — <see cref="CreateInfobaseResultKind.CreateFailed"/>.
+    /// Для клиент-серверной базы с шаблоном выставляется
+    /// <see cref="CreateInfobaseResult.InfobasePossiblyCreated"/>: платформа могла создать пустую
+    /// базу и не загрузить шаблон, автоудаления серверной ИБ нет.
+    /// </summary>
+    private static CreateInfobaseResult ClassifyCreateFailure(CreateInfobaseRequest request, string? error)
+    {
+        if (CreateInfobaseOutputParser.IsAlreadyExists(error))
+        {
+            CreateInfobaseTrace.Warn("create.already-exists", error);
+            return new CreateInfobaseResult
+            {
+                Kind = CreateInfobaseResultKind.AlreadyExists,
+                ErrorMessage = string.Format(
+                    LocalizationManager.T("CreateInfobase.AlreadyExistsGeneric"),
+                    CreateInfobaseOutputParser.FirstMeaningfulLine(error) ?? error ?? string.Empty)
+            };
+        }
+
+        CreateInfobaseTrace.Warn("create.failed", error);
+        return new CreateInfobaseResult
+        {
+            Kind = CreateInfobaseResultKind.CreateFailed,
+            ErrorMessage = error,
+            // Файловую базу лаунчер откатывает сам (удаляет созданный каталог); для
+            // серверной ИБ безопасного автоудаления нет — предупреждаем о возможной
+            // частично созданной базе (например, при сбое загрузки шаблона).
+            InfobasePossiblyCreated = !request.IsFile && request.FromTemplate
+        };
+    }
+
+    /// <summary>
+    /// Проверяет, что файловая база уже существует по пути: в каталоге есть файл
+    /// <c>1Cv8.1CD</c> (маркер файловой ИБ 1С). Ошибки доступа к диску → false.
+    /// Internal — для юнит-тестов.
+    /// </summary>
+    internal static bool FileBaseExists(string? filePath)
+    {
+        var path = (filePath ?? string.Empty).Trim().TrimEnd('\\', '/');
+        if (string.IsNullOrEmpty(path))
+            return false;
+        try
+        {
+            return File.Exists(Path.Combine(path, "1Cv8.1CD"));
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// Проверяет, что клиент-серверная база с таким Ref уже есть в переданном списке
+    /// баз на том же сервере 1С (issue #197). Сравнение серверов — с учётом порта
+    /// (см. <see cref="SameServer(string,int,string,int)"/>), имя базы — без учёта регистра.
+    /// Internal — для юнит-тестов.
+    /// </summary>
+    internal static bool ServerBaseExists(
+        IEnumerable<Infobase> infobases, string server, int serverPort, string refName)
+    {
+        var db = (refName ?? string.Empty).Trim();
+        if (string.IsNullOrWhiteSpace(db) || infobases is null)
+            return false;
+
+        ParseServerPort(server, out var userHost, out var userPortFromString);
+        var userPort = serverPort > 0 ? serverPort : userPortFromString;
+        if (userHost.Length == 0)
+            return false;
+
+        foreach (var ib in infobases)
+        {
+            var conn = ib?.Connection;
+            if (conn is null || conn.Type != ConnectionType.ClientServer)
+                continue;
+            if (!string.Equals((conn.DatabaseName ?? string.Empty).Trim(), db,
+                    StringComparison.OrdinalIgnoreCase))
+                continue;
+
+            ParseServerPort(conn.Server, out var ibHost, out var ibPortFromString);
+            var ibPort = conn.Port > 0 ? conn.Port : ibPortFromString;
+            if (SameServer(userHost, userPort, ibHost, ibPort))
+                return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Instance-обёртка <see cref="ServerBaseExists(IEnumerable{Infobase},string,int,string)"/>:
+    /// читает список баз из репозитория. Ошибки чтения не блокируют создание — false.
+    /// </summary>
+    private bool ServerBaseExists(string server, int serverPort, string refName)
+    {
+        List<Infobase> infobases;
+        try
+        {
+            infobases = _repository.Load();
+        }
+        catch
+        {
+            return false;
+        }
+
+        return ServerBaseExists(infobases, server, serverPort, refName);
     }
 
     /// <summary>

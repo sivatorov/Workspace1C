@@ -1,4 +1,5 @@
 using System.Linq;
+using Workspace1C.Services;
 
 namespace Workspace1C.Models;
 
@@ -148,7 +149,9 @@ public class ScheduledTask
     public bool Enabled { get; set; } = true;
 
     /// <summary>
-    /// Время запуска в формате «HH:mm». Невалидное значение трактуется как 00:00.
+    /// Время (времена) запуска: «HH:mm» либо список через запятую — «08:00, 13:00, 18:30»
+    /// (issue #199). Допускаются пробелы, час с ведущим нулём и без («9:00»). Невалидные
+    /// значения трактуются как 00:00. Разбор/нормализация — <see cref="ScheduleTimeList"/>.
     /// </summary>
     public string Time { get; set; } = "02:00";
 
@@ -251,8 +254,23 @@ public class ScheduledTask
     /// <summary>Подходит ли день недели под расписание (пустой список — любой день).</summary>
     public bool MatchesDay(DayOfWeek day) => DaysOfWeek.Count == 0 || DaysOfWeek.Contains(day);
 
-    /// <summary>Время запуска как TimeSpan («HH:mm»), при ошибке парсинга — 00:00.</summary>
-    public TimeSpan GetTime() => TimeSpan.TryParse(Time, out var t) ? t : TimeSpan.Zero;
+    /// <summary>
+    /// Времена запуска задания (issue #199): список моментов суток, разобранный из
+    /// <see cref="Time"/> (поддерживается несколько значений через запятую). Невалидные
+    /// значения отбрасываются, дубликаты удаляются, результат отсортирован по возрастанию.
+    /// Пустой список трактуется планировщиком как 00:00.
+    /// </summary>
+    public IReadOnlyList<TimeSpan> GetTimes() => ScheduleTimeList.Parse(Time);
+
+    /// <summary>
+    /// Первое время запуска как TimeSpan («HH:mm») — обратная совместимость с одиночным
+    /// значением; при ошибке парсинга или пустом списке — 00:00.
+    /// </summary>
+    public TimeSpan GetTime()
+    {
+        var times = GetTimes();
+        return times.Count > 0 ? times[0] : TimeSpan.Zero;
+    }
 
     /// <summary>Интервал повтора как <see cref="TimeSpan"/> (при выключенном повторе — нулевой).</summary>
     public TimeSpan GetRepeatInterval() => GetRepeatInterval(RepeatIntervalValue, RepeatIntervalUnit);

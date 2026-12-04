@@ -6,7 +6,7 @@
         xmlns:loc="clr-namespace:Workspace1C.Localization"
         Title="{loc:Loc CreateInfobase.Title}"
         Icon="{StaticResource AppIcon}"
-        Width="620" Height="640" MinWidth="540" MinHeight="420"
+        Width="620" Height="560" MinWidth="540" MinHeight="360"
         WindowStartupLocation="CenterOwner"
         ResizeMode="CanResizeWithGrip"
         MaxHeight="800"
@@ -21,7 +21,9 @@
     <Grid x:Name="RootGrid" Margin="16">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
-            <RowDefinition Height="*" MinHeight="200"/>
+            <!-- Область полей прокручивается; кнопки внизу закреплены вне прокрутки
+                 (issue #196: «Создать»/«Отмена» всегда видны, окно помещается в экран). -->
+            <RowDefinition Height="*" MinHeight="160"/>
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
@@ -36,200 +38,26 @@
         <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
                       Padding="0,0,4,0">
         <StackPanel>
-            <TextBlock Text="{loc:Loc CreateInfobase.TypeLabel}" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,4"/>
-            <ComboBox x:Name="TypeBox" Margin="0,0,0,12" SelectedIndex="0"
-                      SelectionChanged="OnTypeChanged">
-                <ComboBoxItem Content="{loc:Loc CreateInfobase.TypeFile}"/>
-                <ComboBoxItem Content="{loc:Loc CreateInfobase.TypeClientServer}"/>
-            </ComboBox>
-
+            <!-- ===== Всегда видимый верх: Наименование → Группа в списке → Версия платформы
+                 (issue #196: эти поля видны всегда, независимо от типа базы). ===== -->
             <TextBlock Text="{loc:Loc CreateInfobase.NameLabel}" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,4"/>
             <TextBox x:Name="NameBox" Style="{DynamicResource ModernTextBox}" Margin="0,0,0,12"/>
 
-            <StackPanel x:Name="FilePanel">
-                <TextBlock Text="{loc:Loc CreateInfobase.DirLabel}" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,4"/>
-                <Grid Margin="0,0,0,12">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*"/>
-                        <ColumnDefinition Width="Auto"/>
-                    </Grid.ColumnDefinitions>
-                    <TextBox x:Name="FilePathBox" Style="{DynamicResource ModernTextBox}"/>
-                    <Button Grid.Column="1" Margin="8,0,0,0" Padding="10,4"
-                            Style="{DynamicResource SecondaryButton}" Click="OnBrowseFolder_Click"
-                            Content="{loc:Loc Common.Browse}"/>
-                </Grid>
-            </StackPanel>
-
-            <StackPanel x:Name="ServerPanel" Visibility="Collapsed">
-                <!-- Компактный макет (issue #305): две колонки — параметры сервера 1С
-                     слева, подключение к СУБД справа; галочки — внизу. -->
-                <Grid>
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*"/>
-                        <ColumnDefinition Width="16"/>
-                        <ColumnDefinition Width="*"/>
-                    </Grid.ColumnDefinitions>
-
-                    <!-- Колонка 1: сервер 1С, имя базы, СУБД, галочки. -->
-                    <StackPanel Grid.Column="0">
-                        <TextBlock Text="{loc:Loc CreateInfobase.ServerLabel}" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,4"/>
-                        <!-- Сервер 1С выбирается одним полем «server:port», как в окне правки
-                             свойств базы (issue #305): выбор из списка + свободный ввод,
-                             отдельное поле порта не нужно — порт копируется вместе с сервером.
-                             IsTextSearchEnabled=False (issue #305, 0.3.9.262): автоподбор WPF при
-                             наборе текста выбирал первый совпадающий элемент и через SelectionChanged
-                             перезаписывал ручной ввод — «буква L съедалась», вводилось ocalhost. -->
-                        <ComboBox x:Name="ServerBox" IsEditable="True" Margin="0,0,0,10"
-                                  IsTextSearchEnabled="False"
-                                  SelectionChanged="OnServerBox_SelectionChanged"
-                                  DropDownClosed="OnServerBox_DropDownClosed"/>
-                        <TextBlock Text="{loc:Loc CreateInfobase.RefLabel}" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,4"/>
-                        <TextBox x:Name="RefBox" Style="{DynamicResource ModernTextBox}" Margin="0,0,0,10"/>
-                        <TextBlock Text="{loc:Loc CreateInfobase.DbmsLabel}" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,4"/>
-                        <ComboBox x:Name="DbmsBox" IsEditable="True" Margin="0,0,0,10"
-                                  SelectionChanged="OnDbms_Changed">
-                            <ComboBoxItem Content="MSSQLServer"/>
-                            <ComboBoxItem Content="PostgreSQL"/>
-                            <ComboBoxItem Content="IBMDB2"/>
-                            <ComboBoxItem Content="OracleDatabase"/>
-                        </ComboBox>
-                        <CheckBox x:Name="CreateDbCheck" Margin="0,2,0,8"
-                                  Foreground="{DynamicResource TextPrimaryBrush}">
-                            <TextBlock Text="{loc:Loc CreateInfobase.CreateDatabase}" TextWrapping="Wrap"/>
-                        </CheckBox>
-                        <CheckBox x:Name="BlockJobsCheck" Margin="0,0,0,8"
-                                  Foreground="{DynamicResource TextPrimaryBrush}">
-                            <TextBlock Text="{loc:Loc CreateInfobase.BlockScheduledJobs}" TextWrapping="Wrap"/>
-                        </CheckBox>
-                        <CheckBox x:Name="ForbidSpeechCheck" Margin="0,0,0,0"
-                                  Foreground="{DynamicResource TextPrimaryBrush}">
-                            <TextBlock Text="{loc:Loc CreateInfobase.ForbidSpeechRecognition}" TextWrapping="Wrap"/>
-                        </CheckBox>
-                    </StackPanel>
-
-                    <!-- Колонка 2: подключение к СУБД (сервер и порт в одной строке). -->
-                    <StackPanel Grid.Column="2">
-                        <TextBlock Text="{loc:Loc CreateInfobase.DbServerLabel}" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,4"/>
-                        <Grid Margin="0,0,0,4">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="90"/>
-                            </Grid.ColumnDefinitions>
-                            <TextBox x:Name="DbServerBox" Style="{DynamicResource ModernTextBox}"
-                                     TextChanged="OnDbServer_TextChanged"/>
-                            <TextBox x:Name="DbPortBox" Grid.Column="1" Margin="8,0,0,0"
-                                     Style="{DynamicResource ModernTextBox}"
-                                     ToolTip="{loc:Loc CreateInfobase.DbPortTooltip}"
-                                     TextChanged="OnDbPort_TextChanged"/>
-                        </Grid>
-                        <!-- Кликабельная подсказка: клик по «Например localhost» подставляет
-                             пример в поле «Сервер СУБД» (issue #305). -->
-                        <TextBlock x:Name="DbServerHint" FontSize="11" Margin="0,0,0,8" TextWrapping="Wrap"
-                                   Foreground="{DynamicResource TextSecondaryBrush}" Cursor="Hand"
-                                   MouseLeftButtonUp="OnDbServerHint_Click"
-                                   ToolTip="{loc:Loc CreateInfobase.DbServerHintClick}"/>
-                        <TextBlock Text="{loc:Loc CreateInfobase.DbNameLabel}" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,4"/>
-                        <!-- Кнопка «скопировать имя базы на сервере» у поля «Имя базы данных» (issue #306). -->
-                        <Grid Margin="0,0,0,10">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="Auto"/>
-                            </Grid.ColumnDefinitions>
-                            <TextBox x:Name="DbNameBox" Style="{DynamicResource ModernTextBox}"/>
-                            <Button Grid.Column="1" Width="30" Height="30" Margin="6,0,0,0"
-                                    Style="{DynamicResource IconButton}" Click="OnCopyRefToDbName_Click"
-                                    ToolTip="{loc:Loc CreateInfobase.CopyRefToDbName}">
-                                <materialDesign:PackIcon Kind="ContentCopy" Width="16" Height="16"/>
-                            </Button>
-                        </Grid>
-                        <TextBlock Text="{loc:Loc CreateInfobase.DbUserLabel}" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,4"/>
-                        <TextBox x:Name="DbUserBox" Style="{DynamicResource ModernTextBox}" Margin="0,0,0,10"/>
-                        <TextBlock Text="{loc:Loc CreateInfobase.DbPasswordLabel}" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,4"/>
-                        <PasswordBox x:Name="DbPwdBox" Margin="0,0,0,0" Padding="6,4"/>
-                    </StackPanel>
-                </Grid>
-            </StackPanel>
-
-            <StackPanel x:Name="TemplatePanel" Visibility="Collapsed">
-                <TextBlock Text="{loc:Loc CreateInfobase.TemplateManifestsLabel}"
-                           Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,4" TextWrapping="Wrap"/>
-                <TextBlock x:Name="TemplateRootsHint" FontSize="11" Margin="0,0,0,6" TextWrapping="Wrap"
-                           Foreground="{DynamicResource TextSecondaryBrush}"/>
-                <StackPanel x:Name="TemplateLoadingPanel" Orientation="Horizontal" Margin="0,0,0,6"
-                            Visibility="Collapsed">
-                    <ProgressBar Width="140" Height="14" IsIndeterminate="True" VerticalAlignment="Center"/>
-                    <TextBlock Margin="8,0,0,0" FontSize="11" VerticalAlignment="Center"
-                               Foreground="{DynamicResource TextSecondaryBrush}"
-                               Text="{loc:Loc CreateInfobase.Loading}"/>
-                </StackPanel>
-                <Grid Margin="0,0,0,6">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*"/>
-                        <ColumnDefinition Width="Auto"/>
-                        <ColumnDefinition Width="Auto"/>
-                        <ColumnDefinition Width="Auto"/>
-                    </Grid.ColumnDefinitions>
-                    <TextBox x:Name="TplSearchBox" Grid.Column="0" Style="{DynamicResource ModernTextBox}"
-                             VerticalContentAlignment="Center"
-                             TextChanged="OnTplSearch_TextChanged"
-                             ToolTip="{loc:Loc CreateInfobase.TplSearchTooltip}"/>
-                    <Button Grid.Column="1" Margin="6,0,0,0" Padding="8,4"
-                            Style="{DynamicResource SecondaryButton}" Click="OnTplCollapseAll_Click"
-                            Content="{loc:Loc CreateInfobase.TplCollapseAll}"
-                            ToolTip="{loc:Loc CreateInfobase.TplCollapseAllTooltip}"/>
-                    <Button Grid.Column="2" Margin="6,0,0,0" Padding="8,4"
-                            Style="{DynamicResource SecondaryButton}" Click="OnTplExpandAll_Click"
-                            Content="{loc:Loc CreateInfobase.TplExpandAll}"
-                            ToolTip="{loc:Loc CreateInfobase.TplExpandAllTooltip}"/>
-                    <CheckBox Grid.Column="3" x:Name="TplDetailsCheck" IsChecked="True"
-                              Content="{loc:Loc CreateInfobase.TplDetails}"
-                              VerticalAlignment="Center" Margin="10,0,0,0"/>
-                </Grid>
-                <TreeView x:Name="TemplateTree" Height="240" Margin="0,0,0,6"
-                          BorderBrush="{DynamicResource BorderBrushColor}" BorderThickness="1"
-                          Background="{DynamicResource CardBackgroundBrush}"
-                          SelectedItemChanged="OnTemplateTree_SelectedItemChanged"
-                          ScrollViewer.VerticalScrollBarVisibility="Auto"
-                          ScrollViewer.HorizontalScrollBarVisibility="Disabled">
-                    <TreeView.ItemTemplate>
-                        <HierarchicalDataTemplate ItemsSource="{Binding Children}">
-                            <StackPanel Margin="2,3" MaxWidth="520">
-                                <TextBlock Text="{Binding Title}" FontWeight="SemiBold"
-                                           Foreground="{DynamicResource TextPrimaryBrush}" TextWrapping="Wrap"/>
-                                <TextBlock Text="{Binding Subtitle}" FontSize="11"
-                                           Foreground="{DynamicResource TextSecondaryBrush}"
-                                           TextWrapping="Wrap" TextTrimming="CharacterEllipsis"
-                                           MaxHeight="36"
-                                           Visibility="{Binding IsChecked, ElementName=TplDetailsCheck, Converter={StaticResource BoolToVis}}"/>
-                            </StackPanel>
-                        </HierarchicalDataTemplate>
-                    </TreeView.ItemTemplate>
-                    <TreeView.ItemContainerStyle>
-                        <Style TargetType="TreeViewItem" BasedOn="{StaticResource ModernTreeViewItem}">
-                            <Setter Property="IsExpanded" Value="True"/>
-                            <Setter Property="Padding" Value="2,1"/>
-                        </Style>
-                    </TreeView.ItemContainerStyle>
-                </TreeView>
-                <Grid Margin="0,0,0,12">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*"/>
-                        <ColumnDefinition Width="Auto"/>
-                        <ColumnDefinition Width="Auto"/>
-                    </Grid.ColumnDefinitions>
-                    <TextBox x:Name="TemplateBox" Style="{DynamicResource ModernTextBox}"
-                             ToolTip="{loc:Loc CreateInfobase.TemplatePathTooltip}"/>
-                    <Button Grid.Column="1" Margin="8,0,0,0" Padding="10,4"
-                            Style="{DynamicResource SecondaryButton}" Click="OnRefreshTemplates_Click"
-                            Content="{loc:Loc CreateInfobase.Refresh}" ToolTip="{loc:Loc CreateInfobase.RefreshTooltip}"/>
-                    <Button Grid.Column="2" Margin="8,0,0,0" Padding="10,4"
-                            Style="{DynamicResource SecondaryButton}" Click="OnBrowseTemplate_Click"
-                            Content="{loc:Loc CreateInfobase.File}" ToolTip="{loc:Loc CreateInfobase.FileTooltip}"/>
-                </Grid>
-            </StackPanel>
+            <TextBlock Text="{loc:Loc CreateInfobase.GroupLabel}" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,4"/>
+            <Grid Margin="0,0,0,12">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <TextBox x:Name="GroupPathBox" IsReadOnly="True" Style="{DynamicResource ModernTextBox}"
+                         ToolTip="{loc:Loc CreateInfobase.GroupTooltip}"/>
+                <Button Grid.Column="1" Margin="8,0,0,0" Padding="10,4"
+                        Style="{DynamicResource SecondaryButton}" Click="OnPickGroup_Click"
+                        Content="{loc:Loc CreateInfobase.ChooseGroup}" ToolTip="{loc:Loc CreateInfobase.ChooseGroupTooltip}"/>
+            </Grid>
 
             <TextBlock Text="{loc:Loc CreateInfobase.PlatformVersionLabel}" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,4"/>
-            <Grid Margin="0,0,0,12">
+            <Grid Margin="0,0,0,4">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*"/>
                     <ColumnDefinition Width="Auto"/>
@@ -246,25 +74,220 @@
                         Content="{loc:Loc CreateInfobase.Paths}" ToolTip="{loc:Loc CreateInfobase.PathsTooltip}"/>
             </Grid>
 
-            <TextBlock Text="{loc:Loc CreateInfobase.GroupLabel}" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,4"/>
-            <Grid Margin="0,0,0,4">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*"/>
-                    <ColumnDefinition Width="Auto"/>
-                </Grid.ColumnDefinitions>
-                <TextBox x:Name="GroupPathBox" IsReadOnly="True" Style="{DynamicResource ModernTextBox}"
-                         ToolTip="{loc:Loc CreateInfobase.GroupTooltip}"/>
-                <Button Grid.Column="1" Margin="8,0,0,0" Padding="10,4"
-                        Style="{DynamicResource SecondaryButton}" Click="OnPickGroup_Click"
-                        Content="{loc:Loc CreateInfobase.ChooseGroup}" ToolTip="{loc:Loc CreateInfobase.ChooseGroupTooltip}"/>
-            </Grid>
-            <TextBlock x:Name="HintText" TextWrapping="Wrap" FontSize="12" Margin="0,4,0,0"
-                       Foreground="{DynamicResource TextSecondaryBrush}"/>
+            <!-- ===== Сворачиваемая группа «Данные ИБ» (issue #196) ===== -->
+            <Expander x:Name="DataGroupExpander" IsExpanded="True" Margin="0,8,0,0"
+                      Header="{loc:Loc CreateInfobase.GroupDataIb}"
+                      Style="{DynamicResource GroupExpanderStyle}">
+                <StackPanel Margin="0,6,0,0">
+                    <!-- Подсказка пустого создания (в режиме шаблона скрыта). -->
+                    <TextBlock x:Name="EmptyHintText" TextWrapping="Wrap" FontSize="12" Margin="0,0,0,8"
+                               Foreground="{DynamicResource TextSecondaryBrush}"/>
+
+                    <TextBlock Text="{loc:Loc CreateInfobase.TypeLabel}" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,4"/>
+                    <ComboBox x:Name="TypeBox" Margin="0,0,0,12" SelectedIndex="0"
+                              SelectionChanged="OnTypeChanged">
+                        <ComboBoxItem Content="{loc:Loc CreateInfobase.TypeFile}"/>
+                        <ComboBoxItem Content="{loc:Loc CreateInfobase.TypeClientServer}"/>
+                    </ComboBox>
+
+                    <StackPanel x:Name="FilePanel">
+                        <TextBlock Text="{loc:Loc CreateInfobase.DirLabel}" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,4"/>
+                        <Grid Margin="0,0,0,12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBox x:Name="FilePathBox" Style="{DynamicResource ModernTextBox}"/>
+                            <Button Grid.Column="1" Margin="8,0,0,0" Padding="10,4"
+                                    Style="{DynamicResource SecondaryButton}" Click="OnBrowseFolder_Click"
+                                    Content="{loc:Loc Common.Browse}"/>
+                        </Grid>
+                    </StackPanel>
+
+                    <StackPanel x:Name="ServerPanel" Visibility="Collapsed">
+                        <!-- Компактный макет (issue #305): две колонки — параметры сервера 1С
+                             слева, подключение к СУБД справа; галочки — внизу. -->
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="16"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+
+                            <!-- Колонка 1: сервер 1С, имя базы, СУБД, галочки. -->
+                            <StackPanel Grid.Column="0">
+                                <TextBlock Text="{loc:Loc CreateInfobase.ServerLabel}" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,4"/>
+                                <!-- Сервер 1С выбирается одним полем «server:port», как в окне правки
+                                     свойств базы (issue #305): выбор из списка + свободный ввод,
+                                     отдельное поле порта не нужно — порт копируется вместе с сервером.
+                                     IsTextSearchEnabled=False (issue #305, 0.3.9.262): автоподбор WPF при
+                                     наборе текста выбирал первый совпадающий элемент и через SelectionChanged
+                                     перезаписывал ручной ввод — «буква L съедалась», вводилось ocalhost. -->
+                                <ComboBox x:Name="ServerBox" IsEditable="True" Margin="0,0,0,10"
+                                          IsTextSearchEnabled="False"
+                                          SelectionChanged="OnServerBox_SelectionChanged"
+                                          DropDownClosed="OnServerBox_DropDownClosed"/>
+                                <TextBlock Text="{loc:Loc CreateInfobase.RefLabel}" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,4"/>
+                                <TextBox x:Name="RefBox" Style="{DynamicResource ModernTextBox}" Margin="0,0,0,10"/>
+                                <TextBlock Text="{loc:Loc CreateInfobase.DbmsLabel}" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,4"/>
+                                <ComboBox x:Name="DbmsBox" IsEditable="True" Margin="0,0,0,10"
+                                          SelectionChanged="OnDbms_Changed">
+                                    <ComboBoxItem Content="MSSQLServer"/>
+                                    <ComboBoxItem Content="PostgreSQL"/>
+                                    <ComboBoxItem Content="IBMDB2"/>
+                                    <ComboBoxItem Content="OracleDatabase"/>
+                                </ComboBox>
+                                <CheckBox x:Name="CreateDbCheck" Margin="0,2,0,8"
+                                          Foreground="{DynamicResource TextPrimaryBrush}">
+                                    <TextBlock Text="{loc:Loc CreateInfobase.CreateDatabase}" TextWrapping="Wrap"/>
+                                </CheckBox>
+                                <CheckBox x:Name="BlockJobsCheck" Margin="0,0,0,8"
+                                          Foreground="{DynamicResource TextPrimaryBrush}">
+                                    <TextBlock Text="{loc:Loc CreateInfobase.BlockScheduledJobs}" TextWrapping="Wrap"/>
+                                </CheckBox>
+                                <CheckBox x:Name="ForbidSpeechCheck" Margin="0,0,0,0"
+                                          Foreground="{DynamicResource TextPrimaryBrush}">
+                                    <TextBlock Text="{loc:Loc CreateInfobase.ForbidSpeechRecognition}" TextWrapping="Wrap"/>
+                                </CheckBox>
+                            </StackPanel>
+
+                            <!-- Колонка 2: подключение к СУБД (сервер и порт в одной строке). -->
+                            <StackPanel Grid.Column="2">
+                                <TextBlock Text="{loc:Loc CreateInfobase.DbServerLabel}" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,4"/>
+                                <Grid Margin="0,0,0,4">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="90"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBox x:Name="DbServerBox" Style="{DynamicResource ModernTextBox}"
+                                             TextChanged="OnDbServer_TextChanged"/>
+                                    <TextBox x:Name="DbPortBox" Grid.Column="1" Margin="8,0,0,0"
+                                             Style="{DynamicResource ModernTextBox}"
+                                             ToolTip="{loc:Loc CreateInfobase.DbPortTooltip}"
+                                             TextChanged="OnDbPort_TextChanged"/>
+                                </Grid>
+                                <!-- Кликабельная подсказка: клик по «Например localhost» подставляет
+                                     пример в поле «Сервер СУБД» (issue #305). -->
+                                <TextBlock x:Name="DbServerHint" FontSize="11" Margin="0,0,0,8" TextWrapping="Wrap"
+                                           Foreground="{DynamicResource TextSecondaryBrush}" Cursor="Hand"
+                                           MouseLeftButtonUp="OnDbServerHint_Click"
+                                           ToolTip="{loc:Loc CreateInfobase.DbServerHintClick}"/>
+                                <TextBlock Text="{loc:Loc CreateInfobase.DbNameLabel}" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,4"/>
+                                <!-- Кнопка «скопировать имя базы на сервере» у поля «Имя базы данных» (issue #306). -->
+                                <Grid Margin="0,0,0,10">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBox x:Name="DbNameBox" Style="{DynamicResource ModernTextBox}"/>
+                                    <Button Grid.Column="1" Width="30" Height="30" Margin="6,0,0,0"
+                                            Style="{DynamicResource IconButton}" Click="OnCopyRefToDbName_Click"
+                                            ToolTip="{loc:Loc CreateInfobase.CopyRefToDbName}">
+                                        <materialDesign:PackIcon Kind="ContentCopy" Width="16" Height="16"/>
+                                    </Button>
+                                </Grid>
+                                <TextBlock Text="{loc:Loc CreateInfobase.DbUserLabel}" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,4"/>
+                                <TextBox x:Name="DbUserBox" Style="{DynamicResource ModernTextBox}" Margin="0,0,0,10"/>
+                                <TextBlock Text="{loc:Loc CreateInfobase.DbPasswordLabel}" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,4"/>
+                                <PasswordBox x:Name="DbPwdBox" Margin="0,0,0,0" Padding="6,4"/>
+                            </StackPanel>
+                        </Grid>
+                    </StackPanel>
+                </StackPanel>
+            </Expander>
+
+            <!-- ===== Сворачиваемая группа «Шаблон» (issue #196, только создание из шаблона) ===== -->
+            <Expander x:Name="TemplateGroup" IsExpanded="True" Margin="0,8,0,0" Visibility="Collapsed"
+                      Header="{loc:Loc CreateInfobase.GroupTemplate}"
+                      Style="{DynamicResource GroupExpanderStyle}">
+                <StackPanel Margin="0,6,0,0">
+                    <!-- Подсказка «Выберите шаблон…» перенесена из-под «Группа в списке» (issue #196). -->
+                    <TextBlock x:Name="HintText" TextWrapping="Wrap" FontSize="12" Margin="0,0,0,8"
+                               Foreground="{DynamicResource TextSecondaryBrush}"/>
+
+                    <TextBlock Text="{loc:Loc CreateInfobase.TemplateManifestsLabel}"
+                               Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,4" TextWrapping="Wrap"/>
+                    <TextBlock x:Name="TemplateRootsHint" FontSize="11" Margin="0,0,0,6" TextWrapping="Wrap"
+                               Foreground="{DynamicResource TextSecondaryBrush}"/>
+                    <StackPanel x:Name="TemplateLoadingPanel" Orientation="Horizontal" Margin="0,0,0,6"
+                                Visibility="Collapsed">
+                        <ProgressBar Width="140" Height="14" IsIndeterminate="True" VerticalAlignment="Center"/>
+                        <TextBlock Margin="8,0,0,0" FontSize="11" VerticalAlignment="Center"
+                                   Foreground="{DynamicResource TextSecondaryBrush}"
+                                   Text="{loc:Loc CreateInfobase.Loading}"/>
+                    </StackPanel>
+                    <Grid Margin="0,0,0,6">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBox x:Name="TplSearchBox" Grid.Column="0" Style="{DynamicResource ModernTextBox}"
+                                 VerticalContentAlignment="Center"
+                                 TextChanged="OnTplSearch_TextChanged"
+                                 ToolTip="{loc:Loc CreateInfobase.TplSearchTooltip}"/>
+                        <Button Grid.Column="1" Margin="6,0,0,0" Padding="8,4"
+                                Style="{DynamicResource SecondaryButton}" Click="OnTplCollapseAll_Click"
+                                Content="{loc:Loc CreateInfobase.TplCollapseAll}"
+                                ToolTip="{loc:Loc CreateInfobase.TplCollapseAllTooltip}"/>
+                        <Button Grid.Column="2" Margin="6,0,0,0" Padding="8,4"
+                                Style="{DynamicResource SecondaryButton}" Click="OnTplExpandAll_Click"
+                                Content="{loc:Loc CreateInfobase.TplExpandAll}"
+                                ToolTip="{loc:Loc CreateInfobase.TplExpandAllTooltip}"/>
+                        <CheckBox Grid.Column="3" x:Name="TplDetailsCheck" IsChecked="True"
+                                  Content="{loc:Loc CreateInfobase.TplDetails}"
+                                  VerticalAlignment="Center" Margin="10,0,0,0"/>
+                    </Grid>
+                    <TreeView x:Name="TemplateTree" Height="200" Margin="0,0,0,6"
+                              BorderBrush="{DynamicResource BorderBrushColor}" BorderThickness="1"
+                              Background="{DynamicResource CardBackgroundBrush}"
+                              SelectedItemChanged="OnTemplateTree_SelectedItemChanged"
+                              ScrollViewer.VerticalScrollBarVisibility="Auto"
+                              ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                        <TreeView.ItemTemplate>
+                            <HierarchicalDataTemplate ItemsSource="{Binding Children}">
+                                <StackPanel Margin="2,3" MaxWidth="520">
+                                    <TextBlock Text="{Binding Title}" FontWeight="SemiBold"
+                                               Foreground="{DynamicResource TextPrimaryBrush}" TextWrapping="Wrap"/>
+                                    <TextBlock Text="{Binding Subtitle}" FontSize="11"
+                                               Foreground="{DynamicResource TextSecondaryBrush}"
+                                               TextWrapping="Wrap" TextTrimming="CharacterEllipsis"
+                                               MaxHeight="36"
+                                               Visibility="{Binding IsChecked, ElementName=TplDetailsCheck, Converter={StaticResource BoolToVis}}"/>
+                                </StackPanel>
+                            </HierarchicalDataTemplate>
+                        </TreeView.ItemTemplate>
+                        <TreeView.ItemContainerStyle>
+                            <Style TargetType="TreeViewItem" BasedOn="{StaticResource ModernTreeViewItem}">
+                                <Setter Property="IsExpanded" Value="True"/>
+                                <Setter Property="Padding" Value="2,1"/>
+                            </Style>
+                        </TreeView.ItemContainerStyle>
+                    </TreeView>
+                    <Grid Margin="0,0,0,12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBox x:Name="TemplateBox" Style="{DynamicResource ModernTextBox}"
+                                 ToolTip="{loc:Loc CreateInfobase.TemplatePathTooltip}"/>
+                        <Button Grid.Column="1" Margin="8,0,0,0" Padding="10,4"
+                                Style="{DynamicResource SecondaryButton}" Click="OnRefreshTemplates_Click"
+                                Content="{loc:Loc CreateInfobase.Refresh}" ToolTip="{loc:Loc CreateInfobase.RefreshTooltip}"/>
+                        <Button Grid.Column="2" Margin="8,0,0,0" Padding="10,4"
+                                Style="{DynamicResource SecondaryButton}" Click="OnBrowseTemplate_Click"
+                                Content="{loc:Loc CreateInfobase.File}" ToolTip="{loc:Loc CreateInfobase.FileTooltip}"/>
+                    </Grid>
+                </StackPanel>
+            </Expander>
         </StackPanel>
         </ScrollViewer>
 
         <!-- Единый контракт кнопок (issue #26): «Создать» — акцентная ModernButton,
-             «Отмена» — вторичная SecondaryButton. -->
+             «Отмена» — вторичная SecondaryButton. Кнопки закреплены вне прокрутки,
+             поэтому всегда видны (issue #196). -->
         <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
             <Button Width="140" Height="36" Margin="0,0,10,0" IsDefault="True" Click="OnCreate_Click"
                     KeyboardNavigation.TabIndex="900"

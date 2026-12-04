@@ -33,6 +33,13 @@
             <!-- Цвет точки «база запущена» (issue #310): зелёный/оранжевый/красный. -->
             <conv:RunningDotColorConverter x:Key="RunningDotColorConverter"/>
 
+            <!-- Issue #195 (1.0.1.147): дефолт радиуса скругления подложки кнопок окна.
+                 ThemeManager.ApplyWindowButtonStyle переопределяет его по стилю темы
+                 (Fluent/Material/MacOS/Glass — 15, Minimal — 4, Classic/WindowsXp — 0).
+                 Статический дефолт гарантирует, что до применения темы или при её
+                 отсутствии подсветка не станет «квадратной». -->
+            <CornerRadius x:Key="WindowButtonCornerRadius">15</CornerRadius>
+
             <!-- Issue #179: тёмный системный заголовок дочерних окон без правки каждого
                  диалога. Неявный стиль Window ставит attached-поведение, которое
                  подписывается на SourceInitialized и применяет caption-атрибуты DWM

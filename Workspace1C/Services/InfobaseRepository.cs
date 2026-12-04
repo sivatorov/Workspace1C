@@ -383,6 +383,8 @@ public class InfobaseRepository : IInfobaseRepository
             // issue #143 (1.0.1.125): настройка «Диагностика резервного копирования СУБД»
             // действует сразу при старте — без переменной окружения CM_DEBUG_DBMS.
             DbmsBackupTrace.ApplySettings(loaded.DbmsBackupDiagnosticsEnabled);
+            // issue #197: настройка «Подробное логирование создания ИБ» действует сразу.
+            CreateInfobaseTrace.ApplySettings(loaded.CreateInfobaseVerboseLogging);
             return loaded;
         }
         catch (Exception ex)
@@ -412,6 +414,8 @@ public class InfobaseRepository : IInfobaseRepository
         // issue #143 (1.0.1.125): переключатель в «Настройки → Логирование»
         // применяется сразу, не дожидаясь перезапуска приложения.
         DbmsBackupTrace.ApplySettings(settings.DbmsBackupDiagnosticsEnabled);
+        // issue #197: переключатель «Подробное логирование создания ИБ».
+        CreateInfobaseTrace.ApplySettings(settings.CreateInfobaseVerboseLogging);
         settings.SchemaVersion = ConfigSchemaVersion;
         // Сериализация — ошибка данных, а не прав доступа: её не скрываем.
         var json = JsonSerializer.Serialize(settings, SettingsJsonOptions);

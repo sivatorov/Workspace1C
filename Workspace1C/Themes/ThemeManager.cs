@@ -653,6 +653,30 @@ namespace Workspace1C.Themes
         /// </summary>
         public static bool IsCompactMode { get; private set; }
 
+        /// <summary>
+        /// Поддеревья, которые НЕ участвуют в общем масштабировании компактного режима
+        /// (<see cref="ApplyCompact"/>). Issue #194 (1.0.1.147): полоса заголовка
+        /// главного окна уже переключает метрики кнопок на компактные явно (из
+        /// <see cref="WindowButtonMetricsPolicy"/>), поэтому повторное умножение её
+        /// отступов на 0.7 сдвигало группу кнопок относительно дочерних окон. Полоса
+        /// исключается из обхода — метрики берутся ровно из политики.
+        /// </summary>
+        private static readonly HashSet<DependencyObject> _compactExcludedRoots = new();
+
+        /// <summary>
+        /// Исключает поддерево (полосу заголовка) из масштабирования компактного режима.
+        /// Идемпотентно: повторный вызов для того же корня ничего не меняет.
+        /// </summary>
+        public static void ExcludeFromCompactScaling(DependencyObject root)
+        {
+            if (root is not null)
+                _compactExcludedRoots.Add(root);
+        }
+
+        /// <summary>Является ли элемент корнем исключённого из компакт-масштабирования поддерева.</summary>
+        private static bool IsCompactExcluded(DependencyObject d)
+            => _compactExcludedRoots.Count > 0 && _compactExcludedRoots.Contains(d);
+
         /// <summary>Число живых записей метрик компактного режима (диагностика issue #21).</summary>
         public static int CompactMetricEntries
             => _compactMargin.Count + _compactPadding.Count + _compactFont.Count + _compactColumn.Count;
@@ -763,6 +787,12 @@ namespace Workspace1C.Themes
         /// </summary>
         private static void CaptureCompactMetrics(DependencyObject d)
         {
+            // Issue #194 (1.0.1.147): полоса заголовка исключена из обхода — её метрики
+            // задаются политикой WindowButtonMetricsPolicy, а повторное масштабирование
+            // сдвигало бы группу кнопок главного окна относительно дочерних.
+            if (IsCompactExcluded(d))
+                return;
+
             if (d is FrameworkElement fe && IsCompactable(fe, FrameworkElement.MarginProperty)
                 && !_compactMargin.ContainsKey(fe))
             {
@@ -810,6 +840,11 @@ namespace Workspace1C.Themes
         /// </summary>
         private static void WriteCompactMetrics(DependencyObject d, double factor, double fontFactor)
         {
+            // Issue #194 (1.0.1.147): исключённые поддеревья (полоса заголовка) не
+            // масштабируются — их метрики уже компактные из политики.
+            if (IsCompactExcluded(d))
+                return;
+
             var compacting = factor < 1.0;
 
             if (d is FrameworkElement fe && _compactMargin.TryGetValue(fe, out var margin))

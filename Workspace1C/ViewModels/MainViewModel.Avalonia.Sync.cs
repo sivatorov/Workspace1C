@@ -564,26 +564,27 @@ public partial class MainViewModel : ViewModelBase
 
         if (_settings.IbasesSyncTrigger == IbasesSyncTrigger.Schedule)
         {
-            // Строгий разбор времени суток: обычный TryParse принимает и локальные
-            // форматы, и длительности вроде 25:00, и «9» как девять суток.
-            // Час допускается с ведущим нулём и без: поле свободного ввода,
-            // и «9:00» пользователь набирает не реже, чем «09:00», а раньше
-            // такое расписание молча не запускалось вовсе.
-            if (!TimeSpan.TryParseExact(_settings.IbasesSyncScheduleTime?.Trim(),
-                    new[] { @"hh\:mm", @"h\:mm" },
-                    System.Globalization.CultureInfo.InvariantCulture, out var time)
-                || time < TimeSpan.Zero || time >= TimeSpan.FromDays(1))
+            // Issue #199: время может быть списком через запятую («09:00, 13:00, 18:00»).
+            // Разбор и валидация — в ScheduleTimeList (единая точка с планировщиком
+            // заданий); час допускается с ведущим нулём и без.
+            if (!ScheduleTimeList.TryParse(_settings.IbasesSyncScheduleTime, out var times))
             {
                 _logger.Warn($"Автосинхронизация выключена: время расписания «{_settings.IbasesSyncScheduleTime}» не распознано, ожидается ЧЧ:ММ");
                 return false;
             }
 
             var now = DateTime.Now;
-            var run = now.Date + time;
-            if (run <= now)
-                run = run.AddDays(1);
+            var best = DateTime.MaxValue;
+            foreach (var time in times)
+            {
+                var candidate = now.Date + time;
+                if (candidate <= now)
+                    candidate = candidate.AddDays(1);
+                if (candidate < best)
+                    best = candidate;
+            }
 
-            nextRun = run;
+            nextRun = best;
             return true;
         }
 

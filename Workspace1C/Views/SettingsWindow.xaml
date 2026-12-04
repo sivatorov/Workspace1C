@@ -3051,6 +3051,14 @@
                                                       IsChecked="False" Margin="0,0,0,10"
                                                       Checked="OnAutoStart_Toggled"
                                                       Unchecked="OnAutoStart_Toggled"/>
+                                            <!-- Issue #198: «Сворачивать после запуска» — вторая
+                                                 опция автозапуска (старт в трей/панель задач). -->
+                                            <CheckBox x:Name="MinimizeOnStartupCheck"
+                                                      Content="{loc:Loc Settings.MinimizeOnStartupEnable}"
+                                                      IsChecked="False" Margin="0,0,0,10"
+                                                      ToolTip="{loc:Loc Settings.MinimizeOnStartupHint}"
+                                                      Checked="OnMinimizeOnStartup_Toggled"
+                                                      Unchecked="OnMinimizeOnStartup_Toggled"/>
                                             <TextBlock Text="{loc:Loc Settings.Screenshot.DirectoryLabel}"
                                                        Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,4,0,4"/>
                                             <Grid>
@@ -3144,6 +3152,15 @@
                                 <TextBlock Text="{loc:Loc Settings.Logging.DbmsDiagnostics}" VerticalAlignment="Center"/>
                                 <controls:HelpLink Margin="6,0,0,0" VerticalAlignment="Center"
                                                    HelpText="{loc:Loc Settings.Logging.DbmsDiagnosticsDesc}"/>
+                            </StackPanel>
+                        </CheckBox>
+                        <!-- issue #197: подробное логирование создания ИБ (create-infobase-debug.log)
+                             включается из UI и сохраняется в settings.json. -->
+                        <CheckBox x:Name="CreateInfobaseVerboseLoggingCheck" Margin="0,12,0,0">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="{loc:Loc Settings.Logging.CreateInfobaseVerbose}" VerticalAlignment="Center"/>
+                                <controls:HelpLink Margin="6,0,0,0" VerticalAlignment="Center"
+                                                   HelpText="{loc:Loc Settings.Logging.CreateInfobaseVerboseDesc}"/>
                             </StackPanel>
                         </CheckBox>
                     </StackPanel>

@@ -50,7 +50,11 @@ public static class ScheduleCatchUpCalculator
 
         var limit = maxAge ?? DefaultMaxAge;
         var maxDays = Math.Max(0, (int)limit.TotalDays);
-        var time = task.GetTime();
+        // Issue #199: времён может быть несколько (через запятую) — проверяем каждое;
+        // пустой/невалидный список трактуется как одно время 00:00.
+        var times = task.GetTimes();
+        if (times.Count == 0)
+            times = new[] { TimeSpan.Zero };
 
         // Идём от сегодняшнего дня назад в пределах порога давности и ищем плановый
         // момент, который уже наступил, но позже последнего фактического запуска.
@@ -61,13 +65,16 @@ public static class ScheduleCatchUpCalculator
             if (!task.MatchesDay(day.DayOfWeek))
                 continue;
 
-            var planned = day.Add(time);
-            if (planned > now)
-                continue; // плановое время ещё не наступило
-            if (lastRun.HasValue && planned <= lastRun.Value)
-                continue; // задание уже выполнялось после планового момента
+            foreach (var time in times)
+            {
+                var planned = day.Add(time);
+                if (planned > now)
+                    continue; // плановое время ещё не наступило
+                if (lastRun.HasValue && planned <= lastRun.Value)
+                    continue; // задание уже выполнялось после планового момента
 
-            return true;
+                return true;
+            }
         }
 
         return false;

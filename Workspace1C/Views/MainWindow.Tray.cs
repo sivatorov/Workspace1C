@@ -982,6 +982,30 @@ namespace Workspace1C
         }
 
         /// <summary>
+        /// Issue #198: применяет настройку «Сворачивать после запуска». Вызывается из
+        /// обработчика Loaded после инициализации трея и восстановления блокировки.
+        /// Если настройка включена, окно уводится в трей (трей на Windows всегда доступен),
+        /// иначе — обычный показ. При активной блокировке (issue #294) окно не прячется:
+        /// сначала пользователь должен увидеть запрос пароля.
+        /// </summary>
+        public void ApplyStartupMinimize()
+        {
+            var action = Services.StartupMinimizePolicy.Decide(
+                minimizeOnStartup: _viewModel?.MinimizeOnStartup == true,
+                trayAvailable: true,
+                appLocked: _viewModel?.IsAppLocked == true);
+            switch (action)
+            {
+                case Services.StartupMinimizeAction.MinimizeToTray:
+                    MinimizeToTray();
+                    break;
+                case Services.StartupMinimizeAction.Minimize:
+                    WindowState = WindowState.Minimized;
+                    break;
+            }
+        }
+
+        /// <summary>
         /// Обработчик события «действие после запуска базы/конфигуратора»:
         /// сворачивает окно в трей или полностью закрывает приложение согласно
         /// глобальной настройке.

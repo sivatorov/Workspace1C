@@ -88,6 +88,9 @@ public partial class MainViewModel : ViewModelBase
     // Диагностика резервного копирования СУБД (issue #143, 1.0.1.125): включает
     // dbms-backup-debug.log из окна «Настройки → Логирование» (CM_DEBUG_DBMS).
     private bool _dbmsBackupDiagnosticsEnabled;
+    // Подробное логирование создания ИБ create-infobase-debug.log из окна
+    // «Настройки → Логирование» (issue #197).
+    private bool _createInfobaseVerboseLogging;
     // Глубина истории запусков одной базы (issue #246), по умолчанию 30.
     private int _maxLaunchHistoryPerBase = 30;
     private readonly ObservableCollection<string> _activeTagFilters = new();
@@ -230,6 +233,8 @@ public partial class MainViewModel : ViewModelBase
     private bool _explorerIntegrationEnabled;
     // Автозапуск при старте ОС (функция №31) и копия экрана (функция №30).
     private bool _autoStartEnabled;
+    // «Сворачивать после запуска» (issue #198): старт в трей/панель задач.
+    private bool _minimizeOnStartup;
     private string _screenshotHotkey = "Ctrl+F12";
     private string _screenshotSaveDirectory = "";
     private string _hotkeyEnterprise = "F3";
@@ -588,6 +593,9 @@ public partial class MainViewModel : ViewModelBase
         // issue #143 (1.0.1.125): переключатель «Настройки → Логирование».
         _dbmsBackupDiagnosticsEnabled = settings.DbmsBackupDiagnosticsEnabled;
         DbmsBackupTrace.ApplySettings(_dbmsBackupDiagnosticsEnabled);
+        // issue #197: подробное логирование создания ИБ (create-infobase-debug.log).
+        _createInfobaseVerboseLogging = settings.CreateInfobaseVerboseLogging;
+        CreateInfobaseTrace.ApplySettings(_createInfobaseVerboseLogging);
         // Быстрая TCP-проверка порта кластера перед COM при проверке доступности
         // клиент-серверных баз (функция 12, 0.3.9.233).
         _tcpPrecheckEnabled = settings.AvailabilityTcpPrecheckEnabled;
@@ -704,6 +712,8 @@ public partial class MainViewModel : ViewModelBase
         _explorerIntegrationEnabled = settings.ExplorerIntegrationEnabled;
         // Автозапуск при старте ОС (функция №31) и копия экрана (функция №30, Этап 8).
         _autoStartEnabled = settings.AutoStartEnabled;
+        // «Сворачивать после запуска» (issue #198).
+        _minimizeOnStartup = settings.MinimizeOnStartup;
         _screenshotHotkey = string.IsNullOrWhiteSpace(settings.ScreenshotHotkey)
             ? "Ctrl+F12"
             : settings.ScreenshotHotkey.Trim();

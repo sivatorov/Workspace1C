@@ -129,6 +129,15 @@ public sealed class ScheduledTaskEditWindow : ModalWindowBase
         panel.Children.Add(Label(T("Schedule.Time")));
         _timeBox.Text = _vm.Time;
         panel.Children.Add(_timeBox);
+        // Issue #199: подсказка «время через запятую, например 08:00, 13:00, 18:30».
+        var timeHint = new TextBlock
+        {
+            Text = T("Schedule.TimeHint"),
+            FontSize = 11,
+            TextWrapping = Avalonia.Media.TextWrapping.Wrap
+        };
+        ThemeBrushes.Bind(timeHint, TextBlock.ForegroundProperty, "TextSecondaryBrush");
+        panel.Children.Add(timeHint);
 
         panel.Children.Add(Label(T("Schedule.Days")));
         BuildDayChecks();

@@ -542,20 +542,21 @@ public static partial class OneCLauncher
     private static string UnescapeConnectValue(string value) => value.Replace("\"\"", "\"");
 
     /// <summary>
-    /// Удаляет только что созданный пустой каталог файловой базы, если CREATEINFOBASE не удался.
-    /// Затрагивает лишь каталог, созданный в этой попытке, и только если он остался пустым.
+    /// Удаляет каталог файловой базы, созданный в этой попытке, если CREATEINFOBASE не удался
+    /// (issue #77; расширено issue #197). Затрагивается ТОЛЬКО каталог, которого не было до
+    /// вызова — <c>createdDirPath</c> заполняется лишь тогда, поэтому рекурсивное удаление
+    /// безопасно. При сбое загрузки шаблона платформа могла оставить в нём частично созданные
+    /// файлы (например, <c>1Cv8.1CD</c>), и пустым он уже не будет — прежнее условие
+    /// «удалять только пустой» такую базу не убирало (issue #197).
     /// </summary>
-    private static void CleanupCreatedDir(string? dirPath)
+    internal static void CleanupCreatedDir(string? dirPath)
     {
         if (string.IsNullOrEmpty(dirPath))
             return;
         try
         {
-            if (Directory.Exists(dirPath) &&
-                !Directory.EnumerateFileSystemEntries(dirPath).Any())
-            {
-                Directory.Delete(dirPath);
-            }
+            if (Directory.Exists(dirPath))
+                Directory.Delete(dirPath, recursive: true);
         }
         catch
         {

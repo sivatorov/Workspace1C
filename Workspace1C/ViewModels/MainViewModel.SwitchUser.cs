@@ -127,6 +127,11 @@ public partial class MainViewModel
             DbmsBackupTrace.ApplySettings(_dbmsBackupDiagnosticsEnabled);
             OnPropertyChanged(nameof(DbmsBackupDiagnosticsEnabled));
 
+            // issue #197: подробное логирование создания ИБ — у профиля своя.
+            _createInfobaseVerboseLogging = settings.CreateInfobaseVerboseLogging;
+            CreateInfobaseTrace.ApplySettings(_createInfobaseVerboseLogging);
+            OnPropertyChanged(nameof(CreateInfobaseVerboseLogging));
+
             // Основные данные профиля: список баз и групп.
             var saved = _repository.Load();
             Infobases.Clear();

@@ -77,6 +77,37 @@ namespace Workspace1C
         }
 
         /// <summary>
+        /// Issue #198: применяет настройку «Сворачивать после запуска». Вызывается из
+        /// обработчика Loaded после создания трея и восстановления блокировки. Если трей
+        /// доступен и окно из него можно вернуть — окно прячется в трей; иначе просто
+        /// сворачивается в панель задач, чтобы пользователь не остался без окна.
+        /// При активной блокировке (issue #294) окно не прячется.
+        /// </summary>
+        public void ApplyStartupMinimize()
+        {
+            var trayAvailable =
+                _trayIconCreated && !Services.LinuxDesktopEnvironment.TrayMayBeUnavailable;
+            var action = Services.StartupMinimizePolicy.Decide(
+                minimizeOnStartup: _vm?.MinimizeOnStartup == true,
+                trayAvailable: trayAvailable,
+                appLocked: _vm?.IsAppLocked == true);
+            switch (action)
+            {
+                case Services.StartupMinimizeAction.MinimizeToTray:
+                    SaveWindowLayout();
+                    // Значок в трее обязан быть виден: пока окно спрятано, он —
+                    // единственный путь назад.
+                    if (_trayIcon is not null)
+                        _trayIcon.IsVisible = true;
+                    Hide();
+                    break;
+                case Services.StartupMinimizeAction.Minimize:
+                    WindowState = WindowState.Minimized;
+                    break;
+            }
+        }
+
+        /// <summary>
         /// Строит меню трея с актуальными переводами. Вызывается при создании
         /// значка и при смене языка, чтобы подписи и подсказки обновились.
         /// </summary>

@@ -327,6 +327,10 @@ public static partial class OneCLauncher
         }
         arguments += " /DisableStartupDialogs /DisableStartupMessages";
 
+        // Подробное логирование команды (issue #197): пароль СУБД маскируется.
+        CreateInfobaseTrace.Log("cmd",
+            $"exe={exePath}; args={CreateInfobaseTrace.MaskForLog(arguments)}");
+
         try
         {
             var psi = new ProcessStartInfo
@@ -355,8 +359,17 @@ public static partial class OneCLauncher
 
             if (process.ExitCode != 0)
             {
-                var err = "";
-                try { err = process.StandardError.ReadToEnd(); } catch { /* ignore */ }
+                var stdout = "";
+                var stderr = "";
+                // Причина «База данных уже существует» может прийти в ЛЮБОЙ из потоков
+                // (stdout/stderr) — читаем оба и объединяем, чтобы не потерять её (issue #197).
+                try { stdout = process.StandardOutput.ReadToEnd(); } catch { /* ignore */ }
+                try { stderr = process.StandardError.ReadToEnd(); } catch { /* ignore */ }
+                var err = !string.IsNullOrWhiteSpace(stderr) && !string.IsNullOrWhiteSpace(stdout)
+                    ? stderr + Environment.NewLine + stdout
+                    : (string.IsNullOrWhiteSpace(stderr) ? stdout : stderr);
+                CreateInfobaseTrace.Warn("exit",
+                    $"code={process.ExitCode}; stdout={CreateInfobaseTrace.MaskForLog(stdout)}; stderr={CreateInfobaseTrace.MaskForLog(stderr)}");
                 CleanupCreatedDir(createdDirPath);
                 var message = string.Format(
                     LocalizationManager.T("Launcher.CreateExitCodeFormat"),
@@ -367,10 +380,12 @@ public static partial class OneCLauncher
                 return (false, SensitiveDataMasker.MaskDbPassword(message));
             }
 
+            CreateInfobaseTrace.Log("exit.ok", $"exe={exePath}");
             return (true, null);
         }
         catch (Exception ex)
         {
+            CreateInfobaseTrace.Error("exception", ex.Message);
             CleanupCreatedDir(createdDirPath);
             var message = string.Format(
                 LocalizationManager.T("Launcher.CreateCommandErrorFormat"),

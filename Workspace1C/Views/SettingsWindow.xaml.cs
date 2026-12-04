@@ -67,6 +67,11 @@ namespace Workspace1C
         // событие Checked/Unchecked не должно вызывать повторную запись в реестр.
         private bool _suppressAutoStartEvent;
 
+        // ---- «Сворачивать после запуска» (issue #198) ----
+        // Признак начальной установки значения: событие Checked/Unchecked при открытии
+        // окна не должно повторно сохранять настройку.
+        private bool _suppressMinimizeOnStartupEvent;
+
         // ---- Доли цвета строки-папки (issue #145) ----
         // Признак «идёт начальная установка значений слайдеров»: пока он стоит,
         // ValueChanged не должен применять настройки и сохранять их.
@@ -237,11 +242,20 @@ namespace Workspace1C
             }
             // Автозапуск при старте ОС (функция №31) и копия экрана (функция №30, Этап 8):
             // показываем текущие значения.
+            // Issue #198: перед показом сверяем настройку с фактическим состоянием
+            // системы (запись в реестре могла быть изменена вне приложения).
+            viewModel.SyncAutoStartState();
             if (AutoStartCheck != null)
             {
                 _suppressAutoStartEvent = true;
                 AutoStartCheck.IsChecked = viewModel.AutoStartEnabled;
                 _suppressAutoStartEvent = false;
+            }
+            if (MinimizeOnStartupCheck != null)
+            {
+                _suppressMinimizeOnStartupEvent = true;
+                MinimizeOnStartupCheck.IsChecked = viewModel.MinimizeOnStartup;
+                _suppressMinimizeOnStartupEvent = false;
             }
             if (ScreenshotDirectoryBox != null)
                 ScreenshotDirectoryBox.Text = viewModel.ScreenshotSaveDirectory;
@@ -416,6 +430,19 @@ namespace Workspace1C
             _viewModel.ApplyAutoStart(AutoStartCheck.IsChecked == true);
         }
 
+        /// <summary>
+        /// Переключатель «Сворачивать после запуска» (issue #198): сохраняет настройку сразу.
+        /// Само свёртывание применяется при следующем старте приложения.
+        /// </summary>
+        private void OnMinimizeOnStartup_Toggled(object sender, RoutedEventArgs e)
+        {
+            if (_suppressMinimizeOnStartupEvent)
+                return;
+            if (MinimizeOnStartupCheck is null)
+                return;
+            _viewModel.ApplyMinimizeOnStartup(MinimizeOnStartupCheck.IsChecked == true);
+        }
+
         /// <summary>Выбор каталога сохранения копий экрана (функция №30).</summary>
         private void OnScreenshotBrowse_Click(object sender, RoutedEventArgs e)
         {
@@ -438,14 +465,12 @@ namespace Workspace1C
             string.Format(LocalizationManager.T("Settings.About.Version"), VersionInfo.Display());
 
         /// <summary>
-        /// Строгий разбор времени суток расписания синхронизации (ЧЧ:ММ или Ч:ММ).
-        /// Обычный TryParse принимает «9» как девять суток и «25:00» как длительность,
-        /// поэтому проверяем явно и не принимаем значения от 24 часов и больше.
+        /// Строгий разбор времени суток расписания синхронизации (ЧЧ:ММ или Ч:ММ; issue #199 —
+        /// допускается список времён через запятую). Обычный TryParse принимает «9» как девять
+        /// суток и «25:00» как длительность, поэтому проверяем явно и не принимаем значения
+        /// от 24 часов и больше. Единая точка разбора — <see cref="ScheduleTimeList"/>.
         /// </summary>
-        private static bool IsValidScheduleTime(string value) =>
-            TimeSpan.TryParseExact(value.Trim(), new[] { @"hh\:mm", @"h\:mm" },
-                System.Globalization.CultureInfo.InvariantCulture, out var time)
-            && time >= TimeSpan.Zero && time < TimeSpan.FromDays(1);
+        private static bool IsValidScheduleTime(string value) => ScheduleTimeList.IsValid(value);
 
         /// <summary>Проверяет, что строка — допустимый шаблон даты-времени .NET.</summary>
         private static bool IsValidTimestampFormat(string? format)

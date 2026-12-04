@@ -710,6 +710,8 @@ public partial class MainViewModel : ViewModelBase
         s.AvailabilityTcpPrecheckEnabled = _tcpPrecheckEnabled;
         // issue #143 (1.0.1.125): диагностика резервного копирования СУБД из UI.
         s.DbmsBackupDiagnosticsEnabled = _dbmsBackupDiagnosticsEnabled;
+        // issue #197: подробное логирование создания ИБ из UI.
+        s.CreateInfobaseVerboseLogging = _createInfobaseVerboseLogging;
         s.MaxLaunchHistoryPerBase = _maxLaunchHistoryPerBase;
         s.ShowVersionColumn = _showVersionColumn;
         s.ShowConfigurationColumn = _showConfigurationColumn;
@@ -810,6 +812,8 @@ public partial class MainViewModel : ViewModelBase
         s.ExplorerIntegrationEnabled = _explorerIntegrationEnabled;
         // Автозапуск при старте ОС (функция №31) и копия экрана (функция №30, Этап 8).
         s.AutoStartEnabled = _autoStartEnabled;
+        // «Сворачивать после запуска» (issue #198).
+        s.MinimizeOnStartup = _minimizeOnStartup;
         s.ScreenshotHotkey = _screenshotHotkey;
         s.ScreenshotSaveDirectory = _screenshotSaveDirectory;
         s.TemplateCatalogPaths = _templateCatalogPaths.ToList();

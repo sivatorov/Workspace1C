@@ -37,6 +37,10 @@ namespace Workspace1C
             // issue #143 (1.0.1.125): диагностика резервного копирования СУБД.
             if (DbmsBackupDiagnosticsCheck != null)
                 DbmsBackupDiagnosticsCheck.IsChecked = _viewModel.DbmsBackupDiagnosticsEnabled;
+
+            // issue #197: подробное логирование создания ИБ.
+            if (CreateInfobaseVerboseLoggingCheck != null)
+                CreateInfobaseVerboseLoggingCheck.IsChecked = _viewModel.CreateInfobaseVerboseLogging;
         }
 
         /// <summary>Заполняет панель строками-галочками всех переданных категорий.</summary>
@@ -125,6 +129,11 @@ namespace Workspace1C
             // settings.json (не в trace.json) и применяется сразу в сеттере.
             if (DbmsBackupDiagnosticsCheck != null)
                 _viewModel.DbmsBackupDiagnosticsEnabled = DbmsBackupDiagnosticsCheck.IsChecked == true;
+
+            // issue #197: переключатель подробного логирования создания ИБ хранится в
+            // settings.json и применяется сразу в сеттере.
+            if (CreateInfobaseVerboseLoggingCheck != null)
+                _viewModel.CreateInfobaseVerboseLogging = CreateInfobaseVerboseLoggingCheck.IsChecked == true;
         }
     }
 }

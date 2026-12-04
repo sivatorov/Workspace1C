@@ -33,6 +33,14 @@ public enum CreateInfobaseResultKind
     /// </summary>
     VersionMismatch,
 
+    /// <summary>
+    /// Информационная база уже существует (issue #197): файловая — в каталоге найден
+    /// файл <c>1Cv8.1CD</c>; клиент-серверная — база с таким Ref уже есть в списке баз
+    /// на том же сервере, либо платформа вернула «База данных уже существует».
+    /// Понятное сообщение — в <see cref="CreateInfobaseResult.ErrorMessage"/>.
+    /// </summary>
+    AlreadyExists,
+
     /// <summary>Ошибка при выполнении CREATEINFOBASE (поле <see cref="CreateInfobaseResult.ErrorMessage"/>).</summary>
     CreateFailed
 }
@@ -64,6 +72,14 @@ public sealed class CreateInfobaseResult
 
     /// <summary>Созданная ИБ при <see cref="CreateInfobaseResultKind.Success"/>.</summary>
     public Infobase? CreatedInfobase { get; set; }
+
+    /// <summary>
+    /// true — операция завершилась ошибкой, но информационная база на сервере могла быть
+    /// создана частично (например, не загрузился шаблон). Безопасного автоудаления серверной
+    /// ИБ нет — UI предупреждает проверить список баз на сервере и при необходимости удалить
+    /// созданную вручную (issue #197; по образцу <c>ServerCloneException.InfobasePossiblyCreated</c>).
+    /// </summary>
+    public bool InfobasePossiblyCreated { get; set; }
 }
 
 /// <summary>

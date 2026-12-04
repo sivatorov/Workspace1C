@@ -246,6 +246,15 @@ public class AppSettings
     public bool DbmsBackupDiagnosticsEnabled { get; set; }
 
     /// <summary>
+    /// Подробное логирование создания информационной базы (issue #197): включает журнал
+    /// <c>create-infobase-debug.log</c> из окна «Настройки → Логирование». В журнал пишутся
+    /// команда <c>CREATEINFOBASE</c> (пароль СУБД маскируется), код возврата, stdout/stderr
+    /// и этап операции — чтобы понять, на каком шаге и при какой команде произошёл сбой.
+    /// Применяется без перезапуска через <see cref="Services.CreateInfobaseTrace.ApplySettings"/>.
+    /// </summary>
+    public bool CreateInfobaseVerboseLogging { get; set; }
+
+    /// <summary>
     /// Быстрая TCP-проверка порта кластера перед COM-подключением в общей проверке
     /// доступности клиент-серверных баз (функция 12, цикл 0.3.9.229–0.3.9.233).
     /// По умолчанию ВЫКЛЮЧЕН (консервативно, поведение проверки не меняется); при
@@ -1235,6 +1244,14 @@ public class AppSettings
     /// (<c>~/.config/autostart/*.desktop</c>).
     /// </summary>
     public bool AutoStartEnabled { get; set; }
+
+    /// <summary>
+    /// «Сворачивать после запуска» (issue #198): при старте приложения главное окно
+    /// не показывается на переднем плане, а уводится в системный трей (или сворачивается
+    /// в панель задач, если трей недоступен). Удобно вместе с <see cref="AutoStartEnabled"/>.
+    /// По умолчанию выключено; старые файлы настроек без поля читаются как <c>false</c>.
+    /// </summary>
+    public bool MinimizeOnStartup { get; set; }
 
     /// <summary>
     /// Горячая клавиша сохранения копии экрана (функция №30 StartManager).

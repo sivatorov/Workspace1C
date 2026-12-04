@@ -144,6 +144,9 @@ namespace Workspace1C
             }));
 
             _viewModel = viewModel;
+            // Issue #198: до построения окна сверяем настройку автозапуска с фактическим
+            // состоянием системы (файл автозапуска мог быть изменён вне приложения).
+            _viewModel.SyncAutoStartState();
             // issue #71 (последний комментарий RizvanShikhammatov «нельзя ли запоминать
             // размеры этого окна?»): восстановление сохранённых размеров окна (до показа,
             // чтобы не «мигало») и сохранение фактических размеров при закрытии. Размер
@@ -3237,6 +3240,16 @@ namespace Workspace1C
             };
             autoStartContent.Children.Add(autoStartCheck);
 
+            // Issue #198: «Сворачивать после запуска» — вторая опция автозапуска.
+            var minimizeOnStartupCheck = new CheckBox
+            {
+                Content = LocalizationManager.T("Settings.MinimizeOnStartupEnable"),
+                IsChecked = _viewModel.MinimizeOnStartup,
+                Margin = new Thickness(0, 0, 0, 8)
+            };
+            ToolTip.SetTip(minimizeOnStartupCheck, LocalizationManager.T("Settings.MinimizeOnStartupHint"));
+            autoStartContent.Children.Add(minimizeOnStartupCheck);
+
             var screenshotDirLabel = new TextBlock
             {
                 Text = LocalizationManager.T("Settings.Screenshot.DirectoryLabel"),
@@ -3394,6 +3407,8 @@ namespace Workspace1C
             var scheduleBox = new TextBox { Text = _viewModel.IbasesSyncScheduleTime, MinWidth = 80 }.Styled(ControlThemes.ModernTextBox);
             intervalRow.Children.Add(scheduleBox);
             ibasesPanel.Children.Add(intervalRow);
+            // Issue #199: время можно задать списком через запятую — подсказка с примером.
+            ibasesPanel.Children.Add(Hint(LocalizationManager.T("Settings.Ibases.ScheduleTimeHint")));
 
             // Строка состояния и ручные операции, как в разметке WPF
             // (SettingsWindow.xaml:1258-1281): сначала статус, затем загрузка
@@ -4154,12 +4169,24 @@ namespace Workspace1C
                 if (int.TryParse(freeSpaceWarningBox.Text, out var freeSpaceWarningGb))
                     _viewModel.MaintenanceFreeSpaceWarningGb = Math.Max(0, freeSpaceWarningGb);
 
+                // Issue #199: время синхронизации по расписанию — список времён через запятую.
+                // Невалидное значение не сохраняем (показываем предупреждение) и оставляем прежнее.
+                var syncTrigger = triggerBox.SelectedIndex >= 0
+                    ? triggers[triggerBox.SelectedIndex].Trigger
+                    : IbasesSyncTrigger.OnStartup;
+                var scheduleTimeText = scheduleBox.Text?.Trim() ?? string.Empty;
+                if (syncTrigger == IbasesSyncTrigger.Schedule && !ScheduleTimeList.IsValid(scheduleTimeText))
+                {
+                    _viewModel.ShowWarning(LocalizationManager.T("Settings.Ibases.ScheduleTimeInvalid"));
+                    scheduleTimeText = _viewModel.IbasesSyncScheduleTime;
+                }
+
                 _viewModel.ApplyIbasesSyncSettings(
                     syncModeBox.SelectedIndex >= 0 ? syncModes[syncModeBox.SelectedIndex].Mode : IbasesSyncMode.None,
                     fileBox.Text?.Trim() ?? string.Empty,
-                    triggerBox.SelectedIndex >= 0 ? triggers[triggerBox.SelectedIndex].Trigger : IbasesSyncTrigger.OnStartup,
+                    syncTrigger,
                     int.TryParse(intervalBox.Text, out var interval) && interval > 0 ? interval : 30,
-                    scheduleBox.Text?.Trim() ?? string.Empty,
+                    scheduleTimeText,
                     backupCheck.IsChecked == true,
                     int.TryParse(keepBox.Text, out var keep) && keep > 0 ? keep : 5,
                     saveAfterEditCheck?.IsChecked == true);
@@ -4210,6 +4237,8 @@ namespace Workspace1C
                 _viewModel.ScreenshotHotkey = hotkeyScreenshot.Value ?? "";
                 _viewModel.ScreenshotSaveDirectory = screenshotDirBox.Text?.Trim() ?? "";
                 _viewModel.ApplyAutoStart(autoStartCheck.IsChecked == true);
+                // Issue #198: «Сворачивать после запуска» (старт в трей/панель задач).
+                _viewModel.ApplyMinimizeOnStartup(minimizeOnStartupCheck.IsChecked == true);
 
                 // Настройки отображения применяются и сохраняются одним вызовом.
                 // Видимость колонок читается из тех же элементов списка, где

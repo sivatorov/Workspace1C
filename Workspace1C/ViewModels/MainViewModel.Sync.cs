@@ -152,28 +152,27 @@ public partial class MainViewModel : ViewModelBase
 
         if (_ibasesSyncTrigger == IbasesSyncTrigger.Schedule)
         {
-            // Строгий разбор времени суток: обычный TryParse принимает и локальные
-            // форматы, и длительности вроде 25:00, и «9» как девять суток.
-            // Час допускается с ведущим нулём и без: поле свободного ввода,
-            // и «9:00» пользователь набирает не реже, чем «09:00».
-            if (string.IsNullOrWhiteSpace(_ibasesSyncScheduleTime) ||
-                !TimeSpan.TryParseExact(_ibasesSyncScheduleTime.Trim(),
-                    new[] { @"hh\:mm", @"h\:mm" },
-                    System.Globalization.CultureInfo.InvariantCulture, out var time)
-                || time < TimeSpan.Zero || time >= TimeSpan.FromDays(1))
+            // Issue #199: время может быть списком через запятую («09:00, 13:00, 18:00»).
+            // Разбор и валидация — в ScheduleTimeList (единая точка с планировщиком
+            // заданий); час допускается с ведущим нулём и без.
+            if (!ScheduleTimeList.TryParse(_ibasesSyncScheduleTime, out var times))
             {
                 _logger.Warn($"Автосинхронизация выключена: время расписания «{_ibasesSyncScheduleTime}» не распознано, ожидается ЧЧ:ММ");
                 return false;
             }
 
             var now = DateTime.Now;
-            var today = now.Date + time;
-            if (today <= now)
+            var best = DateTime.MaxValue;
+            foreach (var time in times)
             {
-                today = today.AddDays(1);
+                var candidate = now.Date + time;
+                if (candidate <= now)
+                    candidate = candidate.AddDays(1);
+                if (candidate < best)
+                    best = candidate;
             }
 
-            nextRun = today;
+            nextRun = best;
             return true;
         }
 
