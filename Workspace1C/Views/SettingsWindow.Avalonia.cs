@@ -296,7 +296,14 @@ namespace Workspace1C
             // issue #95: содержимое вкладки «Настройки» разложено на четыре
             // под-вкладки («Поведение и язык», «Функциональность», «COM-Коннектор»,
             // «Общая авторизация») — по одной панели на каждую под-вкладку.
+            // issue #198 п.4: «Поведение и язык» разбито на две под-вкладки ниже «Языка»,
+            // чтобы содержимое помещалось без вертикального скролла. settingsBehaviorHost —
+            // внешний контейнер под-вкладки (язык + вложенные вкладки), settingsBehavior —
+            // содержимое первой вкладки «Поведение приложения», settingsStartup — второй
+            // вкладки «Запуск и трей».
+            var settingsBehaviorHost = new StackPanel();
             var settingsBehavior = new StackPanel();
+            var settingsStartup = new StackPanel();
             var settingsFunctionality = new StackPanel();
             var settingsCom = new StackPanel();
             var settingsCommonAuth = new StackPanel();
@@ -358,7 +365,7 @@ namespace Workspace1C
             ThemeBrushes.Bind(langHint, TextBlock.ForegroundProperty, "TextSecondaryBrush");
             langContent.Children.Add(langHint);
 
-            settingsBehavior.Children.Add(Controls.GroupBoxPanel.Build(
+            settingsBehaviorHost.Children.Add(Controls.GroupBoxPanel.Build(
                 "Settings.Language", langContent,
                 margin: new Thickness(0, 0, 0, 12),
                 padding: new Thickness(8)));
@@ -446,22 +453,15 @@ namespace Workspace1C
                 margin: new Thickness(0, 14, 0, 0),
                 padding: new Thickness(8)));
 
-            // Раздел поведения приложения: в разметке WPF (SettingsWindow.xaml:1104)
-            // он начинается своим заголовком, а первым в нём идёт разрешение
-            // нескольких экземпляров.
-            settingsBehavior.Children.Add(new TextBlock
-            {
-                Text = LocalizationManager.T("Settings.General.Behavior"),
-                FontWeight = FontWeight.SemiBold,
-                Margin = new Thickness(0, 0, 0, 8)
-            });
+            // issue #198 п.4: заголовок группы «Поведение приложения» стал заголовком
+            // первой вкладки (SubTab ниже) — отдельным TextBlock он больше не добавляется.
 
             // Несколько экземпляров: настройка лежит в общем с версией для
             // Windows файле и уже учитывается при запуске (App.axaml.cs),
             // но в Linux-сборке её нечем было изменить.
             var multipleInstancesCheck = SettingsSwitch("Settings.General.AllowMultipleInstances", _viewModel.AllowMultipleInstances, "IconApplicationOutline", "@InfoBrush");
             multipleInstancesCheck.Margin = new Thickness(0, 0, 0, 6);
-            settingsBehavior.Children.Add(multipleInstancesCheck);
+            settingsStartup.Children.Add(multipleInstancesCheck);
 
             // Режим обновления приложения (issue #116): единый ComboBox с четырьмя
             // вариантами вместо двух переключателей. Цвет значка взят из разметки
@@ -759,9 +759,11 @@ namespace Workspace1C
             notificationsCheck.Margin = new Thickness(0, 0, 0, 6);
             catchUpCheck.Margin = new Thickness(0, 0, 0, 6);
             themeFollowsOsCheck.Margin = new Thickness(0, 0, 0, 6);
-            settingsBehavior.Children.Add(trayIconCheck);
-            settingsBehavior.Children.Add(closeToTrayCheck);
-            settingsBehavior.Children.Add(escapeToTrayCheck);
+            // issue #198 п.4: значки/сворачивание в трей — во вкладке «Запуск и трей»;
+            // уведомления, догон задач и тема по ОС остаются в «Поведении приложения».
+            settingsStartup.Children.Add(trayIconCheck);
+            settingsStartup.Children.Add(closeToTrayCheck);
+            settingsStartup.Children.Add(escapeToTrayCheck);
             settingsBehavior.Children.Add(notificationsCheck);
             settingsBehavior.Children.Add(catchUpCheck);
             settingsBehavior.Children.Add(themeFollowsOsCheck);
@@ -774,13 +776,13 @@ namespace Workspace1C
                 "Settings.AutoStartEnable", _viewModel.AutoStartEnabled,
                 "IconRocketLaunch", "@SuccessBrush", helpTextKey: "Settings.AutoStartHint");
             autoStartCheck.Margin = new Thickness(0, 0, 0, 6);
-            settingsBehavior.Children.Add(autoStartCheck);
+            settingsStartup.Children.Add(autoStartCheck);
 
             var minimizeOnStartupCheck = SettingsSwitch(
                 "Settings.MinimizeOnStartupEnable", _viewModel.MinimizeOnStartup,
                 "IconWindowMinimize", "@WarningBrush", helpTextKey: "Settings.MinimizeOnStartupHint");
             minimizeOnStartupCheck.Margin = new Thickness(0, 0, 0, 6);
-            settingsBehavior.Children.Add(minimizeOnStartupCheck);
+            settingsStartup.Children.Add(minimizeOnStartupCheck);
 
             var screenshotDirLabel = new TextBlock
             {
@@ -891,6 +893,14 @@ namespace Workspace1C
                 _viewModel.ApplyCompactMode(value);
             };
             settingsBehavior.Children.Add(compactToggle);
+
+            // issue #198 п.4: ниже «Языка» — две вложенные под-вкладки. Заголовок первой —
+            // существующий ключ Settings.General.Behavior, второй — Settings.General.Subtab.Startup.
+            var behaviorTabs = new TabControl { Margin = new Thickness(0, 4, 0, 0) };
+            behaviorTabs.Styled(ControlThemes.SettingsSubTabControl);
+            behaviorTabs.Items.Add(SubTab("Settings.General.Behavior", "Settings.General.Subtab.BehaviorTooltip", "IconSettings", settingsBehavior));
+            behaviorTabs.Items.Add(SubTab("Settings.General.Subtab.Startup", "Settings.General.Subtab.StartupTooltip", "IconRocketLaunch", settingsStartup));
+            settingsBehaviorHost.Children.Add(behaviorTabs);
 
             // Имя COM-коннектора 1С по шаблону версии платформы (issue #175).
             var comTemplateHint = new TextBlock
@@ -1250,7 +1260,7 @@ namespace Workspace1C
             // содержимое в прокрутку, отдельный ScrollViewer не нужен.
             var generalTabs = new TabControl { Margin = new Thickness(0, 4, 0, 0) };
             generalTabs.Styled(ControlThemes.SettingsSubTabControl);
-            generalTabs.Items.Add(SubTab("Settings.General.Subtab.Behavior", "Settings.General.Subtab.BehaviorTooltip", "IconSettings", settingsBehavior));
+            generalTabs.Items.Add(SubTab("Settings.General.Subtab.Behavior", "Settings.General.Subtab.BehaviorTooltip", "IconSettings", settingsBehaviorHost));
             generalTabs.Items.Add(SubTab("Settings.General.Subtab.Functionality", "Settings.General.Subtab.FunctionalityTooltip", "IconTune", settingsFunctionality));
             generalTabs.Items.Add(SubTab("Settings.General.Subtab.ComConnector", "Settings.General.Subtab.ComConnectorTooltip", "IconLink", settingsCom));
             generalTabs.Items.Add(SubTab("Settings.General.Subtab.CommonAuth", "Settings.General.Subtab.CommonAuthTooltip", "IconAccountKey", settingsCommonAuth));

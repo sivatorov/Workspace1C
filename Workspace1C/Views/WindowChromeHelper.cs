@@ -1517,6 +1517,31 @@ namespace Workspace1C
         }
 
         /// <summary>
+        /// Текущий радиус скруглённого клипа элемента (0, если клипа нет или он не
+        /// прямоугольный со скруглением). Нужен для диагностики журнала frame-corner
+        /// (issue #195): по нему видно, навешен ли скруглённый клип на самый внешний
+        /// непрозрачный слой окна.
+        /// </summary>
+        private static double GetClipCornerRadius(FrameworkElement element)
+            => element.Clip is RectangleGeometry { RadiusX: > 0 } geometry ? geometry.RadiusX : 0;
+
+        /// <summary>
+        /// Краткое описание фактического фона окна для диагностики журнала frame-corner
+        /// (issue #195): тип кисти и её цвет с альфой. По нему видно, прозрачен ли фон
+        /// самого окна — непрозрачный фон за скруглённой рамкой и даёт «белую заливку»
+        /// в четырёх углах.
+        /// </summary>
+        private static string DescribeWindowBackground(Window window)
+            => window.Background switch
+            {
+                SolidColorBrush { Color.A: 0 } => "transparent",
+                SolidColorBrush solid =>
+                    $"#{solid.Color.A:X2}{solid.Color.R:X2}{solid.Color.G:X2}{solid.Color.B:X2}",
+                null => "null",
+                var other => other.GetType().Name
+            };
+
+        /// <summary>
         /// Высота полосы заголовка ДОЧЕРНЕГО окна с учётом компактного режима
         /// (issue #179, 1.0.1.134). С 1.0.1.134 равна высоте полосы главного окна,
         /// поэтому шапки всех окон одинаковы. Полоса выше кнопки, поэтому кнопка
@@ -2014,6 +2039,21 @@ namespace Workspace1C
                 // скругления прозрачный — даже если регион не сработал.
                 if (GetContentBorder(window) is not null)
                     ApplyGlassBackground(window);
+
+                // Issue #195: САМЫЙ ВНЕШНИЙ непрозрачный слой окна (контейнер
+                // содержимого диалога или корневой контейнер главного окна) обязан
+                // быть обрезан по СКРУГЛЁННОМУ контуру тем же радиусом, что и видимая
+                // рамка, — иначе подложка темы заливает весь прямоугольник HWND и в
+                // четырёх углах за круглой рамкой остаётся «белая заливка». Клип
+                // применяем ВСЕГДА (не только при смене радиуса): он зависит от
+                // фактического размера контейнера и пересинхронизируется после layout.
+                double outerClipRadius = WindowContentRoundingPolicy
+                    .ShouldClipOutermostOpaqueLayer(radius, maximized) ? radius : 0;
+                if (GetContentBorder(window) is { } clipContent)
+                    ApplyRoundedContentClip(clipContent, outerClipRadius);
+                if (GetContentRoot(window) is { } clipRoot)
+                    ApplyRoundedContentClip(clipRoot, outerClipRadius);
+
                 double? previous = tracking?.LastRadius;
                 bool changed = previous is null || Math.Abs(previous.Value - radius) > 0.01;
                 if (changed)
@@ -2024,15 +2064,7 @@ namespace Workspace1C
                     // на Windows 10/RDP DWM окно не клипует, и без этого скруглённая
                     // рамка обрамляла бы прямоугольное содержимое (issue #126).
                     if (GetContentBorder(window) is { } content)
-                    {
                         content.CornerRadius = new CornerRadius(radius);
-                        ApplyRoundedContentClip(content, radius);
-                    }
-                    // Issue #195: главное окно клипуется по скруглённому контуру тем
-                    // же радиусом — за круглой рамкой в четырёх углах ничего не
-                    // рисуется, в развёрнутом окне углы прямые (radius = 0).
-                    if (GetContentRoot(window) is { } contentRoot)
-                        ApplyRoundedContentClip(contentRoot, radius);
                     // Полоса заголовка повторяет геометрию верхних углов окна (issue #135):
                     // при скруглённом окне — скруглённая (включая фолбэк RDP/Win10 по радиусу
                     // содержимого), при maximized/прямых углах — прямая.
@@ -2054,7 +2086,8 @@ namespace Workspace1C
                 LogFrameCornerRadius(window, reason, hwnd, shown, stateKnown, dwmRounded,
                     osRounds, compositionEnabled, contentRadius, maximized, radius, policy.Policy,
                     previous, changed, IsRemoteSession(), frameVisual, frameContrast,
-                    regionApplied, region, cornerHr, compositionHr);
+                    regionApplied, region, cornerHr, compositionHr,
+                    DescribeWindowBackground(window), outerClipRadius);
             }
             catch
             {
@@ -2259,10 +2292,14 @@ namespace Workspace1C
             WindowSizeMath.FrameCornerPolicy policy, double? previous, bool changed,
             bool remote, WindowFrameVisual frameVisual, double frameContrast,
             bool regionApplied, WindowSizeMath.WindowRegionResult region,
-            int cornerHr, int compositionHr)
+            int cornerHr, int compositionHr, string windowBackground, double outerClipRadius)
         {
             try
             {
+                // Issue #195: диагностика настоящей причины «белой заливки в углах» —
+                // фактический фон окна (тип/альфа), навешен ли скруглённый клип на самый
+                // внешний непрозрачный слой (contentHost/ContentRoot) и применён ли
+                // регион HWND. По этим полям однозначно видно, какой слой непрозрачен.
                 var message =
                     $"frame-corner reason={reason} window={window.GetType().Name} " +
                     $"hwnd=0x{hwnd.ToInt64():X} shown={shown} " +
@@ -2280,6 +2317,10 @@ namespace Workspace1C
                     $"regionApplied={regionApplied} " +
                     $"regionRadius={(regionApplied ? radius : 0):0.#} " +
                     $"regionDiameter={(regionApplied ? region.DiameterPixels : 0)} " +
+                    $"windowBackground={windowBackground} " +
+                    $"contentClipRadius={outerClipRadius:0.#} " +
+                    $"contentHostClip={(GetContentBorder(window) is { } cb ? GetClipCornerRadius(cb) : 0):0.#} " +
+                    $"contentRootClip={(GetContentRoot(window) is { } cr ? GetClipCornerRadius(cr) : 0):0.#} " +
                     $"frameOptOut={!GetShowWindowFrame(window)}";
 
                 if (Log.Info(LogCategory.Themes, message))
@@ -2692,9 +2733,9 @@ namespace Workspace1C
                 try
                 {
                     // Клип зависит от фактического размера контейнера: пересчитываем
-                    // при изменении размера тем же радиусом, что и видимая рамка.
-                    contentRoot.SizeChanged += (_, _) =>
-                        ApplyRoundedContentClip(contentRoot, GetFrameTracking(window)?.LastRadius ?? 0);
+                    // при изменении размера тем же радиусом, что и видимая рамка
+                    // (issue #195 — скруглённый клип на самом внешнем слое окна).
+                    contentRoot.SizeChanged += (_, _) => ApplyOutermostOpaqueLayerClip(window, contentRoot);
                 }
                 catch
                 {
@@ -2702,7 +2743,30 @@ namespace Workspace1C
                 }
             }
 
-            ApplyRoundedContentClip(contentRoot, GetFrameTracking(window)?.LastRadius ?? 0);
+            ApplyOutermostOpaqueLayerClip(window, contentRoot);
+            // Issue #195: корневой контейнер зарегистрирован как ContentRoot — теперь
+            // политика видит собственное скругление главного окна (contentRadius > 0)
+            // и обязана применить скруглённый регион HWND. Пересчитываем сразу, не
+            // дожидаясь отложенного повтора: иначе до ~200 мс в углах остаётся
+            // непрозрачная подложка (регресс «белой заливки», 1.0.1.153 — у главного
+            // окна contentRadius был 0 в момент attach, и регион не применялся).
+            ApplyFrameCornerRadius(window, "attach-content");
+        }
+
+        /// <summary>
+        /// Обрезает самый внешний непрозрачный слой окна (корневой контейнер
+        /// содержимого, зарегистрированный как <c>ContentRoot</c>) по скруглённому
+        /// контуру текущим радиусом рамки (issue #195). Радиус берётся из состояния
+        /// слежения; при прямых углах (0) клип снимается. Единый предикат
+        /// <see cref="WindowContentRoundingPolicy.ShouldClipOutermostOpaqueLayer"/>
+        /// гарантирует то же решение, что и у Avalonia-слоя.
+        /// </summary>
+        private static void ApplyOutermostOpaqueLayerClip(Window window, FrameworkElement contentRoot)
+        {
+            double radius = GetFrameTracking(window)?.LastRadius ?? 0;
+            bool clip = WindowContentRoundingPolicy.ShouldClipOutermostOpaqueLayer(
+                radius, window.WindowState == WindowState.Maximized);
+            ApplyRoundedContentClip(contentRoot, clip ? radius : 0);
         }
 
         /// <summary>

@@ -333,7 +333,8 @@ public sealed class Issue174LinuxSettingsLayoutTests
         // бесконечную и вынес дорожку за край). Проверяем самые длинные подписи.
         Assert.Contains("settingsBehavior.Children.Add(notificationsCheck)", code);
         Assert.Contains("settingsBehavior.Children.Add(catchUpCheck)", code);
-        Assert.Contains("settingsBehavior.Children.Add(trayIconCheck)", code);
+        // issue #198 п.4: значок в трее переехал во вкладку «Запуск и трей» (settingsStartup).
+        Assert.Contains("settingsStartup.Children.Add(trayIconCheck)", code);
         Assert.Contains("settingsBehavior.Children.Add(themeFollowsOsCheck)", code);
         Assert.Contains("displayIcons.Children.Add(check)", code);
 

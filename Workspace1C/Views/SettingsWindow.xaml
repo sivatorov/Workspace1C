@@ -466,15 +466,24 @@
                                     </StackPanel>
                                 </GroupBox>
 
-                                <TextBlock Text="{loc:Loc Settings.General.Behavior}"
-                                           FontWeight="SemiBold" Margin="0,0,0,8"
-                                           Foreground="{DynamicResource TextPrimaryBrush}"/>
-                                <ToggleButton Style="{DynamicResource SettingsToggle}" x:Name="AllowMultipleInstancesCheck" Margin="0,0,0,6">
-                                    <StackPanel Orientation="Horizontal">
-                                        <materialDesign:PackIcon Kind="ApplicationOutline" Width="16" Height="16" Foreground="{DynamicResource InfoBrush}" Margin="0,0,8,0" VerticalAlignment="Center"/>
-                                        <TextBlock Text="{loc:Loc Settings.General.AllowMultipleInstances}" VerticalAlignment="Center"/>
-                                    </StackPanel>
-                                </ToggleButton>
+                                <!-- Issue #198 п.4: ниже «Языка» — две под-вкладки, чтобы содержимое
+                                     помещалось без вертикального скролла. Заголовок первой вкладки —
+                                     существующий ключ Settings.General.Behavior. -->
+                                <TabControl x:Name="BehaviorSubTabs" Style="{StaticResource SettingsSubTabControl}" Margin="0,4,0,0">
+
+                                    <!-- Вкладка 1 «Поведение приложения»: обновления, тема, уведомления,
+                                         догон задач, действие после запуска, раскладка окна, компактный
+                                         режим, каталог копий экрана. -->
+                                    <TabItem Style="{StaticResource SettingsSubTabItem}">
+                                        <TabItem.Header>
+                                            <StackPanel Orientation="Horizontal">
+                                                <materialDesign:PackIcon Kind="Cog" Width="14" Height="14" Margin="0,0,4,0" VerticalAlignment="Center"
+                                                                         Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=TabItem}}"/>
+                                                <TextBlock Text="{loc:Loc Settings.General.Behavior}" VerticalAlignment="Center"
+                                                           Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=TabItem}}"/>
+                                            </StackPanel>
+                                        </TabItem.Header>
+                                        <StackPanel Margin="0,4,0,0">
                                 <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
                                     <materialDesign:PackIcon Kind="Update" Width="16" Height="16" Foreground="{DynamicResource SuccessBrush}" Margin="0,0,8,0" VerticalAlignment="Center"/>
                                     <TextBlock Text="{loc:Loc Settings.General.UpdateMode}" VerticalAlignment="Center"/>
@@ -515,24 +524,8 @@
                                         <ComboBoxItem Content="{loc:Loc Settings.General.UpdateIntervalUnit.Days}"/>
                                     </ComboBox>
                                 </StackPanel>
-                                <ToggleButton Style="{DynamicResource SettingsToggle}" x:Name="ShowTrayIconCheck" Margin="0,0,0,6">
-                                    <StackPanel Orientation="Horizontal">
-                                        <materialDesign:PackIcon Kind="TrayFull" Width="16" Height="16" Foreground="{DynamicResource InfoBrush}" Margin="0,0,8,0" VerticalAlignment="Center"/>
-                                        <TextBlock Text="{loc:Loc Settings.General.ShowTrayIcon}" VerticalAlignment="Center"/>
-                                    </StackPanel>
-                                </ToggleButton>
-                                <ToggleButton Style="{DynamicResource SettingsToggle}" x:Name="CloseToTrayCheck" Margin="0,0,0,6">
-                                    <StackPanel Orientation="Horizontal">
-                                        <materialDesign:PackIcon Kind="WindowMinimize" Width="16" Height="16" Foreground="{DynamicResource WarningBrush}" Margin="0,0,8,0" VerticalAlignment="Center"/>
-                                        <TextBlock Text="{loc:Loc Settings.General.CloseToTray}" VerticalAlignment="Center"/>
-                                    </StackPanel>
-                                </ToggleButton>
-                                <ToggleButton Style="{DynamicResource SettingsToggle}" x:Name="EscapeToTrayCheck" Margin="0,0,0,6">
-                                    <StackPanel Orientation="Horizontal">
-                                        <materialDesign:PackIcon Kind="Keyboard" Width="16" Height="16" Foreground="{DynamicResource PurpleAccentBrush}" Margin="0,0,8,0" VerticalAlignment="Center"/>
-                                        <TextBlock Text="{loc:Loc Settings.General.EscapeToTray}" VerticalAlignment="Center"/>
-                                    </StackPanel>
-                                </ToggleButton>
+                                <!-- Issue #198 п.4: «Значок в области уведомлений», «Сворачивать в трей при
+                                     закрытии» и «По Esc сворачивать в трей» перенесены во вкладку «Запуск и трей». -->
                                 <!-- Issue #108: тема приложения следует за режимом ОС
                                      (Windows, AppsUseLightTheme). -->
                                 <ToggleButton Style="{DynamicResource SettingsToggle}" x:Name="ThemeFollowsOsCheck" Margin="0,0,0,6">
@@ -579,28 +572,9 @@
                                         <TextBlock Text="{loc:Loc Settings.CompactMode}" VerticalAlignment="Center"/>
                                     </StackPanel>
                                 </ToggleButton>
-                                <!-- Issue #198 (п.1): настройки автозапуска и каталога копий экрана
-                                     перенесены из «Базы → Обслуживание» сюда, в «Поведение и язык».
-                                     Без рамки группы; галочки — в стиле целевой группы (SettingsToggle);
-                                     длинные подсказки — в кружок «?» (controls:HelpLink), как везде. -->
-                                <ToggleButton Style="{DynamicResource SettingsToggle}" x:Name="AutoStartCheck" Margin="0,6,0,6"
-                                              Checked="OnAutoStart_Toggled" Unchecked="OnAutoStart_Toggled">
-                                    <StackPanel Orientation="Horizontal">
-                                        <materialDesign:PackIcon Kind="RocketLaunch" Width="16" Height="16" Foreground="{DynamicResource SuccessBrush}" Margin="0,0,8,0" VerticalAlignment="Center"/>
-                                        <TextBlock Text="{loc:Loc Settings.AutoStartEnable}" VerticalAlignment="Center"/>
-                                        <controls:HelpLink Margin="6,0,0,0" VerticalAlignment="Center"
-                                                           HelpText="{loc:Loc Settings.AutoStartHint}"/>
-                                    </StackPanel>
-                                </ToggleButton>
-                                <ToggleButton Style="{DynamicResource SettingsToggle}" x:Name="MinimizeOnStartupCheck" Margin="0,0,0,6"
-                                              Checked="OnMinimizeOnStartup_Toggled" Unchecked="OnMinimizeOnStartup_Toggled">
-                                    <StackPanel Orientation="Horizontal">
-                                        <materialDesign:PackIcon Kind="WindowMinimize" Width="16" Height="16" Foreground="{DynamicResource WarningBrush}" Margin="0,0,8,0" VerticalAlignment="Center"/>
-                                        <TextBlock Text="{loc:Loc Settings.MinimizeOnStartupEnable}" VerticalAlignment="Center"/>
-                                        <controls:HelpLink Margin="6,0,0,0" VerticalAlignment="Center"
-                                                           HelpText="{loc:Loc Settings.MinimizeOnStartupHint}"/>
-                                    </StackPanel>
-                                </ToggleButton>
+                                <!-- Issue #198 (п.1): каталог копий экрана перенесён из «Базы → Обслуживание»
+                                     сюда, в «Поведение и язык» (без рамки группы). Настройки автозапуска и
+                                     сворачивания после запуска (п.4) — во вкладке «Запуск и трей». -->
                                 <TextBlock Text="{loc:Loc Settings.Screenshot.DirectoryLabel}"
                                            Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,4,0,4"/>
                                 <Grid>
@@ -615,6 +589,67 @@
                                             Click="OnScreenshotBrowse_Click"
                                             Content="{loc:Loc Common.Browse}"/>
                                 </Grid>
+                                        </StackPanel>
+                                    </TabItem>
+
+                                    <!-- Вкладка 2 «Запуск и трей» (issue #198 п.4): несколько экземпляров,
+                                         значок в области уведомлений, сворачивание в трей (закрытием и по
+                                         Esc), автозапуск при старте ОС и сворачивание после запуска. -->
+                                    <TabItem Style="{StaticResource SettingsSubTabItem}">
+                                        <TabItem.Header>
+                                            <StackPanel Orientation="Horizontal">
+                                                <materialDesign:PackIcon Kind="RocketLaunch" Width="14" Height="14" Margin="0,0,4,0" VerticalAlignment="Center"
+                                                                         Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=TabItem}}"/>
+                                                <TextBlock Text="{loc:Loc Settings.General.Subtab.Startup}" VerticalAlignment="Center"
+                                                           Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=TabItem}}"/>
+                                            </StackPanel>
+                                        </TabItem.Header>
+                                        <StackPanel Margin="0,4,0,0">
+                                            <ToggleButton Style="{DynamicResource SettingsToggle}" x:Name="AllowMultipleInstancesCheck" Margin="0,0,0,6">
+                                                <StackPanel Orientation="Horizontal">
+                                                    <materialDesign:PackIcon Kind="ApplicationOutline" Width="16" Height="16" Foreground="{DynamicResource InfoBrush}" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                                                    <TextBlock Text="{loc:Loc Settings.General.AllowMultipleInstances}" VerticalAlignment="Center"/>
+                                                </StackPanel>
+                                            </ToggleButton>
+                                            <ToggleButton Style="{DynamicResource SettingsToggle}" x:Name="ShowTrayIconCheck" Margin="0,0,0,6">
+                                                <StackPanel Orientation="Horizontal">
+                                                    <materialDesign:PackIcon Kind="TrayFull" Width="16" Height="16" Foreground="{DynamicResource InfoBrush}" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                                                    <TextBlock Text="{loc:Loc Settings.General.ShowTrayIcon}" VerticalAlignment="Center"/>
+                                                </StackPanel>
+                                            </ToggleButton>
+                                            <ToggleButton Style="{DynamicResource SettingsToggle}" x:Name="CloseToTrayCheck" Margin="0,0,0,6">
+                                                <StackPanel Orientation="Horizontal">
+                                                    <materialDesign:PackIcon Kind="WindowMinimize" Width="16" Height="16" Foreground="{DynamicResource WarningBrush}" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                                                    <TextBlock Text="{loc:Loc Settings.General.CloseToTray}" VerticalAlignment="Center"/>
+                                                </StackPanel>
+                                            </ToggleButton>
+                                            <ToggleButton Style="{DynamicResource SettingsToggle}" x:Name="EscapeToTrayCheck" Margin="0,0,0,6">
+                                                <StackPanel Orientation="Horizontal">
+                                                    <materialDesign:PackIcon Kind="Keyboard" Width="16" Height="16" Foreground="{DynamicResource PurpleAccentBrush}" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                                                    <TextBlock Text="{loc:Loc Settings.General.EscapeToTray}" VerticalAlignment="Center"/>
+                                                </StackPanel>
+                                            </ToggleButton>
+                                            <ToggleButton Style="{DynamicResource SettingsToggle}" x:Name="AutoStartCheck" Margin="0,6,0,6"
+                                                          Checked="OnAutoStart_Toggled" Unchecked="OnAutoStart_Toggled">
+                                                <StackPanel Orientation="Horizontal">
+                                                    <materialDesign:PackIcon Kind="RocketLaunch" Width="16" Height="16" Foreground="{DynamicResource SuccessBrush}" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                                                    <TextBlock Text="{loc:Loc Settings.AutoStartEnable}" VerticalAlignment="Center"/>
+                                                    <controls:HelpLink Margin="6,0,0,0" VerticalAlignment="Center"
+                                                                       HelpText="{loc:Loc Settings.AutoStartHint}"/>
+                                                </StackPanel>
+                                            </ToggleButton>
+                                            <ToggleButton Style="{DynamicResource SettingsToggle}" x:Name="MinimizeOnStartupCheck" Margin="0,0,0,6"
+                                                          Checked="OnMinimizeOnStartup_Toggled" Unchecked="OnMinimizeOnStartup_Toggled">
+                                                <StackPanel Orientation="Horizontal">
+                                                    <materialDesign:PackIcon Kind="WindowMinimize" Width="16" Height="16" Foreground="{DynamicResource WarningBrush}" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                                                    <TextBlock Text="{loc:Loc Settings.MinimizeOnStartupEnable}" VerticalAlignment="Center"/>
+                                                    <controls:HelpLink Margin="6,0,0,0" VerticalAlignment="Center"
+                                                                       HelpText="{loc:Loc Settings.MinimizeOnStartupHint}"/>
+                                                </StackPanel>
+                                            </ToggleButton>
+                                        </StackPanel>
+                                    </TabItem>
+                                </TabControl>
                             </StackPanel>
                         </ScrollViewer>
                     </TabItem>

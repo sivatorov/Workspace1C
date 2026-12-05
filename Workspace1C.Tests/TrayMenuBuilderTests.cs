@@ -26,17 +26,15 @@ public sealed class TrayMenuBuilderTests
 
         var kinds = items.Select(i => i.Kind).ToList();
         // Открыть → блоки (Избранные, Недавние, Службы) → разделитель →
-        // стартовые опции (Автозапуск, Сворачивать — issue #198) → разделитель →
         // Настройки → разделитель → Выход: фиксированные пункты первым и последними.
+        // Issue #198 (часть C3): стартовых опций «Автозапуск при старте ОС» и
+        // «Сворачивать после запуска» в меню трея больше нет.
         Assert.Equal(
         [
             TrayItemKind.Open,
             TrayItemKind.Header,
             TrayItemKind.Header,
             TrayItemKind.Submenu,
-            TrayItemKind.Separator,
-            TrayItemKind.AutoStart,
-            TrayItemKind.MinimizeOnStartup,
             TrayItemKind.Separator,
             TrayItemKind.Settings,
             TrayItemKind.Separator,
@@ -47,10 +45,8 @@ public sealed class TrayMenuBuilderTests
         Assert.Equal(TrayMenuBlockKind.Favorites, items[1].Block);
         Assert.Equal(TrayMenuBlockKind.Recent, items[2].Block);
         Assert.Equal(TrayMenuBlockKind.Services, items[3].Block);
-        Assert.Equal("Settings.AutoStartEnable", items[5].Text);
-        Assert.Equal("Settings.MinimizeOnStartupEnable", items[6].Text);
-        Assert.Equal("Main.Settings", items[8].Text);
-        Assert.Equal("Main.Exit", items[10].Text);
+        Assert.Equal("Main.Settings", items[5].Text);
+        Assert.Equal("Main.Exit", items[7].Text);
     }
 
     [Fact]
@@ -140,9 +136,9 @@ public sealed class TrayMenuBuilderTests
 
         Assert.DoesNotContain(items, i => i.Block == TrayMenuBlockKind.Favorites);
         var hasSeparators = items.Count(i => i.IsSeparator);
-        // 2 разделителя из компоновки (SeparatorBefore + узел) + 3 фиксированных хвоста
-        // (перед стартовыми опциями issue #198, перед «Настройки» и перед «Выход»).
-        Assert.Equal(5, hasSeparators);
+        // 2 разделителя из компоновки (SeparatorBefore + узел) + 2 фиксированных хвоста
+        // (перед «Настройки» и перед «Выход»; стартовые опции issue #198 из трея убраны).
+        Assert.Equal(4, hasSeparators);
 
         // Порядок: Open → Sep(Recent.SeparatorBefore) → Header(Recent) → Sep(узел) → Submenu(Services).
         var firstSeparator = items[1];

@@ -533,9 +533,12 @@ public sealed class Issue126FrameCornerRadiusTests
         // скруглённый контейнер, радиус и клип синхронизируются с радиусом рамки.
         // Без этого на Windows 10/RDP скруглённая рамка обрамляла бы прямоугольное
         // содержимое — обратная сторона того же дефекта.
+        // Уточнение 1.0.1.154 (issue #195): клип навешивается на самый внешний
+        // непрозрачный слой через общий предикат — контейнер содержимого клипуется
+        // скруглённым контуром тем же радиусом.
         var code = ReadProjectFile(Path.Combine("Workspace1C", "Views", "WindowChromeHelper.cs"));
         Assert.Contains("ContentBorderProperty", code, StringComparison.Ordinal);
-        Assert.Contains("ApplyRoundedContentClip(content, radius)", code, StringComparison.Ordinal);
+        Assert.Contains("ApplyRoundedContentClip(clipContent, outerClipRadius)", code, StringComparison.Ordinal);
         Assert.Contains("content.CornerRadius = new CornerRadius(radius)", code, StringComparison.Ordinal);
         Assert.Contains("GetContentBorder(window) is not null ? FrameContentCornerRadius : 0", code,
             StringComparison.Ordinal);

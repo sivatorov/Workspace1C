@@ -1,0 +1,1314 @@
+Проверка входных параметров сборки	Set up job	﻿2026-12-04T13:51:48.0857696Z Current runner version: '2.338.2'
+Проверка входных параметров сборки	Set up job	2026-12-04T13:51:48.0892750Z ##[group]Runner Image Provisioner
+Проверка входных параметров сборки	Set up job	2026-12-04T13:51:48.0894306Z Hosted Compute Agent
+Проверка входных параметров сборки	Set up job	2026-12-04T13:51:48.0895332Z Version: 20261111.635
+Проверка входных параметров сборки	Set up job	2026-12-04T13:51:48.0896617Z Commit: b8a594ea514ff44cadb5342986c68b1eac6e22ed
+Проверка входных параметров сборки	Set up job	2026-12-04T13:51:48.0897921Z Build Date: 2026-11-11T01:49:01Z
+Проверка входных параметров сборки	Set up job	2026-12-04T13:51:48.0899346Z Worker ID: {4565ab68-dcc0-43a3-bc3e-8f7fd2303c90}
+Проверка входных параметров сборки	Set up job	2026-12-04T13:51:48.0900822Z Region: eastus
+Проверка входных параметров сборки	Set up job	2026-12-04T13:51:48.0901759Z Cloud: Azure
+Проверка входных параметров сборки	Set up job	2026-12-04T13:51:48.0902866Z ##[endgroup]
+Проверка входных параметров сборки	Set up job	2026-12-04T13:51:48.0905371Z ##[group]Operating System
+Проверка входных параметров сборки	Set up job	2026-12-04T13:51:48.0906611Z Ubuntu
+Проверка входных параметров сборки	Set up job	2026-12-04T13:51:48.0907646Z 26.04.1
+Проверка входных параметров сборки	Set up job	2026-12-04T13:51:48.0908629Z LTS
+Проверка входных параметров сборки	Set up job	2026-12-04T13:51:48.0909538Z ##[endgroup]
+Проверка входных параметров сборки	Set up job	2026-12-04T13:51:48.0910705Z ##[group]Runner Image
+Проверка входных параметров сборки	Set up job	2026-12-04T13:51:48.0911979Z Image: ubuntu-26.04
+Проверка входных параметров сборки	Set up job	2026-12-04T13:51:48.0912989Z Version: 20261129.15.1
+Проверка входных параметров сборки	Set up job	2026-12-04T13:51:48.0915039Z Included Software: https://github.com/actions/runner-images/blob/ubuntu26/20261129.15/images/ubuntu/Ubuntu2604-Readme.md
+Проверка входных параметров сборки	Set up job	2026-12-04T13:51:48.0918595Z Image Release: https://github.com/actions/runner-images/releases/tag/ubuntu26%2F20261129.15
+Проверка входных параметров сборки	Set up job	2026-12-04T13:51:48.0920660Z ##[endgroup]
+Проверка входных параметров сборки	Set up job	2026-12-04T13:51:48.0922649Z ##[group]GITHUB_TOKEN Permissions
+Проверка входных параметров сборки	Set up job	2026-12-04T13:51:48.0925649Z Contents: read
+Проверка входных параметров сборки	Set up job	2026-12-04T13:51:48.0926759Z Metadata: read
+Проверка входных параметров сборки	Set up job	2026-12-04T13:51:48.0927891Z ##[endgroup]
+Проверка входных параметров сборки	Set up job	2026-12-04T13:51:48.0931267Z Secret source: Actions
+Проверка входных параметров сборки	Set up job	2026-12-04T13:51:48.0932841Z Cache mode: write
+Проверка входных параметров сборки	Set up job	2026-12-04T13:51:48.0934440Z Prepare workflow directory
+Проверка входных параметров сборки	Set up job	2026-12-04T13:51:48.1756557Z Prepare all required actions
+Проверка входных параметров сборки	Set up job	2026-12-04T13:51:48.1863282Z Complete job name: Проверка входных параметров сборки
+Проверка входных параметров сборки	Complete job	﻿2026-12-04T13:51:48.2658354Z Cleaning up orphan processes
+Windows (WPF, single-file)	Set up job	﻿2026-12-04T13:51:52.5862243Z Current runner version: '2.338.2'
+Windows (WPF, single-file)	Set up job	2026-12-04T13:51:52.5915412Z ##[group]Runner Image Provisioner
+Windows (WPF, single-file)	Set up job	2026-12-04T13:51:52.5916735Z Hosted Compute Agent
+Windows (WPF, single-file)	Set up job	2026-12-04T13:51:52.5917675Z Version: 20261111.635
+Windows (WPF, single-file)	Set up job	2026-12-04T13:51:52.5918663Z Commit: b8a594ea514ff44cadb5342986c68b1eac6e22ed
+Windows (WPF, single-file)	Set up job	2026-12-04T13:51:52.5921055Z Build Date: 2026-11-11T01:49:01Z
+Windows (WPF, single-file)	Set up job	2026-12-04T13:51:52.5922279Z Worker ID: {7ff5bffb-82f4-4602-8b64-f3d10fe1c09b}
+Windows (WPF, single-file)	Set up job	2026-12-04T13:51:52.5923435Z Region: centralus
+Windows (WPF, single-file)	Set up job	2026-12-04T13:51:52.5924763Z Cloud: Azure
+Windows (WPF, single-file)	Set up job	2026-12-04T13:51:52.5925764Z ##[endgroup]
+Windows (WPF, single-file)	Set up job	2026-12-04T13:51:52.5927892Z ##[group]Operating System
+Windows (WPF, single-file)	Set up job	2026-12-04T13:51:52.5928952Z Microsoft Windows Server 2025
+Windows (WPF, single-file)	Set up job	2026-12-04T13:51:52.5929991Z 10.0.26100
+Windows (WPF, single-file)	Set up job	2026-12-04T13:51:52.5930800Z Datacenter
+Windows (WPF, single-file)	Set up job	2026-12-04T13:51:52.5931587Z ##[endgroup]
+Windows (WPF, single-file)	Set up job	2026-12-04T13:51:52.5932427Z ##[group]Runner Image
+Windows (WPF, single-file)	Set up job	2026-12-04T13:51:52.5933315Z Image: windows-2025-vs2026
+Windows (WPF, single-file)	Set up job	2026-12-04T13:51:52.5934330Z Version: 20261129.326.1
+Windows (WPF, single-file)	Set up job	2026-12-04T13:51:52.5936580Z Included Software: https://github.com/actions/runner-images/blob/win25-vs2026/20261129.326/images/windows/Windows2025-VS2026-Readme.md
+Windows (WPF, single-file)	Set up job	2026-12-04T13:51:52.5940560Z Image Release: https://github.com/actions/runner-images/releases/tag/win25-vs2026%2F20261129.326
+Windows (WPF, single-file)	Set up job	2026-12-04T13:51:52.5942386Z ##[endgroup]
+Windows (WPF, single-file)	Set up job	2026-12-04T13:51:52.5944193Z ##[group]GITHUB_TOKEN Permissions
+Windows (WPF, single-file)	Set up job	2026-12-04T13:51:52.5946617Z Contents: read
+Windows (WPF, single-file)	Set up job	2026-12-04T13:51:52.5947571Z Metadata: read
+Windows (WPF, single-file)	Set up job	2026-12-04T13:51:52.5948461Z ##[endgroup]
+Windows (WPF, single-file)	Set up job	2026-12-04T13:51:52.5951441Z Secret source: Actions
+Windows (WPF, single-file)	Set up job	2026-12-04T13:51:52.5953033Z Cache mode: write
+Windows (WPF, single-file)	Set up job	2026-12-04T13:51:52.5954167Z Prepare workflow directory
+Windows (WPF, single-file)	Set up job	2026-12-04T13:51:52.6565773Z Prepare all required actions
+Windows (WPF, single-file)	Set up job	2026-12-04T13:51:52.6637622Z Getting action download info
+Windows (WPF, single-file)	Set up job	2026-12-04T13:51:52.8985864Z Download action repository 'actions/checkout@v7' (SHA:3d3c42e5aac5ba805825da76410c181273ba90b1)
+Windows (WPF, single-file)	Set up job	2026-12-04T13:51:53.0223695Z Download action repository 'actions/setup-dotnet@v6' (SHA:0f4a354dd5547a28c70b7853dbd95d5b67886e73)
+Windows (WPF, single-file)	Set up job	2026-12-04T13:51:53.4773664Z Download action repository 'actions/upload-artifact@v4' (SHA:ea165f8d65b6e75b540449e92b4886f43607fa02)
+Windows (WPF, single-file)	Set up job	2026-12-04T13:51:53.8119342Z Complete job name: Windows (WPF, single-file)
+Windows (WPF, single-file)	Run actions/checkout@v7	﻿2026-12-04T13:51:53.9610434Z ##[group]Run actions/checkout@v7
+Windows (WPF, single-file)	Run actions/checkout@v7	2026-12-04T13:51:53.9611743Z with:
+Windows (WPF, single-file)	Run actions/checkout@v7	2026-12-04T13:51:53.9612224Z   ref: refs/tags/v1.0.1.152
+Windows (WPF, single-file)	Run actions/checkout@v7	2026-12-04T13:51:53.9612764Z   repository: sivatorov/Workspace1C
+Windows (WPF, single-file)	Run actions/checkout@v7	2026-12-04T13:51:53.9617098Z   token: ***
+Windows (WPF, single-file)	Run actions/checkout@v7	2026-12-04T13:51:53.9617527Z   ssh-strict: true
+Windows (WPF, single-file)	Run actions/checkout@v7	2026-12-04T13:51:53.9617961Z   ssh-user: git
+Windows (WPF, single-file)	Run actions/checkout@v7	2026-12-04T13:51:53.9618401Z   persist-credentials: true
+Windows (WPF, single-file)	Run actions/checkout@v7	2026-12-04T13:51:53.9618929Z   clean: true
+Windows (WPF, single-file)	Run actions/checkout@v7	2026-12-04T13:51:53.9619369Z   sparse-checkout-cone-mode: true
+Windows (WPF, single-file)	Run actions/checkout@v7	2026-12-04T13:51:53.9619897Z   fetch-depth: 1
+Windows (WPF, single-file)	Run actions/checkout@v7	2026-12-04T13:51:53.9620340Z   fetch-tags: false
+Windows (WPF, single-file)	Run actions/checkout@v7	2026-12-04T13:51:53.9620788Z   show-progress: true
+Windows (WPF, single-file)	Run actions/checkout@v7	2026-12-04T13:51:53.9621243Z   lfs: false
+Windows (WPF, single-file)	Run actions/checkout@v7	2026-12-04T13:51:53.9621676Z   submodules: false
+Windows (WPF, single-file)	Run actions/checkout@v7	2026-12-04T13:51:53.9622122Z   set-safe-directory: true
+Windows (WPF, single-file)	Run actions/checkout@v7	2026-12-04T13:51:53.9622668Z   allow-unsafe-pr-checkout: false
+Windows (WPF, single-file)	Run actions/checkout@v7	2026-12-04T13:51:53.9623450Z env:
+Windows (WPF, single-file)	Run actions/checkout@v7	2026-12-04T13:51:53.9623868Z   RELEASE_TAG: v1.0.1.152
+Windows (WPF, single-file)	Run actions/checkout@v7	2026-12-04T13:51:53.9624375Z   CHECKOUT_REF: refs/tags/v1.0.1.152
+Windows (WPF, single-file)	Run actions/checkout@v7	2026-12-04T13:51:53.9624958Z   IS_PRERELEASE: false
+Windows (WPF, single-file)	Run actions/checkout@v7	2026-12-04T13:51:53.9625592Z   PRO_REPO_TOKEN: ***
+Windows (WPF, single-file)	Run actions/checkout@v7	2026-12-04T13:51:53.9626427Z   ProSourceDir: D:\a\Workspace1C\Workspace1C/pro/src/
+Windows (WPF, single-file)	Run actions/checkout@v7	2026-12-04T13:51:53.9627117Z ##[endgroup]
+Windows (WPF, single-file)	Run actions/checkout@v7	2026-12-04T13:51:54.1069643Z Syncing repository: sivatorov/Workspace1C
+Windows (WPF, single-file)	Run actions/checkout@v7	2026-12-04T13:51:54.1071505Z ##[group]Getting Git version info
+Windows (WPF, single-file)	Run actions/checkout@v7	2026-12-04T13:51:54.1072251Z Working directory is 'D:\a\Workspace1C\Workspace1C'
+Windows (WPF, single-file)	Run actions/checkout@v7	2026-12-04T13:51:54.1902905Z [command]"C:\Program Files\Git\bin\git.exe" version
+Windows (WPF, single-file)	Run actions/checkout@v7	2026-12-04T13:51:54.4373369Z git version 2.56.1.windows.1
+Windows (WPF, single-file)	Run actions/checkout@v7	2026-12-04T13:51:54.4421351Z ##[endgroup]
+Windows (WPF, single-file)	Run actions/checkout@v7	2026-12-04T13:51:54.4437257Z Temporarily overriding HOME='D:\a\_temp\7c9394a8-240b-4d3e-ad13-197408643cd8' before making global git config changes
+Windows (WPF, single-file)	Run actions/checkout@v7	2026-12-04T13:51:54.4438651Z Adding repository directory to the temporary git global config as a safe directory
+Windows (WPF, single-file)	Run actions/checkout@v7	2026-12-04T13:51:54.4446935Z [command]"C:\Program Files\Git\bin\git.exe" config --global --add safe.directory D:\a\Workspace1C\Workspace1C
+Windows (WPF, single-file)	Run actions/checkout@v7	2026-12-04T13:51:54.5047669Z Deleting the contents of 'D:\a\Workspace1C\Workspace1C'
+Windows (WPF, single-file)	Run actions/checkout@v7	2026-12-04T13:51:54.5052616Z ##[group]Determining repository object format
+Windows (WPF, single-file)	Run actions/checkout@v7	2026-12-04T13:51:54.7258578Z ##[endgroup]
+Windows (WPF, single-file)	Run actions/checkout@v7	2026-12-04T13:51:54.7260017Z ##[group]Initializing the repository
+Windows (WPF, single-file)	Run actions/checkout@v7	2026-12-04T13:51:54.7275437Z [command]"C:\Program Files\Git\bin\git.exe" init D:\a\Workspace1C\Workspace1C
+Windows (WPF, single-file)	Run actions/checkout@v7	2026-12-04T13:51:54.8154632Z Initialized empty Git repository in D:/a/Workspace1C/Workspace1C/.git/
+Windows (WPF, single-file)	Run actions/checkout@v7	2026-12-04T13:51:54.8197341Z [command]"C:\Program Files\Git\bin\git.exe" remote add origin https://github.com/sivatorov/Workspace1C
+Windows (WPF, single-file)	Run actions/checkout@v7	2026-12-04T13:51:54.8818570Z ##[endgroup]
+Windows (WPF, single-file)	Run actions/checkout@v7	2026-12-04T13:51:54.8820476Z ##[group]Disabling automatic garbage collection
+Windows (WPF, single-file)	Run actions/checkout@v7	2026-12-04T13:51:54.8825772Z [command]"C:\Program Files\Git\bin\git.exe" config --local gc.auto 0
+Windows (WPF, single-file)	Run actions/checkout@v7	2026-12-04T13:51:54.9187472Z ##[endgroup]
+Windows (WPF, single-file)	Run actions/checkout@v7	2026-12-04T13:51:54.9188922Z ##[group]Setting up auth
+Windows (WPF, single-file)	Run actions/checkout@v7	2026-12-04T13:51:54.9189692Z Removing SSH command configuration
+Windows (WPF, single-file)	Run actions/checkout@v7	2026-12-04T13:51:54.9199893Z [command]"C:\Program Files\Git\bin\git.exe" config --local --name-only --get-regexp core\.sshCommand
+Windows (WPF, single-file)	Run actions/checkout@v7	2026-12-04T13:51:54.9562505Z [command]"C:\Program Files\Git\bin\git.exe" submodule foreach --recursive "sh -c \"git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :\""
+Windows (WPF, single-file)	Run actions/checkout@v7	2026-12-04T13:51:56.1804792Z Removing HTTP extra header
+Windows (WPF, single-file)	Run actions/checkout@v7	2026-12-04T13:51:56.1815265Z [command]"C:\Program Files\Git\bin\git.exe" config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+Windows (WPF, single-file)	Run actions/checkout@v7	2026-12-04T13:51:56.2263777Z [command]"C:\Program Files\Git\bin\git.exe" submodule foreach --recursive "sh -c \"git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :\""
+Windows (WPF, single-file)	Run actions/checkout@v7	2026-12-04T13:51:56.7495254Z Removing includeIf entries pointing to credentials config files
+Windows (WPF, single-file)	Run actions/checkout@v7	2026-12-04T13:51:56.7506627Z [command]"C:\Program Files\Git\bin\git.exe" config --local --name-only --get-regexp ^includeIf\.gitdir:
+Windows (WPF, single-file)	Run actions/checkout@v7	2026-12-04T13:51:56.7873808Z [command]"C:\Program Files\Git\bin\git.exe" submodule foreach --recursive "git config --local --show-origin --name-only --get-regexp remote.origin.url"
+Windows (WPF, single-file)	Run actions/checkout@v7	2026-12-04T13:51:57.3510898Z [command]"C:\Program Files\Git\bin\git.exe" config --file D:\a\_temp\git-credentials-4b3f9497-2eec-4bdc-b9dd-0a37a966ddcd.config http.https://github.com/.extraheader "AUTHORIZATION: basic ***"
+Windows (WPF, single-file)	Run actions/checkout@v7	2026-12-04T13:51:57.3878078Z [command]"C:\Program Files\Git\bin\git.exe" config --local includeIf.gitdir:D:/a/Workspace1C/Workspace1C/.git.path D:\a\_temp\git-credentials-4b3f9497-2eec-4bdc-b9dd-0a37a966ddcd.config
+Windows (WPF, single-file)	Run actions/checkout@v7	2026-12-04T13:51:57.4232345Z [command]"C:\Program Files\Git\bin\git.exe" config --local includeIf.gitdir:D:/a/Workspace1C/Workspace1C/.git/worktrees/*.path D:\a\_temp\git-credentials-4b3f9497-2eec-4bdc-b9dd-0a37a966ddcd.config
+Windows (WPF, single-file)	Run actions/checkout@v7	2026-12-04T13:51:57.4629321Z [command]"C:\Program Files\Git\bin\git.exe" config --local includeIf.gitdir:/github/workspace/.git.path /github/runner_temp/git-credentials-4b3f9497-2eec-4bdc-b9dd-0a37a966ddcd.config
+Windows (WPF, single-file)	Run actions/checkout@v7	2026-12-04T13:51:57.4998217Z [command]"C:\Program Files\Git\bin\git.exe" config --local includeIf.gitdir:/github/workspace/.git/worktrees/*.path /github/runner_temp/git-credentials-4b3f9497-2eec-4bdc-b9dd-0a37a966ddcd.config
+Windows (WPF, single-file)	Run actions/checkout@v7	2026-12-04T13:51:57.5359280Z ##[endgroup]
+Windows (WPF, single-file)	Run actions/checkout@v7	2026-12-04T13:51:57.5360139Z ##[group]Fetching the repository
+Windows (WPF, single-file)	Run actions/checkout@v7	2026-12-04T13:51:57.5369881Z [command]"C:\Program Files\Git\bin\git.exe" -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --depth=1 origin +refs/tags/v1.0.1.152:refs/tags/v1.0.1.152
+Windows (WPF, single-file)	Run actions/checkout@v7	2026-12-04T13:52:00.2774329Z From https://github.com/sivatorov/Workspace1C
+Windows (WPF, single-file)	Run actions/checkout@v7	2026-12-04T13:52:00.2775225Z  * [new tag]         v1.0.1.152 -> v1.0.1.152
+Windows (WPF, single-file)	Run actions/checkout@v7	2026-12-04T13:52:00.2825055Z ##[endgroup]
+Windows (WPF, single-file)	Run actions/checkout@v7	2026-12-04T13:52:00.2826945Z ##[group]Determining the checkout info
+Windows (WPF, single-file)	Run actions/checkout@v7	2026-12-04T13:52:00.2827676Z ##[endgroup]
+Windows (WPF, single-file)	Run actions/checkout@v7	2026-12-04T13:52:00.2841915Z [command]"C:\Program Files\Git\bin\git.exe" sparse-checkout disable
+Windows (WPF, single-file)	Run actions/checkout@v7	2026-12-04T13:52:00.3357580Z [command]"C:\Program Files\Git\bin\git.exe" config --local --unset-all extensions.worktreeConfig
+Windows (WPF, single-file)	Run actions/checkout@v7	2026-12-04T13:52:00.3720377Z ##[group]Checking out the ref
+Windows (WPF, single-file)	Run actions/checkout@v7	2026-12-04T13:52:00.3731059Z [command]"C:\Program Files\Git\bin\git.exe" checkout --progress --force refs/tags/v1.0.1.152
+Windows (WPF, single-file)	Run actions/checkout@v7	2026-12-04T13:52:01.1164366Z Note: switching to 'refs/tags/v1.0.1.152'.
+Windows (WPF, single-file)	Run actions/checkout@v7	2026-12-04T13:52:01.1164835Z 
+Windows (WPF, single-file)	Run actions/checkout@v7	2026-12-04T13:52:01.1165201Z You are in 'detached HEAD' state. You can look around, make experimental
+Windows (WPF, single-file)	Run actions/checkout@v7	2026-12-04T13:52:01.1166039Z changes and commit them, and you can discard any commits you make in this
+Windows (WPF, single-file)	Run actions/checkout@v7	2026-12-04T13:52:01.1166865Z state without impacting any branches by switching back to a branch.
+Windows (WPF, single-file)	Run actions/checkout@v7	2026-12-04T13:52:01.1167416Z 
+Windows (WPF, single-file)	Run actions/checkout@v7	2026-12-04T13:52:01.1167784Z If you want to create a new branch to retain commits you create, you may
+Windows (WPF, single-file)	Run actions/checkout@v7	2026-12-04T13:52:01.1168714Z do so (now or later) by using -c with the switch command. Example:
+Windows (WPF, single-file)	Run actions/checkout@v7	2026-12-04T13:52:01.1169225Z 
+Windows (WPF, single-file)	Run actions/checkout@v7	2026-12-04T13:52:01.1169450Z   git switch -c <new-branch-name>
+Windows (WPF, single-file)	Run actions/checkout@v7	2026-12-04T13:52:01.1169840Z 
+Windows (WPF, single-file)	Run actions/checkout@v7	2026-12-04T13:52:01.1170010Z Or undo this operation with:
+Windows (WPF, single-file)	Run actions/checkout@v7	2026-12-04T13:52:01.1170304Z 
+Windows (WPF, single-file)	Run actions/checkout@v7	2026-12-04T13:52:01.1170452Z   git switch -
+Windows (WPF, single-file)	Run actions/checkout@v7	2026-12-04T13:52:01.1170665Z 
+Windows (WPF, single-file)	Run actions/checkout@v7	2026-12-04T13:52:01.1171039Z Turn off this advice by setting config variable advice.detachedHead to false
+Windows (WPF, single-file)	Run actions/checkout@v7	2026-12-04T13:52:01.1171640Z 
+Windows (WPF, single-file)	Run actions/checkout@v7	2026-12-04T13:52:01.1172298Z HEAD is now at 3cb10ec docs: новость Telegram для релиза 1.0.1.152
+Windows (WPF, single-file)	Run actions/checkout@v7	2026-12-04T13:52:01.1251813Z ##[endgroup]
+Windows (WPF, single-file)	Run actions/checkout@v7	2026-12-04T13:52:01.1703797Z [command]"C:\Program Files\Git\bin\git.exe" log -1 --format=%H
+Windows (WPF, single-file)	Run actions/checkout@v7	2026-12-04T13:52:01.2529161Z 3cb10ec0c91488f85f8ab128622809f47150d6a1
+Windows (WPF, single-file)	Модули ПРО (приватный репозиторий)	﻿2026-12-04T13:52:01.3068380Z ##[group]Run actions/checkout@v7
+Windows (WPF, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:52:01.3068721Z with:
+Windows (WPF, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:52:01.3068943Z   repository: sivatorov/Workspace1C.Pro
+Windows (WPF, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:52:01.3069373Z   token: ***
+Windows (WPF, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:52:01.3069552Z   path: pro
+Windows (WPF, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:52:01.3069724Z   ssh-strict: true
+Windows (WPF, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:52:01.3069908Z   ssh-user: git
+Windows (WPF, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:52:01.3070095Z   persist-credentials: true
+Windows (WPF, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:52:01.3070312Z   clean: true
+Windows (WPF, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:52:01.3070506Z   sparse-checkout-cone-mode: true
+Windows (WPF, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:52:01.3070765Z   fetch-depth: 1
+Windows (WPF, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:52:01.3070950Z   fetch-tags: false
+Windows (WPF, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:52:01.3071142Z   show-progress: true
+Windows (WPF, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:52:01.3071329Z   lfs: false
+Windows (WPF, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:52:01.3071502Z   submodules: false
+Windows (WPF, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:52:01.3071685Z   set-safe-directory: true
+Windows (WPF, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:52:01.3071910Z   allow-unsafe-pr-checkout: false
+Windows (WPF, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:52:01.3072133Z env:
+Windows (WPF, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:52:01.3072301Z   RELEASE_TAG: v1.0.1.152
+Windows (WPF, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:52:01.3072513Z   CHECKOUT_REF: refs/tags/v1.0.1.152
+Windows (WPF, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:52:01.3072797Z   IS_PRERELEASE: false
+Windows (WPF, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:52:01.3073090Z   PRO_REPO_TOKEN: ***
+Windows (WPF, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:52:01.3073336Z   ProSourceDir: D:\a\Workspace1C\Workspace1C/pro/src/
+Windows (WPF, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:52:01.3073636Z ##[endgroup]
+Windows (WPF, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:52:01.4189827Z Syncing repository: sivatorov/Workspace1C.Pro
+Windows (WPF, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:52:01.4196787Z ##[group]Getting Git version info
+Windows (WPF, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:52:01.4197165Z Working directory is 'D:\a\Workspace1C\Workspace1C\pro'
+Windows (WPF, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:52:01.5005226Z [command]"C:\Program Files\Git\bin\git.exe" version
+Windows (WPF, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:52:01.5347823Z git version 2.56.1.windows.1
+Windows (WPF, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:52:01.5393675Z ##[endgroup]
+Windows (WPF, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:52:01.5408057Z Temporarily overriding HOME='D:\a\_temp\c46c8848-0aaf-4a76-bd36-af5ff3a18938' before making global git config changes
+Windows (WPF, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:52:01.5408827Z Adding repository directory to the temporary git global config as a safe directory
+Windows (WPF, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:52:01.5418066Z [command]"C:\Program Files\Git\bin\git.exe" config --global --add safe.directory D:\a\Workspace1C\Workspace1C\pro
+Windows (WPF, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:52:01.5785191Z ##[group]Determining repository object format
+Windows (WPF, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:52:01.9037275Z ##[endgroup]
+Windows (WPF, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:52:01.9038715Z ##[group]Initializing the repository
+Windows (WPF, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:52:01.9056371Z [command]"C:\Program Files\Git\bin\git.exe" init D:\a\Workspace1C\Workspace1C\pro
+Windows (WPF, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:52:01.9531421Z Initialized empty Git repository in D:/a/Workspace1C/Workspace1C/pro/.git/
+Windows (WPF, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:52:01.9574875Z [command]"C:\Program Files\Git\bin\git.exe" remote add origin https://github.com/sivatorov/Workspace1C.Pro
+Windows (WPF, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:52:01.9949468Z ##[endgroup]
+Windows (WPF, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:52:01.9949853Z ##[group]Disabling automatic garbage collection
+Windows (WPF, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:52:01.9958458Z [command]"C:\Program Files\Git\bin\git.exe" config --local gc.auto 0
+Windows (WPF, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:52:02.0318614Z ##[endgroup]
+Windows (WPF, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:52:02.0319172Z ##[group]Setting up auth
+Windows (WPF, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:52:02.0319622Z Removing SSH command configuration
+Windows (WPF, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:52:02.0330712Z [command]"C:\Program Files\Git\bin\git.exe" config --local --name-only --get-regexp core\.sshCommand
+Windows (WPF, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:52:02.0704012Z [command]"C:\Program Files\Git\bin\git.exe" submodule foreach --recursive "sh -c \"git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :\""
+Windows (WPF, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:52:02.8006296Z Removing HTTP extra header
+Windows (WPF, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:52:02.8016774Z [command]"C:\Program Files\Git\bin\git.exe" config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+Windows (WPF, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:52:02.8376993Z [command]"C:\Program Files\Git\bin\git.exe" submodule foreach --recursive "sh -c \"git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :\""
+Windows (WPF, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:52:03.4113315Z Removing includeIf entries pointing to credentials config files
+Windows (WPF, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:52:03.4123355Z [command]"C:\Program Files\Git\bin\git.exe" config --local --name-only --get-regexp ^includeIf\.gitdir:
+Windows (WPF, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:52:03.4482745Z [command]"C:\Program Files\Git\bin\git.exe" submodule foreach --recursive "git config --local --show-origin --name-only --get-regexp remote.origin.url"
+Windows (WPF, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:52:03.9848453Z [command]"C:\Program Files\Git\bin\git.exe" config --file D:\a\_temp\git-credentials-e990662a-0034-4e90-80d5-a0c164dcc3ef.config http.https://github.com/.extraheader "AUTHORIZATION: basic ***"
+Windows (WPF, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:52:04.0220902Z [command]"C:\Program Files\Git\bin\git.exe" config --local includeIf.gitdir:D:/a/Workspace1C/Workspace1C/pro/.git.path D:\a\_temp\git-credentials-e990662a-0034-4e90-80d5-a0c164dcc3ef.config
+Windows (WPF, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:52:04.0636990Z [command]"C:\Program Files\Git\bin\git.exe" config --local includeIf.gitdir:D:/a/Workspace1C/Workspace1C/pro/.git/worktrees/*.path D:\a\_temp\git-credentials-e990662a-0034-4e90-80d5-a0c164dcc3ef.config
+Windows (WPF, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:52:04.1003827Z [command]"C:\Program Files\Git\bin\git.exe" config --local includeIf.gitdir:/github/workspace/pro/.git.path /github/runner_temp/git-credentials-e990662a-0034-4e90-80d5-a0c164dcc3ef.config
+Windows (WPF, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:52:04.1363042Z [command]"C:\Program Files\Git\bin\git.exe" config --local includeIf.gitdir:/github/workspace/pro/.git/worktrees/*.path /github/runner_temp/git-credentials-e990662a-0034-4e90-80d5-a0c164dcc3ef.config
+Windows (WPF, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:52:04.1721851Z ##[endgroup]
+Windows (WPF, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:52:04.1722244Z ##[group]Determining the default branch
+Windows (WPF, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:52:04.1724773Z Retrieving the default branch name
+Windows (WPF, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:52:04.4226321Z Default branch 'main'
+Windows (WPF, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:52:04.4226932Z ##[endgroup]
+Windows (WPF, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:52:04.4227310Z ##[group]Fetching the repository
+Windows (WPF, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:52:04.4236665Z [command]"C:\Program Files\Git\bin\git.exe" -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --depth=1 origin +refs/heads/main:refs/remotes/origin/main
+Windows (WPF, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:52:05.1062353Z From https://github.com/sivatorov/Workspace1C.Pro
+Windows (WPF, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:52:05.1063497Z  * [new branch]      main       -> origin/main
+Windows (WPF, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:52:05.1099582Z ##[endgroup]
+Windows (WPF, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:52:05.1100441Z ##[group]Determining the checkout info
+Windows (WPF, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:52:05.1101473Z ##[endgroup]
+Windows (WPF, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:52:05.1110180Z [command]"C:\Program Files\Git\bin\git.exe" sparse-checkout disable
+Windows (WPF, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:52:05.1548615Z [command]"C:\Program Files\Git\bin\git.exe" config --local --unset-all extensions.worktreeConfig
+Windows (WPF, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:52:05.1911488Z ##[group]Checking out the ref
+Windows (WPF, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:52:05.1919066Z [command]"C:\Program Files\Git\bin\git.exe" checkout --progress --force -B main refs/remotes/origin/main
+Windows (WPF, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:52:05.2679746Z Switched to a new branch 'main'
+Windows (WPF, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:52:05.2696379Z branch 'main' set up to track 'origin/main'.
+Windows (WPF, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:52:05.2734001Z ##[endgroup]
+Windows (WPF, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:52:05.3120225Z [command]"C:\Program Files\Git\bin\git.exe" log -1 --format=%H
+Windows (WPF, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:52:05.3460024Z 5f6480ca1af8a5e2205a1af1018da4e3369b96f7
+Windows (WPF, single-file)	Установка .NET SDK	﻿2026-12-04T13:52:05.3847272Z ##[group]Run actions/setup-dotnet@v6
+Windows (WPF, single-file)	Установка .NET SDK	2026-12-04T13:52:05.3847599Z with:
+Windows (WPF, single-file)	Установка .NET SDK	2026-12-04T13:52:05.3847783Z   dotnet-version: 10.0.x
+Windows (WPF, single-file)	Установка .NET SDK	2026-12-04T13:52:05.3848016Z   skip-lts-prepass: false
+Windows (WPF, single-file)	Установка .NET SDK	2026-12-04T13:52:05.3848237Z   cache: false
+Windows (WPF, single-file)	Установка .NET SDK	2026-12-04T13:52:05.3848401Z env:
+Windows (WPF, single-file)	Установка .NET SDK	2026-12-04T13:52:05.3848587Z   RELEASE_TAG: v1.0.1.152
+Windows (WPF, single-file)	Установка .NET SDK	2026-12-04T13:52:05.3848812Z   CHECKOUT_REF: refs/tags/v1.0.1.152
+Windows (WPF, single-file)	Установка .NET SDK	2026-12-04T13:52:05.3849055Z   IS_PRERELEASE: false
+Windows (WPF, single-file)	Установка .NET SDK	2026-12-04T13:52:05.3849415Z   PRO_REPO_TOKEN: ***
+Windows (WPF, single-file)	Установка .NET SDK	2026-12-04T13:52:05.3849673Z   ProSourceDir: D:\a\Workspace1C\Workspace1C/pro/src/
+Windows (WPF, single-file)	Установка .NET SDK	2026-12-04T13:52:05.3849961Z ##[endgroup]
+Windows (WPF, single-file)	Установка .NET SDK	2026-12-04T13:52:05.6673364Z [command]"C:\Program Files\PowerShell\7\pwsh.exe" -NoLogo -Sta -NoProfile -NonInteractive -ExecutionPolicy Unrestricted -Command & 'D:\a\_actions\actions\setup-dotnet\v6\externals\install-dotnet.ps1' -SkipNonVersionedFiles -Runtime dotnet -Channel LTS
+Windows (WPF, single-file)	Установка .NET SDK	2026-12-04T13:52:07.2668637Z dotnet-install: .NET Core Runtime with version '10.0.15' is already installed.
+Windows (WPF, single-file)	Установка .NET SDK	2026-12-04T13:52:07.4222662Z [command]"C:\Program Files\PowerShell\7\pwsh.exe" -NoLogo -Sta -NoProfile -NonInteractive -ExecutionPolicy Unrestricted -Command & 'D:\a\_actions\actions\setup-dotnet\v6\externals\install-dotnet.ps1' -SkipNonVersionedFiles -Channel 10.0
+Windows (WPF, single-file)	Установка .NET SDK	2026-12-04T13:52:08.3842336Z dotnet-install: .NET Core SDK with version '10.0.404' is already installed.
+Windows (WPF, single-file)	Печать редакции (HasProModules)	﻿2026-12-04T13:52:08.4899565Z ##[group]Run $has = (& dotnet msbuild Workspace1C/Workspace1C.csproj -nologo -getProperty:HasProModules).Trim()
+Windows (WPF, single-file)	Печать редакции (HasProModules)	2026-12-04T13:52:08.4900543Z ^[[36;1m$has = (& dotnet msbuild Workspace1C/Workspace1C.csproj -nologo -getProperty:HasProModules).Trim()^[[0m
+Windows (WPF, single-file)	Печать редакции (HasProModules)	2026-12-04T13:52:08.4901083Z ^[[36;1mWrite-Host "HasProModules=$has"^[[0m
+Windows (WPF, single-file)	Печать редакции (HasProModules)	2026-12-04T13:52:08.4901564Z ^[[36;1mif ($has -ne 'true') { throw "HasProModules=${has}: модули ПРО не найдены — релиз с ПРО невозможен." }^[[0m
+Windows (WPF, single-file)	Печать редакции (HasProModules)	2026-12-04T13:52:08.5023874Z shell: C:\Program Files\PowerShell\7\pwsh.EXE -command ". '{0}'"
+Windows (WPF, single-file)	Печать редакции (HasProModules)	2026-12-04T13:52:08.5024241Z env:
+Windows (WPF, single-file)	Печать редакции (HasProModules)	2026-12-04T13:52:08.5024414Z   RELEASE_TAG: v1.0.1.152
+Windows (WPF, single-file)	Печать редакции (HasProModules)	2026-12-04T13:52:08.5024642Z   CHECKOUT_REF: refs/tags/v1.0.1.152
+Windows (WPF, single-file)	Печать редакции (HasProModules)	2026-12-04T13:52:08.5024894Z   IS_PRERELEASE: false
+Windows (WPF, single-file)	Печать редакции (HasProModules)	2026-12-04T13:52:08.5025337Z   PRO_REPO_TOKEN: ***
+Windows (WPF, single-file)	Печать редакции (HasProModules)	2026-12-04T13:52:08.5025599Z   ProSourceDir: D:\a\Workspace1C\Workspace1C/pro/src/
+Windows (WPF, single-file)	Печать редакции (HasProModules)	2026-12-04T13:52:08.5025952Z   DOTNET_ROOT: C:\Program Files\dotnet
+Windows (WPF, single-file)	Печать редакции (HasProModules)	2026-12-04T13:52:08.5026194Z ##[endgroup]
+Windows (WPF, single-file)	Печать редакции (HasProModules)	2026-12-04T13:52:23.2258655Z HasProModules=true
+Windows (WPF, single-file)	Сборка Windows single-file	﻿2026-12-04T13:52:23.2824505Z ##[group]Run ./build-windows-single-file.ps1 -Configuration Release
+Windows (WPF, single-file)	Сборка Windows single-file	2026-12-04T13:52:23.2825117Z ^[[36;1m./build-windows-single-file.ps1 -Configuration Release^[[0m
+Windows (WPF, single-file)	Сборка Windows single-file	2026-12-04T13:52:23.2894525Z shell: C:\Program Files\PowerShell\7\pwsh.EXE -command ". '{0}'"
+Windows (WPF, single-file)	Сборка Windows single-file	2026-12-04T13:52:23.2894882Z env:
+Windows (WPF, single-file)	Сборка Windows single-file	2026-12-04T13:52:23.2895064Z   RELEASE_TAG: v1.0.1.152
+Windows (WPF, single-file)	Сборка Windows single-file	2026-12-04T13:52:23.2895293Z   CHECKOUT_REF: refs/tags/v1.0.1.152
+Windows (WPF, single-file)	Сборка Windows single-file	2026-12-04T13:52:23.2895548Z   IS_PRERELEASE: false
+Windows (WPF, single-file)	Сборка Windows single-file	2026-12-04T13:52:23.2896132Z   PRO_REPO_TOKEN: ***
+Windows (WPF, single-file)	Сборка Windows single-file	2026-12-04T13:52:23.2896408Z   ProSourceDir: D:\a\Workspace1C\Workspace1C/pro/src/
+Windows (WPF, single-file)	Сборка Windows single-file	2026-12-04T13:52:23.2896726Z   DOTNET_ROOT: C:\Program Files\dotnet
+Windows (WPF, single-file)	Сборка Windows single-file	2026-12-04T13:52:23.2896965Z ##[endgroup]
+Windows (WPF, single-file)	Сборка Windows single-file	2026-12-04T13:52:23.6961474Z ==> Конфигурация: Release
+Windows (WPF, single-file)	Сборка Windows single-file	2026-12-04T13:52:23.6967622Z ==> RID:          win-x64
+Windows (WPF, single-file)	Сборка Windows single-file	2026-12-04T13:52:23.6985303Z ==> Цель:         D:\a\Workspace1C\Workspace1C\Workspace1C\dist\win-x64
+Windows (WPF, single-file)	Сборка Windows single-file	2026-12-04T13:52:23.6991613Z ==> Редакция:     ПРО (модули обязательны)
+Windows (WPF, single-file)	Сборка Windows single-file	2026-12-04T13:52:23.6997566Z ==> Restore
+Windows (WPF, single-file)	Сборка Windows single-file	2026-12-04T13:52:25.3968399Z   Determining projects to restore...
+Windows (WPF, single-file)	Сборка Windows single-file	2026-12-04T13:52:32.0957833Z   Restored D:\a\Workspace1C\Workspace1C\Workspace1C\Workspace1C.csproj (in 4.41 sec).
+Windows (WPF, single-file)	Сборка Windows single-file	2026-12-04T13:52:33.5768370Z ==> Модули ПРО: найдены (PRO_MODULES) — доступ откроет лицензия
+Windows (WPF, single-file)	Сборка Windows single-file	2026-12-04T13:52:33.5786990Z ==> Publish (self-contained single-file)
+Windows (WPF, single-file)	Сборка Windows single-file	2026-12-04T13:52:34.6032130Z   Determining projects to restore...
+Windows (WPF, single-file)	Сборка Windows single-file	2026-12-04T13:52:40.1505255Z   Restored D:\a\Workspace1C\Workspace1C\Workspace1C\Workspace1C.csproj (in 5.17 sec).
+Windows (WPF, single-file)	Сборка Windows single-file	2026-12-04T13:52:48.3493101Z   ПРО: модули найдены (D:\a\Workspace1C\Workspace1C/pro/src/) — сборка с PRO_MODULES.
+Windows (WPF, single-file)	Сборка Windows single-file	2026-12-04T13:53:48.7024204Z ##[warning]D:\a\Workspace1C\Workspace1C\Workspace1C\Services\OneCLauncher.Designer.cs(14,25): warning CS8669: The annotation for nullable reference types should only be used in code within a '#nullable' annotations context. Auto-generated code requires an explicit '#nullable' directive in source. [D:\a\Workspace1C\Workspace1C\Workspace1C\Workspace1C_ivd2knr1_wpftmp.csproj]
+Windows (WPF, single-file)	Сборка Windows single-file	2026-12-04T13:53:48.7034905Z ##[warning]D:\a\Workspace1C\Workspace1C\Workspace1C\Converters\PackIconKindConverter.cs(20,20): warning CS8603: Possible null reference return. [D:\a\Workspace1C\Workspace1C\Workspace1C\Workspace1C_ivd2knr1_wpftmp.csproj]
+Windows (WPF, single-file)	Сборка Windows single-file	2026-12-04T13:53:48.7037914Z ##[warning]D:\a\Workspace1C\Workspace1C\Workspace1C\Converters\PackIconKindConverter.cs(21,16): warning CS8603: Possible null reference return. [D:\a\Workspace1C\Workspace1C\Workspace1C\Workspace1C_ivd2knr1_wpftmp.csproj]
+Windows (WPF, single-file)	Сборка Windows single-file	2026-12-04T13:53:48.7040894Z ##[warning]D:\a\Workspace1C\Workspace1C\Workspace1C\Views\ActualReleasesWindow.xaml.cs(89,69): warning CS8625: Cannot convert null literal to non-nullable reference type. [D:\a\Workspace1C\Workspace1C\Workspace1C\Workspace1C_ivd2knr1_wpftmp.csproj]
+Windows (WPF, single-file)	Сборка Windows single-file	2026-12-04T13:53:48.7043513Z ##[warning]D:\a\Workspace1C\Workspace1C\Workspace1C\Views\CommandPaletteWindow.xaml.cs(50,40): warning CS8602: Dereference of a possibly null reference. [D:\a\Workspace1C\Workspace1C\Workspace1C\Workspace1C_ivd2knr1_wpftmp.csproj]
+Windows (WPF, single-file)	Сборка Windows single-file	2026-12-04T13:53:48.7047626Z ##[warning]D:\a\Workspace1C\Workspace1C\Workspace1C\ViewModels\TrayMenuEditorViewModel.cs(335,32): warning CS8604: Possible null reference argument for parameter 'item' in 'bool Collection<TrayMenuNodeItem>.Remove(TrayMenuNodeItem item)'. [D:\a\Workspace1C\Workspace1C\Workspace1C\Workspace1C_ivd2knr1_wpftmp.csproj]
+Windows (WPF, single-file)	Сборка Windows single-file	2026-12-04T13:53:48.7051321Z ##[warning]D:\a\Workspace1C\Workspace1C\Workspace1C\Services\TelegramBotApiClient.cs(81,64): warning CS8604: Possible null reference argument for parameter 'ChatId' in 'TelegramSendResult.TelegramSendResult(string ChatId, long MessageId)'. [D:\a\Workspace1C\Workspace1C\Workspace1C\Workspace1C_ivd2knr1_wpftmp.csproj]
+Windows (WPF, single-file)	Сборка Windows single-file	2026-12-04T13:53:48.7054070Z ##[warning]D:\a\Workspace1C\Workspace1C\Workspace1C\Services\TestDeployService.cs(480,34): warning CS8601: Possible null reference assignment. [D:\a\Workspace1C\Workspace1C\Workspace1C\Workspace1C_ivd2knr1_wpftmp.csproj]
+Windows (WPF, single-file)	Сборка Windows single-file	2026-12-04T13:53:48.7059054Z ##[warning]D:\a\Workspace1C\Workspace1C\Workspace1C\Services\TestDeployService.cs(481,38): warning CS8601: Possible null reference assignment. [D:\a\Workspace1C\Workspace1C\Workspace1C\Workspace1C_ivd2knr1_wpftmp.csproj]
+Windows (WPF, single-file)	Сборка Windows single-file	2026-12-04T13:53:48.7062178Z ##[warning]D:\a\Workspace1C\Workspace1C\Workspace1C\ViewModels\MainViewModel.Commands.cs(2134,57): warning CS8604: Possible null reference argument for parameter 'source' in 'Task MainViewModel.ExecuteShowTestDeployAsync(Infobase source)'. [D:\a\Workspace1C\Workspace1C\Workspace1C\Workspace1C_ivd2knr1_wpftmp.csproj]
+Windows (WPF, single-file)	Сборка Windows single-file	2026-12-04T13:53:48.7065077Z ##[warning]D:\a\Workspace1C\Workspace1C\Workspace1C\Services\MassLoadCfService.cs(201,81): warning CS8625: Cannot convert null literal to non-nullable reference type. [D:\a\Workspace1C\Workspace1C\Workspace1C\Workspace1C_ivd2knr1_wpftmp.csproj]
+Windows (WPF, single-file)	Сборка Windows single-file	2026-12-04T13:53:48.7069656Z ##[warning]D:\a\Workspace1C\Workspace1C\Workspace1C\Services\BackupService.cs(177,48): warning CS8604: Possible null reference argument for parameter 'infobaseName' in 'Task BackupService.RunUploadHooksAsync(IEnumerable<string> files, string infobaseName, string scenarioName, string kind)'. [D:\a\Workspace1C\Workspace1C\Workspace1C\Workspace1C_ivd2knr1_wpftmp.csproj]
+Windows (WPF, single-file)	Сборка Windows single-file	2026-12-04T13:53:49.7893499Z   ПРО: модули найдены (D:\a\Workspace1C\Workspace1C/pro/src/) — сборка с PRO_MODULES.
+Windows (WPF, single-file)	Сборка Windows single-file	2026-12-04T13:54:32.0897321Z ##[warning]D:\a\Workspace1C\Workspace1C\Workspace1C\Services\OneCLauncher.Designer.cs(14,25): warning CS8669: The annotation for nullable reference types should only be used in code within a '#nullable' annotations context. Auto-generated code requires an explicit '#nullable' directive in source. [D:\a\Workspace1C\Workspace1C\Workspace1C\Workspace1C.csproj]
+Windows (WPF, single-file)	Сборка Windows single-file	2026-12-04T13:54:32.0903892Z ##[warning]D:\a\Workspace1C\Workspace1C\Workspace1C\Views\CommandPaletteWindow.xaml.cs(50,40): warning CS8602: Dereference of a possibly null reference. [D:\a\Workspace1C\Workspace1C\Workspace1C\Workspace1C.csproj]
+Windows (WPF, single-file)	Сборка Windows single-file	2026-12-04T13:54:32.0909311Z ##[warning]D:\a\Workspace1C\Workspace1C\Workspace1C\Views\ActualReleasesWindow.xaml.cs(89,69): warning CS8625: Cannot convert null literal to non-nullable reference type. [D:\a\Workspace1C\Workspace1C\Workspace1C\Workspace1C.csproj]
+Windows (WPF, single-file)	Сборка Windows single-file	2026-12-04T13:54:32.0914257Z ##[warning]D:\a\Workspace1C\Workspace1C\Workspace1C\Converters\PackIconKindConverter.cs(20,20): warning CS8603: Possible null reference return. [D:\a\Workspace1C\Workspace1C\Workspace1C\Workspace1C.csproj]
+Windows (WPF, single-file)	Сборка Windows single-file	2026-12-04T13:54:32.0919202Z ##[warning]D:\a\Workspace1C\Workspace1C\Workspace1C\Converters\PackIconKindConverter.cs(21,16): warning CS8603: Possible null reference return. [D:\a\Workspace1C\Workspace1C\Workspace1C\Workspace1C.csproj]
+Windows (WPF, single-file)	Сборка Windows single-file	2026-12-04T13:54:32.0926158Z ##[warning]D:\a\Workspace1C\Workspace1C\Workspace1C\Services\BackupService.cs(177,48): warning CS8604: Possible null reference argument for parameter 'infobaseName' in 'Task BackupService.RunUploadHooksAsync(IEnumerable<string> files, string infobaseName, string scenarioName, string kind)'. [D:\a\Workspace1C\Workspace1C\Workspace1C\Workspace1C.csproj]
+Windows (WPF, single-file)	Сборка Windows single-file	2026-12-04T13:54:32.0933152Z ##[warning]D:\a\Workspace1C\Workspace1C\Workspace1C\Services\TelegramBotApiClient.cs(81,64): warning CS8604: Possible null reference argument for parameter 'ChatId' in 'TelegramSendResult.TelegramSendResult(string ChatId, long MessageId)'. [D:\a\Workspace1C\Workspace1C\Workspace1C\Workspace1C.csproj]
+Windows (WPF, single-file)	Сборка Windows single-file	2026-12-04T13:54:32.0938817Z ##[warning]D:\a\Workspace1C\Workspace1C\Workspace1C\Services\TestDeployService.cs(480,34): warning CS8601: Possible null reference assignment. [D:\a\Workspace1C\Workspace1C\Workspace1C\Workspace1C.csproj]
+Windows (WPF, single-file)	Сборка Windows single-file	2026-12-04T13:54:32.0943091Z ##[warning]D:\a\Workspace1C\Workspace1C\Workspace1C\Services\TestDeployService.cs(481,38): warning CS8601: Possible null reference assignment. [D:\a\Workspace1C\Workspace1C\Workspace1C\Workspace1C.csproj]
+Windows (WPF, single-file)	Сборка Windows single-file	2026-12-04T13:54:32.0947773Z ##[warning]D:\a\Workspace1C\Workspace1C\Workspace1C\Services\MassLoadCfService.cs(201,81): warning CS8625: Cannot convert null literal to non-nullable reference type. [D:\a\Workspace1C\Workspace1C\Workspace1C\Workspace1C.csproj]
+Windows (WPF, single-file)	Сборка Windows single-file	2026-12-04T13:54:32.0954839Z ##[warning]D:\a\Workspace1C\Workspace1C\Workspace1C\ViewModels\TrayMenuEditorViewModel.cs(335,32): warning CS8604: Possible null reference argument for parameter 'item' in 'bool Collection<TrayMenuNodeItem>.Remove(TrayMenuNodeItem item)'. [D:\a\Workspace1C\Workspace1C\Workspace1C\Workspace1C.csproj]
+Windows (WPF, single-file)	Сборка Windows single-file	2026-12-04T13:54:32.0961767Z ##[warning]D:\a\Workspace1C\Workspace1C\Workspace1C\ViewModels\MainViewModel.Commands.cs(2134,57): warning CS8604: Possible null reference argument for parameter 'source' in 'Task MainViewModel.ExecuteShowTestDeployAsync(Infobase source)'. [D:\a\Workspace1C\Workspace1C\Workspace1C\Workspace1C.csproj]
+Windows (WPF, single-file)	Сборка Windows single-file	2026-12-04T13:54:32.6002580Z   Workspace1C -> D:\a\Workspace1C\Workspace1C\Workspace1C\bin\Release\net10.0-windows\win-x64\Workspace1C.dll
+Windows (WPF, single-file)	Сборка Windows single-file	2026-12-04T13:54:43.5798652Z   Workspace1C -> D:\a\Workspace1C\Workspace1C\Workspace1C\dist\win-x64\
+Windows (WPF, single-file)	Сборка Windows single-file	2026-12-04T13:54:43.6704083Z     (удаляем лишний файл: \Localization\Languages\en.json)
+Windows (WPF, single-file)	Сборка Windows single-file	2026-12-04T13:54:43.6956917Z     (удаляем лишний файл: \Localization\Languages\ru.json)
+Windows (WPF, single-file)	Сборка Windows single-file	2026-12-04T13:54:43.6978167Z     (удаляем лишнюю папку: \Localization\Languages)
+Windows (WPF, single-file)	Сборка Windows single-file	2026-12-04T13:54:43.7018901Z     (удаляем лишнюю папку: \Localization)
+Windows (WPF, single-file)	Сборка Windows single-file	2026-12-04T13:54:43.7124773Z ==> Собран один исполняемый файл:
+Windows (WPF, single-file)	Сборка Windows single-file	2026-12-04T13:54:43.7137796Z     D:\a\Workspace1C\Workspace1C\Workspace1C\dist\win-x64\Workspace1C.exe (81.7 MB)
+Windows (WPF, single-file)	Сборка Windows single-file	2026-12-04T13:54:44.2804633Z ==> proModules=true: функции 2.x в бинаре и открываются лицензией (major=1).
+Windows (WPF, single-file)	Сборка Windows single-file	2026-12-04T13:54:44.2811040Z ==> Готово. Запуск: D:\a\Workspace1C\Workspace1C\Workspace1C\dist\win-x64\Workspace1C.exe
+Windows (WPF, single-file)	Проверка модулей ПРО в Windows-бинаре	﻿2026-12-04T13:54:44.3260902Z ##[group]Run # WPF-приложение — GUI-подсистема: stdout читаем через RedirectStandardOutput.
+Windows (WPF, single-file)	Проверка модулей ПРО в Windows-бинаре	2026-12-04T13:54:44.3262404Z ^[[36;1m# WPF-приложение — GUI-подсистема: stdout читаем через RedirectStandardOutput.^[[0m
+Windows (WPF, single-file)	Проверка модулей ПРО в Windows-бинаре	2026-12-04T13:54:44.3263690Z ^[[36;1m$tmp = [System.IO.Path]::GetTempFileName()^[[0m
+Windows (WPF, single-file)	Проверка модулей ПРО в Windows-бинаре	2026-12-04T13:54:44.3264885Z ^[[36;1m$proc = Start-Process -FilePath Workspace1C/dist/win-x64/Workspace1C.exe `^[[0m
+Windows (WPF, single-file)	Проверка модулей ПРО в Windows-бинаре	2026-12-04T13:54:44.3266268Z ^[[36;1m  -ArgumentList '--license-info', '--json' -NoNewWindow -Wait -PassThru `^[[0m
+Windows (WPF, single-file)	Проверка модулей ПРО в Windows-бинаре	2026-12-04T13:54:44.3267487Z ^[[36;1m  -RedirectStandardOutput $tmp^[[0m
+Windows (WPF, single-file)	Проверка модулей ПРО в Windows-бинаре	2026-12-04T13:54:44.3268454Z ^[[36;1m$info = Get-Content $tmp -Raw | ConvertFrom-Json^[[0m
+Windows (WPF, single-file)	Проверка модулей ПРО в Windows-бинаре	2026-12-04T13:54:44.3269450Z ^[[36;1mRemove-Item $tmp -Force -ErrorAction SilentlyContinue^[[0m
+Windows (WPF, single-file)	Проверка модулей ПРО в Windows-бинаре	2026-12-04T13:54:44.3270448Z ^[[36;1mif ($proc.ExitCode -ne 0 -or -not $info.data.proModules) {^[[0m
+Windows (WPF, single-file)	Проверка модулей ПРО в Windows-бинаре	2026-12-04T13:54:44.3271644Z ^[[36;1m  throw "Windows-бинарь собран без модулей ПРО (proModules=false)."^[[0m
+Windows (WPF, single-file)	Проверка модулей ПРО в Windows-бинаре	2026-12-04T13:54:44.3272554Z ^[[36;1m}^[[0m
+Windows (WPF, single-file)	Проверка модулей ПРО в Windows-бинаре	2026-12-04T13:54:44.3273823Z ^[[36;1mWrite-Host "Модули ПРО в Windows-бинаре: proModules=true."^[[0m
+Windows (WPF, single-file)	Проверка модулей ПРО в Windows-бинаре	2026-12-04T13:54:44.3378497Z shell: C:\Program Files\PowerShell\7\pwsh.EXE -command ". '{0}'"
+Windows (WPF, single-file)	Проверка модулей ПРО в Windows-бинаре	2026-12-04T13:54:44.3378862Z env:
+Windows (WPF, single-file)	Проверка модулей ПРО в Windows-бинаре	2026-12-04T13:54:44.3379044Z   RELEASE_TAG: v1.0.1.152
+Windows (WPF, single-file)	Проверка модулей ПРО в Windows-бинаре	2026-12-04T13:54:44.3379292Z   CHECKOUT_REF: refs/tags/v1.0.1.152
+Windows (WPF, single-file)	Проверка модулей ПРО в Windows-бинаре	2026-12-04T13:54:44.3379558Z   IS_PRERELEASE: false
+Windows (WPF, single-file)	Проверка модулей ПРО в Windows-бинаре	2026-12-04T13:54:44.3379978Z   PRO_REPO_TOKEN: ***
+Windows (WPF, single-file)	Проверка модулей ПРО в Windows-бинаре	2026-12-04T13:54:44.3380255Z   ProSourceDir: D:\a\Workspace1C\Workspace1C/pro/src/
+Windows (WPF, single-file)	Проверка модулей ПРО в Windows-бинаре	2026-12-04T13:54:44.3380646Z   DOTNET_ROOT: C:\Program Files\dotnet
+Windows (WPF, single-file)	Проверка модулей ПРО в Windows-бинаре	2026-12-04T13:54:44.3381060Z ##[endgroup]
+Windows (WPF, single-file)	Проверка модулей ПРО в Windows-бинаре	2026-12-04T13:54:45.2124194Z Модули ПРО в Windows-бинаре: proModules=true.
+Windows (WPF, single-file)	Подготовка asset'а	﻿2026-12-04T13:54:45.2910536Z ##[group]Run New-Item -ItemType Directory -Force dist/release | Out-Null
+Windows (WPF, single-file)	Подготовка asset'а	2026-12-04T13:54:45.2911529Z ^[[36;1mNew-Item -ItemType Directory -Force dist/release | Out-Null^[[0m
+Windows (WPF, single-file)	Подготовка asset'а	2026-12-04T13:54:45.2912549Z ^[[36;1mCopy-Item "Workspace1C/dist/win-x64/Workspace1C.exe" dist/release/Workspace1C.exe^[[0m
+Windows (WPF, single-file)	Подготовка asset'а	2026-12-04T13:54:45.2913425Z ^[[36;1mGet-ChildItem dist/release^[[0m
+Windows (WPF, single-file)	Подготовка asset'а	2026-12-04T13:54:45.2996934Z shell: C:\Program Files\PowerShell\7\pwsh.EXE -command ". '{0}'"
+Windows (WPF, single-file)	Подготовка asset'а	2026-12-04T13:54:45.2997546Z env:
+Windows (WPF, single-file)	Подготовка asset'а	2026-12-04T13:54:45.2997852Z   RELEASE_TAG: v1.0.1.152
+Windows (WPF, single-file)	Подготовка asset'а	2026-12-04T13:54:45.2998253Z   CHECKOUT_REF: refs/tags/v1.0.1.152
+Windows (WPF, single-file)	Подготовка asset'а	2026-12-04T13:54:45.2998676Z   IS_PRERELEASE: false
+Windows (WPF, single-file)	Подготовка asset'а	2026-12-04T13:54:45.2999125Z   PRO_REPO_TOKEN: ***
+Windows (WPF, single-file)	Подготовка asset'а	2026-12-04T13:54:45.2999398Z   ProSourceDir: D:\a\Workspace1C\Workspace1C/pro/src/
+Windows (WPF, single-file)	Подготовка asset'а	2026-12-04T13:54:45.2999738Z   DOTNET_ROOT: C:\Program Files\dotnet
+Windows (WPF, single-file)	Подготовка asset'а	2026-12-04T13:54:45.2999986Z ##[endgroup]
+Windows (WPF, single-file)	Подготовка asset'а	2026-12-04T13:54:45.7531818Z 
+Windows (WPF, single-file)	Подготовка asset'а	2026-12-04T13:54:45.7539626Z     Directory: D:\a\Workspace1C\Workspace1C\dist\release
+Windows (WPF, single-file)	Подготовка asset'а	2026-12-04T13:54:45.7540225Z 
+Windows (WPF, single-file)	Подготовка asset'а	2026-12-04T13:54:45.7542812Z ^[[32;1mMode   ^[[0m^[[32;1m              LastWriteTime^[[0m^[[32;1m         Length^[[0m^[[32;1m Name^[[0m
+Windows (WPF, single-file)	Подготовка asset'а	2026-12-04T13:54:45.7544020Z ^[[32;1m----   ^[[0m ^[[32;1m             -------------^[[0m ^[[32;1m        ------^[[0m ^[[32;1m----^[[0m
+Windows (WPF, single-file)	Подготовка asset'а	2026-12-04T13:54:45.7702272Z -a---           12/4/2026  1:54 PM       85659332 ^[[32;1mWorkspace1C.exe^[[0m
+Windows (WPF, single-file)	Подготовка asset'а	2026-12-04T13:54:45.7726118Z 
+Windows (WPF, single-file)	Run actions/upload-artifact@v4	﻿2026-12-04T13:54:45.8422186Z ##[group]Run actions/upload-artifact@v4
+Windows (WPF, single-file)	Run actions/upload-artifact@v4	2026-12-04T13:54:45.8422553Z with:
+Windows (WPF, single-file)	Run actions/upload-artifact@v4	2026-12-04T13:54:45.8422736Z   name: windows
+Windows (WPF, single-file)	Run actions/upload-artifact@v4	2026-12-04T13:54:45.8422958Z   path: dist/release/Workspace1C.exe
+Windows (WPF, single-file)	Run actions/upload-artifact@v4	2026-12-04T13:54:45.8423232Z   if-no-files-found: error
+Windows (WPF, single-file)	Run actions/upload-artifact@v4	2026-12-04T13:54:45.8423466Z   compression-level: 6
+Windows (WPF, single-file)	Run actions/upload-artifact@v4	2026-12-04T13:54:45.8423676Z   overwrite: false
+Windows (WPF, single-file)	Run actions/upload-artifact@v4	2026-12-04T13:54:45.8423885Z   include-hidden-files: false
+Windows (WPF, single-file)	Run actions/upload-artifact@v4	2026-12-04T13:54:45.8424110Z env:
+Windows (WPF, single-file)	Run actions/upload-artifact@v4	2026-12-04T13:54:45.8424278Z   RELEASE_TAG: v1.0.1.152
+Windows (WPF, single-file)	Run actions/upload-artifact@v4	2026-12-04T13:54:45.8424506Z   CHECKOUT_REF: refs/tags/v1.0.1.152
+Windows (WPF, single-file)	Run actions/upload-artifact@v4	2026-12-04T13:54:45.8424751Z   IS_PRERELEASE: false
+Windows (WPF, single-file)	Run actions/upload-artifact@v4	2026-12-04T13:54:45.8425230Z   PRO_REPO_TOKEN: ***
+Windows (WPF, single-file)	Run actions/upload-artifact@v4	2026-12-04T13:54:45.8425499Z   ProSourceDir: D:\a\Workspace1C\Workspace1C/pro/src/
+Windows (WPF, single-file)	Run actions/upload-artifact@v4	2026-12-04T13:54:45.8425821Z   DOTNET_ROOT: C:\Program Files\dotnet
+Windows (WPF, single-file)	Run actions/upload-artifact@v4	2026-12-04T13:54:45.8426074Z ##[endgroup]
+Windows (WPF, single-file)	Run actions/upload-artifact@v4	2026-12-04T13:54:46.0464514Z (node:6368) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+Windows (WPF, single-file)	Run actions/upload-artifact@v4	2026-12-04T13:54:46.0466242Z (Use `node --trace-deprecation ...` to show where the warning was created)
+Windows (WPF, single-file)	Run actions/upload-artifact@v4	2026-12-04T13:54:46.0522109Z With the provided path, there will be 1 file uploaded
+Windows (WPF, single-file)	Run actions/upload-artifact@v4	2026-12-04T13:54:46.0527772Z Artifact name is valid!
+Windows (WPF, single-file)	Run actions/upload-artifact@v4	2026-12-04T13:54:46.0529996Z Root directory input is valid!
+Windows (WPF, single-file)	Run actions/upload-artifact@v4	2026-12-04T13:54:46.3561069Z Beginning upload of artifact content to blob storage
+Windows (WPF, single-file)	Run actions/upload-artifact@v4	2026-12-04T13:54:46.8769670Z (node:6368) [DEP0169] DeprecationWarning: `url.parse()` behavior is not standardized and prone to errors that have security implications. Use the WHATWG URL API instead. CVEs are not issued for `url.parse()` vulnerabilities.
+Windows (WPF, single-file)	Run actions/upload-artifact@v4	2026-12-04T13:54:47.6761836Z Uploaded bytes 8388608
+Windows (WPF, single-file)	Run actions/upload-artifact@v4	2026-12-04T13:54:47.8988745Z Uploaded bytes 16777216
+Windows (WPF, single-file)	Run actions/upload-artifact@v4	2026-12-04T13:54:48.0395737Z Uploaded bytes 25165824
+Windows (WPF, single-file)	Run actions/upload-artifact@v4	2026-12-04T13:54:48.1898618Z Uploaded bytes 33554432
+Windows (WPF, single-file)	Run actions/upload-artifact@v4	2026-12-04T13:54:48.4075055Z Uploaded bytes 41943040
+Windows (WPF, single-file)	Run actions/upload-artifact@v4	2026-12-04T13:54:48.6956684Z Uploaded bytes 50331648
+Windows (WPF, single-file)	Run actions/upload-artifact@v4	2026-12-04T13:54:49.0788632Z Uploaded bytes 58720256
+Windows (WPF, single-file)	Run actions/upload-artifact@v4	2026-12-04T13:54:49.3935875Z Uploaded bytes 67108864
+Windows (WPF, single-file)	Run actions/upload-artifact@v4	2026-12-04T13:54:49.6541658Z Uploaded bytes 75497472
+Windows (WPF, single-file)	Run actions/upload-artifact@v4	2026-12-04T13:54:49.9347046Z Uploaded bytes 80016202
+Windows (WPF, single-file)	Run actions/upload-artifact@v4	2026-12-04T13:54:49.9854653Z Finished uploading artifact content to blob storage!
+Windows (WPF, single-file)	Run actions/upload-artifact@v4	2026-12-04T13:54:49.9859957Z SHA256 digest of uploaded artifact zip is 1c3e7a7cebff39fb98bd4d458da988c001d3cfa845d69e3f51dd23d265af74ee
+Windows (WPF, single-file)	Run actions/upload-artifact@v4	2026-12-04T13:54:49.9863308Z Finalizing artifact upload
+Windows (WPF, single-file)	Run actions/upload-artifact@v4	2026-12-04T13:54:50.3485817Z Artifact windows.zip successfully finalized. Artifact ID 15848391785
+Windows (WPF, single-file)	Run actions/upload-artifact@v4	2026-12-04T13:54:50.3487188Z Artifact windows has been successfully uploaded! Final size is 80016202 bytes. Artifact ID is 15848391785
+Windows (WPF, single-file)	Run actions/upload-artifact@v4	2026-12-04T13:54:50.3505457Z Artifact download URL: https://github.com/sivatorov/Workspace1C/actions/runs/47347943021/artifacts/15848391785
+Windows (WPF, single-file)	Post Установка .NET SDK	﻿2026-12-04T13:54:50.3909900Z Post job cleanup.
+Windows (WPF, single-file)	Post Модули ПРО (приватный репозиторий)	﻿2026-12-04T13:54:50.5720746Z Post job cleanup.
+Windows (WPF, single-file)	Post Модули ПРО (приватный репозиторий)	2026-12-04T13:54:50.8065096Z [command]"C:\Program Files\Git\bin\git.exe" version
+Windows (WPF, single-file)	Post Модули ПРО (приватный репозиторий)	2026-12-04T13:54:50.8439247Z git version 2.56.1.windows.1
+Windows (WPF, single-file)	Post Модули ПРО (приватный репозиторий)	2026-12-04T13:54:50.8514462Z Temporarily overriding HOME='D:\a\_temp\081c1d4f-f81a-4a2e-ad19-a0e5d1021dc3' before making global git config changes
+Windows (WPF, single-file)	Post Модули ПРО (приватный репозиторий)	2026-12-04T13:54:50.8515976Z Adding repository directory to the temporary git global config as a safe directory
+Windows (WPF, single-file)	Post Модули ПРО (приватный репозиторий)	2026-12-04T13:54:50.8528276Z [command]"C:\Program Files\Git\bin\git.exe" config --global --add safe.directory D:\a\Workspace1C\Workspace1C\pro
+Windows (WPF, single-file)	Post Модули ПРО (приватный репозиторий)	2026-12-04T13:54:50.8927651Z Removing SSH command configuration
+Windows (WPF, single-file)	Post Модули ПРО (приватный репозиторий)	2026-12-04T13:54:50.8942223Z [command]"C:\Program Files\Git\bin\git.exe" config --local --name-only --get-regexp core\.sshCommand
+Windows (WPF, single-file)	Post Модули ПРО (приватный репозиторий)	2026-12-04T13:54:50.9410876Z [command]"C:\Program Files\Git\bin\git.exe" submodule foreach --recursive "sh -c \"git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :\""
+Windows (WPF, single-file)	Post Модули ПРО (приватный репозиторий)	2026-12-04T13:54:51.5162198Z Removing HTTP extra header
+Windows (WPF, single-file)	Post Модули ПРО (приватный репозиторий)	2026-12-04T13:54:51.5175693Z [command]"C:\Program Files\Git\bin\git.exe" config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+Windows (WPF, single-file)	Post Модули ПРО (приватный репозиторий)	2026-12-04T13:54:51.5562904Z [command]"C:\Program Files\Git\bin\git.exe" submodule foreach --recursive "sh -c \"git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :\""
+Windows (WPF, single-file)	Post Модули ПРО (приватный репозиторий)	2026-12-04T13:54:52.0835617Z Removing includeIf entries pointing to credentials config files
+Windows (WPF, single-file)	Post Модули ПРО (приватный репозиторий)	2026-12-04T13:54:52.0846584Z [command]"C:\Program Files\Git\bin\git.exe" config --local --name-only --get-regexp ^includeIf\.gitdir:
+Windows (WPF, single-file)	Post Модули ПРО (приватный репозиторий)	2026-12-04T13:54:52.1182072Z includeif.gitdir:D:/a/Workspace1C/Workspace1C/pro/.git.path
+Windows (WPF, single-file)	Post Модули ПРО (приватный репозиторий)	2026-12-04T13:54:52.1182870Z includeif.gitdir:D:/a/Workspace1C/Workspace1C/pro/.git/worktrees/*.path
+Windows (WPF, single-file)	Post Модули ПРО (приватный репозиторий)	2026-12-04T13:54:52.1183440Z includeif.gitdir:/github/workspace/pro/.git.path
+Windows (WPF, single-file)	Post Модули ПРО (приватный репозиторий)	2026-12-04T13:54:52.1184208Z includeif.gitdir:/github/workspace/pro/.git/worktrees/*.path
+Windows (WPF, single-file)	Post Модули ПРО (приватный репозиторий)	2026-12-04T13:54:52.1220705Z [command]"C:\Program Files\Git\bin\git.exe" config --local --get-all includeif.gitdir:D:/a/Workspace1C/Workspace1C/pro/.git.path
+Windows (WPF, single-file)	Post Модули ПРО (приватный репозиторий)	2026-12-04T13:54:52.1548305Z D:\a\_temp\git-credentials-e990662a-0034-4e90-80d5-a0c164dcc3ef.config
+Windows (WPF, single-file)	Post Модули ПРО (приватный репозиторий)	2026-12-04T13:54:52.1589686Z [command]"C:\Program Files\Git\bin\git.exe" config --local --unset includeif.gitdir:D:/a/Workspace1C/Workspace1C/pro/.git.path D\:\\a\\_temp\\git\-credentials\-e990662a\-0034\-4e90\-80d5\-a0c164dcc3ef\.config
+Windows (WPF, single-file)	Post Модули ПРО (приватный репозиторий)	2026-12-04T13:54:52.1964149Z [command]"C:\Program Files\Git\bin\git.exe" config --local --get-all includeif.gitdir:D:/a/Workspace1C/Workspace1C/pro/.git/worktrees/*.path
+Windows (WPF, single-file)	Post Модули ПРО (приватный репозиторий)	2026-12-04T13:54:52.2289481Z D:\a\_temp\git-credentials-e990662a-0034-4e90-80d5-a0c164dcc3ef.config
+Windows (WPF, single-file)	Post Модули ПРО (приватный репозиторий)	2026-12-04T13:54:52.2329246Z [command]"C:\Program Files\Git\bin\git.exe" config --local --unset includeif.gitdir:D:/a/Workspace1C/Workspace1C/pro/.git/worktrees/*.path D\:\\a\\_temp\\git\-credentials\-e990662a\-0034\-4e90\-80d5\-a0c164dcc3ef\.config
+Windows (WPF, single-file)	Post Модули ПРО (приватный репозиторий)	2026-12-04T13:54:52.2691662Z [command]"C:\Program Files\Git\bin\git.exe" config --local --get-all includeif.gitdir:/github/workspace/pro/.git.path
+Windows (WPF, single-file)	Post Модули ПРО (приватный репозиторий)	2026-12-04T13:54:52.3013493Z /github/runner_temp/git-credentials-e990662a-0034-4e90-80d5-a0c164dcc3ef.config
+Windows (WPF, single-file)	Post Модули ПРО (приватный репозиторий)	2026-12-04T13:54:52.3050683Z [command]"C:\Program Files\Git\bin\git.exe" config --local --unset includeif.gitdir:/github/workspace/pro/.git.path \/github\/runner_temp\/git\-credentials\-e990662a\-0034\-4e90\-80d5\-a0c164dcc3ef\.config
+Windows (WPF, single-file)	Post Модули ПРО (приватный репозиторий)	2026-12-04T13:54:52.3410844Z [command]"C:\Program Files\Git\bin\git.exe" config --local --get-all includeif.gitdir:/github/workspace/pro/.git/worktrees/*.path
+Windows (WPF, single-file)	Post Модули ПРО (приватный репозиторий)	2026-12-04T13:54:52.3731334Z /github/runner_temp/git-credentials-e990662a-0034-4e90-80d5-a0c164dcc3ef.config
+Windows (WPF, single-file)	Post Модули ПРО (приватный репозиторий)	2026-12-04T13:54:52.3768731Z [command]"C:\Program Files\Git\bin\git.exe" config --local --unset includeif.gitdir:/github/workspace/pro/.git/worktrees/*.path \/github\/runner_temp\/git\-credentials\-e990662a\-0034\-4e90\-80d5\-a0c164dcc3ef\.config
+Windows (WPF, single-file)	Post Модули ПРО (приватный репозиторий)	2026-12-04T13:54:52.4133006Z [command]"C:\Program Files\Git\bin\git.exe" submodule foreach --recursive "git config --local --show-origin --name-only --get-regexp remote.origin.url"
+Windows (WPF, single-file)	Post Модули ПРО (приватный репозиторий)	2026-12-04T13:54:52.9412406Z Removing credentials config 'D:\a\_temp\git-credentials-e990662a-0034-4e90-80d5-a0c164dcc3ef.config'
+Windows (WPF, single-file)	Post Run actions/checkout@v7	﻿2026-12-04T13:54:52.9723958Z Post job cleanup.
+Windows (WPF, single-file)	Post Run actions/checkout@v7	2026-12-04T13:54:53.1733494Z [command]"C:\Program Files\Git\bin\git.exe" version
+Windows (WPF, single-file)	Post Run actions/checkout@v7	2026-12-04T13:54:53.2075626Z git version 2.56.1.windows.1
+Windows (WPF, single-file)	Post Run actions/checkout@v7	2026-12-04T13:54:53.2139864Z Temporarily overriding HOME='D:\a\_temp\bd772580-1427-40ae-9b55-196bbb07558a' before making global git config changes
+Windows (WPF, single-file)	Post Run actions/checkout@v7	2026-12-04T13:54:53.2140821Z Adding repository directory to the temporary git global config as a safe directory
+Windows (WPF, single-file)	Post Run actions/checkout@v7	2026-12-04T13:54:53.2149671Z [command]"C:\Program Files\Git\bin\git.exe" config --global --add safe.directory D:\a\Workspace1C\Workspace1C
+Windows (WPF, single-file)	Post Run actions/checkout@v7	2026-12-04T13:54:53.2511235Z Removing SSH command configuration
+Windows (WPF, single-file)	Post Run actions/checkout@v7	2026-12-04T13:54:53.2520299Z [command]"C:\Program Files\Git\bin\git.exe" config --local --name-only --get-regexp core\.sshCommand
+Windows (WPF, single-file)	Post Run actions/checkout@v7	2026-12-04T13:54:53.2892901Z [command]"C:\Program Files\Git\bin\git.exe" submodule foreach --recursive "sh -c \"git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :\""
+Windows (WPF, single-file)	Post Run actions/checkout@v7	2026-12-04T13:54:53.8334623Z Removing HTTP extra header
+Windows (WPF, single-file)	Post Run actions/checkout@v7	2026-12-04T13:54:53.8344807Z [command]"C:\Program Files\Git\bin\git.exe" config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+Windows (WPF, single-file)	Post Run actions/checkout@v7	2026-12-04T13:54:53.8725182Z [command]"C:\Program Files\Git\bin\git.exe" submodule foreach --recursive "sh -c \"git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :\""
+Windows (WPF, single-file)	Post Run actions/checkout@v7	2026-12-04T13:54:54.4300553Z Removing includeIf entries pointing to credentials config files
+Windows (WPF, single-file)	Post Run actions/checkout@v7	2026-12-04T13:54:54.4312556Z [command]"C:\Program Files\Git\bin\git.exe" config --local --name-only --get-regexp ^includeIf\.gitdir:
+Windows (WPF, single-file)	Post Run actions/checkout@v7	2026-12-04T13:54:54.4641980Z includeif.gitdir:D:/a/Workspace1C/Workspace1C/.git.path
+Windows (WPF, single-file)	Post Run actions/checkout@v7	2026-12-04T13:54:54.4642890Z includeif.gitdir:D:/a/Workspace1C/Workspace1C/.git/worktrees/*.path
+Windows (WPF, single-file)	Post Run actions/checkout@v7	2026-12-04T13:54:54.4643582Z includeif.gitdir:/github/workspace/.git.path
+Windows (WPF, single-file)	Post Run actions/checkout@v7	2026-12-04T13:54:54.4644772Z includeif.gitdir:/github/workspace/.git/worktrees/*.path
+Windows (WPF, single-file)	Post Run actions/checkout@v7	2026-12-04T13:54:54.4680510Z [command]"C:\Program Files\Git\bin\git.exe" config --local --get-all includeif.gitdir:D:/a/Workspace1C/Workspace1C/.git.path
+Windows (WPF, single-file)	Post Run actions/checkout@v7	2026-12-04T13:54:54.5006987Z D:\a\_temp\git-credentials-4b3f9497-2eec-4bdc-b9dd-0a37a966ddcd.config
+Windows (WPF, single-file)	Post Run actions/checkout@v7	2026-12-04T13:54:54.5051991Z [command]"C:\Program Files\Git\bin\git.exe" config --local --unset includeif.gitdir:D:/a/Workspace1C/Workspace1C/.git.path D\:\\a\\_temp\\git\-credentials\-4b3f9497\-2eec\-4bdc\-b9dd\-0a37a966ddcd\.config
+Windows (WPF, single-file)	Post Run actions/checkout@v7	2026-12-04T13:54:54.5419388Z [command]"C:\Program Files\Git\bin\git.exe" config --local --get-all includeif.gitdir:D:/a/Workspace1C/Workspace1C/.git/worktrees/*.path
+Windows (WPF, single-file)	Post Run actions/checkout@v7	2026-12-04T13:54:54.5748699Z D:\a\_temp\git-credentials-4b3f9497-2eec-4bdc-b9dd-0a37a966ddcd.config
+Windows (WPF, single-file)	Post Run actions/checkout@v7	2026-12-04T13:54:54.5786651Z [command]"C:\Program Files\Git\bin\git.exe" config --local --unset includeif.gitdir:D:/a/Workspace1C/Workspace1C/.git/worktrees/*.path D\:\\a\\_temp\\git\-credentials\-4b3f9497\-2eec\-4bdc\-b9dd\-0a37a966ddcd\.config
+Windows (WPF, single-file)	Post Run actions/checkout@v7	2026-12-04T13:54:54.6218356Z [command]"C:\Program Files\Git\bin\git.exe" config --local --get-all includeif.gitdir:/github/workspace/.git.path
+Windows (WPF, single-file)	Post Run actions/checkout@v7	2026-12-04T13:54:54.6537283Z /github/runner_temp/git-credentials-4b3f9497-2eec-4bdc-b9dd-0a37a966ddcd.config
+Windows (WPF, single-file)	Post Run actions/checkout@v7	2026-12-04T13:54:54.6575067Z [command]"C:\Program Files\Git\bin\git.exe" config --local --unset includeif.gitdir:/github/workspace/.git.path \/github\/runner_temp\/git\-credentials\-4b3f9497\-2eec\-4bdc\-b9dd\-0a37a966ddcd\.config
+Windows (WPF, single-file)	Post Run actions/checkout@v7	2026-12-04T13:54:54.6935369Z [command]"C:\Program Files\Git\bin\git.exe" config --local --get-all includeif.gitdir:/github/workspace/.git/worktrees/*.path
+Windows (WPF, single-file)	Post Run actions/checkout@v7	2026-12-04T13:54:54.7256995Z /github/runner_temp/git-credentials-4b3f9497-2eec-4bdc-b9dd-0a37a966ddcd.config
+Windows (WPF, single-file)	Post Run actions/checkout@v7	2026-12-04T13:54:54.7303669Z [command]"C:\Program Files\Git\bin\git.exe" config --local --unset includeif.gitdir:/github/workspace/.git/worktrees/*.path \/github\/runner_temp\/git\-credentials\-4b3f9497\-2eec\-4bdc\-b9dd\-0a37a966ddcd\.config
+Windows (WPF, single-file)	Post Run actions/checkout@v7	2026-12-04T13:54:54.7700487Z [command]"C:\Program Files\Git\bin\git.exe" submodule foreach --recursive "git config --local --show-origin --name-only --get-regexp remote.origin.url"
+Windows (WPF, single-file)	Post Run actions/checkout@v7	2026-12-04T13:54:55.3051660Z Removing credentials config 'D:\a\_temp\git-credentials-4b3f9497-2eec-4bdc-b9dd-0a37a966ddcd.config'
+Windows (WPF, single-file)	Complete job	﻿2026-12-04T13:54:55.3241463Z Cleaning up orphan processes
+Windows (WPF, single-file)	Complete job	2026-12-04T13:54:55.3482290Z Terminate orphan process: pid (3568) (VBCSCompiler)
+Windows (WPF, single-file)	Complete job	2026-12-04T13:54:55.3547098Z Terminate orphan process: pid (5448) (conhost)
+Windows (WPF, single-file)	Complete job	2026-12-04T13:54:55.3610687Z ##[warning]Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/upload-artifact@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+Linux (Avalonia, single-file)	Set up job	﻿2026-12-04T13:51:52.1117094Z Current runner version: '2.338.2'
+Linux (Avalonia, single-file)	Set up job	2026-12-04T13:51:52.1149898Z ##[group]Runner Image Provisioner
+Linux (Avalonia, single-file)	Set up job	2026-12-04T13:51:52.1151351Z Hosted Compute Agent
+Linux (Avalonia, single-file)	Set up job	2026-12-04T13:51:52.1152378Z Version: 20261111.635
+Linux (Avalonia, single-file)	Set up job	2026-12-04T13:51:52.1153847Z Commit: b8a594ea514ff44cadb5342986c68b1eac6e22ed
+Linux (Avalonia, single-file)	Set up job	2026-12-04T13:51:52.1155402Z Build Date: 2026-11-11T01:49:01Z
+Linux (Avalonia, single-file)	Set up job	2026-12-04T13:51:52.1157211Z Worker ID: {71e7bec0-8591-4ec9-b253-52c23359bf05}
+Linux (Avalonia, single-file)	Set up job	2026-12-04T13:51:52.1158474Z Region: eastus
+Linux (Avalonia, single-file)	Set up job	2026-12-04T13:51:52.1159389Z Cloud: Azure
+Linux (Avalonia, single-file)	Set up job	2026-12-04T13:51:52.1160403Z ##[endgroup]
+Linux (Avalonia, single-file)	Set up job	2026-12-04T13:51:52.1162785Z ##[group]Operating System
+Linux (Avalonia, single-file)	Set up job	2026-12-04T13:51:52.1163971Z Ubuntu
+Linux (Avalonia, single-file)	Set up job	2026-12-04T13:51:52.1165191Z 26.04.1
+Linux (Avalonia, single-file)	Set up job	2026-12-04T13:51:52.1166208Z LTS
+Linux (Avalonia, single-file)	Set up job	2026-12-04T13:51:52.1167276Z ##[endgroup]
+Linux (Avalonia, single-file)	Set up job	2026-12-04T13:51:52.1168229Z ##[group]Runner Image
+Linux (Avalonia, single-file)	Set up job	2026-12-04T13:51:52.1169419Z Image: ubuntu-26.04
+Linux (Avalonia, single-file)	Set up job	2026-12-04T13:51:52.1170433Z Version: 20261129.15.1
+Linux (Avalonia, single-file)	Set up job	2026-12-04T13:51:52.1172395Z Included Software: https://github.com/actions/runner-images/blob/ubuntu26/20261129.15/images/ubuntu/Ubuntu2604-Readme.md
+Linux (Avalonia, single-file)	Set up job	2026-12-04T13:51:52.1175745Z Image Release: https://github.com/actions/runner-images/releases/tag/ubuntu26%2F20261129.15
+Linux (Avalonia, single-file)	Set up job	2026-12-04T13:51:52.1177653Z ##[endgroup]
+Linux (Avalonia, single-file)	Set up job	2026-12-04T13:51:52.1179682Z ##[group]GITHUB_TOKEN Permissions
+Linux (Avalonia, single-file)	Set up job	2026-12-04T13:51:52.1183552Z Contents: read
+Linux (Avalonia, single-file)	Set up job	2026-12-04T13:51:52.1184863Z Metadata: read
+Linux (Avalonia, single-file)	Set up job	2026-12-04T13:51:52.1185931Z ##[endgroup]
+Linux (Avalonia, single-file)	Set up job	2026-12-04T13:51:52.1189450Z Secret source: Actions
+Linux (Avalonia, single-file)	Set up job	2026-12-04T13:51:52.1191272Z Cache mode: write
+Linux (Avalonia, single-file)	Set up job	2026-12-04T13:51:52.1192571Z Prepare workflow directory
+Linux (Avalonia, single-file)	Set up job	2026-12-04T13:51:52.1919106Z Prepare all required actions
+Linux (Avalonia, single-file)	Set up job	2026-12-04T13:51:52.1991802Z Getting action download info
+Linux (Avalonia, single-file)	Set up job	2026-12-04T13:51:52.3480041Z Download action repository 'actions/checkout@v7' (SHA:3d3c42e5aac5ba805825da76410c181273ba90b1)
+Linux (Avalonia, single-file)	Set up job	2026-12-04T13:51:52.4332423Z Download action repository 'actions/setup-dotnet@v6' (SHA:0f4a354dd5547a28c70b7853dbd95d5b67886e73)
+Linux (Avalonia, single-file)	Set up job	2026-12-04T13:51:52.6014968Z Download action repository 'actions/upload-artifact@v4' (SHA:ea165f8d65b6e75b540449e92b4886f43607fa02)
+Linux (Avalonia, single-file)	Set up job	2026-12-04T13:51:52.7930742Z Complete job name: Linux (Avalonia, single-file)
+Linux (Avalonia, single-file)	Run actions/checkout@v7	﻿2026-12-04T13:51:52.8764875Z ##[group]Run actions/checkout@v7
+Linux (Avalonia, single-file)	Run actions/checkout@v7	2026-12-04T13:51:52.8765884Z with:
+Linux (Avalonia, single-file)	Run actions/checkout@v7	2026-12-04T13:51:52.8766342Z   ref: refs/tags/v1.0.1.152
+Linux (Avalonia, single-file)	Run actions/checkout@v7	2026-12-04T13:51:52.8766880Z   repository: sivatorov/Workspace1C
+Linux (Avalonia, single-file)	Run actions/checkout@v7	2026-12-04T13:51:52.8770514Z   token: ***
+Linux (Avalonia, single-file)	Run actions/checkout@v7	2026-12-04T13:51:52.8770962Z   ssh-strict: true
+Linux (Avalonia, single-file)	Run actions/checkout@v7	2026-12-04T13:51:52.8771408Z   ssh-user: git
+Linux (Avalonia, single-file)	Run actions/checkout@v7	2026-12-04T13:51:52.8771866Z   persist-credentials: true
+Linux (Avalonia, single-file)	Run actions/checkout@v7	2026-12-04T13:51:52.8772362Z   clean: true
+Linux (Avalonia, single-file)	Run actions/checkout@v7	2026-12-04T13:51:52.8772802Z   sparse-checkout-cone-mode: true
+Linux (Avalonia, single-file)	Run actions/checkout@v7	2026-12-04T13:51:52.8773336Z   fetch-depth: 1
+Linux (Avalonia, single-file)	Run actions/checkout@v7	2026-12-04T13:51:52.8773773Z   fetch-tags: false
+Linux (Avalonia, single-file)	Run actions/checkout@v7	2026-12-04T13:51:52.8774225Z   show-progress: true
+Linux (Avalonia, single-file)	Run actions/checkout@v7	2026-12-04T13:51:52.8774825Z   lfs: false
+Linux (Avalonia, single-file)	Run actions/checkout@v7	2026-12-04T13:51:52.8775265Z   submodules: false
+Linux (Avalonia, single-file)	Run actions/checkout@v7	2026-12-04T13:51:52.8775729Z   set-safe-directory: true
+Linux (Avalonia, single-file)	Run actions/checkout@v7	2026-12-04T13:51:52.8776267Z   allow-unsafe-pr-checkout: false
+Linux (Avalonia, single-file)	Run actions/checkout@v7	2026-12-04T13:51:52.8777022Z env:
+Linux (Avalonia, single-file)	Run actions/checkout@v7	2026-12-04T13:51:52.8777484Z   RELEASE_TAG: v1.0.1.152
+Linux (Avalonia, single-file)	Run actions/checkout@v7	2026-12-04T13:51:52.8778004Z   CHECKOUT_REF: refs/tags/v1.0.1.152
+Linux (Avalonia, single-file)	Run actions/checkout@v7	2026-12-04T13:51:52.8778587Z   IS_PRERELEASE: false
+Linux (Avalonia, single-file)	Run actions/checkout@v7	2026-12-04T13:51:52.8779226Z   PRO_REPO_TOKEN: ***
+Linux (Avalonia, single-file)	Run actions/checkout@v7	2026-12-04T13:51:52.8779861Z   ProSourceDir: /home/runner/work/Workspace1C/Workspace1C/pro/src/
+Linux (Avalonia, single-file)	Run actions/checkout@v7	2026-12-04T13:51:52.8780574Z ##[endgroup]
+Linux (Avalonia, single-file)	Run actions/checkout@v7	2026-12-04T13:51:53.1538033Z Syncing repository: sivatorov/Workspace1C
+Linux (Avalonia, single-file)	Run actions/checkout@v7	2026-12-04T13:51:53.1540691Z ##[group]Getting Git version info
+Linux (Avalonia, single-file)	Run actions/checkout@v7	2026-12-04T13:51:53.1542202Z Working directory is '/home/runner/work/Workspace1C/Workspace1C'
+Linux (Avalonia, single-file)	Run actions/checkout@v7	2026-12-04T13:51:53.1544737Z [command]/usr/bin/git version
+Linux (Avalonia, single-file)	Run actions/checkout@v7	2026-12-04T13:51:53.1625846Z git version 2.56.1
+Linux (Avalonia, single-file)	Run actions/checkout@v7	2026-12-04T13:51:53.1660991Z ##[endgroup]
+Linux (Avalonia, single-file)	Run actions/checkout@v7	2026-12-04T13:51:53.1671662Z Temporarily overriding HOME='/home/runner/work/_temp/992fbf54-0453-4fae-b33e-c853ee316fd6' before making global git config changes
+Linux (Avalonia, single-file)	Run actions/checkout@v7	2026-12-04T13:51:53.1674435Z Adding repository directory to the temporary git global config as a safe directory
+Linux (Avalonia, single-file)	Run actions/checkout@v7	2026-12-04T13:51:53.1677039Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/Workspace1C/Workspace1C
+Linux (Avalonia, single-file)	Run actions/checkout@v7	2026-12-04T13:51:53.1750830Z Deleting the contents of '/home/runner/work/Workspace1C/Workspace1C'
+Linux (Avalonia, single-file)	Run actions/checkout@v7	2026-12-04T13:51:53.1759800Z ##[group]Determining repository object format
+Linux (Avalonia, single-file)	Run actions/checkout@v7	2026-12-04T13:51:53.3295827Z ##[endgroup]
+Linux (Avalonia, single-file)	Run actions/checkout@v7	2026-12-04T13:51:53.3305977Z ##[group]Initializing the repository
+Linux (Avalonia, single-file)	Run actions/checkout@v7	2026-12-04T13:51:53.3307630Z [command]/usr/bin/git init /home/runner/work/Workspace1C/Workspace1C
+Linux (Avalonia, single-file)	Run actions/checkout@v7	2026-12-04T13:51:53.3427520Z hint: Using 'master' as the name for the initial branch. This default branch name
+Linux (Avalonia, single-file)	Run actions/checkout@v7	2026-12-04T13:51:53.3429875Z hint: will change to "main" in Git 3.0. To configure the initial branch name
+Linux (Avalonia, single-file)	Run actions/checkout@v7	2026-12-04T13:51:53.3432217Z hint: to use in all of your new repositories, which will suppress this warning,
+Linux (Avalonia, single-file)	Run actions/checkout@v7	2026-12-04T13:51:53.3433750Z hint: call:
+Linux (Avalonia, single-file)	Run actions/checkout@v7	2026-12-04T13:51:53.3435024Z hint:
+Linux (Avalonia, single-file)	Run actions/checkout@v7	2026-12-04T13:51:53.3436337Z hint: 	git config --global init.defaultBranch <name>
+Linux (Avalonia, single-file)	Run actions/checkout@v7	2026-12-04T13:51:53.3437741Z hint:
+Linux (Avalonia, single-file)	Run actions/checkout@v7	2026-12-04T13:51:53.3440808Z hint: Names commonly chosen instead of 'master' are 'main', 'trunk' and
+Linux (Avalonia, single-file)	Run actions/checkout@v7	2026-12-04T13:51:53.3443532Z hint: 'development'. The just-created branch can be renamed via this command:
+Linux (Avalonia, single-file)	Run actions/checkout@v7	2026-12-04T13:51:53.3445922Z hint:
+Linux (Avalonia, single-file)	Run actions/checkout@v7	2026-12-04T13:51:53.3447420Z hint: 	git branch -m <name>
+Linux (Avalonia, single-file)	Run actions/checkout@v7	2026-12-04T13:51:53.3448752Z hint:
+Linux (Avalonia, single-file)	Run actions/checkout@v7	2026-12-04T13:51:53.3450355Z hint: Disable this message with "git config set advice.defaultBranchName false"
+Linux (Avalonia, single-file)	Run actions/checkout@v7	2026-12-04T13:51:53.3453078Z Initialized empty Git repository in /home/runner/work/Workspace1C/Workspace1C/.git/
+Linux (Avalonia, single-file)	Run actions/checkout@v7	2026-12-04T13:51:53.3457822Z [command]/usr/bin/git remote add origin https://github.com/sivatorov/Workspace1C
+Linux (Avalonia, single-file)	Run actions/checkout@v7	2026-12-04T13:51:53.3523425Z ##[endgroup]
+Linux (Avalonia, single-file)	Run actions/checkout@v7	2026-12-04T13:51:53.3525042Z ##[group]Disabling automatic garbage collection
+Linux (Avalonia, single-file)	Run actions/checkout@v7	2026-12-04T13:51:53.3527816Z [command]/usr/bin/git config --local gc.auto 0
+Linux (Avalonia, single-file)	Run actions/checkout@v7	2026-12-04T13:51:53.3567755Z ##[endgroup]
+Linux (Avalonia, single-file)	Run actions/checkout@v7	2026-12-04T13:51:53.3568934Z ##[group]Setting up auth
+Linux (Avalonia, single-file)	Run actions/checkout@v7	2026-12-04T13:51:53.3569857Z Removing SSH command configuration
+Linux (Avalonia, single-file)	Run actions/checkout@v7	2026-12-04T13:51:53.3574498Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+Linux (Avalonia, single-file)	Run actions/checkout@v7	2026-12-04T13:51:53.3614732Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+Linux (Avalonia, single-file)	Run actions/checkout@v7	2026-12-04T13:51:53.4033286Z Removing HTTP extra header
+Linux (Avalonia, single-file)	Run actions/checkout@v7	2026-12-04T13:51:53.4039375Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+Linux (Avalonia, single-file)	Run actions/checkout@v7	2026-12-04T13:51:53.4171741Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+Linux (Avalonia, single-file)	Run actions/checkout@v7	2026-12-04T13:51:53.4375918Z Removing includeIf entries pointing to credentials config files
+Linux (Avalonia, single-file)	Run actions/checkout@v7	2026-12-04T13:51:53.4381695Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+Linux (Avalonia, single-file)	Run actions/checkout@v7	2026-12-04T13:51:53.4421134Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+Linux (Avalonia, single-file)	Run actions/checkout@v7	2026-12-04T13:51:53.4701259Z [command]/usr/bin/git config --file /home/runner/work/_temp/git-credentials-71d0752a-3188-4f4f-89be-14070828187c.config http.https://github.com/.extraheader AUTHORIZATION: basic ***
+Linux (Avalonia, single-file)	Run actions/checkout@v7	2026-12-04T13:51:53.4743132Z [command]/usr/bin/git config --local includeIf.gitdir:/home/runner/work/Workspace1C/Workspace1C/.git.path /home/runner/work/_temp/git-credentials-71d0752a-3188-4f4f-89be-14070828187c.config
+Linux (Avalonia, single-file)	Run actions/checkout@v7	2026-12-04T13:51:53.4779195Z [command]/usr/bin/git config --local includeIf.gitdir:/home/runner/work/Workspace1C/Workspace1C/.git/worktrees/*.path /home/runner/work/_temp/git-credentials-71d0752a-3188-4f4f-89be-14070828187c.config
+Linux (Avalonia, single-file)	Run actions/checkout@v7	2026-12-04T13:51:53.4817407Z [command]/usr/bin/git config --local includeIf.gitdir:/github/workspace/.git.path /github/runner_temp/git-credentials-71d0752a-3188-4f4f-89be-14070828187c.config
+Linux (Avalonia, single-file)	Run actions/checkout@v7	2026-12-04T13:51:53.4853915Z [command]/usr/bin/git config --local includeIf.gitdir:/github/workspace/.git/worktrees/*.path /github/runner_temp/git-credentials-71d0752a-3188-4f4f-89be-14070828187c.config
+Linux (Avalonia, single-file)	Run actions/checkout@v7	2026-12-04T13:51:53.4886631Z ##[endgroup]
+Linux (Avalonia, single-file)	Run actions/checkout@v7	2026-12-04T13:51:53.4887514Z ##[group]Fetching the repository
+Linux (Avalonia, single-file)	Run actions/checkout@v7	2026-12-04T13:51:53.4893503Z [command]/usr/bin/git -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --depth=1 origin +refs/tags/v1.0.1.152:refs/tags/v1.0.1.152
+Linux (Avalonia, single-file)	Run actions/checkout@v7	2026-12-04T13:51:55.5691768Z From https://github.com/sivatorov/Workspace1C
+Linux (Avalonia, single-file)	Run actions/checkout@v7	2026-12-04T13:51:55.5694302Z  * [new tag]         v1.0.1.152 -> v1.0.1.152
+Linux (Avalonia, single-file)	Run actions/checkout@v7	2026-12-04T13:51:55.5699147Z ##[endgroup]
+Linux (Avalonia, single-file)	Run actions/checkout@v7	2026-12-04T13:51:55.5701312Z ##[group]Determining the checkout info
+Linux (Avalonia, single-file)	Run actions/checkout@v7	2026-12-04T13:51:55.5703629Z ##[endgroup]
+Linux (Avalonia, single-file)	Run actions/checkout@v7	2026-12-04T13:51:55.5705291Z [command]/usr/bin/git sparse-checkout disable
+Linux (Avalonia, single-file)	Run actions/checkout@v7	2026-12-04T13:51:55.5767658Z [command]/usr/bin/git config --local --unset-all extensions.worktreeConfig
+Linux (Avalonia, single-file)	Run actions/checkout@v7	2026-12-04T13:51:55.5807867Z ##[group]Checking out the ref
+Linux (Avalonia, single-file)	Run actions/checkout@v7	2026-12-04T13:51:55.5809251Z [command]/usr/bin/git checkout --progress --force refs/tags/v1.0.1.152
+Linux (Avalonia, single-file)	Run actions/checkout@v7	2026-12-04T13:51:55.8042331Z Note: switching to 'refs/tags/v1.0.1.152'.
+Linux (Avalonia, single-file)	Run actions/checkout@v7	2026-12-04T13:51:55.8043025Z 
+Linux (Avalonia, single-file)	Run actions/checkout@v7	2026-12-04T13:51:55.8043575Z You are in 'detached HEAD' state. You can look around, make experimental
+Linux (Avalonia, single-file)	Run actions/checkout@v7	2026-12-04T13:51:55.8044775Z changes and commit them, and you can discard any commits you make in this
+Linux (Avalonia, single-file)	Run actions/checkout@v7	2026-12-04T13:51:55.8045765Z state without impacting any branches by switching back to a branch.
+Linux (Avalonia, single-file)	Run actions/checkout@v7	2026-12-04T13:51:55.8046386Z 
+Linux (Avalonia, single-file)	Run actions/checkout@v7	2026-12-04T13:51:55.8046836Z If you want to create a new branch to retain commits you create, you may
+Linux (Avalonia, single-file)	Run actions/checkout@v7	2026-12-04T13:51:55.8047767Z do so (now or later) by using -c with the switch command. Example:
+Linux (Avalonia, single-file)	Run actions/checkout@v7	2026-12-04T13:51:55.8048303Z 
+Linux (Avalonia, single-file)	Run actions/checkout@v7	2026-12-04T13:51:55.8048568Z   git switch -c <new-branch-name>
+Linux (Avalonia, single-file)	Run actions/checkout@v7	2026-12-04T13:51:55.8048963Z 
+Linux (Avalonia, single-file)	Run actions/checkout@v7	2026-12-04T13:51:55.8049223Z Or undo this operation with:
+Linux (Avalonia, single-file)	Run actions/checkout@v7	2026-12-04T13:51:55.8049580Z 
+Linux (Avalonia, single-file)	Run actions/checkout@v7	2026-12-04T13:51:55.8049787Z   git switch -
+Linux (Avalonia, single-file)	Run actions/checkout@v7	2026-12-04T13:51:55.8050092Z 
+Linux (Avalonia, single-file)	Run actions/checkout@v7	2026-12-04T13:51:55.8050538Z Turn off this advice by setting config variable advice.detachedHead to false
+Linux (Avalonia, single-file)	Run actions/checkout@v7	2026-12-04T13:51:55.8051272Z 
+Linux (Avalonia, single-file)	Run actions/checkout@v7	2026-12-04T13:51:55.8051952Z HEAD is now at 3cb10ec docs: новость Telegram для релиза 1.0.1.152
+Linux (Avalonia, single-file)	Run actions/checkout@v7	2026-12-04T13:51:55.8063187Z ##[endgroup]
+Linux (Avalonia, single-file)	Run actions/checkout@v7	2026-12-04T13:51:55.8118654Z [command]/usr/bin/git log -1 --format=%H
+Linux (Avalonia, single-file)	Run actions/checkout@v7	2026-12-04T13:51:55.8149944Z 3cb10ec0c91488f85f8ab128622809f47150d6a1
+Linux (Avalonia, single-file)	Модули ПРО (приватный репозиторий)	﻿2026-12-04T13:51:55.8441840Z ##[group]Run actions/checkout@v7
+Linux (Avalonia, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:51:55.8442199Z with:
+Linux (Avalonia, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:51:55.8442478Z   repository: sivatorov/Workspace1C.Pro
+Linux (Avalonia, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:51:55.8442963Z   token: ***
+Linux (Avalonia, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:51:55.8443217Z   path: pro
+Linux (Avalonia, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:51:55.8443454Z   ssh-strict: true
+Linux (Avalonia, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:51:55.8443699Z   ssh-user: git
+Linux (Avalonia, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:51:55.8443980Z   persist-credentials: true
+Linux (Avalonia, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:51:55.8444257Z   clean: true
+Linux (Avalonia, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:51:55.8444510Z   sparse-checkout-cone-mode: true
+Linux (Avalonia, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:51:55.8444991Z   fetch-depth: 1
+Linux (Avalonia, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:51:55.8445247Z   fetch-tags: false
+Linux (Avalonia, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:51:55.8445497Z   show-progress: true
+Linux (Avalonia, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:51:55.8445753Z   lfs: false
+Linux (Avalonia, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:51:55.8446030Z   submodules: false
+Linux (Avalonia, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:51:55.8446286Z   set-safe-directory: true
+Linux (Avalonia, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:51:55.8446581Z   allow-unsafe-pr-checkout: false
+Linux (Avalonia, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:51:55.8446873Z env:
+Linux (Avalonia, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:51:55.8447108Z   RELEASE_TAG: v1.0.1.152
+Linux (Avalonia, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:51:55.8447387Z   CHECKOUT_REF: refs/tags/v1.0.1.152
+Linux (Avalonia, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:51:55.8447695Z   IS_PRERELEASE: false
+Linux (Avalonia, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:51:55.8448113Z   PRO_REPO_TOKEN: ***
+Linux (Avalonia, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:51:55.8448475Z   ProSourceDir: /home/runner/work/Workspace1C/Workspace1C/pro/src/
+Linux (Avalonia, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:51:55.8448879Z ##[endgroup]
+Linux (Avalonia, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:51:55.9365264Z Syncing repository: sivatorov/Workspace1C.Pro
+Linux (Avalonia, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:51:55.9366595Z ##[group]Getting Git version info
+Linux (Avalonia, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:51:55.9367550Z Working directory is '/home/runner/work/Workspace1C/Workspace1C/pro'
+Linux (Avalonia, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:51:55.9395409Z [command]/usr/bin/git version
+Linux (Avalonia, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:51:55.9440677Z git version 2.56.1
+Linux (Avalonia, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:51:55.9463091Z ##[endgroup]
+Linux (Avalonia, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:51:55.9473422Z Temporarily overriding HOME='/home/runner/work/_temp/2fd9beec-734e-48ec-bba8-587969974ebe' before making global git config changes
+Linux (Avalonia, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:51:55.9475525Z Adding repository directory to the temporary git global config as a safe directory
+Linux (Avalonia, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:51:55.9479682Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/Workspace1C/Workspace1C/pro
+Linux (Avalonia, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:51:55.9517191Z ##[group]Determining repository object format
+Linux (Avalonia, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:51:56.2025170Z ##[endgroup]
+Linux (Avalonia, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:51:56.2025928Z ##[group]Initializing the repository
+Linux (Avalonia, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:51:56.2034420Z [command]/usr/bin/git init /home/runner/work/Workspace1C/Workspace1C/pro
+Linux (Avalonia, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:51:56.2090990Z hint: Using 'master' as the name for the initial branch. This default branch name
+Linux (Avalonia, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:51:56.2092293Z hint: will change to "main" in Git 3.0. To configure the initial branch name
+Linux (Avalonia, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:51:56.2093589Z hint: to use in all of your new repositories, which will suppress this warning,
+Linux (Avalonia, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:51:56.2094546Z hint: call:
+Linux (Avalonia, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:51:56.2095257Z hint:
+Linux (Avalonia, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:51:56.2095884Z hint: 	git config --global init.defaultBranch <name>
+Linux (Avalonia, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:51:56.2096720Z hint:
+Linux (Avalonia, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:51:56.2097449Z hint: Names commonly chosen instead of 'master' are 'main', 'trunk' and
+Linux (Avalonia, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:51:56.2098513Z hint: 'development'. The just-created branch can be renamed via this command:
+Linux (Avalonia, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:51:56.2099376Z hint:
+Linux (Avalonia, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:51:56.2099960Z hint: 	git branch -m <name>
+Linux (Avalonia, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:51:56.2100600Z hint:
+Linux (Avalonia, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:51:56.2101379Z hint: Disable this message with "git config set advice.defaultBranchName false"
+Linux (Avalonia, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:51:56.2102619Z Initialized empty Git repository in /home/runner/work/Workspace1C/Workspace1C/pro/.git/
+Linux (Avalonia, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:51:56.2105770Z [command]/usr/bin/git remote add origin https://github.com/sivatorov/Workspace1C.Pro
+Linux (Avalonia, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:51:56.2152809Z ##[endgroup]
+Linux (Avalonia, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:51:56.2153483Z ##[group]Disabling automatic garbage collection
+Linux (Avalonia, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:51:56.2157032Z [command]/usr/bin/git config --local gc.auto 0
+Linux (Avalonia, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:51:56.2198189Z ##[endgroup]
+Linux (Avalonia, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:51:56.2198851Z ##[group]Setting up auth
+Linux (Avalonia, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:51:56.2199483Z Removing SSH command configuration
+Linux (Avalonia, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:51:56.2203907Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+Linux (Avalonia, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:51:56.2246532Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+Linux (Avalonia, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:51:56.2546645Z Removing HTTP extra header
+Linux (Avalonia, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:51:56.2552652Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+Linux (Avalonia, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:51:56.2592950Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+Linux (Avalonia, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:51:56.2863403Z Removing includeIf entries pointing to credentials config files
+Linux (Avalonia, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:51:56.2868550Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+Linux (Avalonia, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:51:56.2903923Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+Linux (Avalonia, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:51:56.3192101Z [command]/usr/bin/git config --file /home/runner/work/_temp/git-credentials-6a17dbec-3c98-437f-bd52-56be40b234f0.config http.https://github.com/.extraheader AUTHORIZATION: basic ***
+Linux (Avalonia, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:51:56.3235622Z [command]/usr/bin/git config --local includeIf.gitdir:/home/runner/work/Workspace1C/Workspace1C/pro/.git.path /home/runner/work/_temp/git-credentials-6a17dbec-3c98-437f-bd52-56be40b234f0.config
+Linux (Avalonia, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:51:56.3271405Z [command]/usr/bin/git config --local includeIf.gitdir:/home/runner/work/Workspace1C/Workspace1C/pro/.git/worktrees/*.path /home/runner/work/_temp/git-credentials-6a17dbec-3c98-437f-bd52-56be40b234f0.config
+Linux (Avalonia, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:51:56.3308384Z [command]/usr/bin/git config --local includeIf.gitdir:/github/workspace/pro/.git.path /github/runner_temp/git-credentials-6a17dbec-3c98-437f-bd52-56be40b234f0.config
+Linux (Avalonia, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:51:56.3345504Z [command]/usr/bin/git config --local includeIf.gitdir:/github/workspace/pro/.git/worktrees/*.path /github/runner_temp/git-credentials-6a17dbec-3c98-437f-bd52-56be40b234f0.config
+Linux (Avalonia, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:51:56.3378453Z ##[endgroup]
+Linux (Avalonia, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:51:56.3378858Z ##[group]Determining the default branch
+Linux (Avalonia, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:51:56.3381348Z Retrieving the default branch name
+Linux (Avalonia, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:51:56.6044486Z Default branch 'main'
+Linux (Avalonia, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:51:56.6045641Z ##[endgroup]
+Linux (Avalonia, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:51:56.6046331Z ##[group]Fetching the repository
+Linux (Avalonia, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:51:56.6053095Z [command]/usr/bin/git -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --depth=1 origin +refs/heads/main:refs/remotes/origin/main
+Linux (Avalonia, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:51:56.9474479Z From https://github.com/sivatorov/Workspace1C.Pro
+Linux (Avalonia, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:51:56.9475433Z  * [new branch]      main       -> origin/main
+Linux (Avalonia, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:51:56.9481197Z ##[endgroup]
+Linux (Avalonia, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:51:56.9481894Z ##[group]Determining the checkout info
+Linux (Avalonia, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:51:56.9482784Z ##[endgroup]
+Linux (Avalonia, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:51:56.9488881Z [command]/usr/bin/git sparse-checkout disable
+Linux (Avalonia, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:51:56.9542901Z [command]/usr/bin/git config --local --unset-all extensions.worktreeConfig
+Linux (Avalonia, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:51:56.9578422Z ##[group]Checking out the ref
+Linux (Avalonia, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:51:56.9582140Z [command]/usr/bin/git checkout --progress --force -B main refs/remotes/origin/main
+Linux (Avalonia, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:51:56.9697943Z Switched to a new branch 'main'
+Linux (Avalonia, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:51:56.9700997Z branch 'main' set up to track 'origin/main'.
+Linux (Avalonia, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:51:56.9706567Z ##[endgroup]
+Linux (Avalonia, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:51:56.9752152Z [command]/usr/bin/git log -1 --format=%H
+Linux (Avalonia, single-file)	Модули ПРО (приватный репозиторий)	2026-12-04T13:51:56.9784893Z 5f6480ca1af8a5e2205a1af1018da4e3369b96f7
+Linux (Avalonia, single-file)	Установка .NET SDK	﻿2026-12-04T13:51:57.0010262Z ##[group]Run actions/setup-dotnet@v6
+Linux (Avalonia, single-file)	Установка .NET SDK	2026-12-04T13:51:57.0010585Z with:
+Linux (Avalonia, single-file)	Установка .NET SDK	2026-12-04T13:51:57.0010799Z   dotnet-version: 10.0.x
+Linux (Avalonia, single-file)	Установка .NET SDK	2026-12-04T13:51:57.0011051Z   skip-lts-prepass: false
+Linux (Avalonia, single-file)	Установка .NET SDK	2026-12-04T13:51:57.0011282Z   cache: false
+Linux (Avalonia, single-file)	Установка .NET SDK	2026-12-04T13:51:57.0011488Z env:
+Linux (Avalonia, single-file)	Установка .NET SDK	2026-12-04T13:51:57.0011683Z   RELEASE_TAG: v1.0.1.152
+Linux (Avalonia, single-file)	Установка .NET SDK	2026-12-04T13:51:57.0011946Z   CHECKOUT_REF: refs/tags/v1.0.1.152
+Linux (Avalonia, single-file)	Установка .NET SDK	2026-12-04T13:51:57.0012213Z   IS_PRERELEASE: false
+Linux (Avalonia, single-file)	Установка .NET SDK	2026-12-04T13:51:57.0012643Z   PRO_REPO_TOKEN: ***
+Linux (Avalonia, single-file)	Установка .NET SDK	2026-12-04T13:51:57.0012976Z   ProSourceDir: /home/runner/work/Workspace1C/Workspace1C/pro/src/
+Linux (Avalonia, single-file)	Установка .NET SDK	2026-12-04T13:51:57.0013349Z ##[endgroup]
+Linux (Avalonia, single-file)	Установка .NET SDK	2026-12-04T13:51:57.1357445Z [command]/home/runner/work/_actions/actions/setup-dotnet/v6/externals/install-dotnet.sh --skip-non-versioned-files --runtime dotnet --channel LTS
+Linux (Avalonia, single-file)	Установка .NET SDK	2026-12-04T13:51:57.8413863Z dotnet-install: .NET Core Runtime with version '10.0.15' is already installed.
+Linux (Avalonia, single-file)	Установка .NET SDK	2026-12-04T13:51:57.8441240Z [command]/home/runner/work/_actions/actions/setup-dotnet/v6/externals/install-dotnet.sh --skip-non-versioned-files --channel 10.0
+Linux (Avalonia, single-file)	Установка .NET SDK	2026-12-04T13:51:58.0060282Z dotnet-install: .NET Core SDK with version '10.0.404' is already installed.
+Linux (Avalonia, single-file)	Печать редакции (HasProModules)	﻿2026-12-04T13:51:58.0210368Z ##[group]Run has=$(dotnet msbuild Workspace1C/Workspace1C.csproj -nologo -getProperty:HasProModules | tr -d '[:space:]')
+Linux (Avalonia, single-file)	Печать редакции (HasProModules)	2026-12-04T13:51:58.0211360Z ^[[36;1mhas=$(dotnet msbuild Workspace1C/Workspace1C.csproj -nologo -getProperty:HasProModules | tr -d '[:space:]')^[[0m
+Linux (Avalonia, single-file)	Печать редакции (HasProModules)	2026-12-04T13:51:58.0211936Z ^[[36;1mecho "HasProModules=$has"^[[0m
+Linux (Avalonia, single-file)	Печать редакции (HasProModules)	2026-12-04T13:51:58.0212222Z ^[[36;1mif [[ "$has" != "true" ]]; then^[[0m
+Linux (Avalonia, single-file)	Печать редакции (HasProModules)	2026-12-04T13:51:58.0212663Z ^[[36;1m  echo "::error::HasProModules=$has: модули ПРО не найдены — релиз с ПРО невозможен."^[[0m
+Linux (Avalonia, single-file)	Печать редакции (HasProModules)	2026-12-04T13:51:58.0213098Z ^[[36;1m  exit 1^[[0m
+Linux (Avalonia, single-file)	Печать редакции (HasProModules)	2026-12-04T13:51:58.0213295Z ^[[36;1mfi^[[0m
+Linux (Avalonia, single-file)	Печать редакции (HasProModules)	2026-12-04T13:51:58.0252192Z shell: /usr/bin/bash -e {0}
+Linux (Avalonia, single-file)	Печать редакции (HasProModules)	2026-12-04T13:51:58.0252462Z env:
+Linux (Avalonia, single-file)	Печать редакции (HasProModules)	2026-12-04T13:51:58.0252675Z   RELEASE_TAG: v1.0.1.152
+Linux (Avalonia, single-file)	Печать редакции (HasProModules)	2026-12-04T13:51:58.0252926Z   CHECKOUT_REF: refs/tags/v1.0.1.152
+Linux (Avalonia, single-file)	Печать редакции (HasProModules)	2026-12-04T13:51:58.0253191Z   IS_PRERELEASE: false
+Linux (Avalonia, single-file)	Печать редакции (HasProModules)	2026-12-04T13:51:58.0253620Z   PRO_REPO_TOKEN: ***
+Linux (Avalonia, single-file)	Печать редакции (HasProModules)	2026-12-04T13:51:58.0253973Z   ProSourceDir: /home/runner/work/Workspace1C/Workspace1C/pro/src/
+Linux (Avalonia, single-file)	Печать редакции (HasProModules)	2026-12-04T13:51:58.0254400Z   DOTNET_ROOT: /usr/share/dotnet
+Linux (Avalonia, single-file)	Печать редакции (HasProModules)	2026-12-04T13:51:58.0254921Z ##[endgroup]
+Linux (Avalonia, single-file)	Печать редакции (HasProModules)	2026-12-04T13:52:02.3917522Z HasProModules=true
+Linux (Avalonia, single-file)	Сборка Linux single-file	﻿2026-12-04T13:52:02.3977468Z ##[group]Run ./build-linux-single-file.sh Release
+Linux (Avalonia, single-file)	Сборка Linux single-file	2026-12-04T13:52:02.3977914Z ^[[36;1m./build-linux-single-file.sh Release^[[0m
+Linux (Avalonia, single-file)	Сборка Linux single-file	2026-12-04T13:52:02.4010872Z shell: /usr/bin/bash -e {0}
+Linux (Avalonia, single-file)	Сборка Linux single-file	2026-12-04T13:52:02.4011136Z env:
+Linux (Avalonia, single-file)	Сборка Linux single-file	2026-12-04T13:52:02.4011327Z   RELEASE_TAG: v1.0.1.152
+Linux (Avalonia, single-file)	Сборка Linux single-file	2026-12-04T13:52:02.4011589Z   CHECKOUT_REF: refs/tags/v1.0.1.152
+Linux (Avalonia, single-file)	Сборка Linux single-file	2026-12-04T13:52:02.4011861Z   IS_PRERELEASE: false
+Linux (Avalonia, single-file)	Сборка Linux single-file	2026-12-04T13:52:02.4012348Z   PRO_REPO_TOKEN: ***
+Linux (Avalonia, single-file)	Сборка Linux single-file	2026-12-04T13:52:02.4012683Z   ProSourceDir: /home/runner/work/Workspace1C/Workspace1C/pro/src/
+Linux (Avalonia, single-file)	Сборка Linux single-file	2026-12-04T13:52:02.4013061Z   DOTNET_ROOT: /usr/share/dotnet
+Linux (Avalonia, single-file)	Сборка Linux single-file	2026-12-04T13:52:02.4013303Z ##[endgroup]
+Linux (Avalonia, single-file)	Сборка Linux single-file	2026-12-04T13:52:02.4168374Z ==> Конфигурация: Release
+Linux (Avalonia, single-file)	Сборка Linux single-file	2026-12-04T13:52:02.4168855Z ==> RID:          linux-x64
+Linux (Avalonia, single-file)	Сборка Linux single-file	2026-12-04T13:52:02.4169608Z ==> Цель:         /home/runner/work/Workspace1C/Workspace1C/Workspace1C/dist/linux-x64
+Linux (Avalonia, single-file)	Сборка Linux single-file	2026-12-04T13:52:02.4170099Z ==> Редакция:     ПРО (модули обязательны)
+Linux (Avalonia, single-file)	Сборка Linux single-file	2026-12-04T13:52:02.4170532Z ==> ProSourceDir: /home/runner/work/Workspace1C/Workspace1C/pro/src/
+Linux (Avalonia, single-file)	Сборка Linux single-file	2026-12-04T13:52:02.4170934Z ==> Restore
+Linux (Avalonia, single-file)	Сборка Linux single-file	2026-12-04T13:52:03.4527474Z   Determining projects to restore...
+Linux (Avalonia, single-file)	Сборка Linux single-file	2026-12-04T13:52:07.6282493Z   Restored /home/runner/work/Workspace1C/Workspace1C/Workspace1C/Workspace1C.csproj (in 3.18 sec).
+Linux (Avalonia, single-file)	Сборка Linux single-file	2026-12-04T13:52:08.2978823Z ==> HasProModules: true
+Linux (Avalonia, single-file)	Сборка Linux single-file	2026-12-04T13:52:08.2979909Z ==> Модули ПРО: найдены (PRO_MODULES) — функции 2.x откроются лицензией (major=1).
+Linux (Avalonia, single-file)	Сборка Linux single-file	2026-12-04T13:52:08.2980634Z ==> Publish (self-contained single-file)
+Linux (Avalonia, single-file)	Сборка Linux single-file	2026-12-04T13:52:09.0725161Z   Determining projects to restore...
+Linux (Avalonia, single-file)	Сборка Linux single-file	2026-12-04T13:52:10.5713512Z   Restored /home/runner/work/Workspace1C/Workspace1C/Workspace1C/Workspace1C.csproj (in 1.24 sec).
+Linux (Avalonia, single-file)	Сборка Linux single-file	2026-12-04T13:52:11.3425941Z   ПРО: модули найдены (/home/runner/work/Workspace1C/Workspace1C/pro/src/) — сборка с PRO_MODULES.
+Linux (Avalonia, single-file)	Сборка Linux single-file	2026-12-04T13:53:22.2262314Z ##[warning]/home/runner/work/Workspace1C/Workspace1C/Workspace1C/Services/OneCLauncher.Linux.Designer.cs(13,29): warning CS8669: The annotation for nullable reference types should only be used in code within a '#nullable' annotations context. Auto-generated code requires an explicit '#nullable' directive in source. [/home/runner/work/Workspace1C/Workspace1C/Workspace1C/Workspace1C.csproj]
+Linux (Avalonia, single-file)	Сборка Linux single-file	2026-12-04T13:53:22.2279044Z ##[warning]/home/runner/work/Workspace1C/Workspace1C/Workspace1C/App.axaml.cs(352,25): warning CS8602: Dereference of a possibly null reference. [/home/runner/work/Workspace1C/Workspace1C/Workspace1C/Workspace1C.csproj]
+Linux (Avalonia, single-file)	Сборка Linux single-file	2026-12-04T13:53:22.2285771Z ##[warning]/home/runner/work/Workspace1C/Workspace1C/Workspace1C/Services/BackupService.cs(177,48): warning CS8604: Possible null reference argument for parameter 'infobaseName' in 'Task BackupService.RunUploadHooksAsync(IEnumerable<string> files, string infobaseName, string scenarioName, string kind)'. [/home/runner/work/Workspace1C/Workspace1C/Workspace1C/Workspace1C.csproj]
+Linux (Avalonia, single-file)	Сборка Linux single-file	2026-12-04T13:53:22.2291468Z ##[warning]/home/runner/work/Workspace1C/Workspace1C/Workspace1C/ViewModels/MainViewModel.Avalonia.cs(1701,9): warning CS8602: Dereference of a possibly null reference. [/home/runner/work/Workspace1C/Workspace1C/Workspace1C/Workspace1C.csproj]
+Linux (Avalonia, single-file)	Сборка Linux single-file	2026-12-04T13:53:22.2297572Z ##[warning]/home/runner/work/Workspace1C/Workspace1C/Workspace1C/ViewModels/MainViewModel.Avalonia.Commands.cs(661,57): warning CS8604: Possible null reference argument for parameter 'source' in 'Task MainViewModel.ExecuteShowTestDeployAsync(Infobase source)'. [/home/runner/work/Workspace1C/Workspace1C/Workspace1C/Workspace1C.csproj]
+Linux (Avalonia, single-file)	Сборка Linux single-file	2026-12-04T13:53:22.2303531Z ##[warning]/home/runner/work/Workspace1C/Workspace1C/Workspace1C/ViewModels/MainViewModel.Avalonia.SessionLock.cs(170,18): warning CS8604: Possible null reference argument for parameter 'owner' in 'void Window.Show(Window owner)'. [/home/runner/work/Workspace1C/Workspace1C/Workspace1C/Workspace1C.csproj]
+Linux (Avalonia, single-file)	Сборка Linux single-file	2026-12-04T13:53:22.2309217Z ##[warning]/home/runner/work/Workspace1C/Workspace1C/Workspace1C/Views/ScheduledTasksWindow.Avalonia.cs(84,34): warning CS8625: Cannot convert null literal to non-nullable reference type. [/home/runner/work/Workspace1C/Workspace1C/Workspace1C/Workspace1C.csproj]
+Linux (Avalonia, single-file)	Сборка Linux single-file	2026-12-04T13:53:22.2314864Z ##[warning]/home/runner/work/Workspace1C/Workspace1C/Workspace1C/Views/TestDeployWindow.Avalonia.cs(256,62): warning CS8601: Possible null reference assignment. [/home/runner/work/Workspace1C/Workspace1C/Workspace1C/Workspace1C.csproj]
+Linux (Avalonia, single-file)	Сборка Linux single-file	2026-12-04T13:53:22.2319451Z ##[warning]/home/runner/work/Workspace1C/Workspace1C/Workspace1C/Views/TestDeployWindow.Avalonia.cs(261,58): warning CS8601: Possible null reference assignment. [/home/runner/work/Workspace1C/Workspace1C/Workspace1C/Workspace1C.csproj]
+Linux (Avalonia, single-file)	Сборка Linux single-file	2026-12-04T13:53:22.2324007Z ##[warning]/home/runner/work/Workspace1C/Workspace1C/Workspace1C/Views/TestDeployWindow.Avalonia.cs(262,58): warning CS8601: Possible null reference assignment. [/home/runner/work/Workspace1C/Workspace1C/Workspace1C/Workspace1C.csproj]
+Linux (Avalonia, single-file)	Сборка Linux single-file	2026-12-04T13:53:22.2329946Z ##[warning]/home/runner/work/Workspace1C/Workspace1C/Workspace1C/Views/RacInfobaseCreateWindow.Avalonia.cs(209,80): warning CS8604: Possible null reference argument for parameter 'title' in 'void IDialogService.ShowWarning(string message, string title = "")'. [/home/runner/work/Workspace1C/Workspace1C/Workspace1C/Workspace1C.csproj]
+Linux (Avalonia, single-file)	Сборка Linux single-file	2026-12-04T13:53:22.2336258Z ##[warning]/home/runner/work/Workspace1C/Workspace1C/Workspace1C/Views/RacInfobaseCreateWindow.Avalonia.cs(219,84): warning CS8604: Possible null reference argument for parameter 'title' in 'void IDialogService.ShowWarning(string message, string title = "")'. [/home/runner/work/Workspace1C/Workspace1C/Workspace1C/Workspace1C.csproj]
+Linux (Avalonia, single-file)	Сборка Linux single-file	2026-12-04T13:53:22.2342547Z ##[warning]/home/runner/work/Workspace1C/Workspace1C/Workspace1C/Views/RacInfobaseCreateWindow.Avalonia.cs(225,82): warning CS8604: Possible null reference argument for parameter 'title' in 'void IDialogService.ShowWarning(string message, string title = "")'. [/home/runner/work/Workspace1C/Workspace1C/Workspace1C/Workspace1C.csproj]
+Linux (Avalonia, single-file)	Сборка Linux single-file	2026-12-04T13:53:22.2349160Z ##[warning]/home/runner/work/Workspace1C/Workspace1C/Workspace1C/Views/ProcessInspectorWindow.Avalonia.cs(357,38): warning CS8604: Possible null reference argument for parameter 'item' in 'void ItemsControl.ScrollIntoView(object item)'. [/home/runner/work/Workspace1C/Workspace1C/Workspace1C/Workspace1C.csproj]
+Linux (Avalonia, single-file)	Сборка Linux single-file	2026-12-04T13:53:22.2354355Z ##[warning]/home/runner/work/Workspace1C/Workspace1C/Workspace1C/Views/LoginWindow.Avalonia.cs(272,13): warning CS8602: Dereference of a possibly null reference. [/home/runner/work/Workspace1C/Workspace1C/Workspace1C/Workspace1C.csproj]
+Linux (Avalonia, single-file)	Сборка Linux single-file	2026-12-04T13:53:22.2359607Z ##[warning]/home/runner/work/Workspace1C/Workspace1C/Workspace1C/Views/MassLoadCfWindow.Avalonia.cs(341,13): warning CS0618: 'ToggleButton.Checked' is obsolete: 'Use IsCheckedChanged instead.' [/home/runner/work/Workspace1C/Workspace1C/Workspace1C/Workspace1C.csproj]
+Linux (Avalonia, single-file)	Сборка Linux single-file	2026-12-04T13:53:22.2365076Z ##[warning]/home/runner/work/Workspace1C/Workspace1C/Workspace1C/Views/MassLoadCfWindow.Avalonia.cs(346,13): warning CS0618: 'ToggleButton.Checked' is obsolete: 'Use IsCheckedChanged instead.' [/home/runner/work/Workspace1C/Workspace1C/Workspace1C/Workspace1C.csproj]
+Linux (Avalonia, single-file)	Сборка Linux single-file	2026-12-04T13:53:22.2370875Z ##[warning]/home/runner/work/Workspace1C/Workspace1C/Workspace1C/Views/CommandPaletteWindow.Avalonia.cs(87,50): warning CS8604: Possible null reference argument for parameter 'item' in 'void ItemsControl.ScrollIntoView(object item)'. [/home/runner/work/Workspace1C/Workspace1C/Workspace1C/Workspace1C.csproj]
+Linux (Avalonia, single-file)	Сборка Linux single-file	2026-12-04T13:53:22.2377069Z ##[warning]/home/runner/work/Workspace1C/Workspace1C/Workspace1C/Views/CommandPaletteWindow.Avalonia.cs(96,50): warning CS8604: Possible null reference argument for parameter 'item' in 'void ItemsControl.ScrollIntoView(object item)'. [/home/runner/work/Workspace1C/Workspace1C/Workspace1C/Workspace1C.csproj]
+Linux (Avalonia, single-file)	Сборка Linux single-file	2026-12-04T13:53:22.2383229Z ##[warning]/home/runner/work/Workspace1C/Workspace1C/Workspace1C/Views/ConnectionReplaceWindow.Avalonia.cs(187,84): warning CS8604: Possible null reference argument for parameter 'title' in 'bool IDialogService.Confirm(string message, string title = "")'. [/home/runner/work/Workspace1C/Workspace1C/Workspace1C/Workspace1C.csproj]
+Linux (Avalonia, single-file)	Сборка Linux single-file	2026-12-04T13:53:22.2389104Z ##[warning]/home/runner/work/Workspace1C/Workspace1C/Workspace1C/Views/ChainRetryWindow.Avalonia.cs(60,13): warning CS8602: Dereference of a possibly null reference. [/home/runner/work/Workspace1C/Workspace1C/Workspace1C/Workspace1C.csproj]
+Linux (Avalonia, single-file)	Сборка Linux single-file	2026-12-04T13:53:22.2393687Z ##[warning]/home/runner/work/Workspace1C/Workspace1C/Workspace1C/Views/ChainRetryWindow.Avalonia.cs(68,13): warning CS8602: Dereference of a possibly null reference. [/home/runner/work/Workspace1C/Workspace1C/Workspace1C/Workspace1C.csproj]
+Linux (Avalonia, single-file)	Сборка Linux single-file	2026-12-04T13:53:22.2399703Z ##[warning]/home/runner/work/Workspace1C/Workspace1C/Workspace1C/Views/ClusterImportWindow.Avalonia.cs(238,44): warning CS8604: Possible null reference argument for parameter 'title' in 'void IDialogService.ShowError(string message, string title = "")'. [/home/runner/work/Workspace1C/Workspace1C/Workspace1C/Workspace1C.csproj]
+Linux (Avalonia, single-file)	Сборка Linux single-file	2026-12-04T13:53:22.2406177Z ##[warning]/home/runner/work/Workspace1C/Workspace1C/Workspace1C/Views/ClusterImportWindow.Avalonia.cs(250,83): warning CS8604: Possible null reference argument for parameter 'title' in 'void IDialogService.ShowInfo(string message, string title = "")'. [/home/runner/work/Workspace1C/Workspace1C/Workspace1C/Workspace1C.csproj]
+Linux (Avalonia, single-file)	Сборка Linux single-file	2026-12-04T13:53:22.2412546Z ##[warning]/home/runner/work/Workspace1C/Workspace1C/Workspace1C/Views/BaseSelectionWindow.Avalonia.cs(57,83): warning CS8604: Possible null reference argument for parameter 'title' in 'void IDialogService.ShowInfo(string message, string title = "")'. [/home/runner/work/Workspace1C/Workspace1C/Workspace1C/Workspace1C.csproj]
+Linux (Avalonia, single-file)	Сборка Linux single-file	2026-12-04T13:53:22.2418778Z ##[warning]/home/runner/work/Workspace1C/Workspace1C/Workspace1C/Views/ServerMonitorWindow.Avalonia.cs(1227,38): warning CS8604: Possible null reference argument for parameter 'source' in 'IEnumerable<object> Enumerable.Cast<object>(IEnumerable source)'. [/home/runner/work/Workspace1C/Workspace1C/Workspace1C/Workspace1C.csproj]
+Linux (Avalonia, single-file)	Сборка Linux single-file	2026-12-04T13:53:22.2424016Z ##[warning]/home/runner/work/Workspace1C/Workspace1C/Workspace1C/Views/ServerMonitorWindow.Avalonia.cs(997,63): warning CS8604: Possible null reference argument for parameter 'source' in 'IEnumerable<object> Enumerable.Cast<object>(IEnumerable source)'. [/home/runner/work/Workspace1C/Workspace1C/Workspace1C/Workspace1C.csproj]
+Linux (Avalonia, single-file)	Сборка Linux single-file	2026-12-04T13:53:22.2429842Z ##[warning]/home/runner/work/Workspace1C/Workspace1C/Workspace1C/Views/ServerMonitorWindow.Avalonia.cs(998,37): warning CS8604: Possible null reference argument for parameter 'source' in 'IEnumerable<object> Enumerable.Cast<object>(IEnumerable source)'. [/home/runner/work/Workspace1C/Workspace1C/Workspace1C/Workspace1C.csproj]
+Linux (Avalonia, single-file)	Сборка Linux single-file	2026-12-04T13:53:22.2434902Z ##[warning]/home/runner/work/Workspace1C/Workspace1C/Workspace1C/ViewModels/TrayMenuEditorViewModel.cs(335,32): warning CS8604: Possible null reference argument for parameter 'item' in 'bool Collection<TrayMenuNodeItem>.Remove(TrayMenuNodeItem item)'. [/home/runner/work/Workspace1C/Workspace1C/Workspace1C/Workspace1C.csproj]
+Linux (Avalonia, single-file)	Сборка Linux single-file	2026-12-04T13:53:22.2438030Z ##[warning]/home/runner/work/Workspace1C/Workspace1C/Workspace1C/Views/MainWindow.Avalonia.Events.cs(629,27): warning CS8602: Dereference of a possibly null reference. [/home/runner/work/Workspace1C/Workspace1C/Workspace1C/Workspace1C.csproj]
+Linux (Avalonia, single-file)	Сборка Linux single-file	2026-12-04T13:53:22.2441439Z ##[warning]/home/runner/work/Workspace1C/Workspace1C/Workspace1C/Views/MainWindow.Avalonia.Scroll.cs(662,99): warning CS8604: Possible null reference argument for parameter 'leaf' in 'string MainWindow.DescribeAvaloniaLeaf(GroupNodeViewModel leaf)'. [/home/runner/work/Workspace1C/Workspace1C/Workspace1C/Workspace1C.csproj]
+Linux (Avalonia, single-file)	Сборка Linux single-file	2026-12-04T13:53:22.2445191Z ##[warning]/home/runner/work/Workspace1C/Workspace1C/Workspace1C/Views/MainWindow.Avalonia.Scroll.cs(720,99): warning CS8604: Possible null reference argument for parameter 'leaf' in 'string MainWindow.DescribeAvaloniaLeaf(GroupNodeViewModel leaf)'. [/home/runner/work/Workspace1C/Workspace1C/Workspace1C/Workspace1C.csproj]
+Linux (Avalonia, single-file)	Сборка Linux single-file	2026-12-04T13:53:22.2448785Z ##[warning]/home/runner/work/Workspace1C/Workspace1C/Workspace1C/Views/MainWindow.Avalonia.Tree.cs(906,13): warning CS0618: 'ContextMenu.PlacementMode' is obsolete: 'Use the Placement property instead.' [/home/runner/work/Workspace1C/Workspace1C/Workspace1C/Workspace1C.csproj]
+Linux (Avalonia, single-file)	Сборка Linux single-file	2026-12-04T13:53:22.2452065Z ##[warning]/home/runner/work/Workspace1C/Workspace1C/Workspace1C/Services/TelegramBotApiClient.cs(81,64): warning CS8604: Possible null reference argument for parameter 'ChatId' in 'TelegramSendResult.TelegramSendResult(string ChatId, long MessageId)'. [/home/runner/work/Workspace1C/Workspace1C/Workspace1C/Workspace1C.csproj]
+Linux (Avalonia, single-file)	Сборка Linux single-file	2026-12-04T13:53:22.2454956Z ##[warning]/home/runner/work/Workspace1C/Workspace1C/Workspace1C/Services/TestDeployService.cs(480,34): warning CS8601: Possible null reference assignment. [/home/runner/work/Workspace1C/Workspace1C/Workspace1C/Workspace1C.csproj]
+Linux (Avalonia, single-file)	Сборка Linux single-file	2026-12-04T13:53:22.2457349Z ##[warning]/home/runner/work/Workspace1C/Workspace1C/Workspace1C/Services/TestDeployService.cs(481,38): warning CS8601: Possible null reference assignment. [/home/runner/work/Workspace1C/Workspace1C/Workspace1C/Workspace1C.csproj]
+Linux (Avalonia, single-file)	Сборка Linux single-file	2026-12-04T13:53:22.2460153Z ##[warning]/home/runner/work/Workspace1C/Workspace1C/Workspace1C/Services/OneCLauncher.Linux.Process.cs(280,32): warning CS8604: Possible null reference argument for parameter 'url' in 'bool OneCLauncher.OpenUrl(string url)'. [/home/runner/work/Workspace1C/Workspace1C/Workspace1C/Workspace1C.csproj]
+Linux (Avalonia, single-file)	Сборка Linux single-file	2026-12-04T13:53:22.2462883Z ##[warning]/home/runner/work/Workspace1C/Workspace1C/Workspace1C/Services/MassLoadCfService.cs(201,81): warning CS8625: Cannot convert null literal to non-nullable reference type. [/home/runner/work/Workspace1C/Workspace1C/Workspace1C/Workspace1C.csproj]
+Linux (Avalonia, single-file)	Сборка Linux single-file	2026-12-04T13:53:22.2465920Z ##[warning]/home/runner/work/Workspace1C/Workspace1C/Workspace1C/Views/MainWindow.Avalonia.cs(92,32): warning CS0649: Field 'MainWindow._compactToggle' is never assigned to, and will always have its default value null [/home/runner/work/Workspace1C/Workspace1C/Workspace1C/Workspace1C.csproj]
+Linux (Avalonia, single-file)	Сборка Linux single-file	2026-12-04T13:53:22.2468936Z ##[warning]/home/runner/work/Workspace1C/Workspace1C/Workspace1C/Views/MainWindow.Avalonia.cs(792,25): warning CS0649: Field 'MainWindow._utilitiesButton' is never assigned to, and will always have its default value null [/home/runner/work/Workspace1C/Workspace1C/Workspace1C/Workspace1C.csproj]
+Linux (Avalonia, single-file)	Сборка Linux single-file	2026-12-04T13:53:26.6807106Z   Workspace1C -> /home/runner/work/Workspace1C/Workspace1C/Workspace1C/bin/Release/net10.0/linux-x64/Workspace1C.dll
+Linux (Avalonia, single-file)	Сборка Linux single-file	2026-12-04T13:53:31.7311763Z   Workspace1C -> /home/runner/work/Workspace1C/Workspace1C/Workspace1C/dist/linux-x64/
+Linux (Avalonia, single-file)	Сборка Linux single-file	2026-12-04T13:53:31.8048482Z     (удаляем лишнее: Localization)
+Linux (Avalonia, single-file)	Сборка Linux single-file	2026-12-04T13:53:31.8087229Z ==> Собран один исполняемый файл:
+Linux (Avalonia, single-file)	Сборка Linux single-file	2026-12-04T13:53:31.8122290Z -rwxr-xr-x 1 runner runner 52M Dec  4 13:53 /home/runner/work/Workspace1C/Workspace1C/Workspace1C/dist/linux-x64/Workspace1C
+Linux (Avalonia, single-file)	Сборка Linux single-file	2026-12-04T13:53:32.1560914Z ==> proModules=true: функции 2.x в бинаре и открываются лицензией (major=1).
+Linux (Avalonia, single-file)	Сборка Linux single-file	2026-12-04T13:53:32.1562187Z ==> Готово. Запуск: /home/runner/work/Workspace1C/Workspace1C/Workspace1C/dist/linux-x64/Workspace1C
+Linux (Avalonia, single-file)	Проверка модулей ПРО в Linux-бинаре	﻿2026-12-04T13:53:32.1620470Z ##[group]Run chmod +x Workspace1C/dist/linux-x64/Workspace1C
+Linux (Avalonia, single-file)	Проверка модулей ПРО в Linux-бинаре	2026-12-04T13:53:32.1620951Z ^[[36;1mchmod +x Workspace1C/dist/linux-x64/Workspace1C^[[0m
+Linux (Avalonia, single-file)	Проверка модулей ПРО в Linux-бинаре	2026-12-04T13:53:32.1621416Z ^[[36;1mout=$(./Workspace1C/dist/linux-x64/Workspace1C --license-info --json)^[[0m
+Linux (Avalonia, single-file)	Проверка модулей ПРО в Linux-бинаре	2026-12-04T13:53:32.1621813Z ^[[36;1mecho "$out"^[[0m
+Linux (Avalonia, single-file)	Проверка модулей ПРО в Linux-бинаре	2026-12-04T13:53:32.1622330Z ^[[36;1mecho "$out" | python3 -c "import json,sys; d=json.load(sys.stdin); raise SystemExit(0 if d['data']['proModules'] else 1)" \^[[0m
+Linux (Avalonia, single-file)	Проверка модулей ПРО в Linux-бинаре	2026-12-04T13:53:32.1623061Z ^[[36;1m  || { echo "::error::Linux-бинарь собран без модулей ПРО (proModules=false)."; exit 1; }^[[0m
+Linux (Avalonia, single-file)	Проверка модулей ПРО в Linux-бинаре	2026-12-04T13:53:32.1655747Z shell: /usr/bin/bash -e {0}
+Linux (Avalonia, single-file)	Проверка модулей ПРО в Linux-бинаре	2026-12-04T13:53:32.1656011Z env:
+Linux (Avalonia, single-file)	Проверка модулей ПРО в Linux-бинаре	2026-12-04T13:53:32.1656216Z   RELEASE_TAG: v1.0.1.152
+Linux (Avalonia, single-file)	Проверка модулей ПРО в Linux-бинаре	2026-12-04T13:53:32.1656659Z   CHECKOUT_REF: refs/tags/v1.0.1.152
+Linux (Avalonia, single-file)	Проверка модулей ПРО в Linux-бинаре	2026-12-04T13:53:32.1656932Z   IS_PRERELEASE: false
+Linux (Avalonia, single-file)	Проверка модулей ПРО в Linux-бинаре	2026-12-04T13:53:32.1657310Z   PRO_REPO_TOKEN: ***
+Linux (Avalonia, single-file)	Проверка модулей ПРО в Linux-бинаре	2026-12-04T13:53:32.1657645Z   ProSourceDir: /home/runner/work/Workspace1C/Workspace1C/pro/src/
+Linux (Avalonia, single-file)	Проверка модулей ПРО в Linux-бинаре	2026-12-04T13:53:32.1658064Z   DOTNET_ROOT: /usr/share/dotnet
+Linux (Avalonia, single-file)	Проверка модулей ПРО в Linux-бинаре	2026-12-04T13:53:32.1658310Z ##[endgroup]
+Linux (Avalonia, single-file)	Проверка модулей ПРО в Linux-бинаре	2026-12-04T13:53:32.4616632Z {
+Linux (Avalonia, single-file)	Проверка модулей ПРО в Linux-бинаре	2026-12-04T13:53:32.4617075Z   "ok": true,
+Linux (Avalonia, single-file)	Проверка модулей ПРО в Linux-бинаре	2026-12-04T13:53:32.4617401Z   "command": "license_info",
+Linux (Avalonia, single-file)	Проверка модулей ПРО в Linux-бинаре	2026-12-04T13:53:32.4617838Z   "data": {
+Linux (Avalonia, single-file)	Проверка модулей ПРО в Linux-бинаре	2026-12-04T13:53:32.4618190Z     "edition": "free",
+Linux (Avalonia, single-file)	Проверка модулей ПРО в Linux-бинаре	2026-12-04T13:53:32.4618570Z     "status": "None",
+Linux (Avalonia, single-file)	Проверка модулей ПРО в Linux-бинаре	2026-12-04T13:53:32.4619158Z     "machineCode": "CMGJ-K000-8RCS-2JE1",
+Linux (Avalonia, single-file)	Проверка модулей ПРО в Linux-бинаре	2026-12-04T13:53:32.4619665Z     "programMajor": 1,
+Linux (Avalonia, single-file)	Проверка модулей ПРО в Linux-бинаре	2026-12-04T13:53:32.4620069Z     "proModules": true,
+Linux (Avalonia, single-file)	Проверка модулей ПРО в Linux-бинаре	2026-12-04T13:53:32.4620467Z     "owner": null,
+Linux (Avalonia, single-file)	Проверка модулей ПРО в Linux-бинаре	2026-12-04T13:53:32.4620853Z     "licenseMajor": null,
+Linux (Avalonia, single-file)	Проверка модулей ПРО в Linux-бинаре	2026-12-04T13:53:32.4621245Z     "issued": null,
+Linux (Avalonia, single-file)	Проверка модулей ПРО в Linux-бинаре	2026-12-04T13:53:32.4621644Z     "features": {
+Linux (Avalonia, single-file)	Проверка модулей ПРО в Linux-бинаре	2026-12-04T13:53:32.4622051Z       "ServerAlerts": true,
+Linux (Avalonia, single-file)	Проверка модулей ПРО в Linux-бинаре	2026-12-04T13:53:32.4622475Z       "TelegramBot": true,
+Linux (Avalonia, single-file)	Проверка модулей ПРО в Linux-бинаре	2026-12-04T13:53:32.4622891Z       "Mcp": true,
+Linux (Avalonia, single-file)	Проверка модулей ПРО в Linux-бинаре	2026-12-04T13:53:32.4623285Z       "ClusterMigration": true,
+Linux (Avalonia, single-file)	Проверка модулей ПРО в Linux-бинаре	2026-12-04T13:53:32.4623743Z       "TestDeploy": true,
+Linux (Avalonia, single-file)	Проверка модулей ПРО в Linux-бинаре	2026-12-04T13:53:32.4624211Z       "MassLoadCf": true,
+Linux (Avalonia, single-file)	Проверка модулей ПРО в Linux-бинаре	2026-12-04T13:53:32.4624930Z       "Pipelines": false,
+Linux (Avalonia, single-file)	Проверка модулей ПРО в Linux-бинаре	2026-12-04T13:53:32.4625439Z       "MultiBaseQuery": false,
+Linux (Avalonia, single-file)	Проверка модулей ПРО в Linux-бинаре	2026-12-04T13:53:32.4625804Z       "EnvironmentDiff": false,
+Linux (Avalonia, single-file)	Проверка модулей ПРО в Linux-бинаре	2026-12-04T13:53:32.4626075Z       "AutoTests": false,
+Linux (Avalonia, single-file)	Проверка модулей ПРО в Linux-бинаре	2026-12-04T13:53:32.4626328Z       "PerformanceTrends": false,
+Linux (Avalonia, single-file)	Проверка модулей ПРО в Linux-бинаре	2026-12-04T13:53:32.4626599Z       "AuditLog": false,
+Linux (Avalonia, single-file)	Проверка модулей ПРО в Linux-бинаре	2026-12-04T13:53:32.4626843Z       "CloudBackup": false
+Linux (Avalonia, single-file)	Проверка модулей ПРО в Linux-бинаре	2026-12-04T13:53:32.4627059Z     }
+Linux (Avalonia, single-file)	Проверка модулей ПРО в Linux-бинаре	2026-12-04T13:53:32.4627230Z   },
+Linux (Avalonia, single-file)	Проверка модулей ПРО в Linux-бинаре	2026-12-04T13:53:32.4627409Z   "error": null
+Linux (Avalonia, single-file)	Проверка модулей ПРО в Linux-бинаре	2026-12-04T13:53:32.4627600Z }
+Linux (Avalonia, single-file)	Смок-тест запуска Linux-бинаря	﻿2026-12-04T13:53:32.4865018Z ##[group]Run chmod +x Workspace1C/dist/linux-x64/Workspace1C
+Linux (Avalonia, single-file)	Смок-тест запуска Linux-бинаря	2026-12-04T13:53:32.4865540Z ^[[36;1mchmod +x Workspace1C/dist/linux-x64/Workspace1C^[[0m
+Linux (Avalonia, single-file)	Смок-тест запуска Linux-бинаря	2026-12-04T13:53:32.4866009Z ^[[36;1msudo apt-get update -qq && sudo apt-get install -y -qq xvfb >/dev/null^[[0m
+Linux (Avalonia, single-file)	Смок-тест запуска Linux-бинаря	2026-12-04T13:53:32.4866537Z ^[[36;1m# 124 = timeout (процесс жил все 15 с — успех); 0 — тоже допустимо (штатный выход).^[[0m
+Linux (Avalonia, single-file)	Смок-тест запуска Linux-бинаря	2026-12-04T13:53:32.4866918Z ^[[36;1mset +e^[[0m
+Linux (Avalonia, single-file)	Смок-тест запуска Linux-бинаря	2026-12-04T13:53:32.4867245Z ^[[36;1mxvfb-run -a timeout 15s ./Workspace1C/dist/linux-x64/Workspace1C^[[0m
+Linux (Avalonia, single-file)	Смок-тест запуска Linux-бинаря	2026-12-04T13:53:32.4867614Z ^[[36;1mCODE=$?^[[0m
+Linux (Avalonia, single-file)	Смок-тест запуска Linux-бинаря	2026-12-04T13:53:32.4867809Z ^[[36;1mset -e^[[0m
+Linux (Avalonia, single-file)	Смок-тест запуска Linux-бинаря	2026-12-04T13:53:32.4868111Z ^[[36;1mif [ "$CODE" = "124" ] || { [ "$CODE" = "0" ] && [ "$BUILD_ONLY" != "true" ]; }; then^[[0m
+Linux (Avalonia, single-file)	Смок-тест запуска Linux-бинаря	2026-12-04T13:53:32.4868510Z ^[[36;1m  echo "Смок-тест пройден (код $CODE)"^[[0m
+Linux (Avalonia, single-file)	Смок-тест запуска Linux-бинаря	2026-12-04T13:53:32.4868780Z ^[[36;1melse^[[0m
+Linux (Avalonia, single-file)	Смок-тест запуска Linux-бинаря	2026-12-04T13:53:32.4869071Z ^[[36;1m  echo "::error::Linux-бинарь не пережил 15 секунд запуска (код $CODE)"^[[0m
+Linux (Avalonia, single-file)	Смок-тест запуска Linux-бинаря	2026-12-04T13:53:32.4869432Z ^[[36;1m  exit 1^[[0m
+Linux (Avalonia, single-file)	Смок-тест запуска Linux-бинаря	2026-12-04T13:53:32.4869668Z ^[[36;1mfi^[[0m
+Linux (Avalonia, single-file)	Смок-тест запуска Linux-бинаря	2026-12-04T13:53:32.4901999Z shell: /usr/bin/bash -e {0}
+Linux (Avalonia, single-file)	Смок-тест запуска Linux-бинаря	2026-12-04T13:53:32.4902277Z env:
+Linux (Avalonia, single-file)	Смок-тест запуска Linux-бинаря	2026-12-04T13:53:32.4902479Z   RELEASE_TAG: v1.0.1.152
+Linux (Avalonia, single-file)	Смок-тест запуска Linux-бинаря	2026-12-04T13:53:32.4902739Z   CHECKOUT_REF: refs/tags/v1.0.1.152
+Linux (Avalonia, single-file)	Смок-тест запуска Linux-бинаря	2026-12-04T13:53:32.4903008Z   IS_PRERELEASE: false
+Linux (Avalonia, single-file)	Смок-тест запуска Linux-бинаря	2026-12-04T13:53:32.4903584Z   PRO_REPO_TOKEN: ***
+Linux (Avalonia, single-file)	Смок-тест запуска Linux-бинаря	2026-12-04T13:53:32.4903938Z   ProSourceDir: /home/runner/work/Workspace1C/Workspace1C/pro/src/
+Linux (Avalonia, single-file)	Смок-тест запуска Linux-бинаря	2026-12-04T13:53:32.4904312Z   DOTNET_ROOT: /usr/share/dotnet
+Linux (Avalonia, single-file)	Смок-тест запуска Linux-бинаря	2026-12-04T13:53:32.4904705Z   BUILD_ONLY: 
+Linux (Avalonia, single-file)	Смок-тест запуска Linux-бинаря	2026-12-04T13:53:32.4904943Z ##[endgroup]
+Linux (Avalonia, single-file)	Смок-тест запуска Linux-бинаря	2026-12-04T13:53:52.7553569Z Смок-тест пройден (код 124)
+Linux (Avalonia, single-file)	Подготовка asset'а	﻿2026-12-04T13:53:52.7588816Z ##[group]Run mkdir -p dist/release
+Linux (Avalonia, single-file)	Подготовка asset'а	2026-12-04T13:53:52.7589187Z ^[[36;1mmkdir -p dist/release^[[0m
+Linux (Avalonia, single-file)	Подготовка asset'а	2026-12-04T13:53:52.7589630Z ^[[36;1mcp "Workspace1C/dist/linux-x64/Workspace1C" dist/release/Workspace1C-linux-x64^[[0m
+Linux (Avalonia, single-file)	Подготовка asset'а	2026-12-04T13:53:52.7590136Z ^[[36;1mchmod +x dist/release/Workspace1C-linux-x64^[[0m
+Linux (Avalonia, single-file)	Подготовка asset'а	2026-12-04T13:53:52.7590460Z ^[[36;1mls -lh dist/release^[[0m
+Linux (Avalonia, single-file)	Подготовка asset'а	2026-12-04T13:53:52.7623871Z shell: /usr/bin/bash -e {0}
+Linux (Avalonia, single-file)	Подготовка asset'а	2026-12-04T13:53:52.7624326Z env:
+Linux (Avalonia, single-file)	Подготовка asset'а	2026-12-04T13:53:52.7624528Z   RELEASE_TAG: v1.0.1.152
+Linux (Avalonia, single-file)	Подготовка asset'а	2026-12-04T13:53:52.7625075Z   CHECKOUT_REF: refs/tags/v1.0.1.152
+Linux (Avalonia, single-file)	Подготовка asset'а	2026-12-04T13:53:52.7625351Z   IS_PRERELEASE: false
+Linux (Avalonia, single-file)	Подготовка asset'а	2026-12-04T13:53:52.7625824Z   PRO_REPO_TOKEN: ***
+Linux (Avalonia, single-file)	Подготовка asset'а	2026-12-04T13:53:52.7626159Z   ProSourceDir: /home/runner/work/Workspace1C/Workspace1C/pro/src/
+Linux (Avalonia, single-file)	Подготовка asset'а	2026-12-04T13:53:52.7626538Z   DOTNET_ROOT: /usr/share/dotnet
+Linux (Avalonia, single-file)	Подготовка asset'а	2026-12-04T13:53:52.7626782Z ##[endgroup]
+Linux (Avalonia, single-file)	Подготовка asset'а	2026-12-04T13:53:52.7963043Z total 52M
+Linux (Avalonia, single-file)	Подготовка asset'а	2026-12-04T13:53:52.7963827Z -rwxr-xr-x 1 runner runner 52M Dec  4 13:53 Workspace1C-linux-x64
+Linux (Avalonia, single-file)	Run actions/upload-artifact@v4	﻿2026-12-04T13:53:52.8035332Z ##[group]Run actions/upload-artifact@v4
+Linux (Avalonia, single-file)	Run actions/upload-artifact@v4	2026-12-04T13:53:52.8035682Z with:
+Linux (Avalonia, single-file)	Run actions/upload-artifact@v4	2026-12-04T13:53:52.8035888Z   name: linux
+Linux (Avalonia, single-file)	Run actions/upload-artifact@v4	2026-12-04T13:53:52.8036134Z   path: dist/release/Workspace1C-linux-x64
+Linux (Avalonia, single-file)	Run actions/upload-artifact@v4	2026-12-04T13:53:52.8036437Z   if-no-files-found: error
+Linux (Avalonia, single-file)	Run actions/upload-artifact@v4	2026-12-04T13:53:52.8036685Z   compression-level: 6
+Linux (Avalonia, single-file)	Run actions/upload-artifact@v4	2026-12-04T13:53:52.8036903Z   overwrite: false
+Linux (Avalonia, single-file)	Run actions/upload-artifact@v4	2026-12-04T13:53:52.8037115Z   include-hidden-files: false
+Linux (Avalonia, single-file)	Run actions/upload-artifact@v4	2026-12-04T13:53:52.8037359Z env:
+Linux (Avalonia, single-file)	Run actions/upload-artifact@v4	2026-12-04T13:53:52.8037543Z   RELEASE_TAG: v1.0.1.152
+Linux (Avalonia, single-file)	Run actions/upload-artifact@v4	2026-12-04T13:53:52.8037789Z   CHECKOUT_REF: refs/tags/v1.0.1.152
+Linux (Avalonia, single-file)	Run actions/upload-artifact@v4	2026-12-04T13:53:52.8038045Z   IS_PRERELEASE: false
+Linux (Avalonia, single-file)	Run actions/upload-artifact@v4	2026-12-04T13:53:52.8038455Z   PRO_REPO_TOKEN: ***
+Linux (Avalonia, single-file)	Run actions/upload-artifact@v4	2026-12-04T13:53:52.8038796Z   ProSourceDir: /home/runner/work/Workspace1C/Workspace1C/pro/src/
+Linux (Avalonia, single-file)	Run actions/upload-artifact@v4	2026-12-04T13:53:52.8039171Z   DOTNET_ROOT: /usr/share/dotnet
+Linux (Avalonia, single-file)	Run actions/upload-artifact@v4	2026-12-04T13:53:52.8039415Z ##[endgroup]
+Linux (Avalonia, single-file)	Run actions/upload-artifact@v4	2026-12-04T13:53:52.9746966Z (node:3151) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+Linux (Avalonia, single-file)	Run actions/upload-artifact@v4	2026-12-04T13:53:52.9748568Z (Use `node --trace-deprecation ...` to show where the warning was created)
+Linux (Avalonia, single-file)	Run actions/upload-artifact@v4	2026-12-04T13:53:52.9800889Z With the provided path, there will be 1 file uploaded
+Linux (Avalonia, single-file)	Run actions/upload-artifact@v4	2026-12-04T13:53:52.9841252Z Artifact name is valid!
+Linux (Avalonia, single-file)	Run actions/upload-artifact@v4	2026-12-04T13:53:52.9842021Z Root directory input is valid!
+Linux (Avalonia, single-file)	Run actions/upload-artifact@v4	2026-12-04T13:53:53.2202804Z Beginning upload of artifact content to blob storage
+Linux (Avalonia, single-file)	Run actions/upload-artifact@v4	2026-12-04T13:53:53.7189849Z (node:3151) [DEP0169] DeprecationWarning: `url.parse()` behavior is not standardized and prone to errors that have security implications. Use the WHATWG URL API instead. CVEs are not issued for `url.parse()` vulnerabilities.
+Linux (Avalonia, single-file)	Run actions/upload-artifact@v4	2026-12-04T13:53:53.8796556Z Uploaded bytes 8388608
+Linux (Avalonia, single-file)	Run actions/upload-artifact@v4	2026-12-04T13:53:54.0800966Z Uploaded bytes 16777216
+Linux (Avalonia, single-file)	Run actions/upload-artifact@v4	2026-12-04T13:53:54.6020632Z Uploaded bytes 25165824
+Linux (Avalonia, single-file)	Run actions/upload-artifact@v4	2026-12-04T13:53:54.7394797Z Uploaded bytes 33554432
+Linux (Avalonia, single-file)	Run actions/upload-artifact@v4	2026-12-04T13:53:55.1713697Z Uploaded bytes 41943040
+Linux (Avalonia, single-file)	Run actions/upload-artifact@v4	2026-12-04T13:53:55.3551794Z Uploaded bytes 46748961
+Linux (Avalonia, single-file)	Run actions/upload-artifact@v4	2026-12-04T13:53:55.3751496Z Finished uploading artifact content to blob storage!
+Linux (Avalonia, single-file)	Run actions/upload-artifact@v4	2026-12-04T13:53:55.3758937Z SHA256 digest of uploaded artifact zip is 4784246dfea252ca57c1ac4129f7027e8222ebeee6c05a4ab7e194f08ed599b2
+Linux (Avalonia, single-file)	Run actions/upload-artifact@v4	2026-12-04T13:53:55.3761260Z Finalizing artifact upload
+Linux (Avalonia, single-file)	Run actions/upload-artifact@v4	2026-12-04T13:53:55.7141811Z Artifact linux.zip successfully finalized. Artifact ID 15849385799
+Linux (Avalonia, single-file)	Run actions/upload-artifact@v4	2026-12-04T13:53:55.7143005Z Artifact linux has been successfully uploaded! Final size is 46748961 bytes. Artifact ID is 15849385799
+Linux (Avalonia, single-file)	Run actions/upload-artifact@v4	2026-12-04T13:53:55.7152253Z Artifact download URL: https://github.com/sivatorov/Workspace1C/actions/runs/47347943021/artifacts/15849385799
+Linux (Avalonia, single-file)	Post Установка .NET SDK	﻿2026-12-04T13:53:55.7378075Z Post job cleanup.
+Linux (Avalonia, single-file)	Post Модули ПРО (приватный репозиторий)	﻿2026-12-04T13:53:55.8628416Z Post job cleanup.
+Linux (Avalonia, single-file)	Post Модули ПРО (приватный репозиторий)	2026-12-04T13:53:55.9582249Z [command]/usr/bin/git version
+Linux (Avalonia, single-file)	Post Модули ПРО (приватный репозиторий)	2026-12-04T13:53:55.9634153Z git version 2.56.1
+Linux (Avalonia, single-file)	Post Модули ПРО (приватный репозиторий)	2026-12-04T13:53:55.9677211Z Temporarily overriding HOME='/home/runner/work/_temp/651da208-8f55-49a9-b792-ebf73c35fd9a' before making global git config changes
+Linux (Avalonia, single-file)	Post Модули ПРО (приватный репозиторий)	2026-12-04T13:53:55.9678869Z Adding repository directory to the temporary git global config as a safe directory
+Linux (Avalonia, single-file)	Post Модули ПРО (приватный репозиторий)	2026-12-04T13:53:55.9680809Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/Workspace1C/Workspace1C/pro
+Linux (Avalonia, single-file)	Post Модули ПРО (приватный репозиторий)	2026-12-04T13:53:55.9718167Z Removing SSH command configuration
+Linux (Avalonia, single-file)	Post Модули ПРО (приватный репозиторий)	2026-12-04T13:53:55.9725758Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+Linux (Avalonia, single-file)	Post Модули ПРО (приватный репозиторий)	2026-12-04T13:53:55.9767319Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+Linux (Avalonia, single-file)	Post Модули ПРО (приватный репозиторий)	2026-12-04T13:53:56.0104963Z Removing HTTP extra header
+Linux (Avalonia, single-file)	Post Модули ПРО (приватный репозиторий)	2026-12-04T13:53:56.0111064Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+Linux (Avalonia, single-file)	Post Модули ПРО (приватный репозиторий)	2026-12-04T13:53:56.0151219Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+Linux (Avalonia, single-file)	Post Модули ПРО (приватный репозиторий)	2026-12-04T13:53:56.0489213Z Removing includeIf entries pointing to credentials config files
+Linux (Avalonia, single-file)	Post Модули ПРО (приватный репозиторий)	2026-12-04T13:53:56.0497928Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+Linux (Avalonia, single-file)	Post Модули ПРО (приватный репозиторий)	2026-12-04T13:53:56.0537826Z includeif.gitdir:/home/runner/work/Workspace1C/Workspace1C/pro/.git.path
+Linux (Avalonia, single-file)	Post Модули ПРО (приватный репозиторий)	2026-12-04T13:53:56.0539184Z includeif.gitdir:/home/runner/work/Workspace1C/Workspace1C/pro/.git/worktrees/*.path
+Linux (Avalonia, single-file)	Post Модули ПРО (приватный репозиторий)	2026-12-04T13:53:56.0540306Z includeif.gitdir:/github/workspace/pro/.git.path
+Linux (Avalonia, single-file)	Post Модули ПРО (приватный репозиторий)	2026-12-04T13:53:56.0541310Z includeif.gitdir:/github/workspace/pro/.git/worktrees/*.path
+Linux (Avalonia, single-file)	Post Модули ПРО (приватный репозиторий)	2026-12-04T13:53:56.0548672Z [command]/usr/bin/git config --local --get-all includeif.gitdir:/home/runner/work/Workspace1C/Workspace1C/pro/.git.path
+Linux (Avalonia, single-file)	Post Модули ПРО (приватный репозиторий)	2026-12-04T13:53:56.0577586Z /home/runner/work/_temp/git-credentials-6a17dbec-3c98-437f-bd52-56be40b234f0.config
+Linux (Avalonia, single-file)	Post Модули ПРО (приватный репозиторий)	2026-12-04T13:53:56.0590408Z [command]/usr/bin/git config --local --unset includeif.gitdir:/home/runner/work/Workspace1C/Workspace1C/pro/.git.path \/home\/runner\/work\/_temp\/git\-credentials\-6a17dbec\-3c98\-437f\-bd52\-56be40b234f0\.config
+Linux (Avalonia, single-file)	Post Модули ПРО (приватный репозиторий)	2026-12-04T13:53:56.0631813Z [command]/usr/bin/git config --local --get-all includeif.gitdir:/home/runner/work/Workspace1C/Workspace1C/pro/.git/worktrees/*.path
+Linux (Avalonia, single-file)	Post Модули ПРО (приватный репозиторий)	2026-12-04T13:53:56.0666844Z /home/runner/work/_temp/git-credentials-6a17dbec-3c98-437f-bd52-56be40b234f0.config
+Linux (Avalonia, single-file)	Post Модули ПРО (приватный репозиторий)	2026-12-04T13:53:56.0678375Z [command]/usr/bin/git config --local --unset includeif.gitdir:/home/runner/work/Workspace1C/Workspace1C/pro/.git/worktrees/*.path \/home\/runner\/work\/_temp\/git\-credentials\-6a17dbec\-3c98\-437f\-bd52\-56be40b234f0\.config
+Linux (Avalonia, single-file)	Post Модули ПРО (приватный репозиторий)	2026-12-04T13:53:56.0714208Z [command]/usr/bin/git config --local --get-all includeif.gitdir:/github/workspace/pro/.git.path
+Linux (Avalonia, single-file)	Post Модули ПРО (приватный репозиторий)	2026-12-04T13:53:56.0740528Z /github/runner_temp/git-credentials-6a17dbec-3c98-437f-bd52-56be40b234f0.config
+Linux (Avalonia, single-file)	Post Модули ПРО (приватный репозиторий)	2026-12-04T13:53:56.0751167Z [command]/usr/bin/git config --local --unset includeif.gitdir:/github/workspace/pro/.git.path \/github\/runner_temp\/git\-credentials\-6a17dbec\-3c98\-437f\-bd52\-56be40b234f0\.config
+Linux (Avalonia, single-file)	Post Модули ПРО (приватный репозиторий)	2026-12-04T13:53:56.0789875Z [command]/usr/bin/git config --local --get-all includeif.gitdir:/github/workspace/pro/.git/worktrees/*.path
+Linux (Avalonia, single-file)	Post Модули ПРО (приватный репозиторий)	2026-12-04T13:53:56.0815502Z /github/runner_temp/git-credentials-6a17dbec-3c98-437f-bd52-56be40b234f0.config
+Linux (Avalonia, single-file)	Post Модули ПРО (приватный репозиторий)	2026-12-04T13:53:56.0823300Z [command]/usr/bin/git config --local --unset includeif.gitdir:/github/workspace/pro/.git/worktrees/*.path \/github\/runner_temp\/git\-credentials\-6a17dbec\-3c98\-437f\-bd52\-56be40b234f0\.config
+Linux (Avalonia, single-file)	Post Модули ПРО (приватный репозиторий)	2026-12-04T13:53:56.0860783Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+Linux (Avalonia, single-file)	Post Модули ПРО (приватный репозиторий)	2026-12-04T13:53:56.1152941Z Removing credentials config '/home/runner/work/_temp/git-credentials-6a17dbec-3c98-437f-bd52-56be40b234f0.config'
+Linux (Avalonia, single-file)	Post Run actions/checkout@v7	﻿2026-12-04T13:53:56.1334064Z Post job cleanup.
+Linux (Avalonia, single-file)	Post Run actions/checkout@v7	2026-12-04T13:53:56.2240682Z [command]/usr/bin/git version
+Linux (Avalonia, single-file)	Post Run actions/checkout@v7	2026-12-04T13:53:56.2295857Z git version 2.56.1
+Linux (Avalonia, single-file)	Post Run actions/checkout@v7	2026-12-04T13:53:56.2341283Z Temporarily overriding HOME='/home/runner/work/_temp/0333a4a4-a92c-4f05-b21a-2f81b043df8d' before making global git config changes
+Linux (Avalonia, single-file)	Post Run actions/checkout@v7	2026-12-04T13:53:56.2346636Z Adding repository directory to the temporary git global config as a safe directory
+Linux (Avalonia, single-file)	Post Run actions/checkout@v7	2026-12-04T13:53:56.2356398Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/Workspace1C/Workspace1C
+Linux (Avalonia, single-file)	Post Run actions/checkout@v7	2026-12-04T13:53:56.2403049Z Removing SSH command configuration
+Linux (Avalonia, single-file)	Post Run actions/checkout@v7	2026-12-04T13:53:56.2409886Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+Linux (Avalonia, single-file)	Post Run actions/checkout@v7	2026-12-04T13:53:56.2467663Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+Linux (Avalonia, single-file)	Post Run actions/checkout@v7	2026-12-04T13:53:56.2833534Z Removing HTTP extra header
+Linux (Avalonia, single-file)	Post Run actions/checkout@v7	2026-12-04T13:53:56.2840877Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+Linux (Avalonia, single-file)	Post Run actions/checkout@v7	2026-12-04T13:53:56.2884280Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+Linux (Avalonia, single-file)	Post Run actions/checkout@v7	2026-12-04T13:53:56.3220806Z Removing includeIf entries pointing to credentials config files
+Linux (Avalonia, single-file)	Post Run actions/checkout@v7	2026-12-04T13:53:56.3228481Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+Linux (Avalonia, single-file)	Post Run actions/checkout@v7	2026-12-04T13:53:56.3257743Z includeif.gitdir:/home/runner/work/Workspace1C/Workspace1C/.git.path
+Linux (Avalonia, single-file)	Post Run actions/checkout@v7	2026-12-04T13:53:56.3258705Z includeif.gitdir:/home/runner/work/Workspace1C/Workspace1C/.git/worktrees/*.path
+Linux (Avalonia, single-file)	Post Run actions/checkout@v7	2026-12-04T13:53:56.3259331Z includeif.gitdir:/github/workspace/.git.path
+Linux (Avalonia, single-file)	Post Run actions/checkout@v7	2026-12-04T13:53:56.3259769Z includeif.gitdir:/github/workspace/.git/worktrees/*.path
+Linux (Avalonia, single-file)	Post Run actions/checkout@v7	2026-12-04T13:53:56.3267941Z [command]/usr/bin/git config --local --get-all includeif.gitdir:/home/runner/work/Workspace1C/Workspace1C/.git.path
+Linux (Avalonia, single-file)	Post Run actions/checkout@v7	2026-12-04T13:53:56.3292201Z /home/runner/work/_temp/git-credentials-71d0752a-3188-4f4f-89be-14070828187c.config
+Linux (Avalonia, single-file)	Post Run actions/checkout@v7	2026-12-04T13:53:56.3302294Z [command]/usr/bin/git config --local --unset includeif.gitdir:/home/runner/work/Workspace1C/Workspace1C/.git.path \/home\/runner\/work\/_temp\/git\-credentials\-71d0752a\-3188\-4f4f\-89be\-14070828187c\.config
+Linux (Avalonia, single-file)	Post Run actions/checkout@v7	2026-12-04T13:53:56.3338200Z [command]/usr/bin/git config --local --get-all includeif.gitdir:/home/runner/work/Workspace1C/Workspace1C/.git/worktrees/*.path
+Linux (Avalonia, single-file)	Post Run actions/checkout@v7	2026-12-04T13:53:56.3364447Z /home/runner/work/_temp/git-credentials-71d0752a-3188-4f4f-89be-14070828187c.config
+Linux (Avalonia, single-file)	Post Run actions/checkout@v7	2026-12-04T13:53:56.3373080Z [command]/usr/bin/git config --local --unset includeif.gitdir:/home/runner/work/Workspace1C/Workspace1C/.git/worktrees/*.path \/home\/runner\/work\/_temp\/git\-credentials\-71d0752a\-3188\-4f4f\-89be\-14070828187c\.config
+Linux (Avalonia, single-file)	Post Run actions/checkout@v7	2026-12-04T13:53:56.3407131Z [command]/usr/bin/git config --local --get-all includeif.gitdir:/github/workspace/.git.path
+Linux (Avalonia, single-file)	Post Run actions/checkout@v7	2026-12-04T13:53:56.3430049Z /github/runner_temp/git-credentials-71d0752a-3188-4f4f-89be-14070828187c.config
+Linux (Avalonia, single-file)	Post Run actions/checkout@v7	2026-12-04T13:53:56.3439671Z [command]/usr/bin/git config --local --unset includeif.gitdir:/github/workspace/.git.path \/github\/runner_temp\/git\-credentials\-71d0752a\-3188\-4f4f\-89be\-14070828187c\.config
+Linux (Avalonia, single-file)	Post Run actions/checkout@v7	2026-12-04T13:53:56.3473514Z [command]/usr/bin/git config --local --get-all includeif.gitdir:/github/workspace/.git/worktrees/*.path
+Linux (Avalonia, single-file)	Post Run actions/checkout@v7	2026-12-04T13:53:56.3496510Z /github/runner_temp/git-credentials-71d0752a-3188-4f4f-89be-14070828187c.config
+Linux (Avalonia, single-file)	Post Run actions/checkout@v7	2026-12-04T13:53:56.3506134Z [command]/usr/bin/git config --local --unset includeif.gitdir:/github/workspace/.git/worktrees/*.path \/github\/runner_temp\/git\-credentials\-71d0752a\-3188\-4f4f\-89be\-14070828187c\.config
+Linux (Avalonia, single-file)	Post Run actions/checkout@v7	2026-12-04T13:53:56.3541221Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+Linux (Avalonia, single-file)	Post Run actions/checkout@v7	2026-12-04T13:53:56.3818426Z Removing credentials config '/home/runner/work/_temp/git-credentials-71d0752a-3188-4f4f-89be-14070828187c.config'
+Linux (Avalonia, single-file)	Complete job	﻿2026-12-04T13:53:56.3981463Z Cleaning up orphan processes
+Linux (Avalonia, single-file)	Complete job	2026-12-04T13:53:56.4312757Z Terminate orphan process: pid (2830) (VBCSCompiler)
+Linux (Avalonia, single-file)	Complete job	2026-12-04T13:53:56.4390512Z ##[warning]Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/upload-artifact@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+GitHub Release	Set up job	﻿2026-12-04T13:55:00.1440456Z Current runner version: '2.338.2'
+GitHub Release	Set up job	2026-12-04T13:55:00.1465355Z ##[group]Runner Image Provisioner
+GitHub Release	Set up job	2026-12-04T13:55:00.1466535Z Hosted Compute Agent
+GitHub Release	Set up job	2026-12-04T13:55:00.1467173Z Version: 20261111.635
+GitHub Release	Set up job	2026-12-04T13:55:00.1467760Z Commit: b8a594ea514ff44cadb5342986c68b1eac6e22ed
+GitHub Release	Set up job	2026-12-04T13:55:00.1468416Z Build Date: 2026-11-11T01:49:01Z
+GitHub Release	Set up job	2026-12-04T13:55:00.1469092Z Worker ID: {dc953090-070d-4872-9d9a-b7cfb6d8984d}
+GitHub Release	Set up job	2026-12-04T13:55:00.1469796Z Region: westus3
+GitHub Release	Set up job	2026-12-04T13:55:00.1470319Z Cloud: Azure
+GitHub Release	Set up job	2026-12-04T13:55:00.1470818Z ##[endgroup]
+GitHub Release	Set up job	2026-12-04T13:55:00.1472794Z ##[group]Operating System
+GitHub Release	Set up job	2026-12-04T13:55:00.1473452Z Ubuntu
+GitHub Release	Set up job	2026-12-04T13:55:00.1473974Z 26.04.1
+GitHub Release	Set up job	2026-12-04T13:55:00.1474499Z LTS
+GitHub Release	Set up job	2026-12-04T13:55:00.1474973Z ##[endgroup]
+GitHub Release	Set up job	2026-12-04T13:55:00.1475469Z ##[group]Runner Image
+GitHub Release	Set up job	2026-12-04T13:55:00.1476339Z Image: ubuntu-26.04
+GitHub Release	Set up job	2026-12-04T13:55:00.1476895Z Version: 20261129.15.1
+GitHub Release	Set up job	2026-12-04T13:55:00.1477933Z Included Software: https://github.com/actions/runner-images/blob/ubuntu26/20261129.15/images/ubuntu/Ubuntu2604-Readme.md
+GitHub Release	Set up job	2026-12-04T13:55:00.1479482Z Image Release: https://github.com/actions/runner-images/releases/tag/ubuntu26%2F20261129.15
+GitHub Release	Set up job	2026-12-04T13:55:00.1480449Z ##[endgroup]
+GitHub Release	Set up job	2026-12-04T13:55:00.1481430Z ##[group]GITHUB_TOKEN Permissions
+GitHub Release	Set up job	2026-12-04T13:55:00.1483644Z Contents: write
+GitHub Release	Set up job	2026-12-04T13:55:00.1484223Z Metadata: read
+GitHub Release	Set up job	2026-12-04T13:55:00.1484785Z ##[endgroup]
+GitHub Release	Set up job	2026-12-04T13:55:00.1487021Z Secret source: Actions
+GitHub Release	Set up job	2026-12-04T13:55:00.1487979Z Cache mode: write
+GitHub Release	Set up job	2026-12-04T13:55:00.1488793Z Prepare workflow directory
+GitHub Release	Set up job	2026-12-04T13:55:00.2006172Z Prepare all required actions
+GitHub Release	Set up job	2026-12-04T13:55:00.2074887Z Getting action download info
+GitHub Release	Set up job	2026-12-04T13:55:00.5662014Z Download action repository 'actions/checkout@v7' (SHA:3d3c42e5aac5ba805825da76410c181273ba90b1)
+GitHub Release	Set up job	2026-12-04T13:55:00.6521889Z Download action repository 'actions/download-artifact@v4' (SHA:d3f86a106a0bac45b974a628896c90dbdf5c8093)
+GitHub Release	Set up job	2026-12-04T13:55:01.2141203Z Download action repository 'softprops/action-gh-release@v2' (SHA:3bb12739c298aeb8a4eeaf626c5b8d85266b0e65)
+GitHub Release	Set up job	2026-12-04T13:55:01.8019945Z Complete job name: GitHub Release
+GitHub Release	Run actions/checkout@v7	﻿2026-12-04T13:55:01.9084040Z ##[group]Run actions/checkout@v7
+GitHub Release	Run actions/checkout@v7	2026-12-04T13:55:01.9085519Z with:
+GitHub Release	Run actions/checkout@v7	2026-12-04T13:55:01.9086504Z   ref: v1.0.1.152
+GitHub Release	Run actions/checkout@v7	2026-12-04T13:55:01.9087434Z   repository: sivatorov/Workspace1C
+GitHub Release	Run actions/checkout@v7	2026-12-04T13:55:01.9096380Z   token: ***
+GitHub Release	Run actions/checkout@v7	2026-12-04T13:55:01.9097247Z   ssh-strict: true
+GitHub Release	Run actions/checkout@v7	2026-12-04T13:55:01.9098122Z   ssh-user: git
+GitHub Release	Run actions/checkout@v7	2026-12-04T13:55:01.9099008Z   persist-credentials: true
+GitHub Release	Run actions/checkout@v7	2026-12-04T13:55:01.9099976Z   clean: true
+GitHub Release	Run actions/checkout@v7	2026-12-04T13:55:01.9100866Z   sparse-checkout-cone-mode: true
+GitHub Release	Run actions/checkout@v7	2026-12-04T13:55:01.9101902Z   fetch-depth: 1
+GitHub Release	Run actions/checkout@v7	2026-12-04T13:55:01.9102782Z   fetch-tags: false
+GitHub Release	Run actions/checkout@v7	2026-12-04T13:55:01.9103663Z   show-progress: true
+GitHub Release	Run actions/checkout@v7	2026-12-04T13:55:01.9104560Z   lfs: false
+GitHub Release	Run actions/checkout@v7	2026-12-04T13:55:01.9105390Z   submodules: false
+GitHub Release	Run actions/checkout@v7	2026-12-04T13:55:01.9106356Z   set-safe-directory: true
+GitHub Release	Run actions/checkout@v7	2026-12-04T13:55:01.9107378Z   allow-unsafe-pr-checkout: false
+GitHub Release	Run actions/checkout@v7	2026-12-04T13:55:01.9108715Z env:
+GitHub Release	Run actions/checkout@v7	2026-12-04T13:55:01.9109536Z   RELEASE_TAG: v1.0.1.152
+GitHub Release	Run actions/checkout@v7	2026-12-04T13:55:01.9110552Z   CHECKOUT_REF: refs/tags/v1.0.1.152
+GitHub Release	Run actions/checkout@v7	2026-12-04T13:55:01.9111610Z   IS_PRERELEASE: false
+GitHub Release	Run actions/checkout@v7	2026-12-04T13:55:01.9112581Z ##[endgroup]
+GitHub Release	Run actions/checkout@v7	2026-12-04T13:55:02.2267992Z Syncing repository: sivatorov/Workspace1C
+GitHub Release	Run actions/checkout@v7	2026-12-04T13:55:02.2271558Z ##[group]Getting Git version info
+GitHub Release	Run actions/checkout@v7	2026-12-04T13:55:02.2273071Z Working directory is '/home/runner/work/Workspace1C/Workspace1C'
+GitHub Release	Run actions/checkout@v7	2026-12-04T13:55:02.2276092Z [command]/usr/bin/git version
+GitHub Release	Run actions/checkout@v7	2026-12-04T13:55:02.2302152Z git version 2.56.1
+GitHub Release	Run actions/checkout@v7	2026-12-04T13:55:02.2329180Z ##[endgroup]
+GitHub Release	Run actions/checkout@v7	2026-12-04T13:55:02.2340196Z Temporarily overriding HOME='/home/runner/work/_temp/ce4eb9f7-65d8-4bd4-9fe6-7d6d552fcedd' before making global git config changes
+GitHub Release	Run actions/checkout@v7	2026-12-04T13:55:02.2346211Z Adding repository directory to the temporary git global config as a safe directory
+GitHub Release	Run actions/checkout@v7	2026-12-04T13:55:02.2350860Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/Workspace1C/Workspace1C
+GitHub Release	Run actions/checkout@v7	2026-12-04T13:55:02.2417163Z Deleting the contents of '/home/runner/work/Workspace1C/Workspace1C'
+GitHub Release	Run actions/checkout@v7	2026-12-04T13:55:02.2421856Z ##[group]Determining repository object format
+GitHub Release	Run actions/checkout@v7	2026-12-04T13:55:02.6652614Z ##[endgroup]
+GitHub Release	Run actions/checkout@v7	2026-12-04T13:55:02.6655557Z ##[group]Initializing the repository
+GitHub Release	Run actions/checkout@v7	2026-12-04T13:55:02.6664567Z [command]/usr/bin/git init /home/runner/work/Workspace1C/Workspace1C
+GitHub Release	Run actions/checkout@v7	2026-12-04T13:55:02.6809776Z hint: Using 'master' as the name for the initial branch. This default branch name
+GitHub Release	Run actions/checkout@v7	2026-12-04T13:55:02.6811813Z hint: will change to "main" in Git 3.0. To configure the initial branch name
+GitHub Release	Run actions/checkout@v7	2026-12-04T13:55:02.6813605Z hint: to use in all of your new repositories, which will suppress this warning,
+GitHub Release	Run actions/checkout@v7	2026-12-04T13:55:02.6815026Z hint: call:
+GitHub Release	Run actions/checkout@v7	2026-12-04T13:55:02.6815995Z hint:
+GitHub Release	Run actions/checkout@v7	2026-12-04T13:55:02.6817022Z hint: 	git config --global init.defaultBranch <name>
+GitHub Release	Run actions/checkout@v7	2026-12-04T13:55:02.6818196Z hint:
+GitHub Release	Run actions/checkout@v7	2026-12-04T13:55:02.6819318Z hint: Names commonly chosen instead of 'master' are 'main', 'trunk' and
+GitHub Release	Run actions/checkout@v7	2026-12-04T13:55:02.6821099Z hint: 'development'. The just-created branch can be renamed via this command:
+GitHub Release	Run actions/checkout@v7	2026-12-04T13:55:02.6822572Z hint:
+GitHub Release	Run actions/checkout@v7	2026-12-04T13:55:02.6823394Z hint: 	git branch -m <name>
+GitHub Release	Run actions/checkout@v7	2026-12-04T13:55:02.6824344Z hint:
+GitHub Release	Run actions/checkout@v7	2026-12-04T13:55:02.6825556Z hint: Disable this message with "git config set advice.defaultBranchName false"
+GitHub Release	Run actions/checkout@v7	2026-12-04T13:55:02.6833721Z Initialized empty Git repository in /home/runner/work/Workspace1C/Workspace1C/.git/
+GitHub Release	Run actions/checkout@v7	2026-12-04T13:55:02.6850841Z [command]/usr/bin/git remote add origin https://github.com/sivatorov/Workspace1C
+GitHub Release	Run actions/checkout@v7	2026-12-04T13:55:02.6908219Z ##[endgroup]
+GitHub Release	Run actions/checkout@v7	2026-12-04T13:55:02.6909881Z ##[group]Disabling automatic garbage collection
+GitHub Release	Run actions/checkout@v7	2026-12-04T13:55:02.6911599Z [command]/usr/bin/git config --local gc.auto 0
+GitHub Release	Run actions/checkout@v7	2026-12-04T13:55:02.6949150Z ##[endgroup]
+GitHub Release	Run actions/checkout@v7	2026-12-04T13:55:02.6951533Z ##[group]Setting up auth
+GitHub Release	Run actions/checkout@v7	2026-12-04T13:55:02.6953085Z Removing SSH command configuration
+GitHub Release	Run actions/checkout@v7	2026-12-04T13:55:02.6954863Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+GitHub Release	Run actions/checkout@v7	2026-12-04T13:55:02.6987598Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+GitHub Release	Run actions/checkout@v7	2026-12-04T13:55:02.7426210Z Removing HTTP extra header
+GitHub Release	Run actions/checkout@v7	2026-12-04T13:55:02.7433341Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+GitHub Release	Run actions/checkout@v7	2026-12-04T13:55:02.7468520Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+GitHub Release	Run actions/checkout@v7	2026-12-04T13:55:02.7689461Z Removing includeIf entries pointing to credentials config files
+GitHub Release	Run actions/checkout@v7	2026-12-04T13:55:02.7694030Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+GitHub Release	Run actions/checkout@v7	2026-12-04T13:55:02.7725536Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+GitHub Release	Run actions/checkout@v7	2026-12-04T13:55:02.7952010Z [command]/usr/bin/git config --file /home/runner/work/_temp/git-credentials-14049198-35ed-4c09-894c-957835d189cf.config http.https://github.com/.extraheader AUTHORIZATION: basic ***
+GitHub Release	Run actions/checkout@v7	2026-12-04T13:55:02.7990971Z [command]/usr/bin/git config --local includeIf.gitdir:/home/runner/work/Workspace1C/Workspace1C/.git.path /home/runner/work/_temp/git-credentials-14049198-35ed-4c09-894c-957835d189cf.config
+GitHub Release	Run actions/checkout@v7	2026-12-04T13:55:02.8024745Z [command]/usr/bin/git config --local includeIf.gitdir:/home/runner/work/Workspace1C/Workspace1C/.git/worktrees/*.path /home/runner/work/_temp/git-credentials-14049198-35ed-4c09-894c-957835d189cf.config
+GitHub Release	Run actions/checkout@v7	2026-12-04T13:55:02.8062107Z [command]/usr/bin/git config --local includeIf.gitdir:/github/workspace/.git.path /github/runner_temp/git-credentials-14049198-35ed-4c09-894c-957835d189cf.config
+GitHub Release	Run actions/checkout@v7	2026-12-04T13:55:02.8094162Z [command]/usr/bin/git config --local includeIf.gitdir:/github/workspace/.git/worktrees/*.path /github/runner_temp/git-credentials-14049198-35ed-4c09-894c-957835d189cf.config
+GitHub Release	Run actions/checkout@v7	2026-12-04T13:55:02.8120764Z ##[endgroup]
+GitHub Release	Run actions/checkout@v7	2026-12-04T13:55:02.8122483Z ##[group]Fetching the repository
+GitHub Release	Run actions/checkout@v7	2026-12-04T13:55:02.8128444Z [command]/usr/bin/git -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --depth=1 origin +refs/heads/v1.0.1.152*:refs/remotes/origin/v1.0.1.152* +refs/tags/v1.0.1.152*:refs/tags/v1.0.1.152*
+GitHub Release	Run actions/checkout@v7	2026-12-04T13:55:05.0839856Z From https://github.com/sivatorov/Workspace1C
+GitHub Release	Run actions/checkout@v7	2026-12-04T13:55:05.0840664Z  * [new tag]         v1.0.1.152 -> v1.0.1.152
+GitHub Release	Run actions/checkout@v7	2026-12-04T13:55:05.0843415Z ##[endgroup]
+GitHub Release	Run actions/checkout@v7	2026-12-04T13:55:05.0843855Z ##[group]Determining the checkout info
+GitHub Release	Run actions/checkout@v7	2026-12-04T13:55:05.0849507Z [command]/usr/bin/git branch --list --remote origin/v1.0.1.152
+GitHub Release	Run actions/checkout@v7	2026-12-04T13:55:05.0881599Z [command]/usr/bin/git tag --list v1.0.1.152
+GitHub Release	Run actions/checkout@v7	2026-12-04T13:55:05.0908562Z v1.0.1.152
+GitHub Release	Run actions/checkout@v7	2026-12-04T13:55:05.0915575Z ##[endgroup]
+GitHub Release	Run actions/checkout@v7	2026-12-04T13:55:05.0917427Z [command]/usr/bin/git sparse-checkout disable
+GitHub Release	Run actions/checkout@v7	2026-12-04T13:55:05.0968884Z [command]/usr/bin/git config --local --unset-all extensions.worktreeConfig
+GitHub Release	Run actions/checkout@v7	2026-12-04T13:55:05.0993212Z ##[group]Checking out the ref
+GitHub Release	Run actions/checkout@v7	2026-12-04T13:55:05.0997946Z [command]/usr/bin/git checkout --progress --force refs/tags/v1.0.1.152
+GitHub Release	Run actions/checkout@v7	2026-12-04T13:55:05.2862460Z Note: switching to 'refs/tags/v1.0.1.152'.
+GitHub Release	Run actions/checkout@v7	2026-12-04T13:55:05.2863051Z 
+GitHub Release	Run actions/checkout@v7	2026-12-04T13:55:05.2863488Z You are in 'detached HEAD' state. You can look around, make experimental
+GitHub Release	Run actions/checkout@v7	2026-12-04T13:55:05.2864415Z changes and commit them, and you can discard any commits you make in this
+GitHub Release	Run actions/checkout@v7	2026-12-04T13:55:05.2865278Z state without impacting any branches by switching back to a branch.
+GitHub Release	Run actions/checkout@v7	2026-12-04T13:55:05.2865947Z 
+GitHub Release	Run actions/checkout@v7	2026-12-04T13:55:05.2866308Z If you want to create a new branch to retain commits you create, you may
+GitHub Release	Run actions/checkout@v7	2026-12-04T13:55:05.2867156Z do so (now or later) by using -c with the switch command. Example:
+GitHub Release	Run actions/checkout@v7	2026-12-04T13:55:05.2867631Z 
+GitHub Release	Run actions/checkout@v7	2026-12-04T13:55:05.2867839Z   git switch -c <new-branch-name>
+GitHub Release	Run actions/checkout@v7	2026-12-04T13:55:05.2868176Z 
+GitHub Release	Run actions/checkout@v7	2026-12-04T13:55:05.2868374Z Or undo this operation with:
+GitHub Release	Run actions/checkout@v7	2026-12-04T13:55:05.2868665Z 
+GitHub Release	Run actions/checkout@v7	2026-12-04T13:55:05.2868821Z   git switch -
+GitHub Release	Run actions/checkout@v7	2026-12-04T13:55:05.2869048Z 
+GitHub Release	Run actions/checkout@v7	2026-12-04T13:55:05.2869492Z Turn off this advice by setting config variable advice.detachedHead to false
+GitHub Release	Run actions/checkout@v7	2026-12-04T13:55:05.2870318Z 
+GitHub Release	Run actions/checkout@v7	2026-12-04T13:55:05.2871114Z HEAD is now at 3cb10ec docs: новость Telegram для релиза 1.0.1.152
+GitHub Release	Run actions/checkout@v7	2026-12-04T13:55:05.2879235Z ##[endgroup]
+GitHub Release	Run actions/checkout@v7	2026-12-04T13:55:05.2936701Z [command]/usr/bin/git log -1 --format=%H
+GitHub Release	Run actions/checkout@v7	2026-12-04T13:55:05.2963099Z 3cb10ec0c91488f85f8ab128622809f47150d6a1
+GitHub Release	Run actions/download-artifact@v4	﻿2026-12-04T13:55:05.3182631Z ##[group]Run actions/download-artifact@v4
+GitHub Release	Run actions/download-artifact@v4	2026-12-04T13:55:05.3182971Z with:
+GitHub Release	Run actions/download-artifact@v4	2026-12-04T13:55:05.3183178Z   path: dist/release
+GitHub Release	Run actions/download-artifact@v4	2026-12-04T13:55:05.3183404Z   merge-multiple: true
+GitHub Release	Run actions/download-artifact@v4	2026-12-04T13:55:05.3183667Z   repository: sivatorov/Workspace1C
+GitHub Release	Run actions/download-artifact@v4	2026-12-04T13:55:05.3183937Z   run-id: 47347943021
+GitHub Release	Run actions/download-artifact@v4	2026-12-04T13:55:05.3184143Z env:
+GitHub Release	Run actions/download-artifact@v4	2026-12-04T13:55:05.3184338Z   RELEASE_TAG: v1.0.1.152
+GitHub Release	Run actions/download-artifact@v4	2026-12-04T13:55:05.3184576Z   CHECKOUT_REF: refs/tags/v1.0.1.152
+GitHub Release	Run actions/download-artifact@v4	2026-12-04T13:55:05.3184843Z   IS_PRERELEASE: false
+GitHub Release	Run actions/download-artifact@v4	2026-12-04T13:55:05.3185058Z ##[endgroup]
+GitHub Release	Run actions/download-artifact@v4	2026-12-04T13:55:05.4854457Z (node:2397) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+GitHub Release	Run actions/download-artifact@v4	2026-12-04T13:55:05.4855404Z (Use `node --trace-deprecation ...` to show where the warning was created)
+GitHub Release	Run actions/download-artifact@v4	2026-12-04T13:55:05.7743393Z Found 2 artifact(s)
+GitHub Release	Run actions/download-artifact@v4	2026-12-04T13:55:05.7744687Z No input name, artifact-ids or pattern filtered specified, downloading all artifacts
+GitHub Release	Run actions/download-artifact@v4	2026-12-04T13:55:05.7745704Z Preparing to download the following artifacts:
+GitHub Release	Run actions/download-artifact@v4	2026-12-04T13:55:05.7747193Z - linux (ID: 15849385799, Size: 46748961, Expected Digest: sha256:4784246dfea252ca57c1ac4129f7027e8222ebeee6c05a4ab7e194f08ed599b2)
+GitHub Release	Run actions/download-artifact@v4	2026-12-04T13:55:05.7748501Z - windows (ID: 15848391785, Size: 80016202, Expected Digest: sha256:1c3e7a7cebff39fb98bd4d458da988c001d3cfa845d69e3f51dd23d265af74ee)
+GitHub Release	Run actions/download-artifact@v4	2026-12-04T13:55:06.0341669Z Redirecting to blob download url: https://productionresultssa9.blob.core.windows.net/actions-results/01c43e07-2a9d-8dca-8d80-7e0e3e2fd323/workflow-job-run-7daa9be9-02d7-5b0e-9d71-530992a10496/artifacts/caf90169eefa5f807d577486b9f795ab86ae2983c5c20806cff959117e90af18.zip
+GitHub Release	Run actions/download-artifact@v4	2026-12-04T13:55:06.0343424Z Starting download of artifact to: /home/runner/work/Workspace1C/Workspace1C/dist/release
+GitHub Release	Run actions/download-artifact@v4	2026-12-04T13:55:06.1634540Z Redirecting to blob download url: https://productionresultssa9.blob.core.windows.net/actions-results/01c43e07-2a9d-8dca-8d80-7e0e3e2fd323/workflow-job-run-56bb02d1-b1cb-533d-a14b-f4b4ac0c9241/artifacts/340d600392818df2413382dc7d8325c360d83ea49a262d31760348484bbc10b5.zip
+GitHub Release	Run actions/download-artifact@v4	2026-12-04T13:55:06.1636265Z Starting download of artifact to: /home/runner/work/Workspace1C/Workspace1C/dist/release
+GitHub Release	Run actions/download-artifact@v4	2026-12-04T13:55:06.3446938Z (node:2397) [DEP0005] DeprecationWarning: Buffer() is deprecated due to security and usability issues. Please use the Buffer.alloc(), Buffer.allocUnsafe(), or Buffer.from() methods instead.
+GitHub Release	Run actions/download-artifact@v4	2026-12-04T13:55:08.7505515Z SHA256 digest of downloaded artifact is 4784246dfea252ca57c1ac4129f7027e8222ebeee6c05a4ab7e194f08ed599b2
+GitHub Release	Run actions/download-artifact@v4	2026-12-04T13:55:08.7506294Z Artifact download completed successfully.
+GitHub Release	Run actions/download-artifact@v4	2026-12-04T13:55:08.8515322Z SHA256 digest of downloaded artifact is 1c3e7a7cebff39fb98bd4d458da988c001d3cfa845d69e3f51dd23d265af74ee
+GitHub Release	Run actions/download-artifact@v4	2026-12-04T13:55:08.8516131Z Artifact download completed successfully.
+GitHub Release	Run actions/download-artifact@v4	2026-12-04T13:55:08.8516442Z Total of 2 artifact(s) downloaded
+GitHub Release	Run actions/download-artifact@v4	2026-12-04T13:55:08.8523457Z Download artifact has finished successfully
+GitHub Release	Текст релиза	﻿2026-12-04T13:55:08.8649800Z ##[group]Run ver="${RELEASE_TAG#v}"
+GitHub Release	Текст релиза	2026-12-04T13:55:08.8650239Z ^[[36;1mver="${RELEASE_TAG#v}"^[[0m
+GitHub Release	Текст релиза	2026-12-04T13:55:08.8650563Z ^[[36;1mif [ -f "rel_notes_${ver}.md" ]; then^[[0m
+GitHub Release	Текст релиза	2026-12-04T13:55:08.8650891Z ^[[36;1m  cp "rel_notes_${ver}.md" dist/notes.md^[[0m
+GitHub Release	Текст релиза	2026-12-04T13:55:08.8651187Z ^[[36;1melse^[[0m
+GitHub Release	Текст релиза	2026-12-04T13:55:08.8651543Z ^[[36;1m  # rel_notes_* удалены как дубль CHANGELOG.md — берём раздел «## [<версия>]»^[[0m
+GitHub Release	Текст релиза	2026-12-04T13:55:08.8652034Z ^[[36;1m  # из CHANGELOG.md (до следующего заголовка версии «## [»).^[[0m
+GitHub Release	Текст релиза	2026-12-04T13:55:08.8652399Z ^[[36;1m  awk -v hdr="## [${ver}]" '^[[0m
+GitHub Release	Текст релиза	2026-12-04T13:55:08.8652692Z ^[[36;1m    index($0, hdr) == 1 { found = 1; next }^[[0m
+GitHub Release	Текст релиза	2026-12-04T13:55:08.8653042Z ^[[36;1m    found && /^## \[/ { exit }^[[0m
+GitHub Release	Текст релиза	2026-12-04T13:55:08.8653326Z ^[[36;1m    found { print }^[[0m
+GitHub Release	Текст релиза	2026-12-04T13:55:08.8653601Z ^[[36;1m  ' CHANGELOG.md > dist/section.md^[[0m
+GitHub Release	Текст релиза	2026-12-04T13:55:08.8653898Z ^[[36;1m  if [ -s dist/section.md ]; then^[[0m
+GitHub Release	Текст релиза	2026-12-04T13:55:08.8654219Z ^[[36;1m    { echo "# Workspace 1C ${ver}"; echo; \^[[0m
+GitHub Release	Текст релиза	2026-12-04T13:55:08.8654675Z ^[[36;1m      echo "Релиз доступен для **Windows** (WPF) и **Linux** (Avalonia)."; \^[[0m
+GitHub Release	Текст релиза	2026-12-04T13:55:08.8655091Z ^[[36;1m      cat dist/section.md; echo; \^[[0m
+GitHub Release	Текст релиза	2026-12-04T13:55:08.8655629Z ^[[36;1m      echo "Подробности — в [CHANGELOG.md](https://github.com/${GITHUB_REPOSITORY}/blob/main/CHANGELOG.md)."; \^[[0m
+GitHub Release	Текст релиза	2026-12-04T13:55:08.8656633Z ^[[36;1m    } > dist/notes.md^[[0m
+GitHub Release	Текст релиза	2026-12-04T13:55:08.8656889Z ^[[36;1m  else^[[0m
+GitHub Release	Текст релиза	2026-12-04T13:55:08.8657222Z ^[[36;1m    echo "Workspace 1C ${ver}. Подробности — в CHANGELOG.md." > dist/notes.md^[[0m
+GitHub Release	Текст релиза	2026-12-04T13:55:08.8657617Z ^[[36;1m  fi^[[0m
+GitHub Release	Текст релиза	2026-12-04T13:55:08.8657822Z ^[[36;1mfi^[[0m
+GitHub Release	Текст релиза	2026-12-04T13:55:08.8658083Z ^[[36;1mecho "version=${ver}" >> "$GITHUB_OUTPUT"^[[0m
+GitHub Release	Текст релиза	2026-12-04T13:55:08.8658388Z ^[[36;1mls -lh dist/release^[[0m
+GitHub Release	Текст релиза	2026-12-04T13:55:08.8681205Z shell: /usr/bin/bash -e {0}
+GitHub Release	Текст релиза	2026-12-04T13:55:08.8681480Z env:
+GitHub Release	Текст релиза	2026-12-04T13:55:08.8681695Z   RELEASE_TAG: v1.0.1.152
+GitHub Release	Текст релиза	2026-12-04T13:55:08.8681950Z   CHECKOUT_REF: refs/tags/v1.0.1.152
+GitHub Release	Текст релиза	2026-12-04T13:55:08.8682262Z   IS_PRERELEASE: false
+GitHub Release	Текст релиза	2026-12-04T13:55:08.8682487Z ##[endgroup]
+GitHub Release	Текст релиза	2026-12-04T13:55:08.8784958Z total 134M
+GitHub Release	Текст релиза	2026-12-04T13:55:08.8785532Z -rw-r--r-- 1 runner runner 52M Dec  4 13:55 Workspace1C-linux-x64
+GitHub Release	Текст релиза	2026-12-04T13:55:08.8786316Z -rw-r--r-- 1 runner runner 82M Dec  4 13:55 Workspace1C.exe
+GitHub Release	Публикация релиза	﻿2026-12-04T13:55:08.8920217Z ##[group]Run softprops/action-gh-release@v2
+GitHub Release	Публикация релиза	2026-12-04T13:55:08.8920554Z with:
+GitHub Release	Публикация релиза	2026-12-04T13:55:08.8920765Z   tag_name: v1.0.1.152
+GitHub Release	Публикация релиза	2026-12-04T13:55:08.8921062Z   target_commitish: 3cb10ec0c91488f85f8ab128622809f47150d6a1
+GitHub Release	Публикация релиза	2026-12-04T13:55:08.8921409Z   name: Workspace 1C 1.0.1.152
+GitHub Release	Публикация релиза	2026-12-04T13:55:08.8921660Z   body_path: dist/notes.md
+GitHub Release	Публикация релиза	2026-12-04T13:55:08.8922154Z   files: dist/release/Workspace1C.exe
+GitHub Release	Публикация релиза	dist/release/Workspace1C-linux-x64
+GitHub Release	Публикация релиза	
+GitHub Release	Публикация релиза	2026-12-04T13:55:08.8922534Z   overwrite_files: true
+GitHub Release	Публикация релиза	2026-12-04T13:55:08.8922775Z   prerelease: false
+GitHub Release	Публикация релиза	2026-12-04T13:55:08.8922987Z   make_latest: true
+GitHub Release	Публикация релиза	2026-12-04T13:55:08.8923214Z   fail_on_unmatched_files: true
+GitHub Release	Публикация релиза	2026-12-04T13:55:08.8926052Z   token: ***
+GitHub Release	Публикация релиза	2026-12-04T13:55:08.8926269Z env:
+GitHub Release	Публикация релиза	2026-12-04T13:55:08.8926465Z   RELEASE_TAG: v1.0.1.152
+GitHub Release	Публикация релиза	2026-12-04T13:55:08.8926720Z   CHECKOUT_REF: refs/tags/v1.0.1.152
+GitHub Release	Публикация релиза	2026-12-04T13:55:08.8926984Z   IS_PRERELEASE: false
+GitHub Release	Публикация релиза	2026-12-04T13:55:08.8929477Z   GITHUB_TOKEN: ***
+GitHub Release	Публикация релиза	2026-12-04T13:55:08.8929691Z ##[endgroup]
+GitHub Release	Публикация релиза	2026-12-04T13:55:09.3665679Z 👩‍🏭 Creating new GitHub release for tag v1.0.1.152 using commit "3cb10ec0c91488f85f8ab128622809f47150d6a1"...
+GitHub Release	Публикация релиза	2026-12-04T13:55:12.9741164Z Release 469230596 is not yet discoverable by tag v1.0.1.152, retrying... (2 retries remaining)
+GitHub Release	Публикация релиза	2026-12-04T13:55:15.8287155Z ⬆️ Uploading Workspace1C.exe...
+GitHub Release	Публикация релиза	2026-12-04T13:55:15.8289571Z ⬆️ Uploading Workspace1C-linux-x64...
+GitHub Release	Публикация релиза	2026-12-04T13:55:20.1156373Z ✅ Uploaded Workspace1C-linux-x64
+GitHub Release	Публикация релиза	2026-12-04T13:55:20.6891517Z ✅ Uploaded Workspace1C.exe
+GitHub Release	Публикация релиза	2026-12-04T13:55:20.6892105Z Finalizing release...
+GitHub Release	Публикация релиза	2026-12-04T13:55:21.5942816Z Getting assets list...
+GitHub Release	Публикация релиза	2026-12-04T13:55:21.8592663Z 🎉 Release ready at https://github.com/sivatorov/Workspace1C/releases/tag/v1.0.1.152
+GitHub Release	Новость в Telegram	﻿2026-12-04T13:55:21.8807909Z ##[group]Run if [ -z "$TG_TOKEN" ]; then
+GitHub Release	Новость в Telegram	2026-12-04T13:55:21.8808301Z ^[[36;1mif [ -z "$TG_TOKEN" ]; then^[[0m
+GitHub Release	Новость в Telegram	2026-12-04T13:55:21.8808696Z ^[[36;1m  echo "Секрет TELEGRAM_BOT_TOKEN не задан — новость в Telegram не отправляется."^[[0m
+GitHub Release	Новость в Telegram	2026-12-04T13:55:21.8809111Z ^[[36;1m  exit 0^[[0m
+GitHub Release	Новость в Telegram	2026-12-04T13:55:21.8809326Z ^[[36;1mfi^[[0m
+GitHub Release	Новость в Telegram	2026-12-04T13:55:21.8809549Z ^[[36;1mchat="$TG_CHAT"^[[0m
+GitHub Release	Новость в Telegram	2026-12-04T13:55:21.8809780Z ^[[36;1mver="1.0.1.152"^[[0m
+GitHub Release	Новость в Telegram	2026-12-04T13:55:21.8810144Z ^[[36;1murl="https://github.com/${GITHUB_REPOSITORY}/releases/tag/${RELEASE_TAG}"^[[0m
+GitHub Release	Новость в Telegram	2026-12-04T13:55:21.8810637Z ^[[36;1m# Файлы _telegram_*.txt в корне перечислены в .gitignore и в CI отсутствуют,^[[0m
+GitHub Release	Новость в Telegram	2026-12-04T13:55:21.8811094Z ^[[36;1m# поэтому ищем текст новости в docs/ (и как запасной вариант — в корне).^[[0m
+GitHub Release	Новость в Telegram	2026-12-04T13:55:21.8811423Z ^[[36;1mfound=""^[[0m
+GitHub Release	Новость в Telegram	2026-12-04T13:55:21.8811631Z ^[[36;1mfor cand in \^[[0m
+GitHub Release	Новость в Telegram	2026-12-04T13:55:21.8811888Z ^[[36;1m  "docs/_telegram_msg_v${ver}.txt" \^[[0m
+GitHub Release	Новость в Telegram	2026-12-04T13:55:21.8812193Z ^[[36;1m  "docs/_telegram_msg_${ver}.txt" \^[[0m
+GitHub Release	Новость в Telegram	2026-12-04T13:55:21.8812543Z ^[[36;1m  "docs/_telegram_msg_v${ver}.md" \^[[0m
+GitHub Release	Новость в Telegram	2026-12-04T13:55:21.8812837Z ^[[36;1m  "docs/_telegram_msg_${ver}.md" \^[[0m
+GitHub Release	Новость в Telegram	2026-12-04T13:55:21.8813120Z ^[[36;1m  "_telegram_msg_v${ver}.txt" \^[[0m
+GitHub Release	Новость в Telegram	2026-12-04T13:55:21.8813402Z ^[[36;1m  "_telegram_msg_${ver}.txt"; do^[[0m
+GitHub Release	Новость в Telegram	2026-12-04T13:55:21.8813721Z ^[[36;1m  if [ -f "$cand" ]; then found="$cand"; break; fi^[[0m
+GitHub Release	Новость в Telegram	2026-12-04T13:55:21.8814027Z ^[[36;1mdone^[[0m
+GitHub Release	Новость в Telegram	2026-12-04T13:55:21.8814240Z ^[[36;1mif [ -n "$found" ]; then^[[0m
+GitHub Release	Новость в Telegram	2026-12-04T13:55:21.8814500Z ^[[36;1m  echo "Текст новости: $found"^[[0m
+GitHub Release	Новость в Telegram	2026-12-04T13:55:21.8814771Z ^[[36;1m  cp "$found" dist/tg.txt^[[0m
+GitHub Release	Новость в Telegram	2026-12-04T13:55:21.8815028Z ^[[36;1melse^[[0m
+GitHub Release	Новость в Telegram	2026-12-04T13:55:21.8815330Z ^[[36;1m  echo "Файл новости не найден — берём первые строки заметок релиза."^[[0m
+GitHub Release	Новость в Telegram	2026-12-04T13:55:21.8816135Z ^[[36;1m  { echo "🚀 Workspace 1C ${ver}"; echo; head -c 3000 dist/notes.md; echo; echo; echo "$url"; } > dist/tg.txt^[[0m
+GitHub Release	Новость в Telegram	2026-12-04T13:55:21.8816602Z ^[[36;1mfi^[[0m
+GitHub Release	Новость в Telegram	2026-12-04T13:55:21.8816893Z ^[[36;1mgrep -q "$url" dist/tg.txt || { echo; echo "$url"; } >> dist/tg.txt^[[0m
+GitHub Release	Новость в Telegram	2026-12-04T13:55:21.8817337Z ^[[36;1mcode=$(curl -sS -o dist/tg.json -w '%{http_code}' \^[[0m
+GitHub Release	Новость в Telegram	2026-12-04T13:55:21.8817751Z ^[[36;1m  "https://api.telegram.org/bot${TG_TOKEN}/sendMessage" \^[[0m
+GitHub Release	Новость в Telegram	2026-12-04T13:55:21.8818148Z ^[[36;1m  --data-urlencode "chat_id=${chat}" \^[[0m
+GitHub Release	Новость в Telegram	2026-12-04T13:55:21.8818462Z ^[[36;1m  --data-urlencode "text@dist/tg.txt" \^[[0m
+GitHub Release	Новость в Telegram	2026-12-04T13:55:21.8818820Z ^[[36;1m  --data-urlencode "disable_web_page_preview=false")^[[0m
+GitHub Release	Новость в Telegram	2026-12-04T13:55:21.8819151Z ^[[36;1mecho "Telegram HTTP $code"^[[0m
+GitHub Release	Новость в Telegram	2026-12-04T13:55:21.8819457Z ^[[36;1mgrep -o '"ok":[a-z]*' dist/tg.json || true^[[0m
+GitHub Release	Новость в Telegram	2026-12-04T13:55:21.8819916Z ^[[36;1mif [ "$code" != "200" ]; then^[[0m
+GitHub Release	Новость в Telegram	2026-12-04T13:55:21.8820244Z ^[[36;1m  grep -o '"description":"[^"]*"' dist/tg.json || true^[[0m
+GitHub Release	Новость в Telegram	2026-12-04T13:55:21.8820658Z ^[[36;1m  echo "::warning title=Telegram::Новость не отправлена (HTTP $code)"^[[0m
+GitHub Release	Новость в Telegram	2026-12-04T13:55:21.8821018Z ^[[36;1mfi^[[0m
+GitHub Release	Новость в Telegram	2026-12-04T13:55:21.8840803Z shell: /usr/bin/bash -e {0}
+GitHub Release	Новость в Telegram	2026-12-04T13:55:21.8841119Z env:
+GitHub Release	Новость в Telegram	2026-12-04T13:55:21.8841344Z   RELEASE_TAG: v1.0.1.152
+GitHub Release	Новость в Telegram	2026-12-04T13:55:21.8841625Z   CHECKOUT_REF: refs/tags/v1.0.1.152
+GitHub Release	Новость в Telegram	2026-12-04T13:55:21.8841923Z   IS_PRERELEASE: false
+GitHub Release	Новость в Telegram	2026-12-04T13:55:21.8842499Z   TG_TOKEN: ***
+GitHub Release	Новость в Telegram	2026-12-04T13:55:21.8842728Z   TG_CHAT: -1004425443528
+GitHub Release	Новость в Telegram	2026-12-04T13:55:21.8842970Z ##[endgroup]
+GitHub Release	Новость в Telegram	2026-12-04T13:55:21.8881404Z Текст новости: docs/_telegram_msg_v1.0.1.152.txt
+GitHub Release	Новость в Telegram	2026-12-04T13:55:22.4490469Z Telegram HTTP 200
+GitHub Release	Новость в Telegram	2026-12-04T13:55:22.4504651Z "ok":true
+GitHub Release	Post Run actions/checkout@v7	﻿2026-12-04T13:55:22.4695503Z Post job cleanup.
+GitHub Release	Post Run actions/checkout@v7	2026-12-04T13:55:22.5567836Z [command]/usr/bin/git version
+GitHub Release	Post Run actions/checkout@v7	2026-12-04T13:55:22.5620657Z git version 2.56.1
+GitHub Release	Post Run actions/checkout@v7	2026-12-04T13:55:22.5655076Z Temporarily overriding HOME='/home/runner/work/_temp/6c10cfd8-63f8-41da-9ff5-086b2353b685' before making global git config changes
+GitHub Release	Post Run actions/checkout@v7	2026-12-04T13:55:22.5656826Z Adding repository directory to the temporary git global config as a safe directory
+GitHub Release	Post Run actions/checkout@v7	2026-12-04T13:55:22.5660101Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/Workspace1C/Workspace1C
+GitHub Release	Post Run actions/checkout@v7	2026-12-04T13:55:22.5691962Z Removing SSH command configuration
+GitHub Release	Post Run actions/checkout@v7	2026-12-04T13:55:22.5698964Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+GitHub Release	Post Run actions/checkout@v7	2026-12-04T13:55:22.5732064Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+GitHub Release	Post Run actions/checkout@v7	2026-12-04T13:55:22.5993406Z Removing HTTP extra header
+GitHub Release	Post Run actions/checkout@v7	2026-12-04T13:55:22.5999451Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+GitHub Release	Post Run actions/checkout@v7	2026-12-04T13:55:22.6036965Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+GitHub Release	Post Run actions/checkout@v7	2026-12-04T13:55:22.6336767Z Removing includeIf entries pointing to credentials config files
+GitHub Release	Post Run actions/checkout@v7	2026-12-04T13:55:22.6347331Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+GitHub Release	Post Run actions/checkout@v7	2026-12-04T13:55:22.6368450Z includeif.gitdir:/home/runner/work/Workspace1C/Workspace1C/.git.path
+GitHub Release	Post Run actions/checkout@v7	2026-12-04T13:55:22.6369591Z includeif.gitdir:/home/runner/work/Workspace1C/Workspace1C/.git/worktrees/*.path
+GitHub Release	Post Run actions/checkout@v7	2026-12-04T13:55:22.6382217Z includeif.gitdir:/github/workspace/.git.path
+GitHub Release	Post Run actions/checkout@v7	2026-12-04T13:55:22.6383102Z includeif.gitdir:/github/workspace/.git/worktrees/*.path
+GitHub Release	Post Run actions/checkout@v7	2026-12-04T13:55:22.6385567Z [command]/usr/bin/git config --local --get-all includeif.gitdir:/home/runner/work/Workspace1C/Workspace1C/.git.path
+GitHub Release	Post Run actions/checkout@v7	2026-12-04T13:55:22.6398175Z /home/runner/work/_temp/git-credentials-14049198-35ed-4c09-894c-957835d189cf.config
+GitHub Release	Post Run actions/checkout@v7	2026-12-04T13:55:22.6411377Z [command]/usr/bin/git config --local --unset includeif.gitdir:/home/runner/work/Workspace1C/Workspace1C/.git.path \/home\/runner\/work\/_temp\/git\-credentials\-14049198\-35ed\-4c09\-894c\-957835d189cf\.config
+GitHub Release	Post Run actions/checkout@v7	2026-12-04T13:55:22.6454088Z [command]/usr/bin/git config --local --get-all includeif.gitdir:/home/runner/work/Workspace1C/Workspace1C/.git/worktrees/*.path
+GitHub Release	Post Run actions/checkout@v7	2026-12-04T13:55:22.6480896Z /home/runner/work/_temp/git-credentials-14049198-35ed-4c09-894c-957835d189cf.config
+GitHub Release	Post Run actions/checkout@v7	2026-12-04T13:55:22.6490553Z [command]/usr/bin/git config --local --unset includeif.gitdir:/home/runner/work/Workspace1C/Workspace1C/.git/worktrees/*.path \/home\/runner\/work\/_temp\/git\-credentials\-14049198\-35ed\-4c09\-894c\-957835d189cf\.config
+GitHub Release	Post Run actions/checkout@v7	2026-12-04T13:55:22.6527666Z [command]/usr/bin/git config --local --get-all includeif.gitdir:/github/workspace/.git.path
+GitHub Release	Post Run actions/checkout@v7	2026-12-04T13:55:22.6561124Z /github/runner_temp/git-credentials-14049198-35ed-4c09-894c-957835d189cf.config
+GitHub Release	Post Run actions/checkout@v7	2026-12-04T13:55:22.6571110Z [command]/usr/bin/git config --local --unset includeif.gitdir:/github/workspace/.git.path \/github\/runner_temp\/git\-credentials\-14049198\-35ed\-4c09\-894c\-957835d189cf\.config
+GitHub Release	Post Run actions/checkout@v7	2026-12-04T13:55:22.6607070Z [command]/usr/bin/git config --local --get-all includeif.gitdir:/github/workspace/.git/worktrees/*.path
+GitHub Release	Post Run actions/checkout@v7	2026-12-04T13:55:22.6628255Z /github/runner_temp/git-credentials-14049198-35ed-4c09-894c-957835d189cf.config
+GitHub Release	Post Run actions/checkout@v7	2026-12-04T13:55:22.6638032Z [command]/usr/bin/git config --local --unset includeif.gitdir:/github/workspace/.git/worktrees/*.path \/github\/runner_temp\/git\-credentials\-14049198\-35ed\-4c09\-894c\-957835d189cf\.config
+GitHub Release	Post Run actions/checkout@v7	2026-12-04T13:55:22.6668434Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+GitHub Release	Post Run actions/checkout@v7	2026-12-04T13:55:22.6891868Z Removing credentials config '/home/runner/work/_temp/git-credentials-14049198-35ed-4c09-894c-957835d189cf.config'
+GitHub Release	Complete job	﻿2026-12-04T13:55:22.7038994Z Cleaning up orphan processes
+GitHub Release	Complete job	2026-12-04T13:55:22.7349022Z ##[warning]Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/download-artifact@v4, softprops/action-gh-release@v2. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/

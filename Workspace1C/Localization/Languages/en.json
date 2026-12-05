@@ -767,6 +767,8 @@
 
     "Settings.General.Subtab.Behavior": "Behavior & language",
     "Settings.General.Subtab.BehaviorTooltip": "Interface language and application behavior",
+    "Settings.General.Subtab.Startup": "Startup & tray",
+    "Settings.General.Subtab.StartupTooltip": "Multiple instances, tray icon, minimize and auto-start",
     "Settings.General.Subtab.Functionality": "Functionality",
     "Settings.General.Subtab.FunctionalityTooltip": "Functional mode and ITS credentials",
     "Settings.General.Subtab.ComConnector": "COM-Connector",
@@ -2901,6 +2903,8 @@
     "ServerMonitor.Infobase.CreateTitle": "Create infobase",
     "ServerMonitor.Infobase.CreateFailed": "Could not create the infobase.",
     "ServerMonitor.Infobase.Status.CreatedFormat": "Infobase \"{0}\" has been created.",
+    "ServerMonitor.Infobase.DuplicateBindingTitle": "Infobase already exists in the cluster",
+    "ServerMonitor.Infobase.DuplicateBindingFormat": "An infobase bound to database \"{0}\" on server \"{1}\" already exists in the cluster: {2}",
     "ServerMonitor.Infobase.UpdateTitle": "Edit infobase",
     "ServerMonitor.Infobase.UpdateFailed": "Could not update the infobase.",
     "ServerMonitor.Infobase.Status.UpdatedFormat": "Infobase \"{0}\" has been updated.",

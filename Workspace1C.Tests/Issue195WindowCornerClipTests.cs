@@ -20,6 +20,18 @@ namespace Workspace1C.Tests;
 /// самого окна прозрачный (подложка темы лежит на обрезанном по скруглению
 /// контейнере). В развёрнутом окне углы прямые.
 /// </para>
+/// <para>
+/// Уточнение 1.0.1.154 (третий заход): попытка 1.0.1.153 через регион HWND не помогла
+/// — настоящая причина в том, что <b>самый внешний непрозрачный слой</b> окна не был
+/// обрезан по <b>скруглённому</b> контуру (<c>ClipToBounds</c>/прямоугольный клип
+/// обрезают по прямоугольнику HWND, и подложка темы заливает углы). Введён единый
+/// предикат <see cref="WindowContentRoundingPolicy.ShouldClipOutermostOpaqueLayer"/>,
+/// клип навешивается на самый внешний непрозрачный слой обеих платформ, а регион HWND
+/// пересчитывается сразу после регистрации корневого контейнера (раньше у главного
+/// окна <c>contentRadius</c> был 0 в момент attach, и регион не применялся). В журнал
+/// <c>frame-corner</c> добавлена диагностика фактического фона окна и скруглённого
+/// клипа.
+/// </para>
 /// </summary>
 public sealed class Issue195WindowCornerClipTests
 {
@@ -150,7 +162,10 @@ public sealed class Issue195WindowCornerClipTests
         Assert.Contains("public static void AttachOwnContentRounding", code, StringComparison.Ordinal);
         Assert.Contains("if (contentRadius <= 0 && GetContentRoot(window) is not null)",
             code, StringComparison.Ordinal);
-        Assert.Contains("ApplyRoundedContentClip(contentRoot, radius)", code, StringComparison.Ordinal);
+        // Клип самого внешнего непрозрачного слоя идёт через общий предикат.
+        Assert.Contains("ApplyOutermostOpaqueLayerClip(window, contentRoot)", code, StringComparison.Ordinal);
+        Assert.Contains("WindowContentRoundingPolicy.ShouldClipOutermostOpaqueLayer(",
+            code, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -312,5 +327,83 @@ public sealed class Issue195WindowCornerClipTests
 
         var policy = ReadProjectFile("Workspace1C", "Services", "WindowContentRoundingPolicy.cs");
         Assert.Contains("ShouldClipWindowRegionDespiteOsRounding", policy, StringComparison.Ordinal);
+    }
+
+    // ====== Уточнение 1.0.1.154: клип на самом внешнем непрозрачном слое (issue #195) ======
+
+    [Fact]
+    public void ContentRoundingPolicy_OutermostOpaqueLayerClippedOnlyWhenRounded()
+    {
+        // Настоящая причина «белой заливки»: самый внешний непрозрачный слой окна не
+        // был обрезан по скруглённому контуру. Предикат обязан требовать клип, пока
+        // окно рисует собственное скругление, и не требовать его в maximized/при
+        // прямых углах.
+        Assert.True(WindowContentRoundingPolicy.ShouldClipOutermostOpaqueLayer(
+            WindowSizeMath.DefaultContentCornerRadius, maximized: false));
+        Assert.False(WindowContentRoundingPolicy.ShouldClipOutermostOpaqueLayer(
+            WindowSizeMath.DefaultContentCornerRadius, maximized: true));
+        Assert.False(WindowContentRoundingPolicy.ShouldClipOutermostOpaqueLayer(0, maximized: false));
+    }
+
+    [Fact]
+    public void BothPlatforms_UseSharedOutermostLayerClipPolicy()
+    {
+        // Обе платформы решают «какой слой обязан быть обрезан» одним предикатом:
+        // WPF — ShouldClipOutermostOpaqueLayer, Avalonia — ShouldClipContent (тот же
+        // смысл; ShouldClipOutermostOpaqueLayer делегирует ему). Source-гвард не даёт
+        // платформам снова разойтись в решении о клипе (issue #195).
+        var helper = ReadProjectFile("Workspace1C", "Views", "WindowChromeHelper.cs");
+        Assert.Contains("WindowContentRoundingPolicy.ShouldClipOutermostOpaqueLayer(",
+            helper, StringComparison.Ordinal);
+
+        var mainAvalonia = ReadProjectFile("Workspace1C", "Views", "MainWindow.Avalonia.cs");
+        var modalAvalonia = ReadProjectFile("Workspace1C", "Views", "ModalWindowBase.cs");
+        Assert.Contains("WindowContentRoundingPolicy.ShouldClipContent(", mainAvalonia, StringComparison.Ordinal);
+        Assert.Contains("WindowContentRoundingPolicy.ShouldClipContent(", modalAvalonia, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void BothPlatforms_MakeWindowBackgroundTransparentWhenRounded()
+    {
+        // Фон самого окна прозрачный, пока рисуется собственное скругление — обе
+        // платформы используют единый предикат (WPF-диалоги и главное окно, Avalonia).
+        var helper = ReadProjectFile("Workspace1C", "Views", "WindowChromeHelper.cs");
+        Assert.Contains("WindowContentRoundingPolicy.ShouldWindowBackgroundBeTransparent(",
+            helper, StringComparison.Ordinal);
+
+        var mainAvalonia = ReadProjectFile("Workspace1C", "Views", "MainWindow.Avalonia.cs");
+        var modalAvalonia = ReadProjectFile("Workspace1C", "Views", "ModalWindowBase.cs");
+        Assert.Contains("WindowContentRoundingPolicy.ShouldWindowBackgroundBeTransparent(",
+            mainAvalonia, StringComparison.Ordinal);
+        Assert.Contains("WindowContentRoundingPolicy.ShouldWindowBackgroundBeTransparent(",
+            modalAvalonia, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void WpfHelper_RecomputesRegionRightAfterContentRootAttach()
+    {
+        // Регресс 1.0.1.153: у главного окна contentRadius был 0 в момент attach
+        // (ContentRoot ещё не зарегистрирован), политика выбирала DwmRounded и регион
+        // не применялся до отложенного повтора. Теперь после регистрации корневого
+        // контейнера регион пересчитывается сразу (issue #195).
+        var code = ReadProjectFile("Workspace1C", "Views", "WindowChromeHelper.cs");
+        Assert.Contains("ApplyFrameCornerRadius(window, \"attach-content\")", code, StringComparison.Ordinal);
+        Assert.Contains("private static void ApplyOutermostOpaqueLayerClip(",
+            code, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void WpfHelper_LogsWindowBackgroundAndRoundedClipForDiagnostics()
+    {
+        // Диагностика настоящей причины (issue #195): в журнал frame-corner пишется
+        // фактический фон окна, применённый радиус клипа внешнего слоя и радиусы клипа
+        // contentHost/ContentRoot — по ним однозначно видно, какой слой непрозрачен.
+        var code = ReadProjectFile("Workspace1C", "Views", "WindowChromeHelper.cs");
+        Assert.Contains("windowBackground={windowBackground}", code, StringComparison.Ordinal);
+        Assert.Contains("contentClipRadius={outerClipRadius:0.#}", code, StringComparison.Ordinal);
+        Assert.Contains("contentHostClip=", code, StringComparison.Ordinal);
+        Assert.Contains("contentRootClip=", code, StringComparison.Ordinal);
+        Assert.Contains("DescribeWindowBackground(window)", code, StringComparison.Ordinal);
+        Assert.Contains("GetClipCornerRadius(", code, StringComparison.Ordinal);
     }
 }

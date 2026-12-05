@@ -767,6 +767,8 @@
 
     "Settings.General.Subtab.Behavior": "Поведение и язык",
     "Settings.General.Subtab.BehaviorTooltip": "Язык интерфейса и поведение приложения",
+    "Settings.General.Subtab.Startup": "Запуск и трей",
+    "Settings.General.Subtab.StartupTooltip": "Несколько экземпляров, значок в трее, сворачивание и автозапуск",
     "Settings.General.Subtab.Functionality": "Функциональность",
     "Settings.General.Subtab.FunctionalityTooltip": "Режим функциональности и учётные данные ИТС",
     "Settings.General.Subtab.ComConnector": "COM-Коннектор",
@@ -2901,6 +2903,8 @@
     "ServerMonitor.Infobase.CreateTitle": "Создание информационной базы",
     "ServerMonitor.Infobase.CreateFailed": "Не удалось создать информационную базу.",
     "ServerMonitor.Infobase.Status.CreatedFormat": "Информационная база «{0}» создана.",
+    "ServerMonitor.Infobase.DuplicateBindingTitle": "База уже существует в кластере",
+    "ServerMonitor.Infobase.DuplicateBindingFormat": "База с привязкой к БД «{0}» на сервере «{1}» уже существует в кластере: {2}",
     "ServerMonitor.Infobase.UpdateTitle": "Изменение информационной базы",
     "ServerMonitor.Infobase.UpdateFailed": "Не удалось изменить информационную базу.",
     "ServerMonitor.Infobase.Status.UpdatedFormat": "Информационная база «{0}» изменена.",

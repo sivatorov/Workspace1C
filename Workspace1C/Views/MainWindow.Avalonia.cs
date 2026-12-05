@@ -900,9 +900,15 @@ namespace Workspace1C
             {
                 var size = glass.Bounds.Size;
                 var radius = WindowState == WindowState.Maximized ? 0 : GlassCornerRadius;
-                glass.Clip = size.Width > 0 && size.Height > 0 && radius > 0
-                    ? new RectangleGeometry(new Rect(size), radius, radius)
-                    : null;
+                // Issue #195: скруглённый клип на самом внешнем непрозрачном слое окна
+                // нужен, только пока рисуется собственное скругление (radius > 0) и окно
+                // не развёрнуто. Единый предикат обеих платформ — то же решение, что у
+                // WPF (WindowChromeHelper). Вне клипа подложка не «вылезает» за рамку.
+                glass.Clip = WindowContentRoundingPolicy.ShouldClipContent(
+                        radius, WindowState == WindowState.Maximized)
+                    && size.Width > 0 && size.Height > 0
+                        ? new RectangleGeometry(new Rect(size), radius, radius)
+                        : null;
             }
             glass.SizeChanged += (_, _) => UpdateGlassClip();
             UpdateGlassClip();
@@ -928,6 +934,11 @@ namespace Workspace1C
                     // (как и в WPF, где стеклянная рамка обнуляется) — непрозрачный фон
                     // убирает остаточные участки композиции после серии разворотов.
                     RefreshGlassBackgroundForState(glass);
+                    // Issue #195: фон самого окна прозрачный, пока рисуется собственное
+                    // скругление (единая политика); в maximized фон непрозрачный.
+                    if (!IsOpaqueGlass &&
+                        WindowContentRoundingPolicy.ShouldWindowBackgroundBeTransparent(GlassCornerRadius))
+                        Background = Brushes.Transparent;
                     // Issue #185: при системной рамке стеклянной рамки/acrylic нет —
                     // ровно одна инвалидация стеклянного корня, без серии InvalidateVisual.
                     if (_useSystemTitleBar)

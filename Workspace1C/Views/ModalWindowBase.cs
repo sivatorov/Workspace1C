@@ -139,7 +139,11 @@ namespace Workspace1C
                     {
                         WindowTransparencyLevel.Transparent
                     };
-                    Background = Brushes.Transparent;
+                    // Issue #195: фон самого окна прозрачный, пока рисуется собственное
+                    // скругление (единая политика) — за круглой рамкой в четырёх углах
+                    // ничего не рисуется, подложка лежит на обрезанном «стеклянном» корне.
+                    if (WindowContentRoundingPolicy.ShouldWindowBackgroundBeTransparent(GlassCornerRadius))
+                        Background = Brushes.Transparent;
                 }
             }
             catch (Exception ex)
@@ -790,9 +794,15 @@ namespace Workspace1C
             {
                 var size = glass.Bounds.Size;
                 var radius = WindowState == WindowState.Maximized ? 0 : GlassCornerRadius;
-                glass.Clip = size.Width > 0 && size.Height > 0 && radius > 0
-                    ? new RectangleGeometry(new Rect(size), radius, radius)
-                    : null;
+                // Issue #195: скруглённый клип на самом внешнем непрозрачном слое окна
+                // нужен, только пока рисуется собственное скругление (radius > 0) и окно
+                // не развёрнуто. Единый предикат обеих платформ — то же решение, что у
+                // главного окна и WPF (WindowChromeHelper).
+                glass.Clip = WindowContentRoundingPolicy.ShouldClipContent(
+                        radius, WindowState == WindowState.Maximized)
+                    && size.Width > 0 && size.Height > 0
+                        ? new RectangleGeometry(new Rect(size), radius, radius)
+                        : null;
             }
             glass.SizeChanged += (_, _) => UpdateGlassClip();
             UpdateGlassClip();

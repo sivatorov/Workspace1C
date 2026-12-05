@@ -243,10 +243,10 @@ public sealed class Issue198StartupOptionsTests
         Assert.True(items[1].IsChecked);
     }
 
-    // ============== Опций НЕТ в меню самой программы (issue #198, п.0) ==============
+    // ============== Опций НЕТ в меню «Утилиты» и в меню трея (issue #198) ==============
     // В 1.0.1.152 обе стартовые опции были добавлены в меню «Утилиты» главного окна;
-    // в 1.0.1.153 они убраны оттуда (п.0). Опции остаются только в меню ТРЕЯ
-    // (см. тесты ниже) и в окне «Настройки».
+    // в 1.0.1.153 они убраны оттуда (п.0). В 1.0.1.154 (часть C3) они убраны и из меню
+    // ТРЕЯ — стартовые опции остались только в окне «Настройки».
 
     [Fact]
     public void Wpf_UtilitiesMenu_DoesNotShowStartupOptions()
@@ -271,38 +271,37 @@ public sealed class Issue198StartupOptionsTests
     }
 
     [Fact]
-    public void Wpf_TrayMenu_ShowsBothStartupOptions()
+    public void Wpf_TrayMenu_DoesNotShowStartupOptions()
     {
+        // Issue #198 (часть C3): стартовые опции убраны из меню ТРЕЯ — как ранее из «Утилиты».
         var tray = ReadProjectFile("Workspace1C", "Views", "MainWindow.Tray.cs");
 
-        Assert.Contains("TrayItemKind.AutoStart", tray, StringComparison.Ordinal);
-        Assert.Contains("TrayItemKind.MinimizeOnStartup", tray, StringComparison.Ordinal);
-        Assert.Contains("CreateStartupToggleItem", tray, StringComparison.Ordinal);
-        Assert.Contains("ApplyAutoStart", tray, StringComparison.Ordinal);
-        Assert.Contains("ApplyMinimizeOnStartup", tray, StringComparison.Ordinal);
-        Assert.Contains("SyncAutoStartState", tray, StringComparison.Ordinal);
+        Assert.DoesNotContain("TrayItemKind.AutoStart", tray, StringComparison.Ordinal);
+        Assert.DoesNotContain("TrayItemKind.MinimizeOnStartup", tray, StringComparison.Ordinal);
+        Assert.DoesNotContain("CreateStartupToggleItem", tray, StringComparison.Ordinal);
+        // Синхронизация галочки автозапуска нужна была только для пункта трея.
+        Assert.DoesNotContain("SyncAutoStartState", tray, StringComparison.Ordinal);
     }
 
     [Fact]
-    public void Avalonia_TrayMenu_ShowsBothStartupOptions()
+    public void Avalonia_TrayMenu_DoesNotShowStartupOptions()
     {
+        // Issue #198 (часть C3): стартовые опции убраны из меню ТРЕЯ.
         var tray = ReadProjectFile("Workspace1C", "Views", "MainWindow.Avalonia.Tray.cs");
 
-        Assert.Contains("TrayItemKind.AutoStart", tray, StringComparison.Ordinal);
-        Assert.Contains("TrayItemKind.MinimizeOnStartup", tray, StringComparison.Ordinal);
-        Assert.Contains("ApplyAutoStart", tray, StringComparison.Ordinal);
-        Assert.Contains("ApplyMinimizeOnStartup", tray, StringComparison.Ordinal);
-        Assert.Contains("SyncAutoStartState", tray, StringComparison.Ordinal);
+        Assert.DoesNotContain("TrayItemKind.AutoStart", tray, StringComparison.Ordinal);
+        Assert.DoesNotContain("TrayItemKind.MinimizeOnStartup", tray, StringComparison.Ordinal);
+        Assert.DoesNotContain("SyncAutoStartState", tray, StringComparison.Ordinal);
     }
 
     [Fact]
-    public void TrayMenuBuilder_IncludesBothStartupOptions()
+    public void TrayMenuBuilder_DoesNotIncludeStartupOptions()
     {
-        // Чистый построитель трея отдаёт обе стартовые опции — обе платформы
-        // получают их из одного источника.
+        // Issue #198 (часть C3): чистый построитель трея больше НЕ порождает стартовые опции —
+        // меню трея снова: «Открыть программу» → блоки → «Настройки» → «Выход».
         var items = new Workspace1C.Services.TrayMenuBuilder(k => k).Build(layout: null);
 
-        Assert.Contains(items, i => i.Kind == Workspace1C.Services.TrayItemKind.AutoStart);
-        Assert.Contains(items, i => i.Kind == Workspace1C.Services.TrayItemKind.MinimizeOnStartup);
+        Assert.DoesNotContain(items, i => i.Kind == Workspace1C.Services.TrayItemKind.AutoStart);
+        Assert.DoesNotContain(items, i => i.Kind == Workspace1C.Services.TrayItemKind.MinimizeOnStartup);
     }
 }

@@ -910,6 +910,26 @@ public sealed class ServerMonitorViewModel : ViewModelBase, IDisposable
         if (request is null || !HasConnected || SelectedClusterId is not Guid clusterId)
             return;
 
+        // issue #197 (комментарий 7OH от 2026-12-04 20:27): перед созданием базы в кластере
+        // проверяем, нет ли уже базы с той же привязкой к базе ИБ (DbServer+DbName). 7OH
+        // добавил ERP_1S и ERP_2S с одной базой ИБ ERP_SQL — rac создал обе. Проверяем по
+        // УЖЕ загруженному списку Infobases (обновляется при подключении и после каждого
+        // создания/удаления) — без дополнительного rac-вызова. Дубликат — не вызываем
+        // «infobase create», показываем предупреждение и выходим. Проверка — только в этом
+        // интерактивном сценарии «Добавить базу» (не в миграции/клонировании).
+        if (ClusterInfobaseDuplicateDetector.TryFindDuplicate(
+                Infobases.Select(row => row.Summary), request, out var duplicate)
+            && duplicate is not null)
+        {
+            var binding = ClusterInfobaseDuplicateDetector.Describe(duplicate);
+            var message = string.Format(
+                LocalizationManager.T("ServerMonitor.Infobase.DuplicateBindingFormat"),
+                binding.DbName, binding.DbServer, binding.ClusterName);
+            ShowWarningOnUi(message, LocalizationManager.T("ServerMonitor.Infobase.DuplicateBindingTitle"));
+            StatusText = message;
+            return;
+        }
+
         try
         {
             var ok = await _rac.CreateInfobaseAsync(BuildParams(), clusterId, request).ConfigureAwait(false);

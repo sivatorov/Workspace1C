@@ -39,6 +39,14 @@ public sealed class RacInfobaseRow
     /// <summary>Имя базы данных на сервере СУБД.</summary>
     public string DbName => _info.DbName;
 
+    /// <summary>
+    /// Исходная запись «infobase summary list» (issue #197): нужна проверке дубликата
+    /// привязки к базе ИБ перед созданием базы в кластере — строка отображает лишь часть
+    /// полей, а <see cref="Services.ClusterInfobaseDuplicateDetector"/> работает с полным
+    /// <see cref="RacInfobaseSummary"/>.
+    /// </summary>
+    public RacInfobaseSummary Summary => _info;
+
     /// <summary>Пользователь СУБД.</summary>
     public string DbUser => string.IsNullOrWhiteSpace(_info.DbUser)
         ? "—"

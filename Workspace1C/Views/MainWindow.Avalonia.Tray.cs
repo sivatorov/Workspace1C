@@ -271,10 +271,6 @@ namespace Workspace1C
         {
             menu.Items.Clear();
 
-            // Issue #198: галочка «Автозапуск при старте ОС» — по фактическому состоянию
-            // системы (файл автозапуска мог быть изменён вне приложения).
-            _vm?.SyncAutoStartState();
-
             var store = AppServices.TryGetService<ITrayMenuLayoutStore>();
             var settings = new AppSettings();
             settings.TrayMenuEditingEnabled = _vm?.TrayMenuEditingEnabled ?? false;
@@ -309,32 +305,6 @@ namespace Workspace1C
                 case TrayItemKind.Submenu:
                     AppendTraySubmenu(owner, item);
                     break;
-
-                // Issue #198: переключаемые стартовые опции в меню трея — состояние
-                // синхронизировано с настройками/системой, клик применяет сразу.
-                case TrayItemKind.AutoStart:
-                {
-                    var toggle = new NativeMenuItem(item.Text)
-                    {
-                        ToggleType = NativeMenuItemToggleType.CheckBox,
-                        IsChecked = _vm?.AutoStartEnabled == true,
-                    };
-                    toggle.Click += (_, _) => _vm?.ApplyAutoStart(toggle.IsChecked);
-                    owner.Add(toggle);
-                    break;
-                }
-
-                case TrayItemKind.MinimizeOnStartup:
-                {
-                    var toggle = new NativeMenuItem(item.Text)
-                    {
-                        ToggleType = NativeMenuItemToggleType.CheckBox,
-                        IsChecked = _vm?.MinimizeOnStartup == true,
-                    };
-                    toggle.Click += (_, _) => _vm?.ApplyMinimizeOnStartup(toggle.IsChecked);
-                    owner.Add(toggle);
-                    break;
-                }
 
                 case TrayItemKind.Settings:
                 {

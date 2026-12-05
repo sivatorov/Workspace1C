@@ -1,0 +1,21 @@
+T16 - Telegram channel check -1004425443528 (READ-ONLY, no send)
+============================================================
+UTC: 2026-12-05T07:48:30Z
+profile: C:\Users\sivat\AppData\Roaming\Workspace1C\profiles\e8971b25-df2e-4e46-b6ae-b35f3bca2c24\notifications.json
+target_chat_id: -1004425443528
+token_len: 46
+
+getChat.ok    = True
+chat.id       = -1004425443528
+chat.type     = channel
+chat.title    = Workspace 1C
+chat.username = Workspace1C
+
+getWebhookInfo.ok     = True
+webhook.url           = 
+pending_update_count  = 0
+
+RESULT: channel is reachable by the bot (getChat ok).
+The 1.0.1.153 release news was sent by CI exactly once
+(step "Telegram news", HTTP 200, ok:true).
+No local re-send was performed.
