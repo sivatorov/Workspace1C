@@ -563,6 +563,9 @@
     "Main.ConfigurationColumnTooltip": "Двойной клик — свойства базы на вкладке «Платформа»",
 
     "Settings.Title": "Настройки",
+    "Settings.Search.Placeholder": "Поиск по настройкам…",
+    "Settings.Search.NoResults": "Ничего не найдено",
+    "Settings.Search.ResultsSection": "Раздел",
     "Settings.TabPlatforms": "Платформы",
     "Settings.TabDisplay": "Отображение",
     "Settings.TabHotkeys": "Клавиши",

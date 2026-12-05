@@ -36,6 +36,14 @@ namespace Workspace1C
         /// </summary>
         internal static Forms.NotifyIcon? TrayIconInstance { get; private set; }
 
+        /// <summary>Индикатор обработки команды по работе со службами (issue #200):
+        /// счётчик активности Idle/Busy + композит иконки трея. Единый экземпляр из DI;
+        /// владельцы трея подписываются на смену состояния.</summary>
+        private Services.TrayServiceActivityIcon? _trayActivity;
+
+        /// <summary>Базовая иконка трея без индикатора (issue #200) — источник композита.</summary>
+        private Drawing.Icon? _trayBaseIcon;
+
         /// <summary>Кэш статусов служб для меню трея (issue #11, 1.0.0.14): мгновенный
         /// Ctrl+ПКМ без синхронного опроса статусов на UI-потоке.</summary>
         private Services.ServiceStatusCache? _serviceStatusCache;
@@ -62,6 +70,8 @@ namespace Workspace1C
 
                 // Важно: Icon задать ДО Visible — иначе на Win10/11 иконка в трее может не появиться
                 var icon = LoadApplicationIcon() ?? Drawing.SystemIcons.Application;
+                // issue #200: базовая иконка без индикатора — источник композита Idle/Busy.
+                _trayBaseIcon = icon;
 
                 _trayIcon = new Forms.NotifyIcon
                 {
@@ -105,6 +115,9 @@ namespace Workspace1C
                 // в кэше (раньше первые ~секунду кэш был пуст, «держать около секунды»).
                 EnsureServicesStatusTimer();
                 RefreshServicesStatusesInBackground();
+
+                // issue #200: подписка на индикатор обработки команд по службам.
+                SubscribeTrayActivity();
             }
             catch
             {
@@ -124,6 +137,59 @@ namespace Workspace1C
                 {
                     _trayIcon = null;
                 }
+            }
+        }
+
+        /// <summary>
+        /// issue #200: подписывается на единый индикатор активности служб и применяет
+        /// текущее состояние к иконке трея. Подписка идемпотентна (один раз на окно).
+        /// </summary>
+        private void SubscribeTrayActivity()
+        {
+            if (_trayActivity is not null)
+            {
+                ApplyTrayActivityIcon();
+                return;
+            }
+
+            _trayActivity = AppServices.TryGetService<Services.TrayServiceActivityIcon>();
+            if (_trayActivity is not null)
+                _trayActivity.Changed += OnTrayActivityChanged;
+            ApplyTrayActivityIcon();
+        }
+
+        /// <summary>Отписка от индикатора при освобождении значка.</summary>
+        private void UnsubscribeTrayActivity()
+        {
+            if (_trayActivity is not null)
+                _trayActivity.Changed -= OnTrayActivityChanged;
+        }
+
+        /// <summary>Событие индикатора: перерисовка иконки на UI-потоке.</summary>
+        private void OnTrayActivityChanged(object? sender, EventArgs e)
+        {
+            if (Dispatcher.CheckAccess())
+                ApplyTrayActivityIcon();
+            else
+                Dispatcher.BeginInvoke(new Action(ApplyTrayActivityIcon));
+        }
+
+        /// <summary>
+        /// Применяет к иконке трея композит по текущему состоянию индикатора (issue #200):
+        /// обычная иконка в Idle либо иконка с закрашенным правым нижним квадратиком в Busy.
+        /// </summary>
+        private void ApplyTrayActivityIcon()
+        {
+            if (_trayIcon is null || _trayBaseIcon is null || _trayActivity is null)
+                return;
+
+            try
+            {
+                _trayIcon.Icon = _trayActivity.Compose(_trayBaseIcon);
+            }
+            catch
+            {
+                // Сбой композита не должен ронять трей — остаётся текущая иконка.
             }
         }
 
@@ -1020,27 +1086,95 @@ namespace Workspace1C
                 WindowState = WindowState.Normal;
         }
 
+        /// <summary>Сворачивание при старте уже запланировано (issue #198 п.2).</summary>
+        private bool _startupMinimizeScheduled;
+
+        /// <summary>Сворачивание при старте уже применено — защита от двойного срабатывания.</summary>
+        private bool _startupMinimizeApplied;
+
         /// <summary>
         /// Issue #198: применяет настройку «Сворачивать после запуска». Вызывается из
         /// обработчика Loaded после инициализации трея и восстановления блокировки.
         /// Если настройка включена, окно уводится в трей (трей на Windows всегда доступен),
         /// иначе — обычный показ. При активной блокировке (issue #294) окно не прячется:
         /// сначала пользователь должен увидеть запрос пароля.
+        /// <para>
+        /// Issue #198 п.2: сворачивание НЕ применяется прямо здесь — <c>Loaded</c> наступает
+        /// раньше первого кадра, и спрятанное окно оставляло видимым прозрачный стеклянный
+        /// корень без содержимого. Действие откладывается до отрисовки первого кадра
+        /// (<c>ContentRendered</c>), а перед уходом в трей/панель задач снимается прозрачный
+        /// оверлей (см. <see cref="ResetStartupTransparencyOverlay"/>).
+        /// </para>
         /// </summary>
         public void ApplyStartupMinimize()
         {
-            var action = Services.StartupMinimizePolicy.Decide(
+            var plan = Services.StartupMinimizePlanner.Plan(
                 minimizeOnStartup: _viewModel?.MinimizeOnStartup == true,
                 trayAvailable: true,
                 appLocked: _viewModel?.IsAppLocked == true);
-            switch (action)
+            if (!plan.ShouldApply || _startupMinimizeScheduled)
+                return;
+            _startupMinimizeScheduled = true;
+
+            void Apply() => ApplyStartupMinimizeNow(plan);
+
+            void OnFirstFrameRendered(object? sender, EventArgs e)
+            {
+                ContentRendered -= OnFirstFrameRendered;
+                // Отдельным проходом диспетчера после кадра — чтобы окно успело отрисоваться.
+                Dispatcher.BeginInvoke(new Action(Apply),
+                    System.Windows.Threading.DispatcherPriority.ContextIdle);
+            }
+
+            ContentRendered += OnFirstFrameRendered;
+            // Страховка: если ContentRendered по какой-то причине уже прошёл (окно
+            // отрисовано раньше Loaded), применяем на простое диспетчера. Idle ниже
+            // Render, поэтому выполнится только после отрисовки кадра.
+            Dispatcher.BeginInvoke(new Action(Apply),
+                System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+        }
+
+        /// <summary>Немедленно применяет план сворачивания (после первого кадра).</summary>
+        private void ApplyStartupMinimizeNow(Services.StartupMinimizePlan plan)
+        {
+            if (_startupMinimizeApplied)
+                return;
+            _startupMinimizeApplied = true;
+
+            // Issue #198 п.2: перед уходом окна снимаем прозрачный оверлей.
+            if (plan.ResetTransparencyOverlay)
+                ResetStartupTransparencyOverlay();
+
+            switch (plan.Action)
             {
                 case Services.StartupMinimizeAction.MinimizeToTray:
                     MinimizeToTray();
                     break;
                 case Services.StartupMinimizeAction.Minimize:
+                    // Явное сворачивание в панель задач (трей недоступен) — окно не остаётся
+                    // на экране прозрачным прямоугольником.
                     WindowState = WindowState.Minimized;
                     break;
+            }
+        }
+
+        /// <summary>
+        /// Issue #198 п.2: снимает «прозрачный оверлей» перед уходом окна в трей/панель
+        /// задач. Пока окно ещё видимо, доводим раскладку до конца и перерисовываем
+        /// стеклянный корень (issue #195), чтобы к моменту <c>Hide()</c>/<c>Minimized</c>
+        /// не осталось пустого прозрачного окна без содержимого.
+        /// </summary>
+        private void ResetStartupTransparencyOverlay()
+        {
+            try
+            {
+                UpdateLayout();
+                RootContentHost?.InvalidateVisual();
+                InvalidateVisual();
+            }
+            catch
+            {
+                // Снятие оверлея не должно блокировать уход в трей/панель задач.
             }
         }
 
@@ -1163,6 +1297,10 @@ namespace Workspace1C
             _ctrlRightClickPending = false;
             _suppressedTrayMenu = null;
             _servicesTrayMenu = null;
+            // issue #200: отписка от индикатора и освобождение кэша композитов.
+            UnsubscribeTrayActivity();
+            _trayActivity = null;
+            _trayBaseIcon = null;
             if (_trayIcon != null)
             {
                 _trayIcon.Visible = false;
@@ -1517,6 +1655,12 @@ namespace Workspace1C
             if (names.Count == 0)
                 return;
 
+            // issue #200: индикатор в трее на всю операцию. Для группы/«Все сервисы» —
+            // Begin один раз на весь пакет (а не на каждый элемент), поэтому индикатор
+            // горит ровно одну операцию.
+            var activity = AppServices.TryGetService<Services.TrayServiceActivityIcon>();
+            activity?.Begin();
+
             // Операции со службами блокирующие (ServiceController) — в фоне
             // (требование Задачи 4: не блокировать UI-поток).
             Task.Run(() =>
@@ -1538,7 +1682,12 @@ namespace Workspace1C
                         // Отдельная служба не должна останавливать остальные.
                     }
                 }
-            }).ContinueWith(_ => Dispatcher.BeginInvoke(new Action(RebuildTrayMenuFromServices)), TaskScheduler.Default);
+            }).ContinueWith(_ =>
+            {
+                Dispatcher.BeginInvoke(new Action(RebuildTrayMenuFromServices));
+                // issue #200: гарантированный возврат обычной иконки (успех или ошибка).
+                activity?.End();
+            }, TaskScheduler.Default);
         }
 
         /// <summary>Пересборка меню трея после операции со службами (статусы обновились).</summary>

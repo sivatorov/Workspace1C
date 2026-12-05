@@ -75,7 +75,9 @@ public sealed class Issue175LinuxSettingsParityTests
         // Issue #175 п.4: у групп «Обслуживания» видимые границы-карточки.
         Assert.Contains("Settings.Maintenance\"), maintenanceActionsContent", code);
         Assert.Contains("Settings.DefaultDbms\"), defaultDbmsContent", code);
-        Assert.Contains("Settings.AutoStart\"), autoStartContent", code);
+        // Issue #198 (п.1): карточка «Автозапуск» перенесена в «Поведение и язык»
+        // (без рамки группы) — в «Обслуживании» её больше нет.
+        Assert.DoesNotContain("Settings.AutoStart\"), autoStartContent", code);
         Assert.Contains("Settings.DangerousOps\"), dangerousOpsContent", code);
     }
 

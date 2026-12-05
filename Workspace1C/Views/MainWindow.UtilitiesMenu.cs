@@ -93,64 +93,10 @@ public partial class MainWindow
 
         AppendNodes(menu.Items, layout.Root);
 
-        // Issue #198: обе стартовые опции («Автозапуск при старте ОС» и «Сворачивать
-        // после запуска») доступны прямо из меню «Утилиты» — не только в окне «Настройки».
-        // Показываем их только в самом меню «Утилиты», не засоряя разделы
-        // «Серверы»/«Обслуживание»/«Инструменты».
-        if (sectionGroupId is null
-            || string.Equals(sectionGroupId, UtilitiesMenuCatalog.GroupUtilities, StringComparison.Ordinal))
-        {
-            AppendStartupOptionsItems(menu.Items);
-        }
-
         // issue #146 (1.0.1.103): сноска «* — доступно в версии PRO» убрана.
         // Она не объясняла, к какому пункту относится, и путала пользователей;
         // закрытые функции по-прежнему показывают подсказку о редакции PRO.
         return menu;
-    }
-
-    /// <summary>
-    /// Issue #198: добавляет в меню «Утилиты» два переключаемых пункта стартовых опций —
-    /// «Автозапуск при старте ОС» и «Сворачивать после запуска». Перед построением
-    /// автозапуск сверяется с фактическим состоянием системы (реестр), чтобы галочка
-    /// отражала реальность. Переключение применяется сразу и сохраняется
-    /// (<c>ApplyAutoStart</c> / <c>ApplyMinimizeOnStartup</c>).
-    /// </summary>
-    private void AppendStartupOptionsItems(ItemCollection target)
-    {
-        if (_viewModel is null || target is null)
-            return;
-
-        // Галочка автозапуска — по фактическому состоянию системы, а не только по настройке.
-        _viewModel.SyncAutoStartState();
-
-        var options = StartupOptionsMenu.Build(
-            _viewModel.AutoStartEnabled, _viewModel.MinimizeOnStartup);
-        if (options.Count == 0)
-            return;
-
-        target.Add(new Separator());
-        foreach (var option in options)
-        {
-            var item = new MenuItem
-            {
-                Style = TryFindResource("ModernMenuItem") as Style,
-                Header = option.Text,
-                IsCheckable = true,
-                IsChecked = option.IsChecked,
-                // Меню не закрывается при переключении — можно сразу задать обе опции.
-                StaysOpenOnClick = true,
-            };
-            var id = option.Id;
-            item.Click += (_, _) =>
-            {
-                if (id == StartupOptionsMenu.AutoStartId)
-                    _viewModel.ApplyAutoStart(item.IsChecked);
-                else if (id == StartupOptionsMenu.MinimizeOnStartupId)
-                    _viewModel.ApplyMinimizeOnStartup(item.IsChecked);
-            };
-            target.Add(item);
-        }
     }
 
     /// <summary>Рекурсивно добавляет узлы компоновки в целевой список пунктов меню.</summary>

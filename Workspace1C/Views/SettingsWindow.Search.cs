@@ -1,0 +1,113 @@
+#if WINDOWS
+using System;
+using System.Windows;
+using System.Windows.Controls;
+using Workspace1C.Services;
+
+namespace Workspace1C
+{
+    /// <summary>
+    /// Поиск по настройкам (issue #201) для версии под Windows: поле ввода,
+    /// всплывающий список совпадений и навигация к найденной настройке.
+    ///
+    /// Логика каталога и фильтра — в общем чистом сервисе
+    /// <see cref="SettingsSearchIndex"/>/<see cref="SettingsSearchFilter"/>.
+    /// Здесь — только платформенная часть: переключение вкладок и фокус.
+    /// </summary>
+    public partial class SettingsWindow
+    {
+        /// <summary>
+        /// Реакция на ввод в поле поиска: пересобирает плоский список совпадений
+        /// (заголовок + путь-раздел) и открывает/закрывает всплывающий список.
+        /// </summary>
+        private void OnSettingsSearchTextChanged(object sender, TextChangedEventArgs e)
+        {
+            UpdateSettingsSearchResults();
+        }
+
+        /// <summary>
+        /// Обновляет результаты поиска по текущему запросу. Пустой запрос очищает
+        /// список и прячет попап (issue #201: «пустой запрос → пусто»).
+        /// </summary>
+        private void UpdateSettingsSearchResults()
+        {
+            var query = SettingsSearchBox?.Text;
+            var hasQuery = !string.IsNullOrWhiteSpace(query);
+
+            if (SettingsSearchPlaceholder != null)
+                SettingsSearchPlaceholder.Visibility = hasQuery ? Visibility.Collapsed : Visibility.Visible;
+
+            if (!hasQuery)
+            {
+                if (SettingsSearchResultsList != null)
+                    SettingsSearchResultsList.ItemsSource = null;
+                if (SettingsSearchPopup != null)
+                    SettingsSearchPopup.IsOpen = false;
+                if (SettingsSearchNoResults != null)
+                    SettingsSearchNoResults.Visibility = Visibility.Collapsed;
+                return;
+            }
+
+            var matches = SettingsSearchFilter.Search(query, SettingsSearchIndex.Entries);
+            var results = SettingsSearchIndex.ToResults(matches);
+
+            if (SettingsSearchResultsList != null)
+                SettingsSearchResultsList.ItemsSource = results;
+            if (SettingsSearchPopup != null)
+                SettingsSearchPopup.IsOpen = results.Count > 0;
+            if (SettingsSearchNoResults != null)
+                SettingsSearchNoResults.Visibility = results.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        }
+
+        /// <summary>
+        /// Выбор совпадения: переход на нужную верхнюю и под-вкладку и фокус
+        /// соответствующего контрола (по имени из каталога).
+        /// </summary>
+        private void OnSettingsSearchResultSelected(object sender, SelectionChangedEventArgs e)
+        {
+            if (SettingsSearchResultsList?.SelectedItem is not SettingsSearchResult result)
+                return;
+
+            NavigateToSearchTarget(result.TargetTabKey, result.ControlName);
+
+            if (SettingsSearchPopup != null)
+                SettingsSearchPopup.IsOpen = false;
+        }
+
+        /// <summary>
+        /// Переходит к целевой под-вкладке и фокусирует контрол настройки.
+        /// Навигация описывается картой <see cref="SettingsSearchIndex.Targets"/>,
+        /// имена вкладок совпадают с <c>x:Name</c> в разметке.
+        /// </summary>
+        private void NavigateToSearchTarget(string targetKey, string? controlName)
+        {
+            if (!SettingsSearchIndex.Targets.TryGetValue(targetKey, out var target))
+                return;
+
+            if (SettingsTabs != null && FindName(target.TopTabName) is TabItem topTab)
+                SettingsTabs.SelectedItem = topTab;
+
+            if (target.SubTabControlName != null &&
+                FindName(target.SubTabControlName) is TabControl subTabs &&
+                target.SubTabIndex >= 0 && target.SubTabIndex < subTabs.Items.Count)
+            {
+                subTabs.SelectedIndex = target.SubTabIndex;
+            }
+
+            if (string.IsNullOrEmpty(controlName))
+                return;
+
+            // Фокус — после раскладки выбранной вкладки (контент вкладки может
+            // быть создан лишь при переключении).
+            Dispatcher.BeginInvoke(new Action(() =>
+            {
+                if (FindName(controlName) is FrameworkElement element)
+                {
+                    element.BringIntoView();
+                    element.Focus();
+                }
+            }), System.Windows.Threading.DispatcherPriority.Loaded);
+        }
+    }
+}
+#endif

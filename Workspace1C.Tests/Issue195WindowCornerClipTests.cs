@@ -185,4 +185,132 @@ public sealed class Issue195WindowCornerClipTests
         Assert.Contains("WindowSizeMath.DefaultContentCornerRadius", mainAvalonia, StringComparison.Ordinal);
         Assert.Contains("WindowSizeMath.DefaultContentCornerRadius", modalAvalonia, StringComparison.Ordinal);
     }
+
+    // ============ Уточнение 1.0.1.153: нет белой заливки при неподтверждённом DWM ============
+
+    [Fact]
+    public void ContentRoundingPolicy_ClipsWindowRegionWhenDwmRoundingUnconfirmed()
+    {
+        // Собственное скругление + DWM скругление НЕ подтверждено (RDP/виртуализация,
+        // dwmState=unknown) — регион окна обязателен, иначе в четырёх углах за круглой
+        // рамкой просвечивает непрозрачный слой («белая заливка в углах», issue #195).
+        Assert.True(WindowContentRoundingPolicy.ShouldClipWindowRegionDespiteOsRounding(
+            ownRounding: true, dwmRoundingConfirmed: false));
+        // DWM подтвердил скругление — регион не нужен (сохраняем системную тень).
+        Assert.False(WindowContentRoundingPolicy.ShouldClipWindowRegionDespiteOsRounding(
+            ownRounding: true, dwmRoundingConfirmed: true));
+        // Своего скругления нет — обрезать нечего.
+        Assert.False(WindowContentRoundingPolicy.ShouldClipWindowRegionDespiteOsRounding(
+            ownRounding: false, dwmRoundingConfirmed: false));
+    }
+
+    [Fact]
+    public void FrameCorner_Win11UnknownDwmWithOwnRounding_ClipsRegion()
+    {
+        // Ровно случай из журнала frame-corner этого окружения (issue #195, регресс
+        // 1.0.1.152): osRounds=True (Windows 11), но dwmState=unknown
+        // (dwmCornerHr=0x80070057), окно рисует собственное скруглённое содержимое
+        // (contentRadius=10). Раньше выбиралась политика DwmRounded (radius=8) и регион
+        // НЕ применялся (regionApplied=False) — в углах оставалась непрозрачная заливка.
+        var frame = WindowSizeMath.ResolveFrameCornerRadius(new WindowSizeMath.FrameRoundingInputs(
+            DwmStateKnown: false,
+            DwmRounded: false,
+            WindowShown: true,
+            Maximized: false,
+            CompositionEnabled: true,
+            OsRoundsWindows: true,
+            ContentCornerRadius: WindowSizeMath.DefaultContentCornerRadius,
+            SystemRadius: 8));
+
+        Assert.Equal(WindowSizeMath.FrameCornerPolicy.ContentRadius, frame.Policy);
+        Assert.Equal(WindowSizeMath.DefaultContentCornerRadius, frame.Radius);
+
+        var region = WindowSizeMath.ResolveWindowRegion(new WindowSizeMath.WindowRegionInputs(
+            Policy: frame.Policy,
+            RadiusDip: frame.Radius,
+            FrameOptOut: false,
+            DpiScale: 1.0));
+        Assert.True(region.Apply);
+        Assert.Equal((int)Math.Ceiling(frame.Radius * 2), region.DiameterPixels);
+        Assert.Equal(20, region.DiameterPixels);
+    }
+
+    [Fact]
+    public void FrameCorner_Win11ConfirmedRounding_StaysSystemRoundedNoRegion()
+    {
+        // Windows 11, DWM подтвердил скругление (dwmState=rounded): прежнее поведение —
+        // системный радиус, регион не применяется (сохраняется системная тень).
+        var frame = WindowSizeMath.ResolveFrameCornerRadius(new WindowSizeMath.FrameRoundingInputs(
+            DwmStateKnown: true,
+            DwmRounded: true,
+            WindowShown: true,
+            Maximized: false,
+            CompositionEnabled: true,
+            OsRoundsWindows: true,
+            ContentCornerRadius: WindowSizeMath.DefaultContentCornerRadius,
+            SystemRadius: 8));
+
+        Assert.Equal(WindowSizeMath.FrameCornerPolicy.DwmRounded, frame.Policy);
+        Assert.Equal(8, frame.Radius);
+
+        var region = WindowSizeMath.ResolveWindowRegion(new WindowSizeMath.WindowRegionInputs(
+            Policy: frame.Policy,
+            RadiusDip: frame.Radius,
+            FrameOptOut: false,
+            DpiScale: 1.0));
+        Assert.False(region.Apply);
+    }
+
+    [Fact]
+    public void FrameCorner_Win11UnknownDwmWithoutOwnRounding_StaysSystemRounded()
+    {
+        // Окно без собственного скругления (contentRadius=0) на Windows 11 при
+        // неизвестном DWM — прежнее поведение (системный радиус): прозрачных углов у
+        // такого окна нет, белой заливки не возникает.
+        var frame = WindowSizeMath.ResolveFrameCornerRadius(new WindowSizeMath.FrameRoundingInputs(
+            DwmStateKnown: false,
+            DwmRounded: false,
+            WindowShown: true,
+            Maximized: false,
+            CompositionEnabled: true,
+            OsRoundsWindows: true,
+            ContentCornerRadius: 0,
+            SystemRadius: 8));
+
+        Assert.Equal(WindowSizeMath.FrameCornerPolicy.DwmRounded, frame.Policy);
+    }
+
+    [Fact]
+    public void FrameCorner_Maximized_StraightCornersNoClip()
+    {
+        // В развёрнутом окне углы прямые: клип по скруглённому контуру не нужен — ни для
+        // содержимого, ни для региона окна.
+        var frame = WindowSizeMath.ResolveFrameCornerRadius(new WindowSizeMath.FrameRoundingInputs(
+            DwmStateKnown: false,
+            DwmRounded: false,
+            WindowShown: true,
+            Maximized: true,
+            CompositionEnabled: true,
+            OsRoundsWindows: true,
+            ContentCornerRadius: WindowSizeMath.DefaultContentCornerRadius,
+            SystemRadius: 8));
+
+        Assert.Equal(WindowSizeMath.FrameCornerPolicy.Maximized, frame.Policy);
+        Assert.Equal(0, frame.Radius);
+        Assert.False(WindowContentRoundingPolicy.ShouldClipContent(frame.Radius, maximized: true));
+        Assert.False(WindowSizeMath.ResolveWindowRegion(new WindowSizeMath.WindowRegionInputs(
+            Policy: frame.Policy, RadiusDip: frame.Radius, FrameOptOut: false, DpiScale: 1.0)).Apply);
+    }
+
+    [Fact]
+    public void SourceGuard_FrameRoundingConsultsWindowRegionPolicy()
+    {
+        // Единая точка: расчёт радиуса рамки обращается к политике региона окна, поэтому
+        // «белая заливка в углах» при неподтверждённом DWM исключена (issue #195).
+        var math = ReadProjectFile("Workspace1C", "Services", "WindowSizeMath.cs");
+        Assert.Contains("ShouldClipWindowRegionDespiteOsRounding", math, StringComparison.Ordinal);
+
+        var policy = ReadProjectFile("Workspace1C", "Services", "WindowContentRoundingPolicy.cs");
+        Assert.Contains("ShouldClipWindowRegionDespiteOsRounding", policy, StringComparison.Ordinal);
+    }
 }

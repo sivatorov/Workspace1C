@@ -53,6 +53,12 @@ namespace Workspace1C
             BlockJobsCheck.IsChecked = source.Connection.BlockScheduledJobs;
             PlatformBox.Text = BuildPlatformDisplay(source);
 
+            // Issue #202: «СУБД» предзаполняется из общей настройки «Тип СУБД по умолчанию»
+            // (при «не задан» остаётся прежнее значение поля — поведение не меняется).
+            DbmsBox.Text = DbmsDefaults.DropdownDefault(
+                AppServices.GetRequiredService<IInfobaseRepository>().LoadSettings().DefaultDbmsKind,
+                DbmsBox.Text);
+
             GroupPathBox.Text = string.IsNullOrWhiteSpace(_selectedGroupPath)
                 ? LocalizationManager.T("Connection.NoGroup")
                 : _selectedGroupPath;

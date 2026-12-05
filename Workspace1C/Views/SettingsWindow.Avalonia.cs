@@ -77,6 +77,24 @@ namespace Workspace1C
         /// <summary>Контрол вложенных вкладок раздела «Отображение» (Значки/Колонки/…).</summary>
         private TabControl? _displaySubTabs;
 
+        // ---- Поиск по настройкам (issue #201) ----
+        // Ссылки на верхние вкладки и контролы под-вкладок: по ним навигация из
+        // результатов поиска переключает нужный раздел (логика — в
+        // SettingsSearchIndex/SettingsSearchFilter).
+        private TabItem? _tabGeneral;
+        private TabItem? _tabDisplay;
+        private TabItem? _tabThemes;
+        private TabItem? _tabAppearance;
+        private TabItem? _tabHotkeys;
+        private TabItem? _tabUtilitiesMenu;
+        private TabItem? _tabPlatforms;
+        private TabItem? _tabIbases;
+        private TabItem? _tabBases;
+        private TabItem? _tabLogging;
+        private TabItem? _tabAbout;
+        private TabControl? _generalSubTabs;
+        private TabControl? _basesSubTabs;
+
         // ---- Блок «Лицензия» вкладки «О программе» (пункт 3 плана ПРО) ----
         // Ссылки на контролы сохраняются в полях: RefreshAboutLicenseUi меняет
         // текст и видимость без пересборки окна (в том числе после смены языка).
@@ -254,8 +272,15 @@ namespace Workspace1C
         private Control BuildRoot()
         {
             var grid = new Grid { Margin = new Thickness(16) };
+            grid.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
             grid.RowDefinitions.Add(new RowDefinition(new GridLength(1, GridUnitType.Star)));
             grid.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
+
+            // Поиск по настройкам (issue #201): навигатор «поверх» существующей
+            // раскладки вкладок — поле ввода и всплывающий список совпадений.
+            var settingsSearchBar = BuildSettingsSearchBar();
+            Grid.SetRow(settingsSearchBar, 0);
+            grid.Children.Add(settingsSearchBar);
 
             // Вид колонки вкладок задаёт тема из словаря; TabStripPlacement её
             // шаблон не читает, но свойство ставится, чтобы состояние контрола
@@ -741,6 +766,62 @@ namespace Workspace1C
             settingsBehavior.Children.Add(catchUpCheck);
             settingsBehavior.Children.Add(themeFollowsOsCheck);
 
+            // Issue #198 (п.1): настройки автозапуска и каталога копий экрана перенесены
+            // из «Базы → Обслуживание» сюда, в «Поведение и язык». Без рамки группы;
+            // галочки — в стиле целевой группы (SettingsToggle через SettingsSwitch);
+            // длинные подсказки — в кружок «?» (HelpLink, параметр helpTextKey).
+            var autoStartCheck = SettingsSwitch(
+                "Settings.AutoStartEnable", _viewModel.AutoStartEnabled,
+                "IconRocketLaunch", "@SuccessBrush", helpTextKey: "Settings.AutoStartHint");
+            autoStartCheck.Margin = new Thickness(0, 0, 0, 6);
+            settingsBehavior.Children.Add(autoStartCheck);
+
+            var minimizeOnStartupCheck = SettingsSwitch(
+                "Settings.MinimizeOnStartupEnable", _viewModel.MinimizeOnStartup,
+                "IconWindowMinimize", "@WarningBrush", helpTextKey: "Settings.MinimizeOnStartupHint");
+            minimizeOnStartupCheck.Margin = new Thickness(0, 0, 0, 6);
+            settingsBehavior.Children.Add(minimizeOnStartupCheck);
+
+            var screenshotDirLabel = new TextBlock
+            {
+                Text = LocalizationManager.T("Settings.Screenshot.DirectoryLabel"),
+                Margin = new Thickness(0, 4, 0, 4)
+            };
+            ThemeBrushes.Bind(screenshotDirLabel, TextBlock.ForegroundProperty, "TextPrimaryBrush");
+            settingsBehavior.Children.Add(screenshotDirLabel);
+
+            var screenshotDirRow = new Grid();
+            screenshotDirRow.ColumnDefinitions.Add(new ColumnDefinition(new GridLength(1, GridUnitType.Star)));
+            screenshotDirRow.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Auto));
+            var screenshotDirBox = new TextBox
+            {
+                Text = _viewModel.ScreenshotSaveDirectory,
+                HorizontalAlignment = HorizontalAlignment.Stretch,
+                VerticalContentAlignment = VerticalAlignment.Center,
+                Height = 34
+            };
+            screenshotDirBox.Styled(ControlThemes.ModernTextBox);
+            screenshotDirRow.Children.Add(screenshotDirBox);
+            var screenshotBrowse = new Button
+            {
+                Content = LocalizationManager.T("Common.Browse"),
+                Margin = new Thickness(6, 0, 0, 0),
+                Padding = new Thickness(12, 6)
+            };
+            // Вторичный стиль темы (issue #46): раньше кнопка «Обзор» рисовалась
+            // дефолтным стилем и не переключалась с темой.
+            screenshotBrowse.Styled(ControlThemes.SecondaryButton);
+            screenshotBrowse.Click += (_, _) =>
+            {
+                var picked = _viewModel.PickFolder(
+                    LocalizationManager.T("Settings.Screenshot.ChooseDir"), screenshotDirBox.Text);
+                if (!string.IsNullOrWhiteSpace(picked))
+                    screenshotDirBox.Text = picked;
+            };
+            Grid.SetColumn(screenshotBrowse, 1);
+            screenshotDirRow.Children.Add(screenshotBrowse);
+            settingsBehavior.Children.Add(screenshotDirRow);
+
 
             // Параметры текущей сессии
             var defaultClientLabel = new TextBlock { Text = LocalizationManager.T("Settings.DefaultClientLabel"), FontWeight = FontWeight.SemiBold, Margin = new Thickness(0, 8, 0, 0) };
@@ -1173,6 +1254,7 @@ namespace Workspace1C
             generalTabs.Items.Add(SubTab("Settings.General.Subtab.Functionality", "Settings.General.Subtab.FunctionalityTooltip", "IconTune", settingsFunctionality));
             generalTabs.Items.Add(SubTab("Settings.General.Subtab.ComConnector", "Settings.General.Subtab.ComConnectorTooltip", "IconLink", settingsCom));
             generalTabs.Items.Add(SubTab("Settings.General.Subtab.CommonAuth", "Settings.General.Subtab.CommonAuthTooltip", "IconAccountKey", settingsCommonAuth));
+            _generalSubTabs = generalTabs;
 
             // Аудит UI P1-1: «Настройки» — заголовок группы, а не выбранный пункт,
             // поэтому он не получает акцентную плашку (SettingsGroupTabItem).
@@ -3229,69 +3311,6 @@ namespace Workspace1C
                 LocalizationManager.T("Settings.DefaultDbms"), defaultDbmsContent,
                 new Thickness(10, 8), 10));
 
-            // Автозапуск при старте ОС (функция №31, Этап 8) и каталог копий экрана (функция №30).
-            var autoStartContent = new StackPanel();
-            autoStartContent.Children.Add(Hint(LocalizationManager.T("Settings.AutoStartHint")));
-            var autoStartCheck = new CheckBox
-            {
-                Content = LocalizationManager.T("Settings.AutoStartEnable"),
-                IsChecked = _viewModel.AutoStartEnabled,
-                Margin = new Thickness(0, 0, 0, 8)
-            };
-            autoStartContent.Children.Add(autoStartCheck);
-
-            // Issue #198: «Сворачивать после запуска» — вторая опция автозапуска.
-            var minimizeOnStartupCheck = new CheckBox
-            {
-                Content = LocalizationManager.T("Settings.MinimizeOnStartupEnable"),
-                IsChecked = _viewModel.MinimizeOnStartup,
-                Margin = new Thickness(0, 0, 0, 8)
-            };
-            ToolTip.SetTip(minimizeOnStartupCheck, LocalizationManager.T("Settings.MinimizeOnStartupHint"));
-            autoStartContent.Children.Add(minimizeOnStartupCheck);
-
-            var screenshotDirLabel = new TextBlock
-            {
-                Text = LocalizationManager.T("Settings.Screenshot.DirectoryLabel"),
-                Margin = new Thickness(0, 4, 0, 4)
-            };
-            autoStartContent.Children.Add(screenshotDirLabel);
-
-            var screenshotDirRow = new Grid();
-            screenshotDirRow.ColumnDefinitions.Add(new ColumnDefinition(new GridLength(1, GridUnitType.Star)));
-            screenshotDirRow.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Auto));
-            var screenshotDirBox = new TextBox
-            {
-                Text = _viewModel.ScreenshotSaveDirectory,
-                HorizontalAlignment = HorizontalAlignment.Stretch,
-                VerticalContentAlignment = VerticalAlignment.Center,
-                Height = 34
-            };
-            screenshotDirBox.Styled(ControlThemes.ModernTextBox);
-            screenshotDirRow.Children.Add(screenshotDirBox);
-            var screenshotBrowse = new Button
-            {
-                Content = LocalizationManager.T("Common.Browse"),
-                Margin = new Thickness(6, 0, 0, 0),
-                Padding = new Thickness(12, 6)
-            };
-            // Вторичный стиль темы (issue #46): раньше кнопка «Обзор» рисовалась
-            // дефолтным стилем и не переключалась с темой.
-            screenshotBrowse.Styled(ControlThemes.SecondaryButton);
-            screenshotBrowse.Click += (_, _) =>
-            {
-                var picked = _viewModel.PickFolder(
-                    LocalizationManager.T("Settings.Screenshot.ChooseDir"), screenshotDirBox.Text);
-                if (!string.IsNullOrWhiteSpace(picked))
-                    screenshotDirBox.Text = picked;
-            };
-            Grid.SetColumn(screenshotBrowse, 1);
-            screenshotDirRow.Children.Add(screenshotBrowse);
-            autoStartContent.Children.Add(screenshotDirRow);
-            basesMaintenancePanel.Children.Add(SettingsGroup(
-                LocalizationManager.T("Settings.AutoStart"), autoStartContent,
-                new Thickness(10, 8), 10));
-
             var dangerousOpsContent = new StackPanel();
             dangerousOpsContent.Children.Add(Hint(LocalizationManager.T("Settings.Bases.DangerousHint")));
 
@@ -3318,6 +3337,7 @@ namespace Workspace1C
             basesTabs.Items.Add(SubTab("Settings.Bases.Subtab.List", "Settings.Bases.Subtab.ListTooltip", "IconDatabase", basesListPanel, nestedInInset: true));
             basesTabs.Items.Add(SubTab("Settings.Bases.Subtab.Templates", "Settings.Bases.Subtab.TemplatesTooltip", "IconFolder", basesTemplatesPanel, nestedInInset: true));
             basesTabs.Items.Add(SubTab("Settings.Bases.Subtab.Maintenance", "Settings.Bases.Subtab.MaintenanceTooltip", "IconWrench", basesMaintenancePanel, nestedInInset: true));
+            _basesSubTabs = basesTabs;
             bases.Children.Add(basesTabs);
 
             // Issue #175 (1.0.1.128): ibases.v8i — отдельная вкладка, как в Windows
@@ -3926,7 +3946,21 @@ namespace Workspace1C
             tabs.Items.Add(tabAccounts);
             tabs.Items.Add(tabAbout);
 
-            Grid.SetRow(tabs, 0);
+            // Ссылки для навигации из поиска по настройкам (issue #201): порядок
+            // совпадает с порядком добавления вкладок выше.
+            _tabGeneral = tabGeneral;
+            _tabDisplay = tabDisplay;
+            _tabThemes = tabThemes;
+            _tabAppearance = tabAppearance;
+            _tabHotkeys = tabHotkeys;
+            _tabUtilitiesMenu = tabUtilitiesMenu;
+            _tabPlatforms = tabPlatforms;
+            _tabIbases = tabIbases;
+            _tabBases = tabBases;
+            _tabLogging = tabLogging;
+            _tabAbout = tabAbout;
+
+            Grid.SetRow(tabs, 1);
             // Issue #175 (1.0.1.128): нижний отступ вкладок отделяет прокручиваемое
             // содержимое от кнопки «Синхронизация настроек» — края больше не
             // наезжают на её границу.
@@ -4362,7 +4396,7 @@ namespace Workspace1C
             buttons.Children.Add(cancel);
             footer.Children.Add(syncButton);
             footer.Children.Add(buttons);
-            Grid.SetRow(footer, 1);
+            Grid.SetRow(footer, 2);
             grid.Children.Add(footer);
 
             return grid;

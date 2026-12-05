@@ -1010,6 +1010,10 @@ public sealed class ServicesWindowViewModel : ViewModelBase
             return;
 
         IsBusy = true;
+        // issue #200: индикатор в трее на всю операцию (для группы — один раз на пакет,
+        // а не на каждый элемент). Сброс — в finally, гарантированно по завершении.
+        var activity = AppServices.TryGetService<TrayServiceActivityIcon>();
+        activity?.Begin();
         var failures = new List<string>();
         try
         {
@@ -1026,6 +1030,7 @@ public sealed class ServicesWindowViewModel : ViewModelBase
         finally
         {
             IsBusy = false;
+            activity?.End();
         }
 
         if (failures.Count > 0)
@@ -1063,6 +1068,10 @@ public sealed class ServicesWindowViewModel : ViewModelBase
             return;
 
         IsBusy = true;
+        // issue #200: индикатор в трее на всю группу целиком — Begin один раз на пакет,
+        // а не на каждый член группы; сброс в finally.
+        var activity = AppServices.TryGetService<TrayServiceActivityIcon>();
+        activity?.Begin();
         var failures = new List<string>();
         try
         {
@@ -1079,6 +1088,7 @@ public sealed class ServicesWindowViewModel : ViewModelBase
         finally
         {
             IsBusy = false;
+            activity?.End();
         }
 
         if (failures.Count > 0)

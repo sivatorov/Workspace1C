@@ -1,0 +1,263 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text.Json;
+using Workspace1C.Services;
+using Xunit;
+
+namespace Workspace1C.Tests;
+
+/// <summary>
+/// Issue #201 «Поиск по настройкам»: чистая логика каталога и фильтра
+/// (<see cref="SettingsSearchIndex"/>/<see cref="SettingsSearchFilter"/>).
+/// Проверяются: RU/EN заголовки, синонимы-ключевые слова, пустой запрос,
+/// отсутствие совпадений и ранжирование по релевантности.
+/// </summary>
+public sealed class Issue201SettingsSearchTests
+{
+    // ===================== Вспомогательные методы =====================
+
+    private static string FindRepoRoot()
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir != null)
+        {
+            if (Directory.Exists(Path.Combine(dir.FullName, "Workspace1C", "Views")) &&
+                Directory.Exists(Path.Combine(dir.FullName, "Workspace1C.Tests")))
+                return dir.FullName;
+            dir = dir.Parent;
+        }
+        throw new InvalidOperationException("Корень репозитория не найден из тестового каталога.");
+    }
+
+    private static Dictionary<string, string> LoadLanguageStrings(string code)
+    {
+        var path = Path.Combine(FindRepoRoot(), "Workspace1C", "Localization", "Languages", $"{code}.json");
+        Assert.True(File.Exists(path), $"Файл языка не найден: {path}");
+        using var document = JsonDocument.Parse(File.ReadAllText(path));
+        var strings = document.RootElement.GetProperty("strings");
+        var result = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var property in strings.EnumerateObject())
+            result[property.Name] = property.Value.GetString() ?? string.Empty;
+        return result;
+    }
+
+    /// <summary>Резолвер заголовков по реальным RU/EN словарям (не зависит от текущего языка UI).</summary>
+    private static Func<string, IEnumerable<string>> RuEnResolver()
+    {
+        var ru = LoadLanguageStrings("ru");
+        var en = LoadLanguageStrings("en");
+        return key => new[]
+        {
+            ru.TryGetValue(key, out var r) ? r : key,
+            en.TryGetValue(key, out var e) ? e : key,
+        };
+    }
+
+    private static Func<string, IEnumerable<string>> MapResolver(params (string Key, string Ru, string En)[] items)
+    {
+        var map = items.ToDictionary(x => x.Key, x => new[] { x.Ru, x.En }, StringComparer.Ordinal);
+        return key => map.TryGetValue(key, out var v) ? v : new[] { key };
+    }
+
+    // ===================== Пустой запрос =====================
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    [InlineData("\t\r\n")]
+    public void Search_EmptyOrWhitespaceQuery_ReturnsEmpty(string? query)
+    {
+        var results = SettingsSearchFilter.Search(query, SettingsSearchIndex.Entries);
+        Assert.Empty(results);
+    }
+
+    [Fact]
+    public void Search_NullEntries_ReturnsEmpty()
+    {
+        var results = SettingsSearchFilter.Search("язык", null!);
+        Assert.Empty(results);
+    }
+
+    // ===================== RU/EN заголовки =====================
+
+    private static readonly SettingsSearchEntry[] SyntheticEntries =
+    {
+        new("LanguageComboBox", "T.Language", "T.Sec.Behavior", "General.Behavior", "язык", "language"),
+        new("ShowTrayIconCheck", "T.ShowTrayIcon", "T.Sec.Behavior", "General.Behavior", "трей", "tray"),
+        new("FontFamilyComboBox", "T.FontFamily", "T.Sec.Font", "Display.Font", "шрифт", "font"),
+    };
+
+    private static Func<string, IEnumerable<string>> SyntheticResolver => MapResolver(
+        ("T.Language", "Язык интерфейса", "Interface language"),
+        ("T.ShowTrayIcon", "Значок в области уведомлений", "Notification area icon"),
+        ("T.FontFamily", "Семейство шрифта", "Font family"),
+        ("T.Sec.Behavior", "Поведение и язык", "Behavior and language"),
+        ("T.Sec.Font", "Шрифт", "Font"));
+
+    [Fact]
+    public void Search_RussianTitle_FindsEntry()
+    {
+        var results = SettingsSearchFilter.Search("Язык", SyntheticEntries, SyntheticResolver);
+        Assert.Contains(results, e => e.Id == "LanguageComboBox");
+    }
+
+    [Fact]
+    public void Search_EnglishTitle_FindsEntry_IndependentOfCurrentLanguage()
+    {
+        // Даже если UI на русском, английское слово находит настройку (и наоборот).
+        var results = SettingsSearchFilter.Search("language", SyntheticEntries, SyntheticResolver);
+        Assert.Contains(results, e => e.Id == "LanguageComboBox");
+
+        var resultsRu = SettingsSearchFilter.Search("язык", SyntheticEntries, SyntheticResolver);
+        Assert.Contains(resultsRu, e => e.Id == "LanguageComboBox");
+    }
+
+    [Fact]
+    public void Search_KeywordSynonym_FindsEntry()
+    {
+        // «tray» — синоним-ключевое слово, а не часть заголовка.
+        var results = SettingsSearchFilter.Search("tray", SyntheticEntries, SyntheticResolver);
+        Assert.Contains(results, e => e.Id == "ShowTrayIconCheck");
+    }
+
+    [Fact]
+    public void Search_IsCaseInsensitive()
+    {
+        var lower = SettingsSearchFilter.Search("font", SyntheticEntries, SyntheticResolver);
+        var upper = SettingsSearchFilter.Search("FONT", SyntheticEntries, SyntheticResolver);
+        Assert.Equal(lower.Select(e => e.Id), upper.Select(e => e.Id));
+        Assert.Contains(lower, e => e.Id == "FontFamilyComboBox");
+    }
+
+    [Fact]
+    public void Search_NoMatches_ReturnsEmpty()
+    {
+        var results = SettingsSearchFilter.Search("абсолютно-несуществующий-запрос-123", SyntheticEntries, SyntheticResolver);
+        Assert.Empty(results);
+    }
+
+    // ===================== Ранжирование =====================
+
+    [Fact]
+    public void Search_ExactTitleRanksBeforeContains()
+    {
+        var entries = new[]
+        {
+            new SettingsSearchEntry("Exact", "T.Exact", "T.Sec", "General.Behavior"),
+            new SettingsSearchEntry("Contains", "T.Contains", "T.Sec", "General.Behavior"),
+        };
+        var resolver = MapResolver(
+            ("T.Exact", "Тема", "Theme"),
+            ("T.Contains", "Тема приложения", "Application theme"),
+            ("T.Sec", "Раздел", "Section"));
+
+        var results = SettingsSearchFilter.Search("Тема", entries, resolver);
+
+        Assert.Equal(2, results.Count);
+        Assert.Equal("Exact", results[0].Id);
+        Assert.Equal("Contains", results[1].Id);
+    }
+
+    [Fact]
+    public void Search_MultiWord_RequiresAllTokens()
+    {
+        var entries = new[]
+        {
+            new SettingsSearchEntry("Both", "T.Both", "T.Sec", "General.Behavior", "горячая", "клавиша"),
+            new SettingsSearchEntry("OnlyOne", "T.OnlyOne", "T.Sec", "General.Behavior", "горячая"),
+        };
+        var resolver = MapResolver(
+            ("T.Both", "Горячая клавиша", "Hotkey"),
+            ("T.OnlyOne", "Горячая строка", "Hot line"),
+            ("T.Sec", "Раздел", "Section"));
+
+        var results = SettingsSearchFilter.Search("горячая клавиша", entries, resolver);
+
+        Assert.Contains(results, e => e.Id == "Both");
+        Assert.DoesNotContain(results, e => e.Id == "OnlyOne");
+    }
+
+    // ===================== Реальный каталог =====================
+
+    [Fact]
+    public void RealCatalog_KeywordSearch_FindsKnownSetting()
+    {
+        // Пустой резолвер заголовков: матч только по ключевым словам каталога.
+        var results = SettingsSearchFilter.Search(
+            "трей", SettingsSearchIndex.Entries, _ => Array.Empty<string>());
+
+        Assert.Contains(results, e => e.Id == "ShowTrayIconCheck");
+        Assert.Contains(results, e => e.Id == "CloseToTrayCheck");
+    }
+
+    [Fact]
+    public void RealCatalog_TitleSearchInRussianAndEnglish()
+    {
+        var resolver = RuEnResolver();
+
+        var ru = SettingsSearchFilter.Search("автозапуск", SettingsSearchIndex.Entries, resolver);
+        // По заголовку «Автозапуск при старте ОС» (ключ Settings.AutoStartEnable).
+        Assert.Contains(ru, e => e.Id == "AutoStartCheck");
+
+        var en = SettingsSearchFilter.Search("startup", SettingsSearchIndex.Entries, resolver);
+        Assert.Contains(en, e => e.Id == "MinimizeOnStartupCheck");
+    }
+
+    // ===================== Целостность каталога =====================
+
+    [Fact]
+    public void Catalog_AllTitleAndSectionKeys_ExistInBothLanguages()
+    {
+        var ru = LoadLanguageStrings("ru");
+        var en = LoadLanguageStrings("en");
+
+        foreach (var entry in SettingsSearchIndex.Entries)
+        {
+            Assert.True(ru.ContainsKey(entry.TitleKey),
+                $"Ключ заголовка отсутствует в ru.json: {entry.TitleKey}");
+            Assert.True(en.ContainsKey(entry.TitleKey),
+                $"Ключ заголовка отсутствует в en.json: {entry.TitleKey}");
+            Assert.True(ru.ContainsKey(entry.SectionKey),
+                $"Ключ раздела отсутствует в ru.json: {entry.SectionKey}");
+            Assert.True(en.ContainsKey(entry.SectionKey),
+                $"Ключ раздела отсутствует в en.json: {entry.SectionKey}");
+        }
+    }
+
+    [Fact]
+    public void Catalog_AllTargetTabKeys_HaveNavigationTarget()
+    {
+        foreach (var entry in SettingsSearchIndex.Entries)
+        {
+            Assert.True(SettingsSearchIndex.Targets.ContainsKey(entry.TargetTabKey),
+                $"Для настройки {entry.Id} не задана цель навигации: {entry.TargetTabKey}");
+        }
+    }
+
+    [Fact]
+    public void Catalog_TargetsHaveValidShape()
+    {
+        foreach (var pair in SettingsSearchIndex.Targets)
+        {
+            var target = pair.Value;
+            Assert.False(string.IsNullOrWhiteSpace(target.TopTabName),
+                $"Пустое имя верхней вкладки для {pair.Key}");
+            if (target.SubTabControlName is null)
+                Assert.Equal(-1, target.SubTabIndex);
+            else
+                Assert.True(target.SubTabIndex >= 0,
+                    $"Для {pair.Key} задан контрол под-вкладок, но индекс отрицательный");
+        }
+    }
+
+    [Fact]
+    public void Catalog_IdsAndEntries_AreUnique()
+    {
+        var ids = SettingsSearchIndex.Entries.Select(e => e.Id).ToList();
+        Assert.Equal(ids.Count, ids.Distinct(StringComparer.Ordinal).Count());
+        Assert.NotEmpty(SettingsSearchIndex.Entries);
+    }
+}

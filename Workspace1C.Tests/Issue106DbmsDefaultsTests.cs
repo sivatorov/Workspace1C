@@ -159,6 +159,51 @@ public sealed class Issue106DbmsDefaultsTests : IDisposable
         Assert.Null(DbmsDefaults.ParseRacDbms(""));
     }
 
+    // ============ Issue #202: маппинг настройки → значение списка диалогов создания ============
+
+    [Theory]
+    [InlineData(null, "")]
+    [InlineData("", "")]
+    [InlineData("notset", "")]
+    [InlineData("PostgreSQL", "PostgreSQL")]
+    [InlineData("postgres", "PostgreSQL")]
+    [InlineData("MsSql", "MSSQLServer")]
+    [InlineData("Microsoft SQL Server", "MSSQLServer")]
+    [InlineData("unknown-vendor", "")]
+    public void DropdownDefault_MapsSettingToCreateDialogValue(string? setting, string expected)
+    {
+        // Значения выпадающих списков диалогов создания/миграции — rac-стиль
+        // (PostgreSQL / MSSQLServer): именно их понимает CreateInfobaseService.
+        Assert.Equal(expected, DbmsDefaults.DropdownDefault(setting));
+    }
+
+    [Fact]
+    public void DropdownDefault_NotSet_ReturnsDialogFallback()
+    {
+        // «не задан» — прежний дефолт диалога (поведение не меняется).
+        Assert.Equal("MSSQLServer", DbmsDefaults.DropdownDefault(null, "MSSQLServer"));
+        Assert.Equal("PostgreSQL", DbmsDefaults.DropdownDefault(string.Empty, "PostgreSQL"));
+        Assert.Equal("MSSQLServer", DbmsDefaults.DropdownDefault("не задан", "MSSQLServer"));
+    }
+
+    [Fact]
+    public void DropdownDefault_SettingSet_OverridesDialogFallback()
+    {
+        Assert.Equal("PostgreSQL", DbmsDefaults.DropdownDefault("PostgreSQL", "MSSQLServer"));
+        Assert.Equal("MSSQLServer", DbmsDefaults.DropdownDefault("MsSql", "PostgreSQL"));
+    }
+
+    [Theory]
+    [InlineData("PostgreSQL", "MsSql", "PostgreSQL")] // сохранённый ввод/кластер важнее настройки
+    [InlineData("", "MsSql", "MSSQLServer")]          // настройка важнее дефолта диалога
+    [InlineData(null, "PostgreSQL", "PostgreSQL")]    // настройка
+    [InlineData(null, null, "MSSQLServer")]           // дефолт диалога
+    public void ResolveDropdown_PrioritySavedSettingDialogDefault(
+        string? explicitValue, string? setting, string expected)
+    {
+        Assert.Equal(expected, DbmsDefaults.ResolveDropdown(explicitValue, setting, "MSSQLServer"));
+    }
+
     // ======================= Обратная совместимость AppSettings =======================
 
     [Fact]

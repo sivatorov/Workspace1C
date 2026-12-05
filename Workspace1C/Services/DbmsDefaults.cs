@@ -140,4 +140,37 @@ public static class DbmsDefaults
         DbmsKind.MsSql => 1,
         _ => -1
     };
+
+    /// <summary>
+    /// Значение выпадающего списка «СУБД» диалогов создания базы (issue #202) из общей
+    /// настройки «Тип СУБД по умолчанию». Возвращаются значения в стиле rac
+    /// (<see cref="RacDbms.PostgreSql"/> / <see cref="RacDbms.MssqlServer"/>) — именно их
+    /// содержат списки диалогов создания/миграции/клонирования и понимает
+    /// <c>CreateInfobaseService.BuildDbServerString</c> (сборка DBSrvr с портом).
+    /// Если настройка не задана/неизвестна — возвращается <paramref name="fallback"/>
+    /// (прежний дефолт диалога), чтобы не менять текущее поведение.
+    /// </summary>
+    public static string DropdownDefault(string? settingValue, string? fallback = null)
+    {
+        var kind = ParseSetting(settingValue);
+        return kind switch
+        {
+            DbmsKind.PostgreSql => RacDbms.PostgreSql,
+            DbmsKind.MsSql => RacDbms.MssqlServer,
+            _ => fallback ?? string.Empty
+        };
+    }
+
+    /// <summary>
+    /// Значение выпадающего списка «СУБД» по приоритету «сохранённый ввод/кластер →
+    /// настройка по умолчанию → дефолт диалога» (issue #202): если <paramref name="explicitValue"/>
+    /// задан (ручной выбор пользователя либо тип из кластера) — возвращается он, иначе —
+    /// <see cref="DropdownDefault"/>. Тот же порядок, что и в <see cref="Resolve"/>.
+    /// </summary>
+    public static string ResolveDropdown(string? explicitValue, string? settingValue, string? fallback = null)
+    {
+        if (!string.IsNullOrWhiteSpace(explicitValue))
+            return explicitValue!.Trim();
+        return DropdownDefault(settingValue, fallback);
+    }
 }

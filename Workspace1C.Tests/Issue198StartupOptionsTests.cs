@@ -196,7 +196,8 @@ public sealed class Issue198StartupOptionsTests
         var window = ReadProjectFile("Workspace1C", "Views", "MainWindow.xaml.cs");
 
         Assert.Contains("ApplyStartupMinimize", tray, StringComparison.Ordinal);
-        Assert.Contains("StartupMinimizePolicy.Decide", tray, StringComparison.Ordinal);
+        // Порядок применения (issue #198 п.2) вынесен в чистый планировщик.
+        Assert.Contains("StartupMinimizePlanner.Plan", tray, StringComparison.Ordinal);
         // Вызов привязан к Loaded — после инициализации трея и блокировки.
         Assert.Contains("ApplyStartupMinimize()", window, StringComparison.Ordinal);
     }
@@ -208,7 +209,8 @@ public sealed class Issue198StartupOptionsTests
         var events = ReadProjectFile("Workspace1C", "Views", "MainWindow.Avalonia.Events.cs");
 
         Assert.Contains("ApplyStartupMinimize", tray, StringComparison.Ordinal);
-        Assert.Contains("StartupMinimizePolicy.Decide", tray, StringComparison.Ordinal);
+        // Порядок применения (issue #198 п.2) вынесен в чистый планировщик.
+        Assert.Contains("StartupMinimizePlanner.Plan", tray, StringComparison.Ordinal);
         // Вызов — после SetupTray и восстановления блокировки.
         Assert.Contains("ApplyStartupMinimize()", events, StringComparison.Ordinal);
     }
@@ -241,36 +243,31 @@ public sealed class Issue198StartupOptionsTests
         Assert.True(items[1].IsChecked);
     }
 
-    // ===================== Опции доступны из меню самой программы =====================
+    // ============== Опций НЕТ в меню самой программы (issue #198, п.0) ==============
+    // В 1.0.1.152 обе стартовые опции были добавлены в меню «Утилиты» главного окна;
+    // в 1.0.1.153 они убраны оттуда (п.0). Опции остаются только в меню ТРЕЯ
+    // (см. тесты ниже) и в окне «Настройки».
 
     [Fact]
-    public void Wpf_UtilitiesMenu_ShowsBothStartupOptions()
+    public void Wpf_UtilitiesMenu_DoesNotShowStartupOptions()
     {
-        // Issue #198: опции выведены в меню «Утилиты» главного окна (WPF), а не только
-        // в окно «Настройки». Переключение применяется сразу (ApplyAutoStart/
-        // ApplyMinimizeOnStartup), галочка автозапуска синхронизируется с системой.
         var menu = ReadProjectFile("Workspace1C", "Views", "MainWindow.UtilitiesMenu.cs");
 
-        Assert.Contains("AppendStartupOptionsItems", menu, StringComparison.Ordinal);
-        Assert.Contains("StartupOptionsMenu.Build", menu, StringComparison.Ordinal);
-        Assert.Contains("SyncAutoStartState", menu, StringComparison.Ordinal);
-        Assert.Contains("ApplyAutoStart", menu, StringComparison.Ordinal);
-        Assert.Contains("ApplyMinimizeOnStartup", menu, StringComparison.Ordinal);
+        Assert.DoesNotContain("AppendStartupOptionsItems", menu, StringComparison.Ordinal);
+        Assert.DoesNotContain("StartupOptionsMenu.Build", menu, StringComparison.Ordinal);
     }
 
     [Fact]
-    public void Avalonia_UtilitiesMenu_ShowsBothStartupOptions()
+    public void Avalonia_UtilitiesMenu_DoesNotShowStartupOptions()
     {
-        // Issue #198: то же меню «Утилиты» в Avalonia-версии.
         var menu = ReadProjectFile("Workspace1C", "Views", "MainWindow.Avalonia.Tree.cs");
 
-        Assert.Contains("AppendStartupOptionsItems", menu, StringComparison.Ordinal);
-        Assert.Contains("StartupOptionsMenu.Build", menu, StringComparison.Ordinal);
-        Assert.Contains("SyncAutoStartState", menu, StringComparison.Ordinal);
-        Assert.Contains("ApplyAutoStart", menu, StringComparison.Ordinal);
-        Assert.Contains("ApplyMinimizeOnStartup", menu, StringComparison.Ordinal);
-        // Галочки обновляются при каждом открытии меню (меню строится один раз).
-        Assert.Contains("RefreshStartupOptionsItems", menu, StringComparison.Ordinal);
+        Assert.DoesNotContain("AppendStartupOptionsItems", menu, StringComparison.Ordinal);
+        Assert.DoesNotContain("StartupOptionsMenu.Build", menu, StringComparison.Ordinal);
+        // Вспомогательные поля/метод для галочек в меню «Утилиты» тоже удалены.
+        Assert.DoesNotContain("RefreshStartupOptionsItems", menu, StringComparison.Ordinal);
+        Assert.DoesNotContain("_autoStartMenuItem", menu, StringComparison.Ordinal);
+        Assert.DoesNotContain("_minimizeOnStartupMenuItem", menu, StringComparison.Ordinal);
     }
 
     [Fact]

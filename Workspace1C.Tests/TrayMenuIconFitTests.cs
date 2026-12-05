@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using Workspace1C.Services;
 using Xunit;
 
@@ -109,7 +110,17 @@ public sealed class TrayMenuIconFitTests
         var code = ReadProjectFile(Path.Combine("Workspace1C", "Views", "MainWindow.Avalonia.Tray.cs"));
 
         Assert.DoesNotContain("NativeMenuItem(item.Text) { Icon", code);
-        Assert.DoesNotContain(".Icon =", code);
+
+        // Пунктам NativeMenu иконки не назначаются (меню на Linux текстовое). Единственное
+        // допустимое назначение иконки — сам значок трея: issue #200 подменяет TrayIcon.Icon
+        // композитом Idle/Busy (индикатор работы со службами).
+        var iconAssignments = code
+            .Split('\n')
+            .Select(line => line.Trim())
+            .Where(line => line.Contains(".Icon =", StringComparison.Ordinal))
+            .ToList();
+        Assert.All(iconAssignments, line =>
+            Assert.StartsWith("_trayIcon.Icon =", line, StringComparison.Ordinal));
     }
 
     private static string ReadProjectFile(string relativePath)

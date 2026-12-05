@@ -249,7 +249,19 @@ public static class WindowSizeMath
 
         // Windows 11 (в том числе до показа окна, когда состояние DWM ещё
         // недостоверно): системный радиус — поведение 1.0.1.61 без регрессии.
-        if (inputs.CompositionEnabled && inputs.OsRoundsWindows && systemRadius > 0)
+        // НО если окно рисует СВОЁ скруглённое содержимое, а DWM скругление НЕ
+        // подтвердил (dwmState=unknown: RDP/виртуализация, DWMWA_WINDOW_CORNER_STATE
+        // недоступен, dwmCornerHr=0x80070057), оценке «Windows 11 скругляет сама»
+        // доверять нельзя: регион окна не применялся бы, и в четырёх углах за круглой
+        // рамкой просвечивал бы непрозрачный слой окна — «белая заливка в углах»
+        // (issue #195, регресс 1.0.1.152). В этом случае скругляем сами
+        // (policy=ContentRadius): HWND обрезается регионом по скруглённому контуру,
+        // и в углах ничего не рисуется. Если DWM скругление подтвердил — прежнее
+        // поведение (системный радиус, без региона).
+        if (inputs.CompositionEnabled && inputs.OsRoundsWindows && systemRadius > 0
+            && !WindowContentRoundingPolicy.ShouldClipWindowRegionDespiteOsRounding(
+                ownRounding: contentRadius > 0,
+                dwmRoundingConfirmed: inputs.DwmStateKnown))
             return new(systemRadius, FrameCornerPolicy.DwmRounded);
 
         // DWM не сообщил состояние (RDP/Windows 10) либо композиция выключена, но

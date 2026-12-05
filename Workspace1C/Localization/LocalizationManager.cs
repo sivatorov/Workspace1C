@@ -248,6 +248,23 @@ public sealed class LocalizationManager
     /// </summary>
     public static string T(string key) => Instance.Translate(key);
 
+    /// <summary>
+    /// Возвращает перевод ключа для конкретного языка (issue #201): поиск по
+    /// настройкам должен находить настройку и по русской, и по английской
+    /// подписи независимо от текущего языка интерфейса. Если язык не загружен
+    /// или ключа нет — выполняется обычный откат <see cref="Translate(string)"/>.
+    /// </summary>
+    public string TranslateForLanguage(string languageCode, string key)
+    {
+        if (!string.IsNullOrEmpty(languageCode) &&
+            _languages.TryGetValue(languageCode, out var lang) &&
+            lang.Strings.TryGetValue(key, out var value))
+        {
+            return value;
+        }
+        return Translate(key);
+    }
+
     // ------------------------------------------------------------------
     //  Загрузка
     // ------------------------------------------------------------------

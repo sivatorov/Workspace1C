@@ -563,6 +563,9 @@
     "Main.ConfigurationColumnTooltip": "Double-click opens database properties on the Platform tab",
 
     "Settings.Title": "Settings",
+    "Settings.Search.Placeholder": "Search settings…",
+    "Settings.Search.NoResults": "Nothing found",
+    "Settings.Search.ResultsSection": "Section",
     "Settings.TabPlatforms": "Platforms",
     "Settings.TabDisplay": "Display",
     "Settings.TabHotkeys": "Hotkeys",

@@ -47,7 +47,9 @@ namespace Workspace1C
                 RacDbms.IbmDb2,
                 RacDbms.OracleDatabase
             };
-            DbmsBox.SelectedItem = RacDbms.MssqlServer;
+            // Issue #202: при создании тип СУБД предзаполняется из общей настройки
+            // «Тип СУБД по умолчанию»; при «не задан» — прежний дефолт диалога (MSSQLServer).
+            DbmsBox.SelectedItem = DefaultDbmsForNewBase();
             SecurityLevelBox.SelectedIndex = -1; // «по умолчанию»
 
             // Локаль — список выбора (issue #3, 7OH 19.10): пустое значение rac не
@@ -78,7 +80,9 @@ namespace Workspace1C
             DbUserBox.Text = summary.DbUser;
             LocaleBox.SelectedItem = SelectLocale(summary.Locale);
 
-            var dbms = NormalizeDbms(summary.Dbms);
+            // Приоритет «кластер → настройка по умолчанию → дефолт диалога»: тип из вывода
+            // rac важнее, при неизвестном — подставляется настройка «Тип СУБД по умолчанию».
+            var dbms = NormalizeDbms(summary.Dbms, DefaultDbmsForNewBase());
             DbmsBox.SelectedItem = dbms;
             SecurityLevelBox.SelectedIndex = summary.SecurityLevel is >= 0 and <= 2
                 ? summary.SecurityLevel
@@ -88,8 +92,21 @@ namespace Workspace1C
             CreateDbBox.Visibility = Visibility.Collapsed;
         }
 
-        /// <summary>Приводит тип СУБД из вывода rac к константе диалога (регистронезависимо).</summary>
-        internal static string NormalizeDbms(string? summaryDbms)
+        /// <summary>
+        /// Значение «СУБД» по умолчанию для создания новой базы (issue #202): из общей
+        /// настройки «Тип СУБД по умолчанию», иначе — прежний дефолт диалога (MSSQLServer).
+        /// </summary>
+        private static string DefaultDbmsForNewBase() =>
+            DbmsDefaults.DropdownDefault(
+                AppServices.GetRequiredService<IInfobaseRepository>().LoadSettings().DefaultDbmsKind,
+                RacDbms.MssqlServer);
+
+        /// <summary>
+        /// Приводит тип СУБД из вывода rac к константе диалога (регистронезависимо).
+        /// Незнакомое/пустое значение → <paramref name="fallback"/> (issue #202: настройка
+        /// «Тип СУБД по умолчанию»), иначе — прежний дефолт диалога (MSSQLServer).
+        /// </summary>
+        internal static string NormalizeDbms(string? summaryDbms, string? fallback = null)
         {
             var value = (summaryDbms ?? string.Empty).Trim().ToLowerInvariant();
             return value switch
@@ -98,7 +115,7 @@ namespace Workspace1C
                 "postgresql" => RacDbms.PostgreSql,
                 "ibmdb2" => RacDbms.IbmDb2,
                 "oracledatabase" => RacDbms.OracleDatabase,
-                _ => RacDbms.MssqlServer
+                _ => fallback ?? RacDbms.MssqlServer
             };
         }
 

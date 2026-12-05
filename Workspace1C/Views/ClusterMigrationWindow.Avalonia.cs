@@ -70,7 +70,10 @@ namespace Workspace1C
                 rac,
                 existingInfobases,
                 availableServers,
-                action => Dispatcher.UIThread.Post(action));
+                action => Dispatcher.UIThread.Post(action),
+                // Issue #202: тип СУБД приёмника при неизвестном типе источника — из настройки
+                // «Тип СУБД по умолчанию».
+                AppServices.GetRequiredService<IInfobaseRepository>().LoadSettings().DefaultDbmsKind);
 
             Title = LocalizationManager.T("ClusterMigration.Title");
             DataContext = _vm;

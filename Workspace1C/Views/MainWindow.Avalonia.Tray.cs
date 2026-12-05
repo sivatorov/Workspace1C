@@ -31,6 +31,13 @@ namespace Workspace1C
         /// <summary>Нужен ли значок по настройкам: сам значок либо закрытие в трей.</summary>
         private bool TrayIconWanted => _vm is null || _vm.ShowTrayIcon || _vm.CloseToTray;
 
+        /// <summary>Индикатор обработки команды по работе со службами (issue #200):
+        /// счётчик активности Idle/Busy + композит иконки трея (единый из DI).</summary>
+        private Services.TrayServiceActivityIcon? _trayActivity;
+
+        /// <summary>Базовая картинка трея без индикатора (issue #200) — источник композита.</summary>
+        private Avalonia.Media.Imaging.Bitmap? _trayBaseBitmap;
+
         /// <summary>Кэш статусов служб для меню трея (issue #11, 1.0.0.14): без
         /// блокирующего опроса systemctl при пересборке меню.</summary>
         private Services.ServiceStatusCache? _serviceStatusCache;
@@ -76,22 +83,57 @@ namespace Workspace1C
             });
         }
 
+        /// <summary>Сворачивание при старте уже запланировано (issue #198 п.2).</summary>
+        private bool _startupMinimizeScheduled;
+
+        /// <summary>Сворачивание при старте уже применено — защита от двойного срабатывания.</summary>
+        private bool _startupMinimizeApplied;
+
         /// <summary>
         /// Issue #198: применяет настройку «Сворачивать после запуска». Вызывается из
         /// обработчика Loaded после создания трея и восстановления блокировки. Если трей
         /// доступен и окно из него можно вернуть — окно прячется в трей; иначе просто
         /// сворачивается в панель задач, чтобы пользователь не остался без окна.
         /// При активной блокировке (issue #294) окно не прячется.
+        /// <para>
+        /// Issue #198 п.2: сворачивание НЕ применяется прямо здесь — обработчик Loaded
+        /// наступает раньше первого кадра, и спрятанное окно оставляло видимым прозрачный
+        /// стеклянный корень без содержимого. Действие откладывается до отрисовки первого
+        /// кадра (диспетчер, приоритет ниже Render), а перед уходом снимается прозрачный
+        /// оверлей (см. <see cref="ResetStartupTransparencyOverlay"/>).
+        /// </para>
         /// </summary>
         public void ApplyStartupMinimize()
         {
             var trayAvailable =
                 _trayIconCreated && !Services.LinuxDesktopEnvironment.TrayMayBeUnavailable;
-            var action = Services.StartupMinimizePolicy.Decide(
+            var plan = Services.StartupMinimizePlanner.Plan(
                 minimizeOnStartup: _vm?.MinimizeOnStartup == true,
                 trayAvailable: trayAvailable,
                 appLocked: _vm?.IsAppLocked == true);
-            switch (action)
+            if (!plan.ShouldApply || _startupMinimizeScheduled)
+                return;
+            _startupMinimizeScheduled = true;
+
+            // Background ниже Render: задача выполнится только после отрисовки кадра,
+            // поэтому окно успевает показаться до ухода в трей/панель задач.
+            Avalonia.Threading.Dispatcher.UIThread.Post(
+                () => ApplyStartupMinimizeNow(plan),
+                Avalonia.Threading.DispatcherPriority.Background);
+        }
+
+        /// <summary>Немедленно применяет план сворачивания (после первого кадра).</summary>
+        private void ApplyStartupMinimizeNow(Services.StartupMinimizePlan plan)
+        {
+            if (_startupMinimizeApplied)
+                return;
+            _startupMinimizeApplied = true;
+
+            // Issue #198 п.2: перед уходом окна снимаем прозрачный оверлей.
+            if (plan.ResetTransparencyOverlay)
+                ResetStartupTransparencyOverlay();
+
+            switch (plan.Action)
             {
                 case Services.StartupMinimizeAction.MinimizeToTray:
                     SaveWindowLayout();
@@ -102,8 +144,27 @@ namespace Workspace1C
                     Hide();
                     break;
                 case Services.StartupMinimizeAction.Minimize:
+                    // Явное сворачивание в панель задач (трей недоступен) — окно не
+                    // остаётся на экране прозрачным прямоугольником.
                     WindowState = WindowState.Minimized;
                     break;
+            }
+        }
+
+        /// <summary>
+        /// Issue #198 п.2: снимает «прозрачный оверлей» перед уходом окна в трей/панель
+        /// задач. Перерисовываем стеклянный корень (issue #195), чтобы к моменту
+        /// <c>Hide()</c>/<c>Minimized</c> не осталось пустого прозрачного окна.
+        /// </summary>
+        private void ResetStartupTransparencyOverlay()
+        {
+            try
+            {
+                InvalidateVisual();
+            }
+            catch
+            {
+                // Снятие оверлея не должно блокировать уход в трей/панель задач.
             }
         }
 
@@ -576,6 +637,11 @@ namespace Workspace1C
             if (names.Count == 0)
                 return;
 
+            // issue #200: индикатор в трее на всю операцию. Для группы/«Все службы» —
+            // Begin один раз на весь пакет (а не на каждый элемент).
+            var activity = AppServices.TryGetService<Services.TrayServiceActivityIcon>();
+            activity?.Begin();
+
             Task.Run(() =>
             {
                 foreach (var name in names)
@@ -602,11 +668,14 @@ namespace Workspace1C
                         // Отдельный unit не должен останавливать остальные.
                     }
                 }
-            });
-
-            // Меню пересобираем после операции: сигнатура БАЗ не изменилась, поэтому
-            // RefreshTrayMenu сам не сработает — форсируем полную пересборку.
-            Avalonia.Threading.Dispatcher.UIThread.Post(RefreshTrayServicesMenu, Avalonia.Threading.DispatcherPriority.Background);
+            }).ContinueWith(_ =>
+            {
+                // Меню пересобираем после операции: сигнатура БАЗ не изменилась, поэтому
+                // RefreshTrayMenu сам не сработает — форсируем полную пересборку.
+                Avalonia.Threading.Dispatcher.UIThread.Post(RefreshTrayServicesMenu, Avalonia.Threading.DispatcherPriority.Background);
+                // issue #200: гарантированный возврат обычной иконки (успех или ошибка).
+                activity?.End();
+            }, TaskScheduler.Default);
         }
 
         /// <summary>Пересобирает меню трея с актуальными статусами служб.</summary>
@@ -738,9 +807,11 @@ namespace Workspace1C
             {
                 var menu = BuildTrayMenu();
 
+                // issue #200: базовая картинка без индикатора — источник композита Idle/Busy.
+                _trayBaseBitmap = Services.AppIconLoader.LoadAppBitmap();
                 var tray = new TrayIcon
                 {
-                    Icon = LoadTrayIcon(),
+                    Icon = _trayBaseBitmap is null ? LoadTrayIcon() : new WindowIcon(_trayBaseBitmap),
                     ToolTipText = LocalizationManager.T("App.Title"),
                     Menu = menu
                 };
@@ -754,6 +825,9 @@ namespace Workspace1C
                     TrayIcon.SetIcons(app, new TrayIcons { tray });
                     _trayIconCreated = true;
                 }
+
+                // issue #200: подписка на индикатор обработки команд по службам.
+                SubscribeTrayActivity();
 
                 ApplyTrayVisibility();
 
@@ -795,6 +869,54 @@ namespace Workspace1C
         /// заголовка окна. Без System.Drawing, через Avalonia WindowIcon.
         /// </summary>
         private static WindowIcon? LoadTrayIcon() => Services.AppIconLoader.LoadAppIcon();
+
+        /// <summary>
+        /// issue #200: подписывается на единый индикатор активности служб и применяет
+        /// текущее состояние к иконке трея. Подписка идемпотентна.
+        /// </summary>
+        private void SubscribeTrayActivity()
+        {
+            if (_trayActivity is not null)
+            {
+                ApplyTrayActivityIcon();
+                return;
+            }
+
+            _trayActivity = AppServices.TryGetService<Services.TrayServiceActivityIcon>();
+            if (_trayActivity is not null)
+                _trayActivity.Changed += OnTrayActivityChanged;
+            ApplyTrayActivityIcon();
+        }
+
+        /// <summary>Событие индикатора: перерисовка иконки на UI-потоке Avalonia.</summary>
+        private void OnTrayActivityChanged(object? sender, EventArgs e)
+        {
+            if (Avalonia.Threading.Dispatcher.UIThread.CheckAccess())
+                ApplyTrayActivityIcon();
+            else
+                Avalonia.Threading.Dispatcher.UIThread.Post(ApplyTrayActivityIcon);
+        }
+
+        /// <summary>
+        /// Применяет к иконке трея композит по текущему состоянию индикатора (issue #200):
+        /// обычная иконка в Idle либо иконка с закрашенным правым нижним квадратиком в Busy.
+        /// </summary>
+        private void ApplyTrayActivityIcon()
+        {
+            if (_trayIcon is null || _trayBaseBitmap is null || _trayActivity is null)
+                return;
+
+            try
+            {
+                var icon = _trayActivity.Compose(_trayBaseBitmap);
+                if (icon is not null)
+                    _trayIcon.Icon = icon;
+            }
+            catch
+            {
+                // Сбой композита не должен ронять трей — остаётся текущая иконка.
+            }
+        }
 
         /// <summary>
         /// Показывает или прячет значок по настройкам. Значок нужен и когда сам

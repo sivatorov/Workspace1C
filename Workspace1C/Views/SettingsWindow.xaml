@@ -358,7 +358,63 @@
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
-        <TabControl x:Name="SettingsTabs" Grid.Row="0" Grid.RowSpan="2" Style="{StaticResource SettingsTabControl}"
+        <!-- ============ Поиск по настройкам (issue #201) ============
+             Навигатор «поверх» существующей раскладки вкладок: поле ввода и
+             всплывающий плоский список совпадений (заголовок + путь-раздел).
+             Выбор совпадения переключает верхнюю и под-вкладку и фокусирует
+             целевой контрол. Раскладка самих вкладок не перестраивается. -->
+        <Grid Grid.Row="0" Margin="0,0,0,8">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+            <Grid Grid.Column="0">
+                <TextBox x:Name="SettingsSearchBox" Height="34"
+                         VerticalContentAlignment="Center" Padding="10,0,10,0"
+                         TextChanged="OnSettingsSearchTextChanged"/>
+                <TextBlock x:Name="SettingsSearchPlaceholder"
+                           Text="{loc:Loc Settings.Search.Placeholder}"
+                           Margin="12,0,0,0" VerticalAlignment="Center"
+                           IsHitTestVisible="False"
+                           Foreground="{DynamicResource TextSecondaryBrush}"/>
+            </Grid>
+            <TextBlock x:Name="SettingsSearchNoResults" Grid.Column="1"
+                       Margin="10,0,0,0" VerticalAlignment="Center"
+                       Text="{loc:Loc Settings.Search.NoResults}"
+                       Foreground="{DynamicResource TextSecondaryBrush}"
+                       Visibility="Collapsed"/>
+            <Popup x:Name="SettingsSearchPopup" Grid.Column="0"
+                   PlacementTarget="{Binding ElementName=SettingsSearchBox}"
+                   Placement="Bottom" StaysOpen="False" AllowsTransparency="True"
+                   Width="{Binding ActualWidth, ElementName=SettingsSearchBox}"
+                   IsOpen="False">
+                <Border Background="{DynamicResource CardBackgroundBrush}"
+                        BorderBrush="{DynamicResource BorderBrushColor}"
+                        BorderThickness="1" CornerRadius="6"
+                        MaxHeight="320" Margin="0,4,0,0">
+                    <ListBox x:Name="SettingsSearchResultsList"
+                             BorderThickness="0" Background="Transparent"
+                             MaxHeight="318"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                             SelectionChanged="OnSettingsSearchResultSelected">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <StackPanel Margin="4,3">
+                                    <TextBlock Text="{Binding Title}" FontWeight="SemiBold"
+                                               Foreground="{DynamicResource TextPrimaryBrush}"
+                                               TextTrimming="CharacterEllipsis"/>
+                                    <TextBlock Text="{Binding Section}" FontSize="11"
+                                               Foreground="{DynamicResource TextSecondaryBrush}"
+                                               TextTrimming="CharacterEllipsis"/>
+                                </StackPanel>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </Border>
+            </Popup>
+        </Grid>
+
+        <TabControl x:Name="SettingsTabs" Grid.Row="1" Style="{StaticResource SettingsTabControl}"
                     HorizontalAlignment="Stretch">
             <TabControl.ItemsPanel>
                 <ItemsPanelTemplate>
@@ -371,7 +427,7 @@
                  «Поведение и язык», «Функциональность», «COM-Коннектор»,
                  «Общая авторизация». Аудит UI P1-1: это заголовок группы, поэтому
                  он не получает плашку выбранного пункта (SettingsGroupTabItem). ============ -->
-            <TabItem Style="{StaticResource SettingsGroupTabItem}">
+            <TabItem x:Name="TabGeneralItem" Style="{StaticResource SettingsGroupTabItem}">
                 <TabItem.Header>
                     <StackPanel Orientation="Horizontal">
                         <materialDesign:PackIcon Kind="ApplicationCog" Width="18" Height="18" Margin="0,0,8,0" VerticalAlignment="Center"
@@ -380,7 +436,7 @@
                                    Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=TabItem}}"/>
                     </StackPanel>
                 </TabItem.Header>
-                <TabControl Margin="0,4,0,0" Style="{StaticResource SettingsSubTabControl}">
+                <TabControl x:Name="GeneralSubTabs" Margin="0,4,0,0" Style="{StaticResource SettingsSubTabControl}">
 
                     <!-- Под-вкладка «Поведение и язык»: язык интерфейса и галочки поведения -->
                     <TabItem Style="{StaticResource SettingsSubTabItem}">
@@ -523,6 +579,42 @@
                                         <TextBlock Text="{loc:Loc Settings.CompactMode}" VerticalAlignment="Center"/>
                                     </StackPanel>
                                 </ToggleButton>
+                                <!-- Issue #198 (п.1): настройки автозапуска и каталога копий экрана
+                                     перенесены из «Базы → Обслуживание» сюда, в «Поведение и язык».
+                                     Без рамки группы; галочки — в стиле целевой группы (SettingsToggle);
+                                     длинные подсказки — в кружок «?» (controls:HelpLink), как везде. -->
+                                <ToggleButton Style="{DynamicResource SettingsToggle}" x:Name="AutoStartCheck" Margin="0,6,0,6"
+                                              Checked="OnAutoStart_Toggled" Unchecked="OnAutoStart_Toggled">
+                                    <StackPanel Orientation="Horizontal">
+                                        <materialDesign:PackIcon Kind="RocketLaunch" Width="16" Height="16" Foreground="{DynamicResource SuccessBrush}" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                                        <TextBlock Text="{loc:Loc Settings.AutoStartEnable}" VerticalAlignment="Center"/>
+                                        <controls:HelpLink Margin="6,0,0,0" VerticalAlignment="Center"
+                                                           HelpText="{loc:Loc Settings.AutoStartHint}"/>
+                                    </StackPanel>
+                                </ToggleButton>
+                                <ToggleButton Style="{DynamicResource SettingsToggle}" x:Name="MinimizeOnStartupCheck" Margin="0,0,0,6"
+                                              Checked="OnMinimizeOnStartup_Toggled" Unchecked="OnMinimizeOnStartup_Toggled">
+                                    <StackPanel Orientation="Horizontal">
+                                        <materialDesign:PackIcon Kind="WindowMinimize" Width="16" Height="16" Foreground="{DynamicResource WarningBrush}" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                                        <TextBlock Text="{loc:Loc Settings.MinimizeOnStartupEnable}" VerticalAlignment="Center"/>
+                                        <controls:HelpLink Margin="6,0,0,0" VerticalAlignment="Center"
+                                                           HelpText="{loc:Loc Settings.MinimizeOnStartupHint}"/>
+                                    </StackPanel>
+                                </ToggleButton>
+                                <TextBlock Text="{loc:Loc Settings.Screenshot.DirectoryLabel}"
+                                           Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,4,0,4"/>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBox x:Name="ScreenshotDirectoryBox" Grid.Column="0" Height="34"
+                                             Style="{StaticResource ModernTextBox}" VerticalContentAlignment="Center"/>
+                                    <Button Grid.Column="1" Margin="6,0,0,0" Padding="12,6"
+                                            Style="{DynamicResource SecondaryButton}"
+                                            Click="OnScreenshotBrowse_Click"
+                                            Content="{loc:Loc Common.Browse}"/>
+                                </Grid>
                             </StackPanel>
                         </ScrollViewer>
                     </TabItem>
@@ -848,7 +940,7 @@
             </TabItem>
 
             <!-- ============ Вкладка «Отображение» ============ -->
-            <TabItem Style="{StaticResource SettingsTabItem}">
+            <TabItem x:Name="TabDisplayItem" Style="{StaticResource SettingsTabItem}">
                 <TabItem.Header>
                     <StackPanel Orientation="Horizontal">
                         <materialDesign:PackIcon Kind="Eye" Width="18" Height="18" Margin="0,0,8,0" VerticalAlignment="Center"
@@ -1297,7 +1389,7 @@
             </TabItem>
 
             <!-- ============ Вкладка «Темы» ============ -->
-            <TabItem Style="{StaticResource SettingsTabItem}">
+            <TabItem x:Name="TabThemesItem" Style="{StaticResource SettingsTabItem}">
                 <TabItem.Header>
                     <StackPanel Orientation="Horizontal">
                         <materialDesign:PackIcon Kind="ThemeLightDark" Width="18" Height="18" Margin="0,0,8,0" VerticalAlignment="Center"
@@ -1433,7 +1525,7 @@
             </TabItem>
 
             <!-- ============ Вкладка «Цветовое оформление» ============ -->
-            <TabItem Style="{StaticResource SettingsTabItem}">
+            <TabItem x:Name="TabAppearanceItem" Style="{StaticResource SettingsTabItem}">
                 <TabItem.Header>
                     <StackPanel Orientation="Horizontal">
                         <materialDesign:PackIcon Kind="Palette" Width="18" Height="18" Margin="0,0,8,0" VerticalAlignment="Center"
@@ -1751,7 +1843,7 @@
             </TabItem>
 
             <!-- ============ Вкладка «Клавиши» ============ -->
-            <TabItem Style="{StaticResource SettingsTabItem}">
+            <TabItem x:Name="TabHotkeysItem" Style="{StaticResource SettingsTabItem}">
                 <TabItem.Header>
                     <StackPanel Orientation="Horizontal">
                         <materialDesign:PackIcon Kind="KeyboardOutline" Width="18" Height="18" Margin="0,0,8,0" VerticalAlignment="Center"
@@ -2216,7 +2308,7 @@
             </TabItem>
 
             <!-- ============ Вкладка «Меню „Утилиты“» (issue #374) ============ -->
-            <TabItem Style="{StaticResource SettingsTabItem}">
+            <TabItem x:Name="TabUtilitiesMenuItem" Style="{StaticResource SettingsTabItem}">
                 <TabItem.Header>
                     <StackPanel Orientation="Horizontal">
                         <materialDesign:PackIcon Kind="Apps" Width="18" Height="18" Margin="0,0,8,0" VerticalAlignment="Center"
@@ -2341,7 +2433,7 @@
             </TabItem>
 
             <!-- ============ Вкладка «Платформы» (issue #95): перед «ibases.v8i» ============ -->
-            <TabItem Style="{StaticResource SettingsTabItem}">
+            <TabItem x:Name="TabPlatformsItem" Style="{StaticResource SettingsTabItem}">
                 <TabItem.Header>
                     <StackPanel Orientation="Horizontal">
                         <materialDesign:PackIcon Kind="Server" Width="18" Height="18" Margin="0,0,8,0" VerticalAlignment="Center"
@@ -2560,7 +2652,7 @@
             </TabItem>
 
             <!-- ============ Вкладка «ibases.v8i» ============ -->
-            <TabItem Style="{StaticResource SettingsTabItem}">
+            <TabItem x:Name="TabIbasesItem" Style="{StaticResource SettingsTabItem}">
                 <TabItem.Header>
                     <StackPanel Orientation="Horizontal">
                         <materialDesign:PackIcon Kind="FileDocument" Width="18" Height="18" Margin="0,0,8,0" VerticalAlignment="Center"
@@ -2719,7 +2811,7 @@
             </TabItem>
 
             <!-- ============ Вкладка «Базы» ============ -->
-            <TabItem Style="{StaticResource SettingsTabItem}">
+            <TabItem x:Name="TabBasesItem" Style="{StaticResource SettingsTabItem}">
                 <TabItem.Header>
                     <StackPanel Orientation="Horizontal">
                         <materialDesign:PackIcon Kind="Database" Width="18" Height="18" Margin="0,0,8,0" VerticalAlignment="Center"
@@ -3040,42 +3132,6 @@
                                         </StackPanel>
                                     </GroupBox>
 
-                                    <!-- Автозапуск при старте ОС и копия экрана (Этап 8, функции №31/№30 StartManager) -->
-                                    <GroupBox Header="{loc:Loc Settings.AutoStart}" Padding="8" Margin="0,0,0,8">
-                                        <StackPanel>
-                                            <TextBlock Text="{loc:Loc Settings.AutoStartHint}"
-                                                       Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,8"
-                                                       TextWrapping="Wrap"/>
-                                            <CheckBox x:Name="AutoStartCheck"
-                                                      Content="{loc:Loc Settings.AutoStartEnable}"
-                                                      IsChecked="False" Margin="0,0,0,10"
-                                                      Checked="OnAutoStart_Toggled"
-                                                      Unchecked="OnAutoStart_Toggled"/>
-                                            <!-- Issue #198: «Сворачивать после запуска» — вторая
-                                                 опция автозапуска (старт в трей/панель задач). -->
-                                            <CheckBox x:Name="MinimizeOnStartupCheck"
-                                                      Content="{loc:Loc Settings.MinimizeOnStartupEnable}"
-                                                      IsChecked="False" Margin="0,0,0,10"
-                                                      ToolTip="{loc:Loc Settings.MinimizeOnStartupHint}"
-                                                      Checked="OnMinimizeOnStartup_Toggled"
-                                                      Unchecked="OnMinimizeOnStartup_Toggled"/>
-                                            <TextBlock Text="{loc:Loc Settings.Screenshot.DirectoryLabel}"
-                                                       Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,4,0,4"/>
-                                            <Grid>
-                                                <Grid.ColumnDefinitions>
-                                                    <ColumnDefinition Width="*"/>
-                                                    <ColumnDefinition Width="Auto"/>
-                                                </Grid.ColumnDefinitions>
-                                                <TextBox x:Name="ScreenshotDirectoryBox" Grid.Column="0" Height="34"
-                                                         Style="{StaticResource ModernTextBox}" VerticalContentAlignment="Center"/>
-                                                <Button Grid.Column="1" Margin="6,0,0,0" Padding="12,6"
-                                                        Style="{DynamicResource SecondaryButton}"
-                                                        Click="OnScreenshotBrowse_Click"
-                                                        Content="{loc:Loc Common.Browse}"/>
-                                            </Grid>
-                                        </StackPanel>
-                                    </GroupBox>
-
                                     <!-- Общий тип СУБД по умолчанию (issue #106, v1.0.1.73):
                                          fallback для профиля резервных копий СУБД. -->
                                     <GroupBox Header="{loc:Loc Settings.DefaultDbms}" Padding="8" Margin="0,0,0,8">
@@ -3119,7 +3175,7 @@
             </TabItem>
 
             <!-- ============ Вкладка «Логирование» (issue #80) ============ -->
-            <TabItem Style="{StaticResource SettingsTabItem}">
+            <TabItem x:Name="TabLoggingItem" Style="{StaticResource SettingsTabItem}">
                 <TabItem.Header>
                     <StackPanel Orientation="Horizontal">
                         <materialDesign:PackIcon Kind="FileDocument" Width="18" Height="18" Margin="0,0,8,0" VerticalAlignment="Center"
@@ -3168,7 +3224,7 @@
             </TabItem>
 
             <!-- ============ Вкладка «О программе» ============ -->
-            <TabItem Style="{StaticResource SettingsTabItem}">
+            <TabItem x:Name="TabAboutItem" Style="{StaticResource SettingsTabItem}">
                 <TabItem.Header>
                     <StackPanel Orientation="Horizontal">
                         <materialDesign:PackIcon Kind="InformationOutline" Width="18" Height="18" Margin="0,0,8,0" VerticalAlignment="Center"

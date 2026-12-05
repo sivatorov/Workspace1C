@@ -2116,6 +2116,10 @@ namespace Workspace1C
             if (names.Count == 0)
                 return;
 
+            // issue #200: индикатор в трее на всю операцию (для группы — один раз на пакет).
+            var activity = AppServices.TryGetService<Services.TrayServiceActivityIcon>();
+            activity?.Begin();
+
             Task.Run(() =>
             {
                 foreach (var name in names)
@@ -2146,6 +2150,8 @@ namespace Workspace1C
                 // Статусы изменились — сбрасываем кэш и опрашиваем заново в фоне.
                 AppServices.TryGetService<ServiceStatusCache>()?.Invalidate();
                 RefreshServicesStatusesInBackground();
+                // issue #200: гарантированный возврат обычной иконки (успех или ошибка).
+                activity?.End();
             }, TaskScheduler.Default);
         }
 

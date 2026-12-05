@@ -667,6 +667,12 @@ namespace Workspace1C
                 DbServerBox.Text = settings.LastCreateDbServer;
             if (!string.IsNullOrWhiteSpace(settings.LastCreateDbPort))
                 DbPortBox.Text = settings.LastCreateDbPort;
+
+            // Issue #202: «СУБД» предзаполняется из общей настройки «Тип СУБД по умолчанию»
+            // по приоритету «сохранённый ввод → настройка → дефолт диалога». Последнего
+            // сохранённого значения СУБД нет, поэтому настройка перекрывает дефолт диалога
+            // (MSSQLServer), а при «не задан» остаётся прежний дефолт — поведение не меняется.
+            DbmsBox.Text = DbmsDefaults.DropdownDefault(settings.DefaultDbmsKind, RacDbms.MssqlServer);
         }
 
         /// <summary>

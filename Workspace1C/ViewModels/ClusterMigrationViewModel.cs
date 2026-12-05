@@ -61,6 +61,9 @@ public sealed class ClusterMigrationViewModel : ViewModelBase
     // «Тип СУБД»/«Сервер СУБД»/«Локаль» для rac «infobase create» (issue #41): автозаполняются
     // из первой базы источника, пока пользователь не изменил их вручную (_dbDetailsTouched).
     private string _dbms = RacDbms.MssqlServer;
+    // Дефолт «Тип СУБД» приёмника, если тип источника не определён (issue #202):
+    // из общей настройки «Тип СУБД по умолчанию», иначе — прежний MSSQLServer.
+    private readonly string _defaultDbmsFallback;
     private string _dbServer = string.Empty;
     private string _locale = RacLocales.Default;
     private bool _dbDetailsTouched;
@@ -87,15 +90,22 @@ public sealed class ClusterMigrationViewModel : ViewModelBase
     /// <param name="existingInfobases">Базы, уже присутствующие в списке приложения — для статуса источника («уже есть в списке»).</param>
     /// <param name="availableServers">Справочник «Серверы 1С» — полный список для обеих панелей (сервера не удаляются).</param>
     /// <param name="dispatchToUi">Доставка применения результатов в UI-поток; null — сразу (тесты).</param>
+    /// <param name="defaultDbmsSetting">Значение общей настройки «Тип СУБД по умолчанию» (issue #202):
+    /// подставляется в «Тип СУБД» приёмника, если тип источника не определён; null/пусто — прежний MSSQLServer.</param>
     public ClusterMigrationViewModel(
         IRacClient rac,
         IReadOnlyList<Infobase> existingInfobases,
         IReadOnlyList<ManagementServer> availableServers,
-        Action<Action>? dispatchToUi = null)
+        Action<Action>? dispatchToUi = null,
+        string? defaultDbmsSetting = null)
     {
         _rac = rac ?? throw new ArgumentNullException(nameof(rac));
         _existingInfobases = existingInfobases ?? throw new ArgumentNullException(nameof(existingInfobases));
         _dispatchToUi = dispatchToUi;
+        _defaultDbmsFallback = DbmsDefaults.DropdownDefault(defaultDbmsSetting, RacDbms.MssqlServer);
+        // Issue #202: поле «Тип СУБД» приёмника предзаполняется из настройки уже при
+        // открытии окна; при «не задан» остаётся прежний MSSQLServer (поле-инициализатор).
+        _dbms = _defaultDbmsFallback;
         AvailableSourceServers = availableServers;
         AvailableTargetServers = availableServers;
         try
@@ -344,6 +354,14 @@ public sealed class ClusterMigrationViewModel : ViewModelBase
         RacDbms.IbmDb2,
         RacDbms.OracleDatabase
     };
+
+    /// <summary>
+    /// Дефолт «Тип СУБД» приёмника, когда тип источника не определён (issue #202):
+    /// значение общей настройки «Тип СУБД по умолчанию» в rac-стиле
+    /// (<see cref="DbmsOptions"/>), при «не задан» — прежний MSSQLServer.
+    /// Приоритет: сохранённый/кластерный тип источника → эта настройка → дефолт.
+    /// </summary>
+    public string DefaultDbmsFallback => _defaultDbmsFallback;
 
     /// <summary>
     /// Тип СУБД для регистрации баз в кластере-приёмнике (rac «--dbms», issue #41, комментарий
@@ -796,7 +814,9 @@ public sealed class ClusterMigrationViewModel : ViewModelBase
             var firstSource = rows.Select(r => r.Source).FirstOrDefault(s => s is not null);
             if (firstSource is not null)
             {
-                var dbms = NormalizeDbms(firstSource.Dbms);
+                // Issue #202: при неизвестном типе источника — настройка «Тип СУБД по умолчанию»,
+                // иначе прежний MSSQLServer (приоритет «источник → настройка → дефолт»).
+                var dbms = NormalizeDbms(firstSource.Dbms, _defaultDbmsFallback);
                 if (SetProperty(ref _dbms, dbms))
                     OnPropertyChanged(nameof(Dbms));
                 var dbServer = firstSource.DbServer ?? string.Empty;
@@ -1349,10 +1369,11 @@ public sealed class ClusterMigrationViewModel : ViewModelBase
 
     /// <summary>
     /// Приводит тип СУБД из вывода rac к значению списка <see cref="DbmsOptions"/>
-    /// (регистронезависимо); пустое/незнакомое значение → MSSQLServer (как диалог создания
-    /// базы, issue #41).
+    /// (регистронезависимо); пустое/незнакомое значение → <paramref name="fallback"/>
+    /// (issue #202: настройка «Тип СУБД по умолчанию»), иначе — прежний MSSQLServer
+    /// (как диалог создания базы, issue #41).
     /// </summary>
-    private static string NormalizeDbms(string? summaryDbms)
+    internal static string NormalizeDbms(string? summaryDbms, string? fallback = null)
     {
         var value = (summaryDbms ?? string.Empty).Trim().ToLowerInvariant();
         return value switch
@@ -1361,7 +1382,7 @@ public sealed class ClusterMigrationViewModel : ViewModelBase
             "postgresql" => RacDbms.PostgreSql,
             "ibmdb2" => RacDbms.IbmDb2,
             "oracledatabase" => RacDbms.OracleDatabase,
-            _ => RacDbms.MssqlServer
+            _ => fallback ?? RacDbms.MssqlServer
         };
     }
 

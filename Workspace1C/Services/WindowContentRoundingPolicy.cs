@@ -67,4 +67,24 @@ public static class WindowContentRoundingPolicy
     /// </summary>
     public static bool ShouldWindowBackgroundBeTransparent(double radius)
         => radius > 0;
+
+    /// <summary>
+    /// Нужно ли обрезать HWND окна по скруглённому контуру (регион <c>SetWindowRgn</c>),
+    /// даже когда ОС «скругляет окна» (Windows 11), но фактическое скругление DWM
+    /// <b>не подтверждено</b> (<c>DWMWA_WINDOW_CORNER_STATE</c> недоступен —
+    /// <c>dwmState=unknown</c> на RDP/в виртуализации, <c>dwmCornerHr=0x80070057</c>).
+    /// <para>
+    /// В таком состоянии оценка «Windows 11 скругляет сама» ненадёжна: если DWM
+    /// фактически окно не клипует, а регион не применён, в четырёх углах за круглой
+    /// рамкой просвечивает непрозрачный слой окна — «белая заливка в углах»
+    /// (issue #195, регресс 1.0.1.152). Когда окно рисует собственное скруглённое
+    /// содержимое (<paramref name="ownRounding"/>) и DWM скругление не подтвердил
+    /// (<paramref name="dwmRoundingConfirmed"/> = false), регион обязателен:
+    /// скругляем сами и обрезаем HWND — в углах пусто. Если же DWM подтвердил
+    /// скругление, регион не нужен (сломал бы системную тень), как и раньше.
+    /// </para>
+    /// </summary>
+    public static bool ShouldClipWindowRegionDespiteOsRounding(
+        bool ownRounding, bool dwmRoundingConfirmed)
+        => ownRounding && !dwmRoundingConfirmed;
 }
