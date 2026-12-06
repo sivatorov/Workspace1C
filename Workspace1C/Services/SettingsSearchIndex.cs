@@ -50,26 +50,44 @@ public sealed class SettingsSearchEntry
 }
 
 /// <summary>
-/// Куда ведёт навигация для записи каталога: имя верхней вкладки, имя контрола
-/// под-вкладок (или null) и индекс под-вкладки (или -1).
+/// Куда ведёт навигация для записи каталога: полный путь из до трёх уровней
+/// вкладок (issue #201): левая вкладка → под-вкладка → вложенная под-вкладка.
+/// Для каждого присутствующего уровня хранится имя контрола/вкладки
+/// (<c>x:Name</c>/<c>Name</c>) и ключ локализации заголовка; отсутствующие
+/// уровни — <c>null</c> (имя/ключ) и <c>-1</c> (индекс).
 /// </summary>
-/// <param name="TopTabName">Имя (<c>x:Name</c>/<c>Name</c>) верхней вкладки.</param>
+/// <param name="TopTabName">Имя верхней (левой) вкладки.</param>
+/// <param name="TopTabTitleKey">Ключ локализации заголовка верхней вкладки.</param>
 /// <param name="SubTabControlName">Имя контрола под-вкладок или null.</param>
 /// <param name="SubTabIndex">Индекс под-вкладки или -1, если под-вкладок нет.</param>
-public sealed record SettingsSearchTarget(string TopTabName, string? SubTabControlName, int SubTabIndex);
+/// <param name="SubTabTitleKey">Ключ локализации заголовка под-вкладки или null.</param>
+/// <param name="NestedSubTabControlName">Имя контрола вложенных под-вкладок (например,
+/// <c>BehaviorSubTabs</c>) или null.</param>
+/// <param name="NestedSubTabIndex">Индекс вложенной под-вкладки или -1, если её нет.</param>
+/// <param name="NestedSubTabTitleKey">Ключ локализации заголовка вложенной под-вкладки или null.</param>
+public sealed record SettingsSearchTarget(
+    string TopTabName,
+    string TopTabTitleKey,
+    string? SubTabControlName,
+    int SubTabIndex,
+    string? SubTabTitleKey,
+    string? NestedSubTabControlName,
+    int NestedSubTabIndex,
+    string? NestedSubTabTitleKey);
 
 /// <summary>
-/// Готовый к отображению результат поиска: заголовок и раздел на текущем языке
-/// плюс исходная запись (для навигации по <see cref="SettingsSearchEntry.TargetTabKey"/>
+/// Готовый к отображению результат поиска: заголовок настройки и её ПОЛНЫЙ путь
+/// на текущем языке (левая вкладка → под-вкладка → вложенная через « — ») плюс
+/// исходная запись (для навигации по <see cref="SettingsSearchEntry.TargetTabKey"/>
 /// и фокуса по <see cref="SettingsSearchEntry.Id"/>).
 /// </summary>
 public sealed class SettingsSearchResult
 {
-    public SettingsSearchResult(SettingsSearchEntry entry, string title, string section)
+    public SettingsSearchResult(SettingsSearchEntry entry, string title, string path)
     {
         Entry = entry;
         Title = title;
-        Section = section;
+        Path = path;
     }
 
     public SettingsSearchEntry Entry { get; }
@@ -77,8 +95,13 @@ public sealed class SettingsSearchResult
     /// <summary>Заголовок настройки на текущем языке интерфейса.</summary>
     public string Title { get; }
 
-    /// <summary>Раздел (путь) настройки на текущем языке интерфейса.</summary>
-    public string Section { get; }
+    /// <summary>Полный путь настройки на текущем языке интерфейса
+    /// (левая вкладка → под-вкладка → вложенная под-вкладка через « — »).</summary>
+    public string Path { get; }
+
+    /// <summary>Совместимый алиас <see cref="Path"/> (issue #201): прежние привязки
+    /// к «разделу» продолжают работать и показывают полный путь.</summary>
+    public string Section => Path;
 
     /// <summary>Ключ целевой под-вкладки (для навигации).</summary>
     public string TargetTabKey => Entry.TargetTabKey;
@@ -91,15 +114,21 @@ public sealed class SettingsSearchResult
 /// Статический каталог настроек приложения и чистый фильтр поиска (issue #201).
 ///
 /// Поиск работает как навигатор поверх существующей раскладки вкладок: каталог
-/// только описывает, где живёт настройка (раздел + целевая под-вкладка + контрол),
-/// а платформенный UI (WPF и Avalonia) сам выполняет переход.
+/// только описывает, где живёт настройка (полный путь из левой вкладки,
+/// под-вкладки и, при наличии, вложенной под-вкладки + целевой контрол), а
+/// платформенный UI (WPF и Avalonia) сам выполняет переход.
 /// </summary>
 public static class SettingsSearchIndex
 {
+    /// <summary>Разделитель уровней пути в подсказке результата поиска (issue #201).</summary>
+    public const string PathSeparator = " — ";
+
     // ===================== Разделы (под-вкладки) =====================
     // Ключи заголовков под-вкладок используются как «путь-раздел» в результатах.
 
     private const string SecBehavior = "Settings.General.Subtab.Behavior";
+    private const string SecBehaviorApp = "Settings.General.Behavior";
+    private const string SecStartup = "Settings.General.Subtab.Startup";
     private const string SecFunctionality = "Settings.General.Subtab.Functionality";
     private const string SecComConnector = "Settings.General.Subtab.ComConnector";
     private const string SecCommonAuth = "Settings.General.Subtab.CommonAuth";
@@ -120,7 +149,7 @@ public static class SettingsSearchIndex
     private const string SecLogging = "Settings.TabLogging";
     private const string SecAbout = "Settings.TabAbout";
 
-    // ===================== Целевые под-вкладки (навигация) =====================
+    // ===================== Верхние (левые) вкладки и их заголовки =====================
 
     private const string TopGeneral = "TabGeneralItem";
     private const string TopDisplay = "TabDisplayItem";
@@ -134,38 +163,83 @@ public static class SettingsSearchIndex
     private const string TopLogging = "TabLoggingItem";
     private const string TopAbout = "TabAboutItem";
 
+    private const string TitleGeneral = "Settings.TabGeneral";
+    private const string TitleDisplay = "Settings.TabDisplay";
+    private const string TitleThemes = "Settings.TabThemes";
+    private const string TitleAppearance = "Settings.TabAppearance";
+    private const string TitleHotkeys = "Settings.TabHotkeys";
+    private const string TitleUtilitiesMenu = "Settings.TabUtilitiesMenu";
+    private const string TitlePlatforms = "Settings.TabPlatforms";
+    private const string TitleIbases = "Settings.TabIbases";
+    private const string TitleBases = "Settings.TabBases";
+    private const string TitleLogging = "Settings.TabLogging";
+    private const string TitleAbout = "Settings.TabAbout";
+
+    // ===================== Контролы под-вкладок =====================
+
     private const string GeneralSubTabs = "GeneralSubTabs";
     private const string DisplaySubTabs = "DisplaySubTabs";
     private const string BasesSubTabs = "BasesSubTabs";
+    private const string BehaviorSubTabs = "BehaviorSubTabs";
+
+    // ===================== Фабрики целей навигации =====================
+
+    private static SettingsSearchTarget TopTab(string name, string titleKey) =>
+        new(name, titleKey, null, -1, null, null, -1, null);
+
+    private static SettingsSearchTarget SubTab(
+        string topName, string topTitleKey,
+        string subControlName, int subIndex, string subTitleKey) =>
+        new(topName, topTitleKey, subControlName, subIndex, subTitleKey, null, -1, null);
+
+    private static SettingsSearchTarget NestedTab(
+        string topName, string topTitleKey,
+        string subControlName, int subIndex, string subTitleKey,
+        string nestedControlName, int nestedIndex, string nestedTitleKey) =>
+        new(topName, topTitleKey, subControlName, subIndex, subTitleKey,
+            nestedControlName, nestedIndex, nestedTitleKey);
 
     /// <summary>
-    /// Карта «ключ целевой под-вкладки → куда вести навигацию». Имена верхних
+    /// Карта «ключ целевой под-вкладки → полный путь навигации». Имена верхних
     /// вкладок совпадают с <c>x:Name</c> (WPF) и <c>Name</c> (Avalonia) — обе
     /// оболочки используют один и тот же ключ.
     /// </summary>
     public static IReadOnlyDictionary<string, SettingsSearchTarget> Targets { get; } =
         new Dictionary<string, SettingsSearchTarget>(StringComparer.Ordinal)
         {
-            ["General.Behavior"] = new(TopGeneral, GeneralSubTabs, 0),
-            ["General.Functionality"] = new(TopGeneral, GeneralSubTabs, 1),
-            ["General.ComConnector"] = new(TopGeneral, GeneralSubTabs, 2),
-            ["General.CommonAuth"] = new(TopGeneral, GeneralSubTabs, 3),
-            ["Display.Icons"] = new(TopDisplay, DisplaySubTabs, 0),
-            ["Display.Columns"] = new(TopDisplay, DisplaySubTabs, 1),
-            ["Display.Panels"] = new(TopDisplay, DisplaySubTabs, 2),
-            ["Display.Status"] = new(TopDisplay, DisplaySubTabs, 3),
-            ["Display.Font"] = new(TopDisplay, DisplaySubTabs, 4),
-            ["Themes"] = new(TopThemes, null, -1),
-            ["Appearance"] = new(TopAppearance, null, -1),
-            ["Hotkeys"] = new(TopHotkeys, null, -1),
-            ["UtilitiesMenu"] = new(TopUtilitiesMenu, null, -1),
-            ["Platforms"] = new(TopPlatforms, null, -1),
-            ["Ibases"] = new(TopIbases, null, -1),
-            ["Bases.List"] = new(TopBases, BasesSubTabs, 0),
-            ["Bases.Templates"] = new(TopBases, BasesSubTabs, 1),
-            ["Bases.Maintenance"] = new(TopBases, BasesSubTabs, 2),
-            ["Logging"] = new(TopLogging, null, -1),
-            ["About"] = new(TopAbout, null, -1),
+            // Настройки → Поведение и язык (язык — уровень 2, без вложенной вкладки).
+            ["General.Behavior"] = SubTab(TopGeneral, TitleGeneral, GeneralSubTabs, 0, SecBehavior),
+            // Настройки → Поведение и язык → Поведение приложения (вложенная вкладка).
+            ["General.Behavior.App"] = NestedTab(
+                TopGeneral, TitleGeneral, GeneralSubTabs, 0, SecBehavior,
+                BehaviorSubTabs, 0, SecBehaviorApp),
+            // Настройки → Поведение и язык → Запуск и трей (вложенная вкладка).
+            ["General.Behavior.Startup"] = NestedTab(
+                TopGeneral, TitleGeneral, GeneralSubTabs, 0, SecBehavior,
+                BehaviorSubTabs, 1, SecStartup),
+            ["General.Functionality"] = SubTab(TopGeneral, TitleGeneral, GeneralSubTabs, 1, SecFunctionality),
+            ["General.ComConnector"] = SubTab(TopGeneral, TitleGeneral, GeneralSubTabs, 2, SecComConnector),
+            ["General.CommonAuth"] = SubTab(TopGeneral, TitleGeneral, GeneralSubTabs, 3, SecCommonAuth),
+
+            ["Display.Icons"] = SubTab(TopDisplay, TitleDisplay, DisplaySubTabs, 0, SecIcons),
+            ["Display.Columns"] = SubTab(TopDisplay, TitleDisplay, DisplaySubTabs, 1, SecColumns),
+            ["Display.Panels"] = SubTab(TopDisplay, TitleDisplay, DisplaySubTabs, 2, SecPanels),
+            ["Display.Status"] = SubTab(TopDisplay, TitleDisplay, DisplaySubTabs, 3, SecStatus),
+            ["Display.Font"] = SubTab(TopDisplay, TitleDisplay, DisplaySubTabs, 4, SecFont),
+
+            ["Themes"] = TopTab(TopThemes, TitleThemes),
+            ["Appearance"] = TopTab(TopAppearance, TitleAppearance),
+            ["Hotkeys"] = TopTab(TopHotkeys, TitleHotkeys),
+            ["UtilitiesMenu"] = TopTab(TopUtilitiesMenu, TitleUtilitiesMenu),
+            ["Platforms"] = TopTab(TopPlatforms, TitlePlatforms),
+            ["Ibases"] = TopTab(TopIbases, TitleIbases),
+
+            ["Bases.List"] = SubTab(TopBases, TitleBases, BasesSubTabs, 0, SecBasesList),
+            ["Bases.Templates"] = SubTab(TopBases, TitleBases, BasesSubTabs, 1, SecBasesTemplates),
+            ["Bases.Maintenance"] = SubTab(TopBases, TitleBases, BasesSubTabs, 2, SecBasesMaintenance),
+
+            ["Logging"] = TopTab(TopLogging, TitleLogging),
+            ["About"] = TopTab(TopAbout, TitleAbout),
         };
 
     /// <summary>
@@ -177,33 +251,43 @@ public static class SettingsSearchIndex
 
     private static List<SettingsSearchEntry> BuildCatalog() => new()
     {
-        // ---------- Настройки → Поведение и язык ----------
-        new("AllowMultipleInstancesCheck", "Settings.General.AllowMultipleInstances", SecBehavior,
-            "General.Behavior", "экземпляр", "несколько", "одновременно", "instance", "multiple"),
-        new("UpdateModeComboBox", "Settings.General.UpdateMode", SecBehavior,
-            "General.Behavior", "обновление", "режим", "update", "mode"),
-        new("UpdateIntervalValueBox", "Settings.General.UpdateInterval", SecBehavior,
-            "General.Behavior", "периодичность", "интервал", "частота", "interval", "frequency"),
-        new("ShowTrayIconCheck", "Settings.General.ShowTrayIcon", SecBehavior,
-            "General.Behavior", "трей", "tray", "уведомлений", "значок", "icon"),
-        new("CloseToTrayCheck", "Settings.General.CloseToTray", SecBehavior,
-            "General.Behavior", "трей", "tray", "закрытие", "close"),
-        new("EscapeToTrayCheck", "Settings.General.EscapeToTray", SecBehavior,
-            "General.Behavior", "esc", "escape", "трей", "tray", "клавиша"),
-        new("ThemeFollowsOsCheck", "Settings.ThemeFollowsOs", SecBehavior,
-            "General.Behavior", "тема", "theme", "ос", "os", "тёмная", "dark"),
-        new("ShowSystemNotificationsCheck", "Settings.General.ShowSystemNotifications", SecBehavior,
-            "General.Behavior", "уведомления", "notifications", "системные"),
-        new("CatchUpMissedTasksCheck", "Settings.General.CatchUpMissedTasks", SecBehavior,
-            "General.Behavior", "расписание", "schedule", "пропущенные", "задания", "tasks"),
-        new("AfterLaunchActionCombo", "Settings.General.AfterLaunchAction", SecBehavior,
-            "General.Behavior", "после запуска", "after launch", "свернуть", "действие", "action"),
-        new("RememberWindowLayoutCheck", "Settings.General.RememberWindowLayout", SecBehavior,
-            "General.Behavior", "расположение", "окно", "layout", "размер", "монитор", "window"),
-        new("CompactModeCheck", "Settings.CompactMode", SecBehavior,
-            "General.Behavior", "компактный", "масштаб", "compact", "scale"),
+        // ---------- Настройки → Поведение и язык (уровень 2: язык) ----------
         new("LanguageComboBox", "Settings.Language", SecBehavior,
             "General.Behavior", "язык", "language", "русский", "english", "locale"),
+
+        // ---------- Настройки → Поведение и язык → Поведение приложения ----------
+        new("UpdateModeComboBox", "Settings.General.UpdateMode", SecBehaviorApp,
+            "General.Behavior.App", "обновление", "режим", "update", "mode"),
+        new("UpdateIntervalValueBox", "Settings.General.UpdateInterval", SecBehaviorApp,
+            "General.Behavior.App", "периодичность", "интервал", "частота", "interval", "frequency"),
+        new("ThemeFollowsOsCheck", "Settings.ThemeFollowsOs", SecBehaviorApp,
+            "General.Behavior.App", "тема", "theme", "ос", "os", "тёмная", "dark"),
+        new("ShowSystemNotificationsCheck", "Settings.General.ShowSystemNotifications", SecBehaviorApp,
+            "General.Behavior.App", "уведомления", "notifications", "системные"),
+        new("CatchUpMissedTasksCheck", "Settings.General.CatchUpMissedTasks", SecBehaviorApp,
+            "General.Behavior.App", "расписание", "schedule", "пропущенные", "задания", "tasks"),
+        new("AfterLaunchActionCombo", "Settings.General.AfterLaunchAction", SecBehaviorApp,
+            "General.Behavior.App", "после запуска", "after launch", "свернуть", "действие", "action"),
+        new("RememberWindowLayoutCheck", "Settings.General.RememberWindowLayout", SecBehaviorApp,
+            "General.Behavior.App", "расположение", "окно", "layout", "размер", "монитор", "window"),
+        new("CompactModeCheck", "Settings.CompactMode", SecBehaviorApp,
+            "General.Behavior.App", "компактный", "масштаб", "compact", "scale"),
+        new("ScreenshotDirectoryBox", "Settings.Screenshot.DirectoryLabel", SecBehaviorApp,
+            "General.Behavior.App", "копия экрана", "скриншот", "screenshot", "directory"),
+
+        // ---------- Настройки → Поведение и язык → Запуск и трей ----------
+        new("AllowMultipleInstancesCheck", "Settings.General.AllowMultipleInstances", SecStartup,
+            "General.Behavior.Startup", "экземпляр", "несколько", "одновременно", "instance", "multiple"),
+        new("ShowTrayIconCheck", "Settings.General.ShowTrayIcon", SecStartup,
+            "General.Behavior.Startup", "трей", "tray", "уведомлений", "значок", "icon"),
+        new("CloseToTrayCheck", "Settings.General.CloseToTray", SecStartup,
+            "General.Behavior.Startup", "трей", "tray", "закрытие", "close"),
+        new("EscapeToTrayCheck", "Settings.General.EscapeToTray", SecStartup,
+            "General.Behavior.Startup", "esc", "escape", "трей", "tray", "клавиша"),
+        new("AutoStartCheck", "Settings.AutoStartEnable", SecStartup,
+            "General.Behavior.Startup", "автозапуск", "старт ос", "autostart", "startup"),
+        new("MinimizeOnStartupCheck", "Settings.MinimizeOnStartupEnable", SecStartup,
+            "General.Behavior.Startup", "сворачивать", "запуск", "minimize", "startup"),
 
         // ---------- Настройки → Функциональность ----------
         new("FunctionalModeComboBox", "FunctionalMode.Label", SecFunctionality,
@@ -338,12 +422,6 @@ public static class SettingsSearchIndex
             "Bases.Maintenance", "свободное место", "диск", "free space", "disk"),
         new("ExplorerIntegrationCheck", "Settings.ExplorerIntegrationEnable", SecBasesMaintenance,
             "Bases.Maintenance", "проводник", "интеграция", "explorer", "integration"),
-        new("AutoStartCheck", "Settings.AutoStartEnable", SecBasesMaintenance,
-            "Bases.Maintenance", "автозапуск", "старт ос", "autostart", "startup"),
-        new("MinimizeOnStartupCheck", "Settings.MinimizeOnStartupEnable", SecBasesMaintenance,
-            "Bases.Maintenance", "сворачивать", "запуск", "minimize", "startup"),
-        new("ScreenshotDirectoryBox", "Settings.Screenshot.DirectoryLabel", SecBasesMaintenance,
-            "Bases.Maintenance", "копия экрана", "скриншот", "screenshot", "directory"),
         new("DefaultDbmsCombo", "Settings.DefaultDbms", SecBasesMaintenance,
             "Bases.Maintenance", "субд", "dbms", "по умолчанию", "default", "postgres", "mssql"),
 
@@ -367,10 +445,47 @@ public static class SettingsSearchIndex
         LocalizationManager.T(entry.TitleKey);
 
     /// <summary>
-    /// Разрешает раздел записи на текущем языке интерфейса.
+    /// Разрешает раздел записи (уровень 2) на текущем языке интерфейса.
     /// </summary>
     public static string SectionOf(SettingsSearchEntry entry) =>
         LocalizationManager.T(entry.SectionKey);
+
+    /// <summary>
+    /// Чистая функция формирования ПОЛНОГО пути навигации (issue #201): склеивает
+    /// локализованные заголовки присутствующих уровней (левая вкладка →
+    /// под-вкладка → вложенная под-вкладка) через <see cref="PathSeparator"/>.
+    /// Резолвер заголовков — параметр, поэтому функция полностью тестируема и не
+    /// зависит от текущего языка интерфейса.
+    /// </summary>
+    /// <param name="target">Цель навигации (может быть null → пустая строка).</param>
+    /// <param name="titleResolver">Функция перевода ключа локализации в заголовок.</param>
+    /// <returns>Например, <c>«Базы — Каталоги шаблонов»</c> или <c>«Темы»</c>.</returns>
+    public static string BuildPath(SettingsSearchTarget? target, Func<string, string> titleResolver)
+    {
+        if (target is null || titleResolver is null)
+            return string.Empty;
+
+        var parts = new List<string>(3);
+        AppendPathPart(parts, target.TopTabTitleKey, titleResolver);
+        AppendPathPart(parts, target.SubTabTitleKey, titleResolver);
+        AppendPathPart(parts, target.NestedSubTabTitleKey, titleResolver);
+        return string.Join(PathSeparator, parts);
+    }
+
+    /// <summary>
+    /// Разрешает ПОЛНЫЙ путь настройки на текущем языке интерфейса. Если для
+    /// записи нет цели навигации, откатывается к её разделу.
+    /// </summary>
+    public static string PathOf(SettingsSearchEntry entry)
+    {
+        if (entry is null)
+            return string.Empty;
+
+        if (Targets.TryGetValue(entry.TargetTabKey, out var target))
+            return BuildPath(target, LocalizationManager.T);
+
+        return SectionOf(entry);
+    }
 
     /// <summary>
     /// Преобразует записи каталога в готовые к отображению результаты на текущем языке.
@@ -379,8 +494,18 @@ public static class SettingsSearchIndex
     {
         var list = new List<SettingsSearchResult>();
         foreach (var entry in entries)
-            list.Add(new SettingsSearchResult(entry, TitleOf(entry), SectionOf(entry)));
+            list.Add(new SettingsSearchResult(entry, TitleOf(entry), PathOf(entry)));
         return list;
+    }
+
+    private static void AppendPathPart(List<string> parts, string? key, Func<string, string> resolver)
+    {
+        if (string.IsNullOrWhiteSpace(key))
+            return;
+
+        var title = resolver(key);
+        if (!string.IsNullOrWhiteSpace(title))
+            parts.Add(title.Trim());
     }
 }
 

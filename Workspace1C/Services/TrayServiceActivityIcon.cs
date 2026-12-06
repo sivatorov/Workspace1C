@@ -25,26 +25,58 @@ public enum TrayServiceActivity
 /// </summary>
 public static class TrayServiceActivityIconLayout
 {
-    /// <summary>Сторона квадратика как доля стороны иконки (сетка 2×2 в app.ico).</summary>
+    /// <summary>Сторона ячейки квадратика как доля стороны иконки (сетка 2×2 в app.ico).</summary>
     public const float SquareSideFraction = 0.27f;
 
-    /// <summary>Отступ квадратика от края как доля стороны иконки.</summary>
+    /// <summary>Отступ ячейки квадратика от края как доля стороны иконки.</summary>
     public const float SquareMarginFraction = 0.20f;
 
-    /// <summary>Акцентный цвет индикатора (тот же янтарный, что у левого верхнего квадратика).</summary>
-    public const string AccentColorHex = "#F59E0B";
+    /// <summary>
+    /// Радиус скругления углов индикатора как доля его стороны — в стиле скруглённых
+    /// квадратиков <c>app.ico</c> (≈0.30).
+    /// </summary>
+    public const float SquareCornerRadiusFraction = 0.30f;
 
     /// <summary>
-    /// Прямоугольник правого нижнего квадратика для иконки <paramref name="iconSize"/>×<paramref name="iconSize"/>.
+    /// Дополнительный внутренний отступ индикатора внутри ячейки (доля стороны иконки),
+    /// чтобы скруглённый индикатор НЕ касался чёрной рамки (зазора между ячейками). ≈0.02–0.03.
     /// </summary>
-    public static (float X, float Y, float Side) RightBottomSquare(float iconSize)
+    public const float SquareInsetFraction = 0.025f;
+
+    /// <summary>
+    /// Акцентный цвет индикатора — янтарный, совпадающий с заливкой левого верхнего
+    /// квадратика <c>app.ico</c> (середина градиента заливки: <c>#FBBF24</c>, amber-400).
+    /// </summary>
+    public const string AccentColorHex = "#FBBF24";
+
+    /// <summary>Радиус скругления углов индикатора в пикселях для стороны <paramref name="side"/>.</summary>
+    public static float SquareCornerRadius(float side) => side * SquareCornerRadiusFraction;
+
+    /// <summary>
+    /// Полная ячейка правого нижнего квадратика для иконки
+    /// <paramref name="iconSize"/>×<paramref name="iconSize"/>. Ячейка зеркальна левому верхнему
+    /// квадратику <c>app.ico</c>; индикатор рисуется ВНУТРИ неё (см. <see cref="RightBottomSquare"/>).
+    /// </summary>
+    public static (float X, float Y, float Side) RightBottomCellRect(float iconSize)
     {
         var side = iconSize * SquareSideFraction;
         var margin = iconSize * SquareMarginFraction;
         return (iconSize - side - margin, iconSize - side - margin, side);
     }
 
-    /// <summary>Лежит ли точка (<paramref name="px"/>, <paramref name="py"/>) внутри правого нижнего квадратика.</summary>
+    /// <summary>
+    /// Скруглённый индикатор ВНУТРИ ячейки <see cref="RightBottomCellRect"/>: зеркален левому
+    /// верхнему квадратику, но чуть меньше — с внутренним отступом <see cref="SquareInsetFraction"/>,
+    /// чтобы между индикатором и чёрной рамкой ячейки оставался зазор.
+    /// </summary>
+    public static (float X, float Y, float Side) RightBottomSquare(float iconSize)
+    {
+        var (x, y, cellSide) = RightBottomCellRect(iconSize);
+        var inset = iconSize * SquareInsetFraction;
+        return (x + inset, y + inset, cellSide - 2f * inset);
+    }
+
+    /// <summary>Лежит ли точка (<paramref name="px"/>, <paramref name="py"/>) внутри правого нижнего индикатора.</summary>
     public static bool IsInsideRightBottomSquare(float iconSize, float px, float py)
     {
         var (x, y, side) = RightBottomSquare(iconSize);

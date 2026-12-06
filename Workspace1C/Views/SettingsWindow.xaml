@@ -403,7 +403,7 @@
                                     <TextBlock Text="{Binding Title}" FontWeight="SemiBold"
                                                Foreground="{DynamicResource TextPrimaryBrush}"
                                                TextTrimming="CharacterEllipsis"/>
-                                    <TextBlock Text="{Binding Section}" FontSize="11"
+                                    <TextBlock Text="{Binding Path}" FontSize="11"
                                                Foreground="{DynamicResource TextSecondaryBrush}"
                                                TextTrimming="CharacterEllipsis"/>
                                 </StackPanel>

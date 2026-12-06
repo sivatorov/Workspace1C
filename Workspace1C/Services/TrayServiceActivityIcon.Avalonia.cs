@@ -73,12 +73,17 @@ public sealed partial class TrayServiceActivityIcon
 
         if (busy)
         {
+            // Скруглённый индикатор внутри ячейки: радиус скругления в стиле иконки,
+            // Skia сглаживает края фигур по умолчанию (антиалиасинг).
             var size = Math.Min(width, height);
             var (x, y, side) = TrayServiceActivityIconLayout.RightBottomSquare(size);
+            var radius = TrayServiceActivityIconLayout.SquareCornerRadius(side);
             var square = new Rectangle
             {
                 Width = side,
                 Height = side,
+                RadiusX = radius,
+                RadiusY = radius,
                 Fill = new SolidColorBrush(Color.Parse(TrayServiceActivityIconLayout.AccentColorHex))
             };
             Canvas.SetLeft(square, x);

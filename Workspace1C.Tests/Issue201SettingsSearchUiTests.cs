@@ -161,11 +161,68 @@ public sealed class Issue201SettingsSearchUiTests
                      "_tabAppearance = tabAppearance", "_tabHotkeys = tabHotkeys",
                      "_tabUtilitiesMenu = tabUtilitiesMenu", "_tabPlatforms = tabPlatforms",
                      "_tabIbases = tabIbases", "_tabBases = tabBases", "_tabLogging = tabLogging",
-                     "_tabAbout = tabAbout", "_generalSubTabs = generalTabs", "_basesSubTabs = basesTabs"
+                     "_tabAbout = tabAbout", "_generalSubTabs = generalTabs", "_basesSubTabs = basesTabs",
+                     "_behaviorSubTabs = behaviorTabs"
                  })
         {
             Assert.Contains(field, code, StringComparison.Ordinal);
         }
+    }
+
+    // ===================== WPF: навигация на 3 уровня (issue #201) =====================
+
+    [Fact]
+    public void Wpf_Markup_HasBehaviorSubTabs()
+    {
+        var xaml = WpfXaml();
+        Assert.Contains("x:Name=\"BehaviorSubTabs\"", xaml, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Wpf_EveryNestedSubTabControlName_HasNamedControl()
+    {
+        var xaml = WpfXaml();
+        var nestedNames = SettingsSearchIndex.Targets.Values
+            .Where(t => t.NestedSubTabControlName != null)
+            .Select(t => t.NestedSubTabControlName!)
+            .Distinct(StringComparer.Ordinal);
+
+        Assert.NotEmpty(nestedNames);
+        foreach (var name in nestedNames)
+            Assert.Contains($"x:Name=\"{name}\"", xaml, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Wpf_Navigation_UsesNestedSubTab()
+    {
+        var code = WpfSearchCode();
+        Assert.Contains("NestedSubTabControlName", code, StringComparison.Ordinal);
+        Assert.Contains("NestedSubTabIndex", code, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Wpf_ItemTemplate_BindsFullPath()
+    {
+        var xaml = WpfXaml();
+        Assert.Contains("Text=\"{Binding Path}\"", xaml, StringComparison.Ordinal);
+    }
+
+    // ===================== Avalonia: навигация на 3 уровня (issue #201) =====================
+
+    [Fact]
+    public void Avalonia_ResolvesNestedSubTab()
+    {
+        var code = AvaloniaSearchCode();
+        Assert.Contains("ResolveNestedSubTab", code, StringComparison.Ordinal);
+        Assert.Contains("_behaviorSubTabs", code, StringComparison.Ordinal);
+        Assert.Contains("NestedSubTabIndex", code, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Avalonia_ItemTemplate_BindsFullPath()
+    {
+        var code = AvaloniaSearchCode();
+        Assert.Contains("item.Path", code, StringComparison.Ordinal);
     }
 
     [Fact]

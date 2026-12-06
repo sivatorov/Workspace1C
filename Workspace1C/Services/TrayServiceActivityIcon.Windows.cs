@@ -86,6 +86,7 @@ public sealed partial class TrayServiceActivityIcon
         var result = new Bitmap(width, height, PixelFormat.Format32bppArgb);
         using (var g = Graphics.FromImage(result))
         {
+            // Первый проход — базовая картинка «как есть» (без интерполяции и сглаживания).
             g.Clear(Color.Transparent);
             g.CompositingMode = CompositingMode.SourceCopy;
             g.InterpolationMode = InterpolationMode.NearestNeighbor;
@@ -94,15 +95,36 @@ public sealed partial class TrayServiceActivityIcon
 
             if (busy)
             {
+                // Второй проход — индикатор: скруглённый прямоугольник с антиалиасингом,
+                // наложенный поверх базовой картинки (SourceOver).
+                g.CompositingMode = CompositingMode.SourceOver;
+                g.SmoothingMode = SmoothingMode.AntiAlias;
+                g.PixelOffsetMode = PixelOffsetMode.HighQuality;
+
                 var size = Math.Min(width, height);
                 var (x, y, side) = TrayServiceActivityIconLayout.RightBottomSquare(size);
+                var radius = TrayServiceActivityIconLayout.SquareCornerRadius(side);
+                using var path = RoundedRectanglePath(x, y, side, radius);
                 using var brush = new SolidBrush(
                     ColorTranslator.FromHtml(TrayServiceActivityIconLayout.AccentColorHex));
-                g.FillRectangle(brush, x, y, side, side);
+                g.FillPath(brush, path);
             }
         }
 
         return result;
+    }
+
+    /// <summary>Путь скруглённого квадрата (4 дуги + соединяющие линии) для антиалиасинговой заливки.</summary>
+    private static GraphicsPath RoundedRectanglePath(float x, float y, float side, float radius)
+    {
+        var diameter = radius * 2f;
+        var path = new GraphicsPath();
+        path.AddArc(x, y, diameter, diameter, 180f, 90f);
+        path.AddArc(x + side - diameter, y, diameter, diameter, 270f, 90f);
+        path.AddArc(x + side - diameter, y + side - diameter, diameter, diameter, 0f, 90f);
+        path.AddArc(x, y + side - diameter, diameter, diameter, 90f, 90f);
+        path.CloseFigure();
+        return path;
     }
 
     [DllImport("user32.dll", SetLastError = true)]

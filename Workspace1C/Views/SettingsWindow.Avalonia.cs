@@ -94,6 +94,8 @@ namespace Workspace1C
         private TabItem? _tabAbout;
         private TabControl? _generalSubTabs;
         private TabControl? _basesSubTabs;
+        // Вложенные под-вкладки «Поведение и язык» (issue #201): «Поведение приложения» / «Запуск и трей».
+        private TabControl? _behaviorSubTabs;
 
         // ---- Блок «Лицензия» вкладки «О программе» (пункт 3 плана ПРО) ----
         // Ссылки на контролы сохраняются в полях: RefreshAboutLicenseUi меняет
@@ -900,6 +902,8 @@ namespace Workspace1C
             behaviorTabs.Styled(ControlThemes.SettingsSubTabControl);
             behaviorTabs.Items.Add(SubTab("Settings.General.Behavior", "Settings.General.Subtab.BehaviorTooltip", "IconSettings", settingsBehavior));
             behaviorTabs.Items.Add(SubTab("Settings.General.Subtab.Startup", "Settings.General.Subtab.StartupTooltip", "IconRocketLaunch", settingsStartup));
+            // Ссылка на вложенные под-вкладки нужна навигации поиска (issue #201).
+            _behaviorSubTabs = behaviorTabs;
             settingsBehaviorHost.Children.Add(behaviorTabs);
 
             // Имя COM-коннектора 1С по шаблону версии платформы (issue #175).

@@ -1,6 +1,6 @@
 # Workspace 1C
 
-![Версия](https://img.shields.io/badge/Версия-1.0.1.154-1F6FEB) ![.NET](https://img.shields.io/badge/.NET-10-512BD4) ![Windows/WPF](https://img.shields.io/badge/Windows-WPF-4B8BBE) ![Linux/Avalonia](https://img.shields.io/badge/Linux-Avalonia%2011-8B5CF6) ![Лицензия](https://img.shields.io/badge/Лицензия-Open%20Source-success) [![Telegram](https://img.shields.io/badge/Telegram-@Workspace1C-26A5E4?logo=telegram&logoColor=white)](https://t.me/Workspace1C)
+![Версия](https://img.shields.io/badge/Версия-1.0.1.155-1F6FEB) ![.NET](https://img.shields.io/badge/.NET-10-512BD4) ![Windows/WPF](https://img.shields.io/badge/Windows-WPF-4B8BBE) ![Linux/Avalonia](https://img.shields.io/badge/Linux-Avalonia%2011-8B5CF6) ![Лицензия](https://img.shields.io/badge/Лицензия-Open%20Source-success) [![Telegram](https://img.shields.io/badge/Telegram-@Workspace1C-26A5E4?logo=telegram&logoColor=white)](https://t.me/Workspace1C)
 
 > **Кроссплатформенное десктопное приложение на .NET для управления информационными базами 1С:Предприятие 8.3**, заменяющее стандартный список баз 1С современным интерфейсом. Одна кодовая база собирается под обе ОС: **WPF** на Windows и **Avalonia 11** на Linux.
 
@@ -8,28 +8,47 @@
 
 **Workspace 1C** — новое название программы «Управление конфигурациями 1С». Возможности
 сохранены полностью, нумерация версий начата заново с **1.0.0.0** (последняя версия под
-прежним названием — 0.3.12.70); актуальная версия — **1.0.1.154**.
+прежним названием — 0.3.12.70); актуальная версия — **1.0.1.155**.
 
 Исполняемые файлы этой версии собираются как self-contained single-file:
 
 | Платформа | Файл сборки | Размер ассета релиза | SHA-256 | Версия |
 |---|---|---|---|---|
-| Windows 10/11 x64 | `Workspace1C.exe` | 85 787 037 байт (81,81 МБ) | `E42F47B64A541D18AAA15D156726336A70F8D56A09163169DFBE4482B81636C1` | `FileVersion` = `1.0.1.154` |
-| Linux x64 | `Workspace1C-linux-x64` | 54 061 165 байт (51,56 МБ) | `4043FC1D990A22967EB04B2E69E05C4E85B8DCA3A6136BBC260873AC84130AA1` | `1.0.1.154` |
+| Windows 10/11 x64 | `Workspace1C.exe` | 81.81 МБ (85 788 699 байт) | `4aa288414f9dd480bcc8a094e48be866a5f471dad71819212fb3fee3dd06518d` | `FileVersion` = `1.0.1.155` |
+| Linux x64 | `Workspace1C-linux-x64` | 51.56 МБ (54 063 469 байт) | `60b8cb4e736b131a1e2f0007f66ca101326adff16a86029e96761e670dd39da5` | `1.0.1.155` |
 
-> Приведены размеры и SHA-256 **локальной сборки `v1.0.1.154`** (Windows x64 и Linux x64).
-> Ассеты GitHub Release `v1.0.1.154` собираются CI и могут отличаться побайтово —
+> Размеры и SHA-256 ниже — по локальной релизной сборке **`v1.0.1.155`** (задача T6).
+> Ассеты GitHub Release `v1.0.1.155` собирает CI по тегу, и они могут отличаться побайтово —
 > ориентиром служат опубликованные asset'ы релиза.
-> Windows: `FileVersion` = `1.0.1.154`, `ProductVersion` = `1.0.1.154+c2e3bdb2…`,
-> `--license-info --json` → `proModules=true`.
-> Linux: ELF 64-bit LSB x86-64 (магия `7F 45 4C 46`), строка версии `1.0.1.154` в метаданных
-> сборки, `HasProModules=true`. Локально выполнена кросс-сборка из Windows
-> (`build-linux-single-file.sh Release`, `FORCE_LINUX=1`, `-p:ForceLinux=true`); **финальный
-> Linux-ассет `Workspace1C-linux-x64` собирает CI** на реальном Linux-раннере. Побайтовое
+> Windows: `FileVersion` = `1.0.1.155`, `--license-info --json` → `proModules=true`.
+> Linux: ELF 64-bit LSB x86-64 (магия `7F 45 4C 46`), строка версии `1.0.1.155` в метаданных
+> сборки, `HasProModules=true`. Обе платформы собирает CI по тегу `v1.0.1.155`; побайтовое
 > совпадение single-file сборок между запусками не гарантируется.
 >
 > Обе сборки — self-contained single-file, собраны с модулями ПРО (`PRO_MODULES`,
 > `HasProModules=true`); в каталоге `dist` каждой платформы остаётся ровно один файл.
+
+### Что нового в 1.0.1.155
+
+> Размеры и SHA-256 ассетов в таблице выше — по локальной релизной сборке `v1.0.1.155` (задача T6);
+> ассеты GitHub Release собирает CI и могут отличаться побайтово.
+
+- **#200 «Индикация работы со службами» — индикатор в трее стал аккуратным.** Индикатор
+  обработки команды по службам (правый нижний квадратик иконки) теперь **скруглённый**, со
+  сглаженными краями и с зазором до чёрной рамки ячейки — больше не задевает лишние пиксели
+  слева и сверху; акцентный цвет совпадает с заливкой левого верхнего квадратика `app.ico`.
+  Одинаково на Windows (WPF) и Linux (Avalonia).
+  ([issue #200](https://github.com/sivatorov/Workspace1C/issues/200))
+
+- **#201 «Поиск по настройкам» — в подсказке виден полный путь, а выбор ведёт в нужную
+  вкладку.** Раньше при вводе «Каталог» показывался только раздел («Каталоги шаблонов») без
+  левой вкладки, а после выбора пользователь попадал «совсем в другую вкладку». Теперь в
+  результатах вторая строка — **полный путь** настройки (левая вкладка → под-вкладка →
+  вложенная, через « — »), например `Базы — Каталоги шаблонов` или
+  `Настройки — Поведение и язык — Запуск и трей`. Выбор результата переключает ровно нужную
+  верхнюю, под- и вложенную вкладку (включая «Поведение приложения»/«Запуск и трей») и
+  фокусирует контрол. Одинаково на Windows (WPF) и Linux (Avalonia), русский и английский языки.
+  ([issue #201](https://github.com/sivatorov/Workspace1C/issues/201))
 
 ### Что нового в 1.0.1.154
 

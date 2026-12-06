@@ -61,6 +61,13 @@ public sealed class Issue201SettingsSearchTests
         return key => map.TryGetValue(key, out var v) ? v : new[] { key };
     }
 
+    /// <summary>Резолвер одного языка (RU или EN): ключ → локализованный заголовок.</summary>
+    private static Func<string, string> LanguageResolver(string code)
+    {
+        var map = LoadLanguageStrings(code);
+        return key => map.TryGetValue(key, out var value) ? value : key;
+    }
+
     // ===================== Пустой запрос =====================
 
     [Theory]
@@ -259,5 +266,151 @@ public sealed class Issue201SettingsSearchTests
         var ids = SettingsSearchIndex.Entries.Select(e => e.Id).ToList();
         Assert.Equal(ids.Count, ids.Distinct(StringComparer.Ordinal).Count());
         Assert.NotEmpty(SettingsSearchIndex.Entries);
+    }
+
+    // ===================== Полный путь настройки (issue #201) =====================
+
+    [Fact]
+    public void Path_StartsWithTopTab_ThenSubTab()
+    {
+        var resolver = LanguageResolver("ru");
+
+        foreach (var entry in SettingsSearchIndex.Entries)
+        {
+            Assert.True(SettingsSearchIndex.Targets.TryGetValue(entry.TargetTabKey, out var target),
+                $"Нет цели навигации для {entry.Id}: {entry.TargetTabKey}");
+
+            var path = SettingsSearchIndex.BuildPath(target!, resolver);
+            var top = resolver(target!.TopTabTitleKey);
+            Assert.True(path.StartsWith(top, StringComparison.Ordinal),
+                $"Путь '{path}' не начинается с левой вкладки '{top}' ({entry.Id})");
+
+            // Если есть под-вкладка — в пути она идёт после левой вкладки.
+            if (target.SubTabTitleKey is not null)
+            {
+                var sub = resolver(target.SubTabTitleKey);
+                var topIndex = path.IndexOf(top, StringComparison.Ordinal);
+                var subIndex = path.IndexOf(sub, StringComparison.Ordinal);
+                Assert.True(subIndex > topIndex,
+                    $"Под-вкладка '{sub}' должна идти после '{top}' в пути '{path}' ({entry.Id})");
+            }
+
+            // Вложенная под-вкладка (если есть) — строго последней.
+            if (target.NestedSubTabTitleKey is not null)
+            {
+                var nested = resolver(target.NestedSubTabTitleKey);
+                Assert.True(path.EndsWith(nested, StringComparison.Ordinal),
+                    $"Вложенная под-вкладка '{nested}' должна быть в конце пути '{path}' ({entry.Id})");
+            }
+        }
+    }
+
+    [Fact]
+    public void Path_TemplateDirectories_Is_Bases_Dash_Templates()
+    {
+        var entry = SettingsSearchIndex.Entries.Single(e => e.Id == "TemplatePathsList");
+        Assert.True(SettingsSearchIndex.Targets.TryGetValue(entry.TargetTabKey, out var target));
+
+        var ru = SettingsSearchIndex.BuildPath(target!, LanguageResolver("ru"));
+        var en = SettingsSearchIndex.BuildPath(target!, LanguageResolver("en"));
+
+        Assert.Equal("Базы — Каталоги шаблонов", ru);
+        Assert.Equal("Bases — Template directories", en);
+    }
+
+    [Theory]
+    [InlineData("AutoStartCheck")]
+    [InlineData("MinimizeOnStartupCheck")]
+    public void Path_StartupSetting_Includes_NestedTab(string id)
+    {
+        var entry = SettingsSearchIndex.Entries.Single(e => e.Id == id);
+        Assert.True(SettingsSearchIndex.Targets.TryGetValue(entry.TargetTabKey, out var target));
+
+        var path = SettingsSearchIndex.BuildPath(target!, LanguageResolver("ru"));
+
+        Assert.True(path.StartsWith("Настройки — ", StringComparison.Ordinal),
+            $"Путь '{path}' должен начинаться с «Настройки» ({id})");
+        Assert.True(path.Contains("Поведение и язык — Запуск и трей", StringComparison.Ordinal),
+            $"Путь '{path}' должен содержать «Поведение и язык — Запуск и трей» ({id})");
+    }
+
+    [Fact]
+    public void Path_SingleTopTab_HasNoSeparator()
+    {
+        var entry = SettingsSearchIndex.Entries.Single(e => e.Id == "IconSetOverrideComboBox");
+        Assert.True(SettingsSearchIndex.Targets.TryGetValue(entry.TargetTabKey, out var target));
+
+        var path = SettingsSearchIndex.BuildPath(target!, LanguageResolver("ru"));
+        Assert.Equal("Темы", path);
+        Assert.DoesNotContain(SettingsSearchIndex.PathSeparator, path, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void EveryTarget_HasTopTabTitleKey()
+    {
+        var ru = LoadLanguageStrings("ru");
+        var en = LoadLanguageStrings("en");
+
+        foreach (var pair in SettingsSearchIndex.Targets)
+        {
+            Assert.False(string.IsNullOrWhiteSpace(pair.Value.TopTabTitleKey),
+                $"Нет ключа заголовка левой вкладки: {pair.Key}");
+            Assert.True(ru.ContainsKey(pair.Value.TopTabTitleKey),
+                $"Ключ {pair.Value.TopTabTitleKey} отсутствует в ru.json");
+            Assert.True(en.ContainsKey(pair.Value.TopTabTitleKey),
+                $"Ключ {pair.Value.TopTabTitleKey} отсутствует в en.json");
+        }
+    }
+
+    [Fact]
+    public void EveryTarget_NestedLevelConsistent()
+    {
+        foreach (var pair in SettingsSearchIndex.Targets)
+        {
+            var t = pair.Value;
+
+            if (t.NestedSubTabControlName is null)
+            {
+                Assert.Equal(-1, t.NestedSubTabIndex);
+                Assert.Null(t.NestedSubTabTitleKey);
+            }
+            else
+            {
+                Assert.False(string.IsNullOrWhiteSpace(t.NestedSubTabControlName));
+                Assert.True(t.NestedSubTabIndex >= 0,
+                    $"Для {pair.Key} вложенная под-вкладка без индекса");
+                Assert.False(string.IsNullOrWhiteSpace(t.NestedSubTabTitleKey),
+                    $"Для {pair.Key} нет ключа заголовка вложенной под-вкладки");
+                // Вложенный уровень имеет смысл только вместе с обычной под-вкладкой.
+                Assert.False(string.IsNullOrWhiteSpace(t.SubTabControlName),
+                    $"Для {pair.Key} вложенный уровень без под-вкладки");
+                Assert.Equal("BehaviorSubTabs", t.NestedSubTabControlName);
+            }
+        }
+    }
+
+    [Fact]
+    public void EveryTarget_AllPathKeys_ExistInBothLanguages()
+    {
+        var ru = LoadLanguageStrings("ru");
+        var en = LoadLanguageStrings("en");
+
+        foreach (var pair in SettingsSearchIndex.Targets)
+        {
+            var keys = new[]
+            {
+                pair.Value.TopTabTitleKey,
+                pair.Value.SubTabTitleKey,
+                pair.Value.NestedSubTabTitleKey
+            };
+
+            foreach (var key in keys)
+            {
+                if (string.IsNullOrWhiteSpace(key))
+                    continue;
+                Assert.True(ru.ContainsKey(key), $"Ключ {key} отсутствует в ru.json ({pair.Key})");
+                Assert.True(en.ContainsKey(key), $"Ключ {key} отсутствует в en.json ({pair.Key})");
+            }
+        }
     }
 }

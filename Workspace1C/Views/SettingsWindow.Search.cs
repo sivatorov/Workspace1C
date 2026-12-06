@@ -75,9 +75,11 @@ namespace Workspace1C
         }
 
         /// <summary>
-        /// Переходит к целевой под-вкладке и фокусирует контрол настройки.
-        /// Навигация описывается картой <see cref="SettingsSearchIndex.Targets"/>,
-        /// имена вкладок совпадают с <c>x:Name</c> в разметке.
+        /// Переходит к целевой верхней вкладке, под-вкладке и (при наличии)
+        /// вложенной под-вкладке (issue #201, например <c>BehaviorSubTabs</c>),
+        /// затем фокусирует контрол настройки. Навигация описывается картой
+        /// <see cref="SettingsSearchIndex.Targets"/>, имена вкладок совпадают с
+        /// <c>x:Name</c> в разметке.
         /// </summary>
         private void NavigateToSearchTarget(string targetKey, string? controlName)
         {
@@ -92,6 +94,15 @@ namespace Workspace1C
                 target.SubTabIndex >= 0 && target.SubTabIndex < subTabs.Items.Count)
             {
                 subTabs.SelectedIndex = target.SubTabIndex;
+            }
+
+            // Третий уровень: вложенная под-вкладка (например, BehaviorSubTabs
+            // внутри «Поведение и язык») — «Запуск и трей» / «Поведение приложения».
+            if (target.NestedSubTabControlName != null &&
+                FindName(target.NestedSubTabControlName) is TabControl nestedTabs &&
+                target.NestedSubTabIndex >= 0 && target.NestedSubTabIndex < nestedTabs.Items.Count)
+            {
+                nestedTabs.SelectedIndex = target.NestedSubTabIndex;
             }
 
             if (string.IsNullOrEmpty(controlName))

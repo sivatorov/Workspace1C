@@ -53,10 +53,11 @@ namespace Workspace1C
                 var row = new StackPanel { Margin = new Thickness(4, 3) };
                 var title = new TextBlock { Text = item.Title, FontWeight = FontWeight.SemiBold };
                 ThemeBrushes.Bind(title, TextBlock.ForegroundProperty, "TextPrimaryBrush");
-                var section = new TextBlock { Text = item.Section, FontSize = 11 };
-                ThemeBrushes.Bind(section, TextBlock.ForegroundProperty, "TextSecondaryBrush");
+                // Вторая строка — полный путь настройки (issue #201).
+                var path = new TextBlock { Text = item.Path, FontSize = 11 };
+                ThemeBrushes.Bind(path, TextBlock.ForegroundProperty, "TextSecondaryBrush");
                 row.Children.Add(title);
-                row.Children.Add(section);
+                row.Children.Add(path);
                 return row;
             });
             _settingsSearchResults.SelectionChanged += (_, _) =>
@@ -157,6 +158,15 @@ namespace Workspace1C
             if (subTabs != null && target.SubTabIndex >= 0 && target.SubTabIndex < subTabs.Items.Count)
                 subTabs.SelectedIndex = target.SubTabIndex;
 
+            // Третий уровень: вложенная под-вкладка (BehaviorSubTabs) внутри
+            // «Поведение и язык» — «Поведение приложения» / «Запуск и трей».
+            var nestedTabs = ResolveNestedSubTab(target.NestedSubTabControlName);
+            if (nestedTabs != null &&
+                target.NestedSubTabIndex >= 0 && target.NestedSubTabIndex < nestedTabs.Items.Count)
+            {
+                nestedTabs.SelectedIndex = target.NestedSubTabIndex;
+            }
+
             // Фокус целевого контрола — best-effort: большинство контролов
             // Avalonia-окна строятся в коде без имени, поэтому ищем по имени.
             if (!string.IsNullOrEmpty(controlName) &&
@@ -187,6 +197,12 @@ namespace Workspace1C
             "GeneralSubTabs" => _generalSubTabs,
             "DisplaySubTabs" => _displaySubTabs,
             "BasesSubTabs" => _basesSubTabs,
+            _ => null
+        };
+
+        private TabControl? ResolveNestedSubTab(string? name) => name switch
+        {
+            "BehaviorSubTabs" => _behaviorSubTabs,
             _ => null
         };
     }
