@@ -92,7 +92,15 @@ public enum ScheduledTaskKind
     /// Снимок трендов производительности по ТЖ (ПРО 2.x): дневная сводка по базам,
     /// исполнитель регистрируется модулем <c>PerformanceTrends</c>.
     /// </summary>
-    PerformanceSnapshot
+    PerformanceSnapshot,
+
+    /// <summary>
+    /// Авто-отчёт о состоянии парка баз (ПРО 2.x, C2): формирование отчёта
+    /// (PDF/HTML) и его доставка по каналам, исполнитель регистрируется модулем
+    /// <c>ScheduledReports</c>. Параметры отчёта (разделы, формат, канал,
+    /// хранить N) — в <c>scheduled_reports.json</c>.
+    /// </summary>
+    ScheduledReport
 }
 
 /// <summary>

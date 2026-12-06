@@ -26,6 +26,13 @@ public class ConfigUpdateService : IConfigUpdateService
     /// <inheritdoc />
     public async Task<BackupRunResult> UpdateConfigAsync(Infobase infobase, string cfgFilePath, BackupCredential? credential = null)
     {
+        // Единая точка проверки опасных операций (G1/G2): права роли и согласование
+        // 4-eyes. Без активного модуля ПРО — операция разрешена (поведение прежнее).
+        var gate = Governance.DangerousOperationGate.Check(
+            Governance.DangerousOperationKind.UpdateConfiguration, infobase?.Name ?? string.Empty, cfgFilePath ?? string.Empty);
+        if (gate.IsBlocked)
+            return new BackupRunResult { ErrorMessage = gate.Message };
+
         var result = await UpdateConfigCoreAsync(infobase, cfgFilePath, credential).ConfigureAwait(false);
         Audit.AuditHub.Write(Audit.AuditActions.ConfigUpdate, infobase?.Name ?? string.Empty, result.Success,
             cfgFilePath + (result.Success ? string.Empty : "; " + result.ErrorMessage));

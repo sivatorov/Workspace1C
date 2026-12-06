@@ -206,6 +206,15 @@ public partial class MainViewModel
             if (dlg.ShowDialog() != true || !dlg.Confirmed)
                 continue;
 
+            // Единая точка проверки опасных операций (G1/G2): права роли и согласование.
+            var gate = Workspace1C.Services.Governance.DangerousOperationGate.Check(
+                Workspace1C.Services.Governance.DangerousOperationKind.DeleteInfobase, ib.Name, "batch-delete");
+            if (gate.IsBlocked)
+            {
+                _dialogs.ShowInfo(gate.Message);
+                continue;
+            }
+
             if (dlg.DeletePhysically)
             {
                 var err = InfobaseMaintenanceService.TryDeleteFileBasePhysically(ib);

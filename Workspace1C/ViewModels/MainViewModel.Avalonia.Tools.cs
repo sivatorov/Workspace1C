@@ -1104,6 +1104,15 @@ public partial class MainViewModel : ViewModelBase
         if (!dialog.ShowDialogSync(OwnerWindow()) || !dialog.Confirmed)
             return;
 
+        // Единая точка проверки опасных операций (G1/G2): права роли и согласование.
+        var gate = Workspace1C.Services.Governance.DangerousOperationGate.Check(
+            Workspace1C.Services.Governance.DangerousOperationKind.DeleteInfobase, ib.Name, "delete");
+        if (gate.IsBlocked)
+        {
+            _dialog.ShowInfo(gate.Message);
+            return;
+        }
+
         if (dialog.DeletePhysically)
         {
             var error = InfobaseMaintenanceService.TryDeleteFileBasePhysically(ib);

@@ -19,7 +19,15 @@ public sealed class AuditActionsProTests
             AuditActions.AutoTestRun,
             AuditActions.PerfSnapshot,
             AuditActions.CloudUpload,
-            AuditActions.CloudDecrypt
+            AuditActions.CloudDecrypt,
+            AuditActions.UpdateWizardRun,
+            AuditActions.UpdateWizardStep,
+            AuditActions.EventRuleFired,
+            AuditActions.EventRuleAction,
+            AuditActions.RoleChanged,
+            AuditActions.ApprovalRequested,
+            AuditActions.ApprovalGranted,
+            AuditActions.ApprovalDenied
         };
 
         Assert.All(codes, code => Assert.False(string.IsNullOrWhiteSpace(code)));
@@ -37,5 +45,13 @@ public sealed class AuditActionsProTests
         Assert.Equal("perf.snapshot", AuditActions.PerfSnapshot);
         Assert.Equal("cloud.upload", AuditActions.CloudUpload);
         Assert.Equal("cloud.decrypt", AuditActions.CloudDecrypt);
+        Assert.Equal("updatewizard.run", AuditActions.UpdateWizardRun);
+        Assert.Equal("updatewizard.step", AuditActions.UpdateWizardStep);
+        Assert.Equal("eventrule.fired", AuditActions.EventRuleFired);
+        Assert.Equal("eventrule.action", AuditActions.EventRuleAction);
+        Assert.Equal("role.changed", AuditActions.RoleChanged);
+        Assert.Equal("approval.requested", AuditActions.ApprovalRequested);
+        Assert.Equal("approval.granted", AuditActions.ApprovalGranted);
+        Assert.Equal("approval.denied", AuditActions.ApprovalDenied);
     }
 }

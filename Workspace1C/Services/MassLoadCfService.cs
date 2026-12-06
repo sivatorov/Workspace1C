@@ -105,6 +105,13 @@ public sealed class MassLoadCfService
     public async Task<MassLoadCfBaseResult> RunAsync(
         Infobase infobase, MassLoadCfOptions options, CancellationToken ct = default)
     {
+        // Единая точка проверки опасных операций (G1/G2): права роли и согласование.
+        var gate = Governance.DangerousOperationGate.Check(
+            Governance.DangerousOperationKind.MassLoadConfiguration, infobase?.Name ?? string.Empty,
+            options?.CfFilePath ?? string.Empty);
+        if (gate.IsBlocked)
+            return MassLoadCfBaseResult.Fail(gate.Message);
+
         var result = await RunCoreAsync(infobase, options, ct).ConfigureAwait(false);
         Audit.AuditHub.Write(Audit.AuditActions.CfMassLoad, infobase?.Name ?? string.Empty, result.Success,
             result.Success ? (result.DtPath is null ? string.Empty : "dt: " + result.DtPath) : result.Error);

@@ -51,6 +51,12 @@ public sealed class TestDeployService
         Action<string>? log = null,
         CancellationToken cancellationToken = default)
     {
+        // Единая точка проверки опасных операций (G1/G2): права роли и согласование.
+        var gate = Governance.DangerousOperationGate.Check(
+            Governance.DangerousOperationKind.TestDeploy, scenario?.TargetName ?? string.Empty, source?.Name ?? string.Empty);
+        if (gate.IsBlocked)
+            return new TestDeployResult { Success = false, ErrorMessage = gate.Message };
+
         var result = await DeployCoreAsync(scenario, source, allInfobases, groups, log, cancellationToken)
             .ConfigureAwait(false);
         Audit.AuditHub.Write(Audit.AuditActions.TestDeploy, scenario?.TargetName ?? string.Empty, result.Success,

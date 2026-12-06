@@ -920,6 +920,13 @@ public sealed class RacClient : IRacClient
         Guid? processId = null, string? infobaseUser = null,
         string? infobasePassword = null, CancellationToken cancellationToken = default)
     {
+        // Единая точка проверки опасных операций (G1/G2): права роли и согласование.
+        var gate = Governance.DangerousOperationGate.Check(
+            Governance.DangerousOperationKind.TerminateSessions,
+            $"{parameters?.Address}:{parameters?.Port}", $"session={sessionId}");
+        if (gate.IsBlocked)
+            return false;
+
         var args = SessionTerminateArgs(clusterId, sessionId, processId, infobaseUser, infobasePassword);
         if (await RunActionAsync(parameters, cancellationToken, args).ConfigureAwait(false))
         {
@@ -1244,6 +1251,13 @@ public sealed class RacClient : IRacClient
         bool dropDatabase = false, string? infobaseUser = null,
         string? infobasePassword = null, CancellationToken cancellationToken = default)
     {
+        // Единая точка проверки опасных операций (G1/G2): права роли и согласование.
+        var gate = Governance.DangerousOperationGate.Check(
+            Governance.DangerousOperationKind.DropServerInfobase,
+            $"{parameters?.Address}:{parameters?.Port}", $"infobase={infobaseId}");
+        if (gate.IsBlocked)
+            return false;
+
         var ok = await RunActionAsync(parameters, cancellationToken,
             InfobaseDropArgs(clusterId, infobaseId, dropDatabase, infobaseUser, infobasePassword)).ConfigureAwait(false);
         Audit.AuditHub.Write(Audit.AuditActions.ServerInfobaseDrop, $"{parameters?.Address}:{parameters?.Port}", ok,

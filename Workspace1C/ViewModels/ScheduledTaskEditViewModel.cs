@@ -203,6 +203,7 @@ public class ScheduledTaskEditViewModel : ViewModelBase
         ScheduledTaskKind.Pipeline => ProFeature.Pipelines,
         ScheduledTaskKind.AutoTests => ProFeature.AutoTests,
         ScheduledTaskKind.PerformanceSnapshot => ProFeature.PerformanceTrends,
+        ScheduledTaskKind.ScheduledReport => ProFeature.ScheduledReports,
         _ => null
     };
 
@@ -254,7 +255,10 @@ public class ScheduledTaskEditViewModel : ViewModelBase
             // модулями через SchedulerExecutors (без лицензии/модуля вид не выполняется).
             new ScheduledTaskOption("Pipeline", LocalizationManager.T("Schedule.Kind.Pipeline")),
             new ScheduledTaskOption("AutoTests", LocalizationManager.T("Schedule.Kind.AutoTests")),
-            new ScheduledTaskOption("PerformanceSnapshot", LocalizationManager.T("Schedule.Kind.PerformanceSnapshot"))
+            new ScheduledTaskOption("PerformanceSnapshot", LocalizationManager.T("Schedule.Kind.PerformanceSnapshot")),
+            // Авто-отчёт о состоянии парка (C2): исполнитель регистрируется модулем
+            // ScheduledReports через SchedulerExecutors (без ключа вид не выполняется).
+            new ScheduledTaskOption("ScheduledReport", LocalizationManager.T("Schedule.Kind.ScheduledReport"))
         };
 #if DEBUG
         // Диагностика локализации опций (issue #372): язык и текст первой опции — чтобы

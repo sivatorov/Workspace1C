@@ -1119,6 +1119,12 @@ public static class ConfigExtensionService
     public static async Task<DesignerCommandResult> InstallAsync(Infobase infobase, string cfePath, string extensionName,
         CancellationToken ct = default)
     {
+        // Единая точка проверки опасных операций (G1/G2): права роли и согласование.
+        var gate = Governance.DangerousOperationGate.Check(
+            Governance.DangerousOperationKind.InstallExtension, infobase?.Name ?? string.Empty, extensionName ?? string.Empty);
+        if (gate.IsBlocked)
+            return DesignerCommandResult.Fail(gate.Message);
+
         var result = await InstallCoreAsync(infobase, cfePath, extensionName, ct).ConfigureAwait(false);
         Audit.AuditHub.Write(Audit.AuditActions.ExtensionInstall, infobase?.Name ?? string.Empty, result.Success,
             $"{extensionName} ← {cfePath}" + (result.Success ? string.Empty : "; " + result.Error));

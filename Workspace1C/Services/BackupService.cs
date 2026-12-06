@@ -205,6 +205,12 @@ public class BackupService : IBackupService
     /// <inheritdoc />
     public async Task<BackupRunResult> RestoreAsync(Infobase infobase, string filePath, BackupCredential? credential = null)
     {
+        // Единая точка проверки опасных операций (G1/G2): права роли и согласование.
+        var gate = Governance.DangerousOperationGate.Check(
+            Governance.DangerousOperationKind.RestoreBackup, infobase?.Name ?? string.Empty, filePath ?? string.Empty);
+        if (gate.IsBlocked)
+            return new BackupRunResult { ErrorMessage = gate.Message };
+
         var result = await RestoreCoreAsync(infobase, filePath, credential).ConfigureAwait(false);
         Audit.AuditHub.Write(Audit.AuditActions.DtRestore, infobase?.Name ?? string.Empty, result.Success,
             filePath + (result.Success ? string.Empty : "; " + result.ErrorMessage));

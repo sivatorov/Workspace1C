@@ -388,7 +388,10 @@ public sealed class ProLicensingTests : IDisposable
             ProFeature[] planned =
             {
                 ProFeature.Pipelines, ProFeature.MultiBaseQuery, ProFeature.EnvironmentDiff,
-                ProFeature.AutoTests, ProFeature.PerformanceTrends, ProFeature.CloudBackup
+                ProFeature.AutoTests, ProFeature.PerformanceTrends, ProFeature.CloudBackup,
+                ProFeature.UpdateWizard, ProFeature.EventAutomation,
+                ProFeature.ParkDashboard, ProFeature.ScheduledReports,
+                ProFeature.Roles, ProFeature.Approval, ProFeature.AiAssistant
             };
 
             foreach (var f in implemented)

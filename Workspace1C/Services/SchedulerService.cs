@@ -326,6 +326,7 @@ public class SchedulerService : IDisposable
         ScheduledTaskKind.Pipeline => LocalizationManager.T("Schedule.Kind.Pipeline"),
         ScheduledTaskKind.AutoTests => LocalizationManager.T("Schedule.Kind.AutoTests"),
         ScheduledTaskKind.PerformanceSnapshot => LocalizationManager.T("Schedule.Kind.PerformanceSnapshot"),
+        ScheduledTaskKind.ScheduledReport => LocalizationManager.T("Schedule.Kind.ScheduledReport"),
         _ => LocalizationManager.T("Schedule.Kind.Backup")
     };
 

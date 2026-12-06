@@ -13,6 +13,24 @@ public static class AuditSources
     public const string Telegram = "Telegram";
     public const string Mcp = "MCP";
     public const string Pipeline = "Pipeline";
+
+    /// <summary>Источник: мастер «Обновление базы под ключ» (UpdateWizard).</summary>
+    public const string UpdateWizard = "UpdateWizard";
+
+    /// <summary>Источник: событийная автоматизация «если→то» (EventAutomation).</summary>
+    public const string EventAutomation = "EventAutomation";
+
+    /// <summary>Источник: дашборд состояния парка баз (ParkDashboard, C1).</summary>
+    public const string ParkDashboard = "ParkDashboard";
+
+    /// <summary>Источник: авто-отчёты по расписанию (ScheduledReports, C2).</summary>
+    public const string ScheduledReports = "ScheduledReports";
+
+    /// <summary>Источник: роли, права и согласование операций (Governance, G1/G2).</summary>
+    public const string Governance = "Governance";
+
+    /// <summary>Источник: AI-ассистент администратора (AiAssistant, J1).</summary>
+    public const string AiAssistant = "AiAssistant";
 }
 
 /// <summary>Действия журнала аудита (стабильные коды — сохраняются в файлах журнала).</summary>
@@ -66,6 +84,45 @@ public static class AuditActions
 
     /// <summary>Расшифровка резервной копии (CloudBackup).</summary>
     public const string CloudDecrypt = "cloud.decrypt";
+
+    /// <summary>Прогон мастера «Обновление базы под ключ» (UpdateWizard).</summary>
+    public const string UpdateWizardRun = "updatewizard.run";
+
+    /// <summary>Отдельный шаг мастера обновления (UpdateWizard).</summary>
+    public const string UpdateWizardStep = "updatewizard.step";
+
+    /// <summary>Срабатывание правила событийной автоматизации (EventAutomation).</summary>
+    public const string EventRuleFired = "eventrule.fired";
+
+    /// <summary>Действие, выполненное правилом автоматизации (EventAutomation).</summary>
+    public const string EventRuleAction = "eventrule.action";
+
+    /// <summary>Открытие дашборда состояния парка баз (ParkDashboard, C1).</summary>
+    public const string DashboardOpened = "dashboard.opened";
+
+    /// <summary>Формирование отчёта о состоянии парка (ScheduledReports, C2).</summary>
+    public const string ReportGenerated = "report.generated";
+
+    /// <summary>Доставка отчёта о состоянии парка по каналу (ScheduledReports, C2).</summary>
+    public const string ReportDelivered = "report.delivered";
+
+    /// <summary>Изменение роли или матрицы прав (Governance, G1).</summary>
+    public const string RoleChanged = "role.changed";
+
+    /// <summary>Создан запрос на согласование опасной операции (Governance, G2).</summary>
+    public const string ApprovalRequested = "approval.requested";
+
+    /// <summary>Опасная операция согласована вторым участником (Governance, G2).</summary>
+    public const string ApprovalGranted = "approval.granted";
+
+    /// <summary>Опасная операция отклонена (Governance, G2).</summary>
+    public const string ApprovalDenied = "approval.denied";
+
+    /// <summary>Запрос к AI-ассистенту администратора (AiAssistant, J1).</summary>
+    public const string AiRequest = "ai.request";
+
+    /// <summary>Вызов инструмента диспетчером AI-ассистента (AiAssistant, J1).</summary>
+    public const string AiToolCall = "ai.toolcall";
 }
 
 /// <summary>Событие журнала аудита.</summary>
