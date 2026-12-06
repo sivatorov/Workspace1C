@@ -18,6 +18,9 @@
              в списке «Сервера управления» строка подключённого сервера — жирная. -->
         <conv:ServerIdentityEqualityConverter x:Key="ServerIdentityEqualityConverter"/>
 
+        <!-- Видимость прогресса создания базы (issue #197): IsCreating → Visible/Collapsed. -->
+        <BooleanToVisibilityConverter x:Key="BoolToVis"/>
+
         <!-- Вертикальное выравнивание содержимого ячеек по центру (как в ProcessInspectorWindow). -->
         <Style x:Key="CenteredCellText" TargetType="TextBlock">
             <Setter Property="VerticalAlignment" Value="Center"/>
@@ -331,6 +334,13 @@
                     <Path Data="{DynamicResource IconDelete}" Width="16" Height="16" Stretch="Uniform" Fill="{DynamicResource ErrorBrush}" VerticalAlignment="Center"/>
                 </Button>
             </StackPanel>
+            <!-- Прогресс создания базы в кластере (issue #197): «Поиск существующей базы…»,
+                 «Проверка привязки к базе ИБ…», «Создание базы…». Виден на время
+                 CreateInfobaseAsync (IsCreating). -->
+            <TextBlock DockPanel.Dock="Top" Margin="0,0,0,6" FontSize="12" TextWrapping="Wrap"
+                       Foreground="{DynamicResource AccentBrush}"
+                       Text="{Binding CreateProgressText}"
+                       Visibility="{Binding IsCreating, Converter={StaticResource BoolToVis}}"/>
             <!-- Подсказка при пустом списке баз. -->
             <TextBlock DockPanel.Dock="Top" Margin="0,0,0,6" FontSize="12"
                        Foreground="{DynamicResource TextSecondaryBrush}"

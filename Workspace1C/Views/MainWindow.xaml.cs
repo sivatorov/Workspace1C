@@ -1241,8 +1241,9 @@ namespace Workspace1C
         /// <summary>Альфа полупрозрачной подложки «стекла» — 0xE8 (~91% непрозрачности).</summary>
         private const byte GlassBackgroundAlpha = 0xE8;
 
-        // DWMWA_SYSTEMBACKDROP_TYPE (38): 2 = Mica, 3 = Acrylic.
+        // DWMWA_SYSTEMBACKDROP_TYPE (38): 1 = None, 2 = Mica, 3 = Acrylic.
         private const int DwmSystemBackdropType = 38;
+        private const int DwmBackdropNone = 1;
         private const int DwmBackdropAcrylic = 3;
         private const int DwmBackdropMica = 2;
 
@@ -1361,6 +1362,10 @@ namespace Workspace1C
                 // Issue #185: при системной рамке WindowChrome снят — расширенной
                 // стеклянной рамки нет, acrylic/mica включать не нужно. Политика
                 // гейтит вызов backdrop, чтобы DWM не пересоздавал композицию.
+                // Issue #195 (1.0.1.156): вызываем всегда в безрамковом режиме —
+                // ApplySystemBackdrop сам выключает backdrop (DWMSBT_NONE) при
+                // собственном скруглении, иначе прямоугольная подложка DWM заливает
+                // четыре угла за круглой рамкой («белая заливка»).
                 if (SystemTitleBarCompositionPolicy.UseAcrylicBackdrop(_usesSystemTitleBar))
                     ApplySystemBackdrop(hwnd);
                 ApplyCornerPreference();
@@ -1393,6 +1398,17 @@ namespace Workspace1C
             // глиф (🗗 для Maximized), не дожидаясь StateChanged/Loaded.
             SyncWindowControlGlyphs();
         }
+
+        /// <summary>
+        /// Issue #195 (уточнение 1.0.1.156): активно ли собственное скругление содержимого
+        /// главного окна — собственная шапка (не системная рамка), окно не развёрнуто.
+        /// В этом режиме фон окна прозрачный, подложка темы — на обрезанном по скруглению
+        /// <c>RootContentHost</c>, acrylic/mica не включается, а углы HWND срезаются
+        /// регионом, поэтому за круглой рамкой в четырёх углах ничего не рисуется.
+        /// </summary>
+        private bool OwnContentRoundingActive =>
+            !_usesSystemTitleBar && RootContentHost is not null
+            && WindowState != WindowState.Maximized;
 
         /// <summary>
         /// Полупрозрачная подложка окна: берём текущий цвет темы (ContentBackgroundBrush,
@@ -1532,6 +1548,12 @@ namespace Workspace1C
         /// Включает системный размытый фон: на Windows 11 — acrylic (DWMSBT_TRANSIENTWINDOW),
         /// при недоступности — mica (DWMSBT_MAINWINDOW); на старых Windows — blur-behind.
         /// Если ничего не удалось, откатываемся на полупрозрачный фон без размытия.
+        /// <para>
+        /// Issue #195 (уточнение 1.0.1.156): при собственном скруглении окна backdrop
+        /// явно выключается (<c>DWMSBT_NONE</c>) — прямоугольная подложка DWM заливает
+        /// четыре угла HWND за круглой рамкой («белая заливка» в светлой теме), и её
+        /// не убирают ни клип WPF-элемента, ни регион <c>SetWindowRgn</c>.
+        /// </para>
         /// </summary>
         private void ApplySystemBackdrop(IntPtr hwnd)
         {
@@ -1544,10 +1566,23 @@ namespace Workspace1C
 
             try
             {
+                // Issue #195 (1.0.1.156): при собственном скруглении backdrop запрещён.
+                bool backdropForbidden =
+                    SystemTitleBarCompositionPolicy.IsBackdropForbiddenForOwnRounding(OwnContentRoundingActive);
+
                 // Windows 11 (build >= 22000): системный acrylic backdrop,
                 // при недоступности — mica.
                 if (Environment.OSVersion.Version.Build >= 22000)
                 {
+                    if (backdropForbidden)
+                    {
+                        // Явно ставим DWMSBT_NONE: если backdrop был включён ранее
+                        // (например, окно стартовало развёрнутым), его нужно снять.
+                        int none = DwmBackdropNone;
+                        DwmSetWindowAttribute(hwnd, DwmSystemBackdropType, ref none, sizeof(int));
+                        return;
+                    }
+
                     int backdrop = DwmBackdropAcrylic;
                     if (DwmSetWindowAttribute(hwnd, DwmSystemBackdropType, ref backdrop, sizeof(int)) == 0)
                         return;
@@ -1557,7 +1592,11 @@ namespace Workspace1C
                         return;
                 }
 
-                // Старые Windows: классический blur-behind.
+                // Старые Windows: классический blur-behind. При собственном скруглении
+                // не включаем — размытие дало бы непрозрачную заливку в углах.
+                if (backdropForbidden)
+                    return;
+
                 var bb = new DwmBlurBehind { dwFlags = DwmBbEnable, fEnable = 1 };
                 DwmEnableBlurBehindWindow(hwnd, ref bb);
             }
@@ -1570,6 +1609,12 @@ namespace Workspace1C
         /// <summary>
         /// Скруглённые углы окна в стиле glass на уровне DWM (Windows 11). В развёрнутом
         /// состоянии углы обнуляются, чтобы в углах окна не просвечивал рабочий стол.
+        /// <para>
+        /// Issue #195 (уточнение 1.0.1.156): при собственном скруглении окно НЕ скругляет
+        /// DWM (<c>DWMWCP_DONOTROUND</c>) — скругление даёт регион HWND (<c>SetWindowRgn</c>),
+        /// иначе DWM рисовал бы своё скругление поверх нашей прямоугольной подложки и в
+        /// углах оставалась бы заливка. Развёрнутое окно — тоже прямые углы.
+        /// </para>
         /// </summary>
         private void ApplyCornerPreference()
         {
@@ -1582,7 +1627,11 @@ namespace Workspace1C
                 if (hwnd == IntPtr.Zero)
                     return;
 
-                int pref = WindowState == WindowState.Maximized ? DwmCornerDoNotRound : DwmCornerRound;
+                int pref = SystemTitleBarCompositionPolicy.ShouldRoundViaDwm(
+                        ownRounding: OwnContentRoundingActive,
+                        maximized: WindowState == WindowState.Maximized)
+                    ? DwmCornerRound
+                    : DwmCornerDoNotRound;
                 DwmSetWindowAttribute(hwnd, DwmWindowCornerPreference, ref pref, sizeof(int));
             }
             catch

@@ -286,7 +286,8 @@ public static class WindowSizeMath
         FrameCornerPolicy Policy,
         double RadiusDip,
         bool FrameOptOut,
-        double DpiScale);
+        double DpiScale,
+        bool OwnRounding = false);
 
     /// <summary>
     /// Решение о регионе окна: применять ли <c>SetWindowRgn</c> и каким диаметром
@@ -322,7 +323,13 @@ public static class WindowSizeMath
     {
         if (inputs.FrameOptOut)
             return new(false, 0);
-        if (inputs.Policy != FrameCornerPolicy.ContentRadius)
+        // Issue #195 (уточнение 1.0.1.156): при собственном скруглении окна регион
+        // применяется ВСЕГДА — в том числе когда DWM заявляет системное скругление
+        // (Windows 11). Иначе непрозрачная подложка/backdrop заливает прямоугольник
+        // HWND, и за круглой рамкой в четырёх углах остаётся «белая заливка».
+        var applyOwnRounding = inputs.OwnRounding
+            && inputs.Policy == FrameCornerPolicy.DwmRounded;
+        if (inputs.Policy != FrameCornerPolicy.ContentRadius && !applyOwnRounding)
             return new(false, 0);
         if (!(inputs.RadiusDip > 0))
             return new(false, 0);

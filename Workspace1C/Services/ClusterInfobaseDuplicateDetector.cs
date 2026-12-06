@@ -47,10 +47,8 @@ public static class ClusterInfobaseDuplicateDetector
 
         duplicate = null;
 
-        var requestServer = NormalizeDbServer(request.DbServer);
-        var requestName = NormalizeDbName(request.DbName);
         // Пустая привязка не может быть дубликатом: сравнивать нечего.
-        if (requestServer.Length == 0 || requestName.Length == 0)
+        if (!TryNormalizeRequestBinding(request, out var requestServer, out var requestName))
             return false;
 
         foreach (var candidate in existing)
@@ -58,13 +56,7 @@ public static class ClusterInfobaseDuplicateDetector
             if (candidate is null)
                 continue;
 
-            var existingServer = NormalizeDbServer(candidate.DbServer);
-            var existingName = NormalizeDbName(candidate.DbName);
-            if (existingServer.Length == 0 || existingName.Length == 0)
-                continue;
-
-            if (string.Equals(existingServer, requestServer, StringComparison.OrdinalIgnoreCase)
-                && string.Equals(existingName, requestName, StringComparison.OrdinalIgnoreCase))
+            if (MatchesBinding(candidate.DbServer, candidate.DbName, requestServer, requestName))
             {
                 duplicate = candidate;
                 return true;
@@ -72,6 +64,77 @@ public static class ClusterInfobaseDuplicateDetector
         }
 
         return false;
+    }
+
+    /// <summary>
+    /// Ищет в <paramref name="existing"/> базу кластера с той же привязкой к базе ИБ, что и
+    /// создаваемая (<paramref name="request"/>), по <b>полным</b> свойствам
+    /// (<see cref="RacInfobaseInfo"/>, команда rac «infobase info», issue #197). Перегрузка
+    /// нужна потому, что rac 8.5.x в «infobase summary list» отдаёт <b>пустые</b>
+    /// <see cref="RacInfobaseSummary.DbServer"/>/<see cref="RacInfobaseSummary.DbName"/>
+    /// (см. комментарии в <c>ClusterInfobaseCredentialsResolver</c>/<c>TestDeployScenario</c>):
+    /// проверка по summary формально есть, но не срабатывает. Логика сравнения полностью
+    /// общая с перегрузкой по <see cref="RacInfobaseSummary"/>: нормализация
+    /// <c>trim</c> + регистронезависимо + порт учитывается; пустая привязка — не дубликат.
+    /// </summary>
+    /// <param name="existing">Полные свойства существующих баз кластера.</param>
+    /// <param name="request">Параметры создаваемой базы (поля диалога «Добавить базу»).</param>
+    /// <param name="duplicate">Найденная существующая база с той же привязкой (или <c>null</c>).</param>
+    public static bool TryFindDuplicate(
+        IEnumerable<RacInfobaseInfo> existing,
+        RacInfobaseCreateRequest request,
+        out RacInfobaseInfo? duplicate)
+    {
+        ArgumentNullException.ThrowIfNull(existing);
+        ArgumentNullException.ThrowIfNull(request);
+
+        duplicate = null;
+
+        if (!TryNormalizeRequestBinding(request, out var requestServer, out var requestName))
+            return false;
+
+        foreach (var candidate in existing)
+        {
+            if (candidate is null)
+                continue;
+
+            if (MatchesBinding(candidate.DbServer, candidate.DbName, requestServer, requestName))
+            {
+                duplicate = candidate;
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Нормализует привязку создаваемой базы; <c>false</c> — привязка пуста (дубликатом быть
+    /// не может). Общая для обеих перегрузок <see cref="TryFindDuplicate(IEnumerable{RacInfobaseSummary}, RacInfobaseCreateRequest, out RacInfobaseSummary)"/>.
+    /// </summary>
+    private static bool TryNormalizeRequestBinding(
+        RacInfobaseCreateRequest request, out string server, out string name)
+    {
+        server = NormalizeDbServer(request.DbServer);
+        name = NormalizeDbName(request.DbName);
+        return server.Length > 0 && name.Length > 0;
+    }
+
+    /// <summary>
+    /// True, если привязка существующей базы (<paramref name="dbServer"/>/<paramref name="dbName"/>)
+    /// совпадает с уже нормализованной привязкой создаваемой базы. Пустая привязка существующей
+    /// базы дубликатом не считается (иначе две «неполные» записи rac ложно блокировали бы создание).
+    /// </summary>
+    private static bool MatchesBinding(
+        string? dbServer, string? dbName, string requestServer, string requestName)
+    {
+        var existingServer = NormalizeDbServer(dbServer);
+        var existingName = NormalizeDbName(dbName);
+        if (existingServer.Length == 0 || existingName.Length == 0)
+            return false;
+
+        return string.Equals(existingServer, requestServer, StringComparison.OrdinalIgnoreCase)
+            && string.Equals(existingName, requestName, StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>
@@ -109,6 +172,21 @@ public static class ClusterInfobaseDuplicateDetector
     /// через <c>string.Format</c> с ключом <c>ServerMonitor.Infobase.DuplicateBindingFormat</c>.
     /// </summary>
     public static DuplicateBinding Describe(RacInfobaseSummary duplicate)
+    {
+        ArgumentNullException.ThrowIfNull(duplicate);
+
+        return new DuplicateBinding(
+            NormalizeDbName(duplicate.DbName),
+            NormalizeDbServer(duplicate.DbServer),
+            (duplicate.Name ?? string.Empty).Trim());
+    }
+
+    /// <summary>
+    /// То же описание для найденного по <b>полным</b> свойствам дубликата
+    /// (<see cref="RacInfobaseInfo"/>, issue #197): имя базы в кластере и нормализованные
+    /// сервер/имя БД.
+    /// </summary>
+    public static DuplicateBinding Describe(RacInfobaseInfo duplicate)
     {
         ArgumentNullException.ThrowIfNull(duplicate);
 

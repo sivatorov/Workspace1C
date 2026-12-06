@@ -136,6 +136,50 @@ public sealed class ClusterInfobaseCredentialsResolverTests
         return new ClusterInfobaseCredentialsResolver(rac, servers: null, log: log.Add);
     }
 
+    // ============ Issue #197: креды администратора ИБ для базы КЛАСТЕРА ============
+
+    [Fact]
+    public void InfobaseAdminCredentialsForClusterBase_FindsByClusterNameAndHost()
+    {
+        // issue #197: привязка защищённой базы кластера читается «infobase info» с учётными
+        // данными администратора ИБ — они ищутся в списке баз приложения по имени базы в
+        // кластере (Ref = DatabaseName) и хосту сервера (тот же источник, что у «Свойства ИБ»).
+        var ib = new Infobase { Name = "ERP" };
+        ib.Connection = new ConnectionSettings
+        {
+            Type = ConnectionType.ClientServer,
+            Server = "srv1c:1545",
+            DatabaseName = "ERP_SQL",
+            AuthenticationMode = AuthenticationMode.Credentials,
+            User = "Администратор",
+            Password = "secret"
+        };
+
+        var (user, password) =
+            ClusterInfobaseCredentialsResolver.InfobaseAdminCredentialsForClusterBase(
+                new[] { ib }, "srv1c", "ERP_SQL");
+
+        Assert.Equal("Администратор", user);
+        Assert.Equal("secret", password);
+    }
+
+    [Fact]
+    public void InfobaseAdminCredentialsForClusterBase_NoMatch_ReturnsNulls()
+    {
+        // Нет базы списка с таким именем/хостом — креды не найдены (rac выполнит команду
+        // без них, как раньше). Пустой/неизвестный список тоже безопасен.
+        var (user, password) =
+            ClusterInfobaseCredentialsResolver.InfobaseAdminCredentialsForClusterBase(null, "srv", "ERP");
+        Assert.Null(user);
+        Assert.Null(password);
+
+        (user, password) =
+            ClusterInfobaseCredentialsResolver.InfobaseAdminCredentialsForClusterBase(
+                Array.Empty<Infobase>(), "srv", "ERP");
+        Assert.Null(user);
+        Assert.Null(password);
+    }
+
     // ======================= ResolveAsync: положительные сценарии =======================
 
     [Fact]

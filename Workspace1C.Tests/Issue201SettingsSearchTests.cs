@@ -213,6 +213,39 @@ public sealed class Issue201SettingsSearchTests
         Assert.Contains(en, e => e.Id == "MinimizeOnStartupCheck");
     }
 
+    // ===================== Issue #201: шаблон/формат даты =====================
+
+    /// <summary>
+    /// Поиск находит настройку «Шаблон даты и времени»
+    /// (<c>ExportTimestampFormatComboBox</c>, вкладка «Базы» → «Список баз»)
+    /// по подписи, синонимам и EN-словам — замечание 7OH.
+    /// </summary>
+    [Theory]
+    [InlineData("шаблон даты")]
+    [InlineData("формат даты")]
+    [InlineData("дата и время")]
+    [InlineData("date")]
+    [InlineData("timestamp")]
+    [InlineData("format")]
+    public void Search_TimestampFormat_FindsExportTimestampSetting(string query)
+    {
+        var resolver = RuEnResolver();
+        var results = SettingsSearchFilter.Search(query, SettingsSearchIndex.Entries, resolver);
+        Assert.Contains(results, e => e.Id == "ExportTimestampFormatComboBox");
+    }
+
+    [Fact]
+    public void Catalog_TimestampFormat_Entry_TargetsBasesList()
+    {
+        var entry = SettingsSearchIndex.Entries.Single(e => e.Id == "ExportTimestampFormatComboBox");
+        Assert.Equal("Settings.Bases.TimestampFormat", entry.TitleKey);
+        Assert.Equal("Bases.List", entry.TargetTabKey);
+
+        var path = SettingsSearchIndex.BuildPath(
+            SettingsSearchIndex.Targets[entry.TargetTabKey], LanguageResolver("ru"));
+        Assert.Equal("Базы — Список баз", path);
+    }
+
     // ===================== Целостность каталога =====================
 
     [Fact]
@@ -241,6 +274,27 @@ public sealed class Issue201SettingsSearchTests
         {
             Assert.True(SettingsSearchIndex.Targets.ContainsKey(entry.TargetTabKey),
                 $"Для настройки {entry.Id} не задана цель навигации: {entry.TargetTabKey}");
+        }
+    }
+
+    /// <summary>
+    /// У каждой записи каталога есть цель навигации и непустой RU/EN-заголовок
+    /// (расширенная проверка целостности каталога, issue #201).
+    /// </summary>
+    [Fact]
+    public void EveryCatalogEntry_TargetsAndLocalizationExist()
+    {
+        var ru = LoadLanguageStrings("ru");
+        var en = LoadLanguageStrings("en");
+
+        foreach (var entry in SettingsSearchIndex.Entries)
+        {
+            Assert.True(SettingsSearchIndex.Targets.ContainsKey(entry.TargetTabKey),
+                $"Для настройки {entry.Id} не задана цель навигации: {entry.TargetTabKey}");
+            Assert.True(ru.TryGetValue(entry.TitleKey, out var ruTitle) && !string.IsNullOrWhiteSpace(ruTitle),
+                $"Нет RU-заголовка для {entry.Id}: {entry.TitleKey}");
+            Assert.True(en.TryGetValue(entry.TitleKey, out var enTitle) && !string.IsNullOrWhiteSpace(enTitle),
+                $"Нет EN-заголовка для {entry.Id}: {entry.TitleKey}");
         }
     }
 

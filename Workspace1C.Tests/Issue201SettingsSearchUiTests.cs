@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text.RegularExpressions;
 using Workspace1C.Services;
 using Xunit;
 
@@ -126,6 +127,97 @@ public sealed class Issue201SettingsSearchUiTests
         var xaml = WpfXaml();
         foreach (var entry in SettingsSearchIndex.Entries)
             Assert.Contains($"x:Name=\"{entry.Id}\"", xaml, StringComparison.Ordinal);
+    }
+
+    // ===================== Issue #201: XAML → каталог (обратный страж) =====================
+
+    /// <summary>
+    /// Явный allow-list интерактивных контролов XAML, которые НЕ являются
+    /// самостоятельными настройками поиска: поле поиска, предпросмотры
+    /// (производные), поля учётных данных (задаются модально, каталог
+    /// представляет раздел одной записью <c>CommonEnterprisePromptRadio</c>)
+    /// и фиксированная (неактивная) колонка «Название».
+    /// Каждое имя здесь обязано существовать в XAML, но НЕ обязано быть в каталоге.
+    /// </summary>
+    private static readonly HashSet<string> NonSettingInteractiveAllowList = new(StringComparer.Ordinal)
+    {
+        // Сам поиск по настройкам.
+        "SettingsSearchBox",
+        // Предпросмотры (производные значения, не сохраняются как настройка).
+        "ComConnectorPreviewVersionBox",
+        "ComConnectorPreviewResultBox",
+        "ElementComboBox",
+        "PreviewTextField",
+        // Поля учётных данных «Общей авторизации»: задаются модально;
+        // раздел представлен одной записью каталога CommonEnterprisePromptRadio.
+        "CommonEnterpriseCredentialsRadio",
+        "CommonEnterpriseOsRadio",
+        "CommonEnterpriseUserBox",
+        "CommonEnterprisePasswordBox",
+        "CommonConfiguratorPromptRadio",
+        "CommonConfiguratorCredentialsRadio",
+        "CommonConfiguratorOsRadio",
+        "CommonConfiguratorUserBox",
+        "CommonConfiguratorPasswordBox",
+        // Фиксированная (неактивная) колонка «Название» — не пользовательская настройка.
+        "ShowNameColumnCheck",
+    };
+
+    /// <summary>Элементы разметки, считающиеся интерактивными настройками.</summary>
+    private static readonly string[] InteractiveElementNames =
+    {
+        "CheckBox", "ComboBox", "HotkeyBox", "PasswordBox", "RadioButton", "Slider", "TextBox", "ToggleButton",
+    };
+
+    private static IEnumerable<string> ExtractInteractiveSettingNames(string xaml)
+    {
+        // Комментарии вырезаем, чтобы закомментированные контролы не попадали в выборку.
+        var withoutComments = Regex.Replace(xaml, "<!--.*?-->", string.Empty, RegexOptions.Singleline);
+        var pattern =
+            "<(?:\\w+:)?(" + string.Join("|", InteractiveElementNames) + ")\\b[^>]*?x:Name=\"(?<name>[A-Za-z0-9_]+)\"";
+        // [^>] включает перевод строки, поэтому тег с x:Name на следующей строке тоже находится.
+        foreach (Match match in Regex.Matches(withoutComments, pattern))
+            yield return match.Groups["name"].Value;
+    }
+
+    /// <summary>
+    /// Обратный страж (issue #201): каждая интерактивная настройка разметки
+    /// должна либо присутствовать в каталоге поиска, либо быть явно перечислена
+    /// в allow-list. Гарантирует, что ни одна реальная настройка не выпадет из поиска.
+    /// </summary>
+    [Fact]
+    public void EveryXamlSetting_IsInCatalogOrAllowList()
+    {
+        var xaml = WpfXaml();
+        var catalogIds = new HashSet<string>(
+            SettingsSearchIndex.Entries.Select(e => e.Id), StringComparer.Ordinal);
+
+        var missing = ExtractInteractiveSettingNames(xaml)
+            .Distinct(StringComparer.Ordinal)
+            .Where(name => !catalogIds.Contains(name) && !NonSettingInteractiveAllowList.Contains(name))
+            .OrderBy(name => name, StringComparer.Ordinal)
+            .ToList();
+
+        Assert.True(missing.Count == 0,
+            "Интерактивные настройки XAML отсутствуют и в каталоге поиска, и в allow-list: " +
+            string.Join(", ", missing));
+    }
+
+    /// <summary>Allow-list не должен содержать «мёртвых» имён — каждое обязано быть в XAML.</summary>
+    [Fact]
+    public void AllowList_Entries_ExistInXaml()
+    {
+        var xaml = WpfXaml();
+        foreach (var name in NonSettingInteractiveAllowList)
+            Assert.Contains($"x:Name=\"{name}\"", xaml, StringComparison.Ordinal);
+    }
+
+    /// <summary>Поле поиска по настройкам есть и в Avalonia-оболочке (общий каталог).</summary>
+    [Fact]
+    public void Avalonia_SearchBar_PlaceholderAndSharedCatalog()
+    {
+        var code = AvaloniaSearchCode();
+        Assert.Contains("SettingsSearchIndex.Entries", code, StringComparison.Ordinal);
     }
 
     // ===================== Avalonia: тот же поиск и навигация =====================

@@ -691,6 +691,27 @@ public sealed class ClusterInfobaseCredentialsResolver
     }
 
     /// <summary>
+    /// Учётные данные администратора ИБ для базы <b>кластера</b> (issue #197, комментарий
+    /// 7OH от 2026-12-05): база списка приложения ищется по имени базы в кластере и хосту
+    /// сервера (тот же источник, что у диалога «Свойства ИБ» —
+    /// <see cref="ClusterInfobaseCredentials.Find"/>), затем берутся логин/пароль
+    /// администратора ИБ. Нужны, чтобы rac «infobase info» вернул привязку
+    /// (db-server/db-name) защищённой базы: без учётных данных rac отвечает «Недостаточно
+    /// прав пользователя на информационную базу» и полные свойства не читаются — из-за
+    /// этого прежняя проверка дубликата с <c>null</c>-кредами пропускала создание.
+    /// <c>(null, null)</c> — креды не найдены: rac выполнит команду без них (прежнее
+    /// поведение). Пароль в журнал не пишется. Чистый helper — покрыт юнит-тестом.
+    /// </summary>
+    public static (string? User, string? Password) InfobaseAdminCredentialsForClusterBase(
+        IEnumerable<Infobase>? appInfobases, string? serverAddress, string? clusterBaseName)
+    {
+        var found = ClusterInfobaseCredentials.Find(appInfobases, serverAddress, clusterBaseName);
+        return found is null
+            ? (null, null)
+            : (found.User, found.Password);
+    }
+
+    /// <summary>
     /// Ошибка rac — «не хватает прав» (issue #79, v1.0.1.26): по тексту ошибки решается,
     /// делать ли fallback на кластерные креды. Internal — для юнит-теста.
     /// </summary>

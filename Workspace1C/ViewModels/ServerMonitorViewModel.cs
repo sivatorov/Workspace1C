@@ -904,58 +904,174 @@ public sealed class ServerMonitorViewModel : ViewModelBase, IDisposable
     /// <summary>
     /// Создание информационной базы в кластере (issue #3): rac «infobase create» по
     /// полям диалога → перечитывание списков. Ошибка — предупреждение + статус-строка.
+    /// <para>
+    /// issue #197 (комментарий 7OH от 2026-12-05 11:26/11:29Z): перед созданием базы
+    /// проверяем, нет ли уже базы с той же привязкой к базе ИБ (DbServer+DbName). Привязки
+    /// существующих баз читаются ДОСТОВЕРНО: если строка «infobase summary list» уже
+    /// содержит сервер/имя БД — берём их, иначе догружаем полные свойства через rac
+    /// «infobase info» ПРЯМЫМ обращением к кластеру по <see cref="RacConnectionParams"/>
+    /// (без зависимости от службы RAS) и с УЧЁТНЫМИ ДАННЫМИ администратора ИБ
+    /// (<see cref="ClusterInfobaseCredentialsResolver.InfobaseAdminCredentialsForClusterBase"/>):
+    /// на защищённой базе rac без кредов возвращает «Недостаточно прав» и привязку не
+    /// отдаёт — именно поэтому прежняя проверка с <c>null</c>-кредами пропускала дубликат.
+    /// Дубликат — не вызываем «infobase create», показываем предупреждение. Проверка —
+    /// только в этом интерактивном сценарии «Добавить базу» (не в миграции/клонировании).
+    /// Если привязку отдельной базы прочитать не удалось — это фиксируется в журнале и
+    /// статусе (возможен пропуск дубликата), но при ЯВНОМ совпадении создание блокируется.
+    /// </para>
+    /// <para>
+    /// Прогресс в окне создания (issue #197): на время работы выставляются
+    /// <see cref="IsCreating"/>/<see cref="CreateProgressText"/> («Поиск существующей базы…»,
+    /// «Проверка привязки к базе ИБ…», «Создание базы…»); в <c>finally</c> — сбрасываются.
+    /// </para>
     /// </summary>
-    public async Task CreateInfobaseAsync(RacInfobaseCreateRequest request)
+    /// <param name="request">Поля диалога «Добавить базу».</param>
+    /// <param name="appInfobases">
+    /// Список баз приложения (issue #197): из него берутся учётные данные администратора ИБ
+    /// для достоверного чтения привязки защищённых баз кластера. null — креды недоступны,
+    /// привязки читаются без них (прежнее поведение).
+    /// </param>
+    public async Task CreateInfobaseAsync(
+        RacInfobaseCreateRequest request, IEnumerable<Infobase>? appInfobases = null)
     {
         if (request is null || !HasConnected || SelectedClusterId is not Guid clusterId)
             return;
 
-        // issue #197 (комментарий 7OH от 2026-12-04 20:27): перед созданием базы в кластере
-        // проверяем, нет ли уже базы с той же привязкой к базе ИБ (DbServer+DbName). 7OH
-        // добавил ERP_1S и ERP_2S с одной базой ИБ ERP_SQL — rac создал обе. Проверяем по
-        // УЖЕ загруженному списку Infobases (обновляется при подключении и после каждого
-        // создания/удаления) — без дополнительного rac-вызова. Дубликат — не вызываем
-        // «infobase create», показываем предупреждение и выходим. Проверка — только в этом
-        // интерактивном сценарии «Добавить базу» (не в миграции/клонировании).
-        if (ClusterInfobaseDuplicateDetector.TryFindDuplicate(
-                Infobases.Select(row => row.Summary), request, out var duplicate)
-            && duplicate is not null)
-        {
-            var binding = ClusterInfobaseDuplicateDetector.Describe(duplicate);
-            var message = string.Format(
-                LocalizationManager.T("ServerMonitor.Infobase.DuplicateBindingFormat"),
-                binding.DbName, binding.DbServer, binding.ClusterName);
-            ShowWarningOnUi(message, LocalizationManager.T("ServerMonitor.Infobase.DuplicateBindingTitle"));
-            StatusText = message;
-            return;
-        }
-
+        IsCreating = true;
         try
         {
-            var ok = await _rac.CreateInfobaseAsync(BuildParams(), clusterId, request).ConfigureAwait(false);
-            if (!ok)
+            // Этап 1: поиск существующих баз кластера (для прогресса в окне создания).
+            CreateProgressText = LocalizationManager.T("ServerMonitor.Infobase.CreateProgress.Search");
+
+            // issue #197: реальные привязки существующих баз — из строки «infobase summary
+            // list», а при ПУСТЫХ полях СУБД (rac 8.5.x) догружаются полными свойствами
+            // через rac «infobase info» (прямое обращение к кластеру, без зависимости от
+            // службы RAS) с учётными данными администратора ИБ.
+            var existingInfos = new List<RacInfobaseInfo>();
+            var checkedCount = 0;
+            var unreadableCount = 0;
+            foreach (var row in Infobases)
             {
-                var detail = BuildActionError(_rac.LastActionError);
-                ShowWarningOnUi(
-                    LocalizationManager.T("ServerMonitor.Infobase.CreateFailed") + "\n" + detail,
-                    LocalizationManager.T("ServerMonitor.Infobase.CreateTitle"));
-                StatusText = detail;
+                RacInfobaseInfo? info;
+                if (!string.IsNullOrWhiteSpace(row.DbServer) && !string.IsNullOrWhiteSpace(row.DbName))
+                {
+                    // Строка summary уже содержит привязку — полные свойства не нужны.
+                    info = new RacInfobaseInfo
+                    {
+                        InfobaseId = row.InfobaseId,
+                        Name = row.Name,
+                        DbServer = row.DbServer,
+                        DbName = row.DbName
+                    };
+                }
+                else
+                {
+                    // Учётные данные администратора ИБ — из списка баз приложения (та же база
+                    // на том же сервере). Без них защищённая база вернёт null.
+                    var (ibUser, ibPassword) =
+                        ClusterInfobaseCredentialsResolver.InfobaseAdminCredentialsForClusterBase(
+                            appInfobases, ServerAddress, row.Name);
+                    info = null;
+                    try
+                    {
+                        info = await _rac.GetInfobaseInfoAsync(
+                            BuildParams(), clusterId, row.InfobaseId, ibUser, ibPassword).ConfigureAwait(false);
+                    }
+                    catch (Exception)
+                    {
+                        // Заглушки тестов и сетевая ошибка не должны блокировать создание базы.
+                    }
+                }
+
+                if (info is null)
+                {
+                    unreadableCount++;
+                    // issue #197: по журналу видно, у какой базы привязку прочитать не удалось.
+                    Log.Info(LogCategory.Rac,
+                        $"create-infobase: база «{(row.Name ?? string.Empty).Trim()}» — привязка не прочитана");
+                    continue;
+                }
+
+                existingInfos.Add(info);
+                checkedCount++;
+                // issue #197: построчная строка журнала — что именно проверено (без паролей).
+                Log.Info(LogCategory.Rac,
+                    $"create-infobase: база «{(info.Name ?? string.Empty).Trim()}» " +
+                    $"привязка сервер={(info.DbServer ?? string.Empty).Trim()}, " +
+                    $"БД={(info.DbName ?? string.Empty).Trim()}");
+            }
+
+            // Этап 2: проверка привязки к базе ИБ (DbServer+DbName) создаваемой базы.
+            CreateProgressText = LocalizationManager.T("ServerMonitor.Infobase.CreateProgress.CheckBinding");
+            var hasDuplicate =
+                ClusterInfobaseDuplicateDetector.TryFindDuplicate(existingInfos, request, out var duplicate)
+                && duplicate is not null;
+
+            // issue #197: строка этапа проверки — по журналу видно, что поиск выполнялся
+            // (7OH не нашёл ни одной такой строки). Пароли СУБД здесь не фигурируют.
+            var duplicateState = hasDuplicate ? "да" : (checkedCount == 0 ? "нет данных" : "нет");
+            var logLine =
+                $"create-infobase: проверка привязки — сервер={(request.DbServer ?? string.Empty).Trim()}, " +
+                $"БД={(request.DbName ?? string.Empty).Trim()}, проверено баз={checkedCount}, " +
+                $"не прочитано={unreadableCount}, дубликат={duplicateState}";
+            Log.Info(LogCategory.Rac, logLine);
+            CreateInfobaseTrace.Log("проверка привязки", logLine);
+
+            if (hasDuplicate)
+            {
+                var binding = ClusterInfobaseDuplicateDetector.Describe(duplicate!);
+                var message = string.Format(
+                    LocalizationManager.T("ServerMonitor.Infobase.DuplicateBindingFormat"),
+                    binding.DbName, binding.DbServer, binding.ClusterName);
+                ShowWarningOnUi(message, LocalizationManager.T("ServerMonitor.Infobase.DuplicateBindingTitle"));
+                StatusText = message;
                 return;
             }
 
-            StatusText = string.Format(
-                LocalizationManager.T("ServerMonitor.Infobase.Status.CreatedFormat"), request.Name);
-        }
-        catch (Exception ex)
-        {
-            ShowWarningOnUi(
-                LocalizationManager.T("ServerMonitor.Infobase.CreateFailed") + "\n" + BuildErrorMessage(ex),
-                LocalizationManager.T("ServerMonitor.Infobase.CreateTitle"));
-            StatusText = BuildErrorMessage(ex);
+            // issue #197: часть привязок прочитать не удалось — возможен пропуск дубликата;
+            // отражаем это в статусе (создание не блокируем, но пользователь предупреждён).
+            if (unreadableCount > 0)
+            {
+                var unreadable = string.Format(
+                    LocalizationManager.T("ServerMonitor.Infobase.CreateProgress.UnreadableFormat"), unreadableCount);
+                StatusText = unreadable;
+                Log.Info(LogCategory.Rac, "create-infobase: " + unreadable);
+            }
+
+            // Этап 3: создание базы.
+            CreateProgressText = LocalizationManager.T("ServerMonitor.Infobase.CreateProgress.Creating");
+            try
+            {
+                var ok = await _rac.CreateInfobaseAsync(BuildParams(), clusterId, request).ConfigureAwait(false);
+                if (!ok)
+                {
+                    var detail = BuildActionError(_rac.LastActionError);
+                    ShowWarningOnUi(
+                        LocalizationManager.T("ServerMonitor.Infobase.CreateFailed") + "\n" + detail,
+                        LocalizationManager.T("ServerMonitor.Infobase.CreateTitle"));
+                    StatusText = detail;
+                    return;
+                }
+
+                StatusText = string.Format(
+                    LocalizationManager.T("ServerMonitor.Infobase.Status.CreatedFormat"), request.Name);
+            }
+            catch (Exception ex)
+            {
+                ShowWarningOnUi(
+                    LocalizationManager.T("ServerMonitor.Infobase.CreateFailed") + "\n" + BuildErrorMessage(ex),
+                    LocalizationManager.T("ServerMonitor.Infobase.CreateTitle"));
+                StatusText = BuildErrorMessage(ex);
+            }
+            finally
+            {
+                Refresh();
+            }
         }
         finally
         {
-            Refresh();
+            CreateProgressText = string.Empty;
+            IsCreating = false;
         }
     }
 
@@ -2087,6 +2203,32 @@ public sealed class ServerMonitorViewModel : ViewModelBase, IDisposable
     {
         get => _errorMessage;
         private set => SetProperty(ref _errorMessage, value);
+    }
+
+    private bool _isCreating;
+
+    /// <summary>
+    /// Идёт ли сейчас создание информационной базы в кластере (issue #197): на время
+    /// <see cref="CreateInfobaseAsync"/> в окне «Серверы 1С» показывается прогресс
+    /// (<see cref="CreateProgressText"/>). В <c>finally</c> сбрасывается.
+    /// </summary>
+    public bool IsCreating
+    {
+        get => _isCreating;
+        private set => SetProperty(ref _isCreating, value);
+    }
+
+    private string _createProgressText = string.Empty;
+
+    /// <summary>
+    /// Текст текущего этапа создания базы кластера (issue #197): «Поиск существующей
+    /// базы…» → «Проверка привязки к базе ИБ…» → «Создание базы…». Пусто — создание не
+    /// выполняется. Показывается в окне «Серверы 1С» рядом с кнопкой «Добавить базу».
+    /// </summary>
+    public string CreateProgressText
+    {
+        get => _createProgressText;
+        private set => SetProperty(ref _createProgressText, value);
     }
 
     /// <summary>Успешно ли установлено подключение (список кластеров получен).</summary>

@@ -406,4 +406,158 @@ public sealed class Issue195WindowCornerClipTests
         Assert.Contains("DescribeWindowBackground(window)", code, StringComparison.Ordinal);
         Assert.Contains("GetClipCornerRadius(", code, StringComparison.Ordinal);
     }
+
+    // ====== Уточнение 1.0.1.156: регион HWND при собственном скруглении ВСЕГДА ======
+
+    [Fact]
+    public void ContentRoundingPolicy_OwnRoundingRegion_AlwaysWhenOwnRounding()
+    {
+        // Issue #195 (1.0.1.156): при собственном скруглении окна регион HWND обязателен
+        // ВСЕГДА — в т.ч. на Windows 11, где DWM заявляет системное скругление. Иначе
+        // непрозрачная подложка/backdrop заливает четыре угла за круглой рамкой.
+        Assert.True(WindowContentRoundingPolicy.ShouldClipWindowRegionForOwnRounding(
+            ownRounding: true, maximized: false, systemFrame: false));
+        // Развёрнуто — углы прямые.
+        Assert.False(WindowContentRoundingPolicy.ShouldClipWindowRegionForOwnRounding(
+            ownRounding: true, maximized: true, systemFrame: false));
+        // Системная рамка — собственного скругления нет.
+        Assert.False(WindowContentRoundingPolicy.ShouldClipWindowRegionForOwnRounding(
+            ownRounding: true, maximized: false, systemFrame: true));
+        // Нет собственного скругления — обрезать нечего.
+        Assert.False(WindowContentRoundingPolicy.ShouldClipWindowRegionForOwnRounding(
+            ownRounding: false, maximized: false, systemFrame: false));
+    }
+
+    [Fact]
+    public void ResolveWindowRegion_OwnRounding_AppliesEvenWhenDwmRounds()
+    {
+        // Windows 11, DWM подтвердил скругление (policy=DwmRounded, radius=8), но окно
+        // рисует собственное скруглённое содержимое: с флагом OwnRounding регион
+        // применяется — физически срезает углы HWND (issue #195, 1.0.1.156).
+        var region = WindowSizeMath.ResolveWindowRegion(new WindowSizeMath.WindowRegionInputs(
+            Policy: WindowSizeMath.FrameCornerPolicy.DwmRounded,
+            RadiusDip: 8,
+            FrameOptOut: false,
+            DpiScale: 1.0,
+            OwnRounding: true));
+
+        Assert.True(region.Apply);
+        Assert.Equal(16, region.DiameterPixels);
+
+        // Без флага (окно без собственного скругления) — прежнее поведение: без региона.
+        var noOwn = WindowSizeMath.ResolveWindowRegion(new WindowSizeMath.WindowRegionInputs(
+            Policy: WindowSizeMath.FrameCornerPolicy.DwmRounded,
+            RadiusDip: 8,
+            FrameOptOut: false,
+            DpiScale: 1.0));
+
+        Assert.False(noOwn.Apply);
+    }
+
+    [Fact]
+    public void WpfHelper_PassesOwnRoundingToRegionPolicy()
+    {
+        // Source-гвард: расчёт региона в WPF передаёт флаг собственного скругления
+        // (иначе на Windows 11 регион не применялся бы и углы оставались белыми).
+        var code = ReadProjectFile("Workspace1C", "Views", "WindowChromeHelper.cs");
+        Assert.Contains("ShouldClipWindowRegionForOwnRounding(", code, StringComparison.Ordinal);
+        Assert.Contains("OwnRounding: ownRoundingRegion", code, StringComparison.Ordinal);
+        Assert.Contains("ownRounding={contentRadius > 0}", code, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void WpfHelper_SkipsBackdropWhenOwnRounding()
+    {
+        // Source-гвард: при собственном скруглении acrylic/mica (прямоугольная подложка
+        // DWM) не включается — в собственном режиме явно выставляется DWMSBT_NONE,
+        // иначе backdrop заливает четыре угла (issue #195, 1.0.1.156).
+        var code = ReadProjectFile("Workspace1C", "Views", "WindowChromeHelper.cs");
+        Assert.Contains("IsBackdropForbiddenForOwnRounding(OwnRoundingActive(window))",
+            code, StringComparison.Ordinal);
+        Assert.Contains("int none = DwmBackdropNone;", code, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void MainWindow_SkipsBackdropWhenOwnRounding()
+    {
+        // Source-гвард: главное окно не включает backdrop, пока рисует собственное
+        // скругление (OwnContentRoundingActive) — вместо mica/acrylic явно ставится
+        // DWMSBT_NONE, иначе белые углы (issue #195, 1.0.1.156).
+        var code = ReadProjectFile("Workspace1C", "Views", "MainWindow.xaml.cs");
+        Assert.Contains("private bool OwnContentRoundingActive", code, StringComparison.Ordinal);
+        Assert.Contains("IsBackdropForbiddenForOwnRounding(OwnContentRoundingActive)",
+            code, StringComparison.Ordinal);
+        Assert.Contains("int none = DwmBackdropNone;", code, StringComparison.Ordinal);
+    }
+
+    // ====== Уточнение 1.0.1.156 (2): backdrop DWM выключен, углы даёт регион HWND ======
+
+    [Fact]
+    public void Policy_OwnRounding_BackdropForbidden()
+    {
+        // При собственном скруглении системный acrylic/mica (прямоугольная подложка
+        // DWM на всю площадь HWND) запрещён — иначе «белая заливка» в четырёх углах.
+        Assert.True(SystemTitleBarCompositionPolicy.IsBackdropForbiddenForOwnRounding(ownRounding: true));
+        Assert.False(SystemTitleBarCompositionPolicy.IsBackdropForbiddenForOwnRounding(ownRounding: false));
+
+        // Скругление даёт не DWM, а регион HWND: при собственном скруглении — не DWM.
+        Assert.False(SystemTitleBarCompositionPolicy.ShouldRoundViaDwm(ownRounding: true, maximized: false));
+        Assert.True(SystemTitleBarCompositionPolicy.ShouldRoundViaDwm(ownRounding: false, maximized: false));
+        // Развёрнутое окно — прямые углы (тоже не скругляет DWM).
+        Assert.False(SystemTitleBarCompositionPolicy.ShouldRoundViaDwm(ownRounding: false, maximized: true));
+    }
+
+    [Fact]
+    public void Policy_OwnRounding_RegionAlwaysApplied()
+    {
+        // При собственном скруглении регион HWND обязателен ВСЕГДА — в том числе на
+        // Windows 11, где DWM заявляет системное скругление: регион физически срезает
+        // углы HWND, поэтому непрозрачный слой в углах не рисуется (issue #195, 1.0.1.156).
+        Assert.True(WindowContentRoundingPolicy.ShouldClipWindowRegionForOwnRounding(
+            ownRounding: true, maximized: false, systemFrame: false));
+        // Развёрнуто — углы прямые.
+        Assert.False(WindowContentRoundingPolicy.ShouldClipWindowRegionForOwnRounding(
+            ownRounding: true, maximized: true, systemFrame: false));
+        // Системная рамка — собственного скругления нет.
+        Assert.False(WindowContentRoundingPolicy.ShouldClipWindowRegionForOwnRounding(
+            ownRounding: true, maximized: false, systemFrame: true));
+    }
+
+    [Fact]
+    public void SourceGuard_WpfOwnRounding_DisablesBackdropAndDwmRounding()
+    {
+        // Source-гвард: и главное окно, и общий помощник дочерних окон в собственном
+        // режиме выставляют DWMSBT_NONE (backdrop выключен) и DWMWCP_DONOTROUND
+        // (скругление даёт регион HWND), фон окна прозрачный (issue #195, 1.0.1.156).
+        var main = ReadProjectFile("Workspace1C", "Views", "MainWindow.xaml.cs");
+        Assert.Contains("DwmBackdropNone", main, StringComparison.Ordinal);
+        Assert.Contains("IsBackdropForbiddenForOwnRounding(OwnContentRoundingActive)",
+            main, StringComparison.Ordinal);
+        Assert.Contains("ShouldRoundViaDwm(", main, StringComparison.Ordinal);
+        Assert.Contains("DwmCornerDoNotRound", main, StringComparison.Ordinal);
+        Assert.Contains("Background = Brushes.Transparent;", main, StringComparison.Ordinal);
+
+        var helper = ReadProjectFile("Workspace1C", "Views", "WindowChromeHelper.cs");
+        Assert.Contains("DwmBackdropNone", helper, StringComparison.Ordinal);
+        Assert.Contains("IsBackdropForbiddenForOwnRounding(", helper, StringComparison.Ordinal);
+        Assert.Contains("ShouldRoundViaDwm(", helper, StringComparison.Ordinal);
+        Assert.Contains("private static bool OwnRoundingActive(Window window)",
+            helper, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void SourceGuard_FrameCorner_LogsBackdropCornerAndContentBackgrounds()
+    {
+        // Диагностика 1.0.1.156: журнал frame-corner пишет фон окна, прозрачность окна,
+        // фон контейнеров содержимого и фактический backdrop/corner preference DWM —
+        // по этим полям однозначно видно настоящую причину «белой заливки» в углах.
+        var code = ReadProjectFile("Workspace1C", "Views", "WindowChromeHelper.cs");
+        Assert.Contains("allowsTransparency={window.AllowsTransparency}", code, StringComparison.Ordinal);
+        Assert.Contains("backdropType={TryReadDwmInt(hwnd, DwmSystemBackdropType)}",
+            code, StringComparison.Ordinal);
+        Assert.Contains("cornerPreference={TryReadDwmInt(hwnd, DwmWindowCornerPreference)}",
+            code, StringComparison.Ordinal);
+        Assert.Contains("contentHostBackground=", code, StringComparison.Ordinal);
+        Assert.Contains("contentRootBackground=", code, StringComparison.Ordinal);
+    }
 }

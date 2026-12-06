@@ -1,6 +1,6 @@
 # Workspace 1C
 
-![Версия](https://img.shields.io/badge/Версия-1.0.1.155-1F6FEB) ![.NET](https://img.shields.io/badge/.NET-10-512BD4) ![Windows/WPF](https://img.shields.io/badge/Windows-WPF-4B8BBE) ![Linux/Avalonia](https://img.shields.io/badge/Linux-Avalonia%2011-8B5CF6) ![Лицензия](https://img.shields.io/badge/Лицензия-Open%20Source-success) [![Telegram](https://img.shields.io/badge/Telegram-@Workspace1C-26A5E4?logo=telegram&logoColor=white)](https://t.me/Workspace1C)
+![Версия](https://img.shields.io/badge/Версия-1.0.1.156-1F6FEB) ![.NET](https://img.shields.io/badge/.NET-10-512BD4) ![Windows/WPF](https://img.shields.io/badge/Windows-WPF-4B8BBE) ![Linux/Avalonia](https://img.shields.io/badge/Linux-Avalonia%2011-8B5CF6) ![Лицензия](https://img.shields.io/badge/Лицензия-Open%20Source-success) [![Telegram](https://img.shields.io/badge/Telegram-@Workspace1C-26A5E4?logo=telegram&logoColor=white)](https://t.me/Workspace1C)
 
 > **Кроссплатформенное десктопное приложение на .NET для управления информационными базами 1С:Предприятие 8.3**, заменяющее стандартный список баз 1С современным интерфейсом. Одна кодовая база собирается под обе ОС: **WPF** на Windows и **Avalonia 11** на Linux.
 
@@ -8,25 +8,53 @@
 
 **Workspace 1C** — новое название программы «Управление конфигурациями 1С». Возможности
 сохранены полностью, нумерация версий начата заново с **1.0.0.0** (последняя версия под
-прежним названием — 0.3.12.70); актуальная версия — **1.0.1.155**.
+прежним названием — 0.3.12.70); актуальная версия — **1.0.1.156**.
 
 Исполняемые файлы этой версии собираются как self-contained single-file:
 
 | Платформа | Файл сборки | Размер ассета релиза | SHA-256 | Версия |
 |---|---|---|---|---|
-| Windows 10/11 x64 | `Workspace1C.exe` | 81.81 МБ (85 788 699 байт) | `4aa288414f9dd480bcc8a094e48be866a5f471dad71819212fb3fee3dd06518d` | `FileVersion` = `1.0.1.155` |
-| Linux x64 | `Workspace1C-linux-x64` | 51.56 МБ (54 063 469 байт) | `60b8cb4e736b131a1e2f0007f66ca101326adff16a86029e96761e670dd39da5` | `1.0.1.155` |
+| Windows 10/11 x64 | `Workspace1C.exe` | 85 793 864 байт (81,8 МиБ) | `AACE364FD9A43D19539C8822CDC1E9654AAB36CBA796FB5C5951A64B21ECC82D` | `FileVersion` = `1.0.1.156` |
+| Linux x64 | `Workspace1C-linux-x64` | 54 067 821 байт (51,6 МиБ) | `F1422BD237C047FAAE0A76493F7E9DC9DA402ED0CE702669B11393879F614778` | `1.0.1.156` |
 
-> Размеры и SHA-256 ниже — по локальной релизной сборке **`v1.0.1.155`** (задача T6).
-> Ассеты GitHub Release `v1.0.1.155` собирает CI по тегу, и они могут отличаться побайтово —
+> Размеры и SHA-256 ассетов — по локальной релизной сборке **`v1.0.1.156`** (задача T7).
+> Ассеты GitHub Release `v1.0.1.156` собирает CI по тегу, и они могут отличаться побайтово —
 > ориентиром служат опубликованные asset'ы релиза.
-> Windows: `FileVersion` = `1.0.1.155`, `--license-info --json` → `proModules=true`.
-> Linux: ELF 64-bit LSB x86-64 (магия `7F 45 4C 46`), строка версии `1.0.1.155` в метаданных
-> сборки, `HasProModules=true`. Обе платформы собирает CI по тегу `v1.0.1.155`; побайтовое
+> Windows: `FileVersion` = `1.0.1.156`, `--license-info --json` → `proModules=true`.
+> Linux: ELF 64-bit LSB x86-64 (магия `7F 45 4C 46`), строка версии `1.0.1.156` в метаданных
+> сборки, `HasProModules=true`. Обе платформы собирает CI по тегу `v1.0.1.156`; побайтовое
 > совпадение single-file сборок между запусками не гарантируется.
 >
 > Обе сборки — self-contained single-file, собраны с модулями ПРО (`PRO_MODULES`,
 > `HasProModules=true`); в каталоге `dist` каждой платформы остаётся ровно один файл.
+
+### Что нового в 1.0.1.156
+
+> Размеры и SHA-256 ассетов в таблице выше — по локальной релизной сборке `v1.0.1.156`
+> (задача T7); ассеты GitHub Release собирает CI и могут отличаться побайтово.
+
+- **#195 «Края окна 2» — за круглой рамкой в четырёх углах больше нет непрозрачной
+  заливки.** Настоящая причина «белой» подложки — системный acrylic/mica (DWM-backdrop),
+  который Windows 11 рисовал на всю прямоугольную площадь окна и не убирали ни клип, ни
+  регион. Теперь при собственном скруглении backdrop **выключается** (`DWMSBT_NONE`), DWM
+  не скругляет окно (`DWMWCP_DONOTROUND`) — скругление даёт регион окна, а фон прозрачный.
+  Главное и дочерние окна, Windows (WPF) и Linux (Avalonia).
+  ([issue #195](https://github.com/sivatorov/Workspace1C/issues/195))
+
+- **#197 «Ошибки при создании базы» — проверка привязки к базе ИБ стала действенной, есть
+  прогресс и лог.** Привязки существующих баз теперь читаются с **учётными данными**
+  администратора ИБ (и при пустых полях `summary` — через полные свойства), поэтому
+  дубликат привязки надёжно блокирует создание и без службы RAC. В окне виден прогресс,
+  в журнал пишется строка этапа проверки и построчные строки.
+  ([issue #197](https://github.com/sivatorov/Workspace1C/issues/197))
+
+- **#201 «Поиск по настройкам» — в поиске находятся все реальные настройки, включая
+  «Шаблон даты и времени».** Каталог поиска дополнен (75 → **123** записи), добавлены
+  недостающие настройки (формат даты, единица периодичности обновлений, уведомления о
+  длительных операциях, учётная запись ИТС, суффикс заголовка, поля строки состояния,
+  блок горячих клавиш, расписание синхронизации `ibases.v8i` и др.); введён страж
+  «XAML → каталог».
+  ([issue #201](https://github.com/sivatorov/Workspace1C/issues/201))
 
 ### Что нового в 1.0.1.155
 
@@ -695,6 +723,12 @@ smoke-тест выполняются в CI на `ubuntu-latest`.
 `Workspace1C-linux-x64` (54 041 453 байт, ELF 64-bit LSB x86-64, строка версии `1.0.1.151`
 в бинаре). Оба файла — self-contained single-file с модулями ПРО (`HasProModules=true`),
 рядом с каждым в каталоге `dist` лежит ровно один файл.
+
+Локальная сборка `v1.0.1.156` (задача T7): Windows — `Workspace1C.exe` (85 793 864 байт,
+`FileVersion` = `1.0.1.156`, `--license-info --json` → `proModules=true`), Linux —
+`Workspace1C-linux-x64` (54 067 821 байт, ELF 64-bit LSB x86-64, магия `7F 45 4C 46`,
+строка версии `1.0.1.156` в бинаре). Оба файла — self-contained single-file с модулями ПРО
+(`HasProModules=true`), рядом с каждым в каталоге `dist` лежит ровно один файл.
 
 ## 📣 Telegram-канал
 

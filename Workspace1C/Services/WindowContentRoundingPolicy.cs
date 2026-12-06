@@ -113,4 +113,22 @@ public static class WindowContentRoundingPolicy
     public static bool ShouldClipWindowRegionDespiteOsRounding(
         bool ownRounding, bool dwmRoundingConfirmed)
         => ownRounding && !dwmRoundingConfirmed;
+
+    /// <summary>
+    /// Issue #195 (уточнение 1.0.1.156): нужно ли обрезать HWND скруглённым регионом
+    /// при собственном скруглении окна <b>всегда</b> — в том числе когда DWM заявляет
+    /// системное скругление (Windows 11). Прошлые заходы (1.0.1.146…155) не помогли:
+    /// на Windows 11 DWM скругляет РАМКУ, но непрозрачная подложка/backdrop
+    /// (acrylic/mica) и фон окна заливают прямоугольник HWND, и за круглой рамкой в
+    /// четырёх углах остаётся «белая заливка». Регион физически срезает углы HWND,
+    /// поэтому непрозрачный слой в углах не рисуется независимо от DWM. Не нужен в
+    /// развёрнутом окне (углы прямые) и при системной рамке (собственного скругления
+    /// нет). Предикат платформенно-независим и общий для WPF и Avalonia.
+    /// </summary>
+    /// <param name="ownRounding">Окно рисует собственное скруглённое содержимое (радиус > 0).</param>
+    /// <param name="maximized">Окно развёрнуто (углы прямые).</param>
+    /// <param name="systemFrame">Окно использует системную рамку (собственного скругления нет).</param>
+    public static bool ShouldClipWindowRegionForOwnRounding(
+        bool ownRounding, bool maximized, bool systemFrame)
+        => ownRounding && !maximized && !systemFrame;
 }

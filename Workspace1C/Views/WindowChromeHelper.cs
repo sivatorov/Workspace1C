@@ -47,8 +47,9 @@ namespace Workspace1C
         /// </summary>
         private const double FrameContentCornerRadius = WindowSizeMath.DefaultContentCornerRadius;
 
-        // DWMWA_SYSTEMBACKDROP_TYPE (38): 2 = Mica, 3 = Acrylic.
+        // DWMWA_SYSTEMBACKDROP_TYPE (38): 1 = None, 2 = Mica, 3 = Acrylic.
         private const int DwmSystemBackdropType = 38;
+        private const int DwmBackdropNone = 1;
         private const int DwmBackdropAcrylic = 3;
         private const int DwmBackdropMica = 2;
 
@@ -1532,7 +1533,14 @@ namespace Workspace1C
         /// в четырёх углах.
         /// </summary>
         private static string DescribeWindowBackground(Window window)
-            => window.Background switch
+            => DescribeBrush(window.Background);
+
+        /// <summary>
+        /// Issue #195 (уточнение 1.0.1.156): краткое описание кисти (тип + цвет с альфой)
+        /// для журнала frame-corner.
+        /// </summary>
+        private static string DescribeBrush(Brush? brush)
+            => brush switch
             {
                 SolidColorBrush { Color.A: 0 } => "transparent",
                 SolidColorBrush solid =>
@@ -1540,6 +1548,44 @@ namespace Workspace1C
                 null => "null",
                 var other => other.GetType().Name
             };
+
+        /// <summary>
+        /// Issue #195 (уточнение 1.0.1.156): фон контейнера содержимого окна
+        /// (<c>contentHost</c> диалога / <c>RootContentHost</c> главного окна) для
+        /// журнала frame-corner — по нему видно, лежит ли непрозрачная подложка темы
+        /// на обрезанном по скруглению слое или заливает прямоугольник HWND.
+        /// </summary>
+        private static string DescribeElementBackground(FrameworkElement? element)
+            => element switch
+            {
+                Border border => DescribeBrush(border.Background),
+                Panel panel => DescribeBrush(panel.Background),
+                Control control => DescribeBrush(control.Background),
+                null => "null",
+                _ => "n/a"
+            };
+
+        /// <summary>
+        /// Issue #195 (уточнение 1.0.1.156): читает целочисленный атрибут DWM
+        /// (<c>DWMWA_SYSTEMBACKDROP_TYPE</c> / <c>DWMWA_WINDOW_CORNER_PREFERENCE</c>) для
+        /// журнала frame-corner. Возвращает -1, если атрибут недоступен — диагностика
+        /// не должна ломать отрисовку.
+        /// </summary>
+        private static int TryReadDwmInt(IntPtr hwnd, int attribute)
+        {
+            try
+            {
+                if (hwnd == IntPtr.Zero)
+                    return -1;
+                return DwmGetWindowAttribute(hwnd, attribute, out int value, sizeof(int)) == 0
+                    ? value
+                    : -1;
+            }
+            catch
+            {
+                return -1;
+            }
+        }
 
         /// <summary>
         /// Высота полосы заголовка ДОЧЕРНЕГО окна с учётом компактного режима
@@ -1907,9 +1953,27 @@ namespace Workspace1C
         }
 
         /// <summary>
+        /// Issue #195 (уточнение 1.0.1.156): рисует ли окно собственное скруглённое
+        /// содержимое (есть контейнер содержимого — <c>contentHost</c> диалога или
+        /// <c>RootContentHost</c> главного окна), не развёрнуто и без системной рамки.
+        /// В этом режиме backdrop DWM запрещён, а скругление даёт регион HWND.
+        /// Единый предикат региона — <see cref="WindowContentRoundingPolicy.ShouldClipWindowRegionForOwnRounding"/>.
+        /// </summary>
+        private static bool OwnRoundingActive(Window window)
+            => !UseSystemTitleBar
+               && window.WindowState != WindowState.Maximized
+               && (GetContentBorder(window) is not null || GetContentRoot(window) is not null);
+
+        /// <summary>
         /// Включает системный размытый фон: на Windows 11 — acrylic, при недоступности —
         /// mica; на старых Windows — blur-behind. Если ничего не удалось — полупрозрачный
         /// фон без размытия.
+        /// <para>
+        /// Issue #195 (уточнение 1.0.1.156): при собственном скруглении окна backdrop
+        /// явно выключается (<c>DWMSBT_NONE</c>) — прямоугольная подложка DWM заливает
+        /// четыре угла HWND за круглой рамкой («белая заливка»), и её не убирают ни клип
+        /// WPF-элемента, ни регион <c>SetWindowRgn</c>.
+        /// </para>
         /// </summary>
         private static void ApplySystemBackdrop(Window window)
         {
@@ -1924,8 +1988,21 @@ namespace Workspace1C
                 if (hwnd == IntPtr.Zero)
                     return;
 
+                // Issue #195: при собственном скруглении backdrop запрещён.
+                bool backdropForbidden = SystemTitleBarCompositionPolicy
+                    .IsBackdropForbiddenForOwnRounding(OwnRoundingActive(window));
+
                 if (Environment.OSVersion.Version.Build >= 22000)
                 {
+                    if (backdropForbidden)
+                    {
+                        // Явно ставим DWMSBT_NONE: если backdrop был включён ранее,
+                        // его нужно снять, иначе прямоугольная подложка DWM зальёт углы.
+                        int none = DwmBackdropNone;
+                        DwmSetWindowAttribute(hwnd, DwmSystemBackdropType, ref none, sizeof(int));
+                        return;
+                    }
+
                     int backdrop = DwmBackdropAcrylic;
                     if (DwmSetWindowAttribute(hwnd, DwmSystemBackdropType, ref backdrop, sizeof(int)) == 0)
                         return;
@@ -1934,6 +2011,10 @@ namespace Workspace1C
                     if (DwmSetWindowAttribute(hwnd, DwmSystemBackdropType, ref backdrop, sizeof(int)) == 0)
                         return;
                 }
+
+                // Старые Windows: blur-behind. При собственном скруглении не включаем.
+                if (backdropForbidden)
+                    return;
 
                 var bb = new DwmBlurBehind { dwFlags = DwmBbEnable, fEnable = 1 };
                 DwmEnableBlurBehindWindow(hwnd, ref bb);
@@ -2026,11 +2107,21 @@ namespace Workspace1C
                 // обрезается тем же радиусом; на Windows 11 (DWM скругляет сам),
                 // в maximized и при opt-out регион снимается, чтобы не отключать
                 // системную тень/анимацию.
+                // Issue #195 (уточнение 1.0.1.156): при собственном скруглении окна
+                // регион применяется ВСЕГДА — в т.ч. на Windows 11, где DWM заявляет
+                // системное скругление. Иначе непрозрачная подложка/backdrop заливает
+                // четыре угла HWND за круглой рамкой («белая заливка»). Единый предикат
+                // обеих платформ — WindowContentRoundingPolicy.
+                bool ownRoundingRegion = WindowContentRoundingPolicy.ShouldClipWindowRegionForOwnRounding(
+                    ownRounding: contentRadius > 0,
+                    maximized: maximized,
+                    systemFrame: UseSystemTitleBar);
                 var region = WindowSizeMath.ResolveWindowRegion(new WindowSizeMath.WindowRegionInputs(
                     Policy: policy.Policy,
                     RadiusDip: radius,
                     FrameOptOut: !GetShowWindowFrame(window),
-                    DpiScale: GetWindowDpiScale(window).X));
+                    DpiScale: GetWindowDpiScale(window).X,
+                    OwnRounding: ownRoundingRegion));
                 if (tracking is not null)
                     tracking.OwnRounding = region.Apply;
                 bool regionApplied = ApplyWindowRegion(window, hwnd, region);
@@ -2314,10 +2405,21 @@ namespace Workspace1C
                     $"frameContrast={frameContrast:0.00} " +
                     $"frameStrengthened={frameVisual.StrengthenContrast} " +
                     $"frameShadowLine={frameVisual.AddOuterShadowLine} " +
+                    $"ownRounding={contentRadius > 0} " +
+                    // Issue #195 (1.0.1.156): фон самого окна (тип+альфа), прозрачность
+                    // окна и фактический backdrop DWM — по ним видно настоящую причину
+                    // «белой заливки» в углах (прямоугольная подложка backdrop).
+                    $"allowsTransparency={window.AllowsTransparency} " +
+                    $"backdropType={TryReadDwmInt(hwnd, DwmSystemBackdropType)} " +
+                    $"cornerPreference={TryReadDwmInt(hwnd, DwmWindowCornerPreference)} " +
                     $"regionApplied={regionApplied} " +
                     $"regionRadius={(regionApplied ? radius : 0):0.#} " +
                     $"regionDiameter={(regionApplied ? region.DiameterPixels : 0)} " +
                     $"windowBackground={windowBackground} " +
+                    // Issue #195 (1.0.1.156): фон контейнеров содержимого — на них
+                    // должна лежать подложка темы (обрезанная по скруглению).
+                    $"contentHostBackground={DescribeElementBackground(GetContentBorder(window))} " +
+                    $"contentRootBackground={DescribeElementBackground(GetContentRoot(window))} " +
                     $"contentClipRadius={outerClipRadius:0.#} " +
                     $"contentHostClip={(GetContentBorder(window) is { } cb ? GetClipCornerRadius(cb) : 0):0.#} " +
                     $"contentRootClip={(GetContentRoot(window) is { } cr ? GetClipCornerRadius(cr) : 0):0.#} " +
@@ -2772,6 +2874,12 @@ namespace Workspace1C
         /// <summary>
         /// Скруглённые углы окна на уровне DWM (Windows 11). В развёрнутом состоянии углы
         /// обнуляются, чтобы в углах окна не просвечивал рабочий стол.
+        /// <para>
+        /// Issue #195 (уточнение 1.0.1.156): при собственном скруглении окно НЕ скругляет
+        /// DWM (<c>DWMWCP_DONOTROUND</c>) — скругление даёт регион HWND (<c>SetWindowRgn</c>),
+        /// иначе DWM рисовал бы своё скругление поверх нашей прямоугольной подложки и в
+        /// углах оставалась бы заливка.
+        /// </para>
         /// </summary>
         private static void ApplyCornerPreference(Window window)
         {
@@ -2784,7 +2892,11 @@ namespace Workspace1C
                 if (hwnd == IntPtr.Zero)
                     return;
 
-                int pref = window.WindowState == WindowState.Maximized ? DwmCornerDoNotRound : DwmCornerRound;
+                int pref = SystemTitleBarCompositionPolicy.ShouldRoundViaDwm(
+                        ownRounding: OwnRoundingActive(window),
+                        maximized: window.WindowState == WindowState.Maximized)
+                    ? DwmCornerRound
+                    : DwmCornerDoNotRound;
                 // Код возврата DwmSetWindowAttribute не глушим (issue #126): он пишется
                 // в журнал, чтобы по диагностике было видно, применилось ли скругление.
                 int hresult = DwmSetWindowAttribute(hwnd, DwmWindowCornerPreference, ref pref, sizeof(int));

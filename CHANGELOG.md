@@ -15,6 +15,96 @@
 
 Следующий выпуск пока не начат.
 
+## [1.0.1.156] — 2026-12-06
+
+### Исправлено
+
+- **#195 «Края окна 2» — за круглой рамкой в четырёх углах больше нет непрозрачной
+  заливки.** Замечание 7OH (2026-12-05): «Без изменений» — в главном и дочерних окнах за
+  границей круглой рамки в 4 углах была видна белая непрозрачная заливка (в т.ч. при
+  запуске из терминала). Настоящая причина — прямоугольная подложка DWM: на Windows 11
+  при собственном каркасе включался системный acrylic/mica (`DWMWA_SYSTEMBACKDROP_TYPE`),
+  который DWM рисует на всю площадь HWND, и ни клип WPF-элемента, ни регион `SetWindowRgn`
+  его не отменяли. Теперь при собственном скруглении backdrop **явно выключается**
+  (`DWMSBT_NONE`), DWM не скругляет окно (`DWMWCP_DONOTROUND`) — скругление даёт регион
+  HWND, применяемый **всегда** при собственном скруглении
+  (`WindowContentRoundingPolicy.ShouldClipWindowRegionForOwnRounding`), а фон окна
+  прозрачный (подложка темы — на обрезанном по скруглению контейнере). Едино для главного
+  и дочерних окон; WPF (Windows) и Avalonia; в maximized/системной рамке углы прямые.
+  В журнал `frame-corner` добавлена диагностика: фон окна и контейнеров содержимого,
+  `AllowsTransparency`, фактический backdrop и corner preference DWM. Файлы:
+  `Services/SystemTitleBarCompositionPolicy.cs` (предикаты `IsBackdropForbiddenForOwnRounding`
+  и `ShouldRoundViaDwm`), `Services/WindowContentRoundingPolicy.cs`, `Views/MainWindow.xaml.cs`,
+  `Views/WindowChromeHelper.cs`. Тесты: расширен `Issue195WindowCornerClipTests`
+  (`Policy_OwnRounding_BackdropForbidden`, `Policy_OwnRounding_RegionAlwaysApplied`,
+  source-гварды `DWMSBT_NONE`/`DWMWCP_DONOTROUND` и диагностики). Windows и Linux.
+  ([issue #195](https://github.com/sivatorov/Workspace1C/issues/195))
+
+- **#197 «Ошибки при создании базы» — проверка привязки к базе ИБ стала действенной, есть
+  прогресс и лог.** Замечание 7OH (2026-12-05): базу с уже занятой привязкой к базе ИБ
+  (`сервер БД` + `имя БД`) удавалось добавить в тот же кластер и с запущенной, и без службы
+  RAC; в журнале не было ни строки о поиске. Причина — привязки существующих баз читались
+  «голым» `rac «infobase info»` **без учётных данных** администратора ИБ: на защищённой базе
+  rac отвечает «Недостаточно прав» и привязку не отдаёт, а `rac 8.5.x` в `infobase summary
+  list` отдаёт пустые поля СУБД. Теперь привязки читаются достоверно: при пустых полях
+  summary — полные свойства через `rac «infobase info»` прямым обращением к кластеру по
+  `RacConnectionParams` (без зависимости от службы RAS) и с учётными данными администратора
+  ИБ (`ClusterInfobaseCredentialsResolver.InfobaseAdminCredentialsForClusterBase` — новый
+  чистый helper, покрыт юнит-тестом). При **явном** совпадении привязки создание
+  блокируется; если привязку базы прочитать не удалось — предупреждение в статусе и логе,
+  но создание не блокируется. В окне создания виден прогресс
+  (`IsCreating`/`CreateProgressText`: «Поиск существующей базы…» → «Проверка привязки к базе
+  ИБ…» → «Создание базы…», WPF и Avalonia). В журнал добавлены строка этапа
+  `create-infobase: проверка привязки — сервер=…, БД=…, проверено баз=N, не прочитано=M,
+  дубликат=…` и построчные строки `create-infobase: база «…» привязка сервер=…, БД=…`
+  (пароли СУБД/ИБ не логируются). Файлы: `Services/ClusterInfobaseCredentialsResolver.cs`,
+  `ViewModels/ServerMonitorViewModel.cs`, `Views/ServerMonitorWindow.xaml.cs`,
+  `Views/ServerMonitorWindow.Avalonia.cs`, `Localization/Languages/ru.json`, `en.json`.
+  Тесты: расширен `Issue197ClusterInfobaseDuplicateTests`
+  (`CreateInfobaseAsync_UsesCredentialAwareResolution`, `CreateInfobaseAsync_LogsPerBaseLines`,
+  `CreateInfobaseAsync_WarnsOnUnreadableBindings`, ключи прогресса RU/EN). Windows и Linux.
+  ([issue #197](https://github.com/sivatorov/Workspace1C/issues/197))
+
+- **#201 «Поиск по настройкам» — в поиске находятся ВСЕ реальные настройки окна
+  «Настройки», включая «Шаблон даты и времени».** Замечание 7OH (2026-12-06):
+  «ищу шаблон даты — в настройках есть, в поиске нет». Причина — каталог поиска был
+  неполон: в релизе 1.0.1.155 отсутствовала запись про шаблон/формат даты, а также
+  ряд других реальных настроек (единица периодичности обновлений, канал/получатель/
+  порог уведомлений о длительных операциях, учётная запись ИТС, суффикс заголовка окна,
+  часть полей строки состояния, блок горячих клавиш, расписание синхронизации
+  ibases.v8i и др.). Теперь `SettingsSearchIndex.BuildCatalog()` дополнен **48**
+  записями (было 75 → стало 123), в т.ч. `ExportTimestampFormatComboBox`
+  (`Settings.Bases.TimestampFormat`, цель `Bases.List`, синонимы «шаблон даты»/
+  «формат даты»/«дата и время»/`date`/`date-time`/`timestamp`/`format`),
+  `UpdateIntervalUnitCombo`, `LongOperationChannelCombo`/`LongOperationTelegramTargetBox`/
+  `LongOperationThresholdBox`/`LongOperationThresholdUnitCombo`, `ItsAccountsCombo`,
+  `TitleSuffixEnabledCheck`/`TitleSuffixTemplateBox`,
+  `StatusShowPlatformVersionCheck`/`StatusShowLaunchModeCheck`/`StatusShowClientTypeCheck`/
+  `StatusShowConnectionTypeCheck`, блок `Hotkey*Box` (29 полей),
+  `SyncTriggerComboBox`/`SyncIntervalTextBox`/`SyncScheduleTimePicker`,
+  `IbasesSaveAfterEditCheck`/`IbasesBackupEnabledCheck`/`IbasesBackupKeepCountBox`.
+  У каждой записи есть цель навигации (`Targets`) и непустой RU/EN-заголовок; новых
+  ключей локализации не потребовалось — все `TitleKey` уже есть в `ru.json`/`en.json`.
+  Файл: `Services/SettingsSearchIndex.cs`. Тесты: расширены
+  `Issue201SettingsSearchTests` (`Search_TimestampFormat_FindsExportTimestampSetting` —
+  «шаблон даты»/«формат даты»/«дата и время»/`date`/`timestamp`/`format` находят
+  настройку; `Catalog_TimestampFormat_Entry_TargetsBasesList`;
+  `EveryCatalogEntry_TargetsAndLocalizationExist`) и `Issue201SettingsSearchUiTests`
+  (страж **«XAML → каталог»** `EveryXamlSetting_IsInCatalogOrAllowList` — каждое
+  интерактивное имя `SettingsWindow.xaml` либо есть в каталоге, либо в явном
+  allow-list производных контролов; `AllowList_Entries_ExistInXaml`). Windows и Linux.
+  ([issue #201](https://github.com/sivatorov/Workspace1C/issues/201))
+
+### Тесты
+
+- Полный прогон Windows/WPF (`dotnet test Workspace1C.Tests/Workspace1C.Tests.csproj -c Debug`) —
+  **9376 тестов, 0 падений, 0 пропущено** (лог `_c156_test_win.log`).
+- Linux/Avalonia (кросс-сборка на Windows, `-p:ForceLinux=true -p:BuildLinux=true`) —
+  **9255 тестов, 0 падений, 0 пропущено** (лог `_c156_test_linux.log`); явная сборка
+  Linux Release (`linux-x64`) — 0 ошибок.
+- Целевые семейства `Issue195/197/201/198/126/185` — **346/346** на обеих платформах,
+  0 падений (логи `_c156_issue_regression_win.log`, `_c156_issue_regression_linux.log`).
+
 ## [1.0.1.155] — 2026-12-05
 
 ### Исправлено

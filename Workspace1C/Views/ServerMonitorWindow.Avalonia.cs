@@ -1679,6 +1679,19 @@ namespace Workspace1C
                 }
             };
 
+            // Прогресс создания базы (issue #197): «Поиск существующей базы…», «Проверка
+            // привязки к базе ИБ…», «Создание базы…» — виден на время CreateInfobaseAsync
+            // (IsCreating); текст этапа — CreateProgressText.
+            var createProgress = new TextBlock
+            {
+                FontSize = 12,
+                TextWrapping = TextWrapping.Wrap,
+                Margin = new Thickness(0, 0, 0, 6)
+            };
+            createProgress.Bind(TextBlock.TextProperty, new Binding("CreateProgressText"));
+            createProgress.Bind(TextBlock.IsVisibleProperty, new Binding("IsCreating"));
+            ThemeBrushes.Bind(createProgress, TextBlock.ForegroundProperty, "AccentBrush");
+
             // Кнопки «Импорт» и «Миграция» (issue #41): внизу панели баз, по аналогии
             // с «Службы» под списком серверов; открывают «Импорт из кластера 1С» /
             // «Миграцию между кластерами 1С» с текущим сервером.
@@ -1734,9 +1747,11 @@ namespace Workspace1C
             var dock = new DockPanel { LastChildFill = true };
             DockPanel.SetDock(_infobasesTitle, Dock.Top);
             DockPanel.SetDock(toolbar, Dock.Top);
+            DockPanel.SetDock(createProgress, Dock.Top);
             DockPanel.SetDock(_infobasesEmptyHint, Dock.Top);
             dock.Children.Add(_infobasesTitle);
             dock.Children.Add(toolbar);
+            dock.Children.Add(createProgress);
             dock.Children.Add(_infobasesEmptyHint);
             dock.Children.Add(bottomButtons);
             dock.Children.Add(_infobasesList);
@@ -1820,7 +1835,19 @@ namespace Workspace1C
             var dialog = new RacInfobaseCreateWindow();
             if (!dialog.ShowSync(this) || dialog.Result is not { } request)
                 return;
-            _ = _vm.CreateInfobaseAsync(request);
+            // issue #197: список баз приложения — источник учётных данных администратора
+            // ИБ для достоверного чтения привязки защищённых баз кластера (иначе rac
+            // «infobase info» без кредов привязку не отдаёт — проверка дубликата пропускает).
+            System.Collections.Generic.IEnumerable<Infobase>? bases = null;
+            try
+            {
+                bases = AppServices.GetRequiredService<IInfobaseRepository>().Load();
+            }
+            catch
+            {
+                // Список баз недоступен — привязки читаются без кредов администратора ИБ.
+            }
+            _ = _vm.CreateInfobaseAsync(request, bases);
         }
 
         /// <summary>«Изменить базу» (issue #3): диалог правки (поля предзаполнены,

@@ -818,7 +818,19 @@ namespace Workspace1C
                 var dialog = new RacInfobaseCreateWindow() { Owner = this };
                 if (dialog.ShowDialog() != true || dialog.Result is not { } request)
                     return;
-                await _vm.CreateInfobaseAsync(request);
+                // issue #197: список баз приложения — источник учётных данных администратора
+                // ИБ для достоверного чтения привязки защищённых баз кластера (иначе rac
+                // «infobase info» без кредов привязку не отдаёт — проверка дубликата пропускает).
+                System.Collections.Generic.IEnumerable<Infobase>? bases = null;
+                try
+                {
+                    bases = AppServices.GetRequiredService<IInfobaseRepository>().Load();
+                }
+                catch
+                {
+                    // Список баз недоступен — привязки читаются без кредов администратора ИБ.
+                }
+                await _vm.CreateInfobaseAsync(request, bases);
             }
             catch (Exception ex)
             {
