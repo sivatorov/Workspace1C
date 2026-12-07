@@ -1,6 +1,6 @@
 # Workspace 1C
 
-![Версия](https://img.shields.io/badge/Версия-1.0.1.158-1F6FEB) ![.NET](https://img.shields.io/badge/.NET-10-512BD4) ![Windows/WPF](https://img.shields.io/badge/Windows-WPF-4B8BBE) ![Linux/Avalonia](https://img.shields.io/badge/Linux-Avalonia%2011-8B5CF6) ![Лицензия](https://img.shields.io/badge/Лицензия-Open%20Source-success) [![Telegram](https://img.shields.io/badge/Telegram-@Workspace1C-26A5E4?logo=telegram&logoColor=white)](https://t.me/Workspace1C)
+![Версия](https://img.shields.io/badge/Версия-1.0.1.159-1F6FEB) ![.NET](https://img.shields.io/badge/.NET-10-512BD4) ![Windows/WPF](https://img.shields.io/badge/Windows-WPF-4B8BBE) ![Linux/Avalonia](https://img.shields.io/badge/Linux-Avalonia%2011-8B5CF6) ![Лицензия](https://img.shields.io/badge/Лицензия-Open%20Source-success) [![Telegram](https://img.shields.io/badge/Telegram-@Workspace1C-26A5E4?logo=telegram&logoColor=white)](https://t.me/Workspace1C)
 
 > **Кроссплатформенное десктопное приложение на .NET для управления информационными базами 1С:Предприятие 8.3**, заменяющее стандартный список баз 1С современным интерфейсом. Одна кодовая база собирается под обе ОС: **WPF** на Windows и **Avalonia 11** на Linux.
 
@@ -8,25 +8,39 @@
 
 **Workspace 1C** — новое название программы «Управление конфигурациями 1С». Возможности
 сохранены полностью, нумерация версий начата заново с **1.0.0.0** (последняя версия под
-прежним названием — 0.3.12.70); актуальная версия — **1.0.1.158**.
+прежним названием — 0.3.12.70); актуальная версия — **1.0.1.159**.
 
 Исполняемые файлы этой версии собираются как self-contained single-file:
 
 | Платформа | Файл сборки | Размер ассета релиза | SHA-256 | Версия |
 |---|---|---|---|---|
-| Windows 10/11 x64 | `Workspace1C.exe` | 85 793 864 байт (81,8 МиБ) | `AACE364FD9A43D19539C8822CDC1E9654AAB36CBA796FB5C5951A64B21ECC82D` | `FileVersion` = `1.0.1.156` |
-| Linux x64 | `Workspace1C-linux-x64` | 54 067 821 байт (51,6 МиБ) | `F1422BD237C047FAAE0A76493F7E9DC9DA402ED0CE702669B11393879F614778` | `1.0.1.156` |
+| Windows 10/11 x64 | `Workspace1C.exe` | 86 086 429 байт (82,1 МиБ) | `57619F1D2F08DA2A1CF74B25FB46BF78FF810ED0758C741DC23656A27B6B6593` | `FileVersion` = `1.0.1.159` |
+| Linux x64 | `Workspace1C-linux-x64` | 54 356 845 байт (51,8 МиБ) | `68D265E33CE024B2F90CFD4649A35736FE8519A13AC5005AA3C4FE39ADDE190F` | `1.0.1.159` |
 
-> Размеры и SHA-256 ассетов — по локальной релизной сборке **`v1.0.1.156`** (задача T7).
-> Ассеты GitHub Release `v1.0.1.156` собирает CI по тегу, и они могут отличаться побайтово —
+> Размеры и SHA-256 ассетов — по локальной релизной сборке **`v1.0.1.159`** (задача T3).
+> Ассеты GitHub Release `v1.0.1.159` собирает CI по тегу, и они могут отличаться побайтово —
 > ориентиром служат опубликованные asset'ы релиза.
-> Windows: `FileVersion` = `1.0.1.156`, `--license-info --json` → `proModules=true`.
-> Linux: ELF 64-bit LSB x86-64 (магия `7F 45 4C 46`), строка версии `1.0.1.156` в метаданных
-> сборки, `HasProModules=true`. Обе платформы собирает CI по тегу `v1.0.1.156`; побайтовое
+> Windows: `FileVersion` = `1.0.1.159`, `--license-info --json` → `proModules=true`.
+> Linux: ELF 64-bit LSB x86-64 (магия `7F 45 4C 46`), строка версии `1.0.1.159` в метаданных
+> сборки, `HasProModules=true`. Обе платформы собирает CI по тегу `v1.0.1.159`; побайтовое
 > совпадение single-file сборок между запусками не гарантируется.
 >
 > Обе сборки — self-contained single-file, собраны с модулями ПРО (`PRO_MODULES`,
 > `HasProModules=true`); в каталоге `dist` каждой платформы остаётся ровно один файл.
+
+### Что нового в 1.0.1.159
+
+> Размеры и SHA-256 ассетов релиза `v1.0.1.159` — по локальной релизной сборке (задача T3);
+> приведённые в таблице выше значения относятся к этой сборке, а CI-ассеты по тегу
+> `v1.0.1.159` могут отличаться побайтово.
+
+- **Ядро дашборда мониторинга баз 1С «светофор».** Единая модель метрик, порогов и
+  «светофора»: `MonitoringDashboardModels`, `MetricCatalog`, `MonitoringRuleEvaluator`,
+  `DashboardStatusCalculator`.
+- **Движок оповещений `MonitoringAlertEngine`:** события firing/resolved, антидребезг
+  `ForDuration`, дедупликация, подавление повторов (`SilencePeriod`).
+- **29 xUnit-тестов** ядра мониторинга — зелёные.
+- Документация: [`docs/monitoring-dashboard.md`](docs/monitoring-dashboard.md).
 
 ### Что нового в 1.0.1.158
 
