@@ -738,26 +738,11 @@ namespace Workspace1C
         [DllImport("user32.dll")]
         private static extern bool IsWindowVisible(IntPtr hWnd);
 
-        // SM_REMOTESESSION: сеанс удалённого рабочего стола (RDP). В удалённом сеансе
-        // DWM не рисует ребро/тень окна, и рамка должна усиливаться по контрасту
-        // (issue #126). Значение попадает и в строку журнала frame-corner.
-        private const int SmRemoteSession = 0x1000;
-
-        [DllImport("user32.dll")]
-        private static extern int GetSystemMetrics(int nIndex);
-
-        private static bool IsRemoteSession()
-        {
-            try
-            {
-                return GetSystemMetrics(SmRemoteSession) != 0;
-            }
-            catch
-            {
-                // API недоступен — считаем сеанс локальным.
-                return false;
-            }
-        }
+        // Сеанс удалённого рабочего стола (RDP): общий детектор для WPF и Avalonia
+        // (issue #195, уточнение 1.0.1.160; SM_REMOTESESSION). В удалённом сеансе DWM
+        // окно не скругляет — скругление рисуем сами (регион HWND), а рамку усиливаем
+        // по контрасту (issue #126). Значение попадает и в строку журнала frame-corner.
+        private static bool IsRemoteSession() => RemoteSessionDetector.IsRemoteSession();
 
         // Флаги SetWindowPos для принудительной перерисовки рамки после смены стиля.
         private const uint SwpNoSize = 0x0001;
@@ -1983,6 +1968,11 @@ namespace Workspace1C
         {
             try
             {
+                // Issue #195 (уточнение 1.0.1.160): в удалённом сеансе (RDP) DWM окно
+                // фактически не клипует по системному скруглению — системному
+                // скруглению не доверяем, скругление рисуем сами (как на Windows 10).
+                if (RemoteSessionDetector.IsRemoteSession())
+                    return false;
                 if (window.WindowState == WindowState.Maximized)
                     return false;
                 if (Environment.OSVersion.Version.Build < 22000)
@@ -2132,7 +2122,8 @@ namespace Workspace1C
                     CompositionEnabled: compositionEnabled,
                     OsRoundsWindows: osRounds,
                     ContentCornerRadius: contentRadius,
-                    SystemRadius: DwmCornerRadius));
+                    SystemRadius: DwmCornerRadius,
+                    RemoteSession: RemoteSessionDetector.IsRemoteSession()));
                 var radius = policy.Radius;
 
                 var tracking = GetFrameTracking(window);

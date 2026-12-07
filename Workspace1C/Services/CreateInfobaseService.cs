@@ -143,6 +143,43 @@ public sealed class CreateInfobaseService : ICreateInfobaseService
             // (через пробел), для MSSQL Server — «host,NNNN», для остальных — просто host.
             var dbsrvr = BuildDbServerString(dbms, dbServer, dbPort);
 
+            // Прямая проверка существования базы на сервере СУБД по SQL (issue #197).
+            // Проверка по списку приложения (ServerBaseExists) и по кластеру/RAC не
+            // заменяют эту: список может не содержать базу, а RAC зависит от запущенной
+            // службы RAS. Используем введённые DBSrvr/DB/DBUID/DBPwd. Блокирует только
+            // уверенный Exists; NotExists/Unknown (утилита не найдена, таймаут, ошибка
+            // авторизации) — создание продолжается (fail-open). Пароль не логируется.
+            if (IsSqlProbeApplicable(dbms, createSqlDatabase, dbName, dbServer))
+            {
+                var (probeHost, probePort) = SplitDbServer(dbms, dbServer, dbPort);
+                DbmsDatabaseProbeResult probe;
+                try
+                {
+                    probe = DbmsDatabaseExistenceProbe.Probe(dbms, probeHost, probePort, dbName, dbUser, dbPwd);
+                }
+                catch
+                {
+                    // Любой сбой пробы — fail-open: не блокируем создание.
+                    probe = DbmsDatabaseProbeResult.Unknown;
+                }
+
+                if (probe == DbmsDatabaseProbeResult.Exists)
+                {
+                    CreateInfobaseTrace.Warn("sql.exists",
+                        $"dbms={dbms}; host={probeHost}; port={probePort}; db={dbName}");
+                    return new CreateInfobaseResult
+                    {
+                        Kind = CreateInfobaseResultKind.AlreadyExists,
+                        ErrorMessage = string.Format(
+                            LocalizationManager.T("CreateInfobase.AlreadyExistsSqlDatabaseFormat"),
+                            dbName, probeHost)
+                    };
+                }
+
+                CreateInfobaseTrace.Log("sql.probe",
+                    $"dbms={dbms}; host={probeHost}; port={probePort}; db={dbName}; result={probe}");
+            }
+
             var (ok, error) = OneCLauncher.CreateInfoBase(
                 platformVersion: platform,
                 isFile: false,
@@ -349,6 +386,72 @@ public sealed class CreateInfobaseService : ICreateInfobaseService
             return $"{srv},{p}";
 
         return srv;
+    }
+
+    /// <summary>
+    /// True — прямая SQL-проверка существования базы применима (issue #197):
+    /// включено создание базы на сервере СУБД (<paramref name="createSqlDatabase"/>),
+    /// заданы имя базы и сервер СУБД, а тип СУБД поддерживает проверку
+    /// (MSSQL Server/PostgreSQL). Чистый helper — для юнит-тестов.
+    /// </summary>
+    internal static bool IsSqlProbeApplicable(string? dbms, bool createSqlDatabase,
+        string? dbName, string? dbServer)
+    {
+        if (!createSqlDatabase)
+            return false;
+        if (string.IsNullOrWhiteSpace(dbName) || string.IsNullOrWhiteSpace(dbServer))
+            return false;
+        return DbmsDatabaseExistenceProbe.IsSupportedDbms(dbms);
+    }
+
+    /// <summary>
+    /// Разбирает сервер СУБД (issue #197) на имя хоста и порт для прямой SQL-проверки.
+    /// Учитывает как отдельное поле порта <paramref name="dbPort"/>, так и порт,
+    /// «вшитый» в строку сервера в формате DBSrvr: для PostgreSQL — «host port=NNNN»,
+    /// для MSSQL Server — «host,NNNN». Порт вне диапазона 1..65535 игнорируется.
+    /// Чистый helper — для юнит-тестов.
+    /// </summary>
+    internal static (string Host, int Port) SplitDbServer(string? dbms, string? dbServer, string? dbPort)
+    {
+        var raw = (dbServer ?? string.Empty).Trim();
+        var host = raw;
+        var port = 0;
+
+        if (int.TryParse((dbPort ?? string.Empty).Trim(), out var explicitPort) &&
+            explicitPort is >= 1 and <= 65535)
+            port = explicitPort;
+
+        if (raw.Length == 0)
+            return (string.Empty, port);
+
+        if (DbmsDatabaseExistenceProbe.IsPostgreSql(dbms))
+        {
+            var idx = raw.IndexOf(" port=", StringComparison.OrdinalIgnoreCase);
+            if (idx > 0)
+            {
+                var parsed = raw[(idx + " port=".Length)..].Trim();
+                if (int.TryParse(parsed, out var p) && p is >= 1 and <= 65535)
+                {
+                    host = raw[..idx].Trim();
+                    port = p;
+                }
+            }
+        }
+        else if (DbmsDatabaseExistenceProbe.IsMsSql(dbms))
+        {
+            var comma = raw.LastIndexOf(',');
+            if (comma > 0)
+            {
+                var parsed = raw[(comma + 1)..].Trim();
+                if (int.TryParse(parsed, out var p) && p is >= 1 and <= 65535)
+                {
+                    host = raw[..comma].Trim();
+                    port = p;
+                }
+            }
+        }
+
+        return (host, port);
     }
 
     /// <summary>

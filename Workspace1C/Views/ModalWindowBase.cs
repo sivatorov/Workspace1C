@@ -860,7 +860,7 @@ namespace Workspace1C
                 DwmStateKnown: false,
                 DwmRounded: false,
                 Maximized: WindowState == WindowState.Maximized,
-                RemoteSession: false,
+                RemoteSession: RemoteSessionDetector.IsRemoteSession(),
                 DpiScale: 1.0));
 
             if (visual.StrengthenContrast)

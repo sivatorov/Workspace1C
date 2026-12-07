@@ -1887,6 +1887,7 @@
     "CreateInfobase.AlreadyExistsFileFormat": "The file infobase already exists: the folder contains a 1Cv8.1CD file.\n\n{0}\n\nSpecify another folder or delete the existing infobase.",
     "CreateInfobase.AlreadyExistsServerFormat": "The infobase \"{1}\" already exists on server {0}.\n\nSpecify another infobase name (Ref) or delete the existing infobase in the cluster/IB server.",
     "CreateInfobase.AlreadyExistsGeneric": "1C reported that the database already exists.\n\n{0}\n\nCheck the infobase list on the server and specify another name or delete the existing infobase.",
+    "CreateInfobase.AlreadyExistsSqlDatabaseFormat": "The database \"{0}\" already exists on the DBMS server {1}.\n\nCheck the database name or specify another one.\n\nThe check was performed directly over SQL (DBMS server, database name and credentials from the form).",
     "CreateInfobase.PartiallyCreatedServer": "\n\nThe infobase on the server may have been created partially (for example, the template failed to load). Check the infobase list on the server and delete it manually if necessary.",
     "CreateInfobase.VersionMismatchTitle": "Platform version mismatch",
     "CreateInfobase.VersionMismatchMsg": "You selected the server \"{3}\". Your base list contains client-server bases on the server \"{2}\" (address from the base list) with platform version {1}, which differs from the selected one ({0}).\n\nContinue creating?",

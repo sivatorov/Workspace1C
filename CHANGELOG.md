@@ -15,6 +15,43 @@
 
 Следующий выпуск пока не начат.
 
+## [1.0.1.160] — 2026-12-07
+
+### Исправлено
+
+- **#195 «Края окна 2» — в RDP устранены заливка за круглой рамкой и разные размеры
+  скругления.** Замечание `7OH`: «Локально стало хорошо. В РДП баг с заливкой на месте…
+  Причём на скрине явно видны ещё и разные размеры скругления в РДП». **Причина.** На Windows 11
+  в удалённом сеансе (RDP) предикат `WindowChromeHelper.IsDwmRoundingExpected` возвращал `true`,
+  поэтому «собственное скругление» не включалось: регион HWND (`SetWindowRgn`) **не** применялся,
+  backdrop **не** выключался (`DWMSBT_NONE`), фон окна **не** был прозрачным, а радиус брался
+  системный (8) — при том что в RDP DWM окно фактически не клипует по скруглению. Отсюда
+  непрозрачная подложка темы в углах («заливка») и расхождение радиусов рамки/содержимого с
+  фактической кромкой («разные размеры скругления»). **Исправление.** Введён общий детектор
+  сеанса `Services/RemoteSessionDetector.cs` (`IsRemoteSession()`; на Windows — `SM_REMOTESESSION`,
+  на других ОС — `false`), используемый и в WPF, и в Avalonia. В чистую политику
+  `WindowSizeMath.FrameRoundingInputs` добавлено поле `RemoteSession`; при `RemoteSession=true`
+  DWM не является авторитетом и выбирается `FrameCornerPolicy.ContentRadius` (радиус
+  `WindowSizeMath.DefaultContentCornerRadius` = 10) с применением региона HWND. Радиус рамки,
+  содержимого, полосы заголовка и клипа в RDP теперь единый (10) — «разных размеров скругления»
+  больше нет. Едино для главного и дочерних окон. Файлы: `Services/RemoteSessionDetector.cs`
+  (новый), `Services/WindowSizeMath.cs`, `Views/WindowChromeHelper.cs`,
+  `Views/MainWindow.Avalonia.cs`, `Views/ModalWindowBase.cs`. Тесты: `Issue195RdpRoundingTests`.
+  ([issue #195](https://github.com/sivatorov/Workspace1C/issues/195))
+- **#197 «Ошибки при создании базы» — проверка существования базы выполняется напрямую по SQL
+  на сервере СУБД.** Замечание `7OH`: «через SQL должно проверять было изначально, так как данные
+  от SQL мы вводим, а RAC может быть и не запущен». **Причина.** Проверка существования шла по
+  списку приложения (`ServerBaseExists`) и по кластеру/RAC, но **без** прямой SQL-проверки самой
+  базы на сервере СУБД с использованием введённых `DBSrvr/DB/DBUID/DBPwd`; проверка через RAC
+  зависит от запущенной службы RAS и не видит БД на сервере СУБД. **Исправление.** Новый сервис
+  `Services/DbmsDatabaseExistenceProbe.cs`: MSSQL Server проверяется через `sqlcmd` (`DB_ID`),
+  PostgreSQL — через `psql` (`pg_database`); классификация вывода
+  (`Exists`/`NotExists`/`Unknown`). Врезка в `CreateInfobaseService.TryCreate` **перед**
+  `CREATEINFOBASE` с использованием введённых `DBSrvr/DB/DBUID/DBPwd`. При уверенном `Exists`
+  создание блокируется с понятным сообщением (локализация RU/EN); при `Unknown` — fail-open
+  (создание продолжается, событие пишется в журнал). Тесты: `Issue197SqlDatabaseExistenceTests`.
+  ([issue #197](https://github.com/sivatorov/Workspace1C/issues/197))
+
 ## [1.0.1.159] — 2026-12-07
 
 ### Добавлено
