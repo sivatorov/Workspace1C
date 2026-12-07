@@ -20,7 +20,8 @@ public sealed class CreateInfobaseService : ICreateInfobaseService
         _repository = repository;
     }
 
-    public CreateInfobaseResult TryCreate(CreateInfobaseRequest request, bool confirmVersionMismatch)
+    public CreateInfobaseResult TryCreate(
+        CreateInfobaseRequest request, bool confirmVersionMismatch, bool confirmDatabaseExists = false)
     {
         var name = (request.Name ?? string.Empty).Trim();
         if (string.IsNullOrWhiteSpace(name))
@@ -165,19 +166,34 @@ public sealed class CreateInfobaseService : ICreateInfobaseService
 
                 if (probe == DbmsDatabaseProbeResult.Exists)
                 {
-                    CreateInfobaseTrace.Warn("sql.exists",
-                        $"dbms={dbms}; host={probeHost}; port={probePort}; db={dbName}");
-                    return new CreateInfobaseResult
+                    if (!confirmDatabaseExists)
                     {
-                        Kind = CreateInfobaseResultKind.AlreadyExists,
-                        ErrorMessage = string.Format(
-                            LocalizationManager.T("CreateInfobase.AlreadyExistsSqlDatabaseFormat"),
-                            dbName, probeHost)
-                    };
-                }
+                        // issue #197: не блокируем жёстко — даём возможность продолжить создание.
+                        // CanContinue=true сообщает окну, что нужно спросить
+                        // «Хотите продолжить создание базы?» (сценарий другого кластера).
+                        CreateInfobaseTrace.Warn("sql.exists",
+                            $"dbms={dbms}; host={probeHost}; port={probePort}; db={dbName}");
+                        return new CreateInfobaseResult
+                        {
+                            Kind = CreateInfobaseResultKind.AlreadyExists,
+                            ErrorMessage = string.Format(
+                                LocalizationManager.T("CreateInfobase.AlreadyExistsSqlDatabaseFormat"),
+                                dbName, probeHost),
+                            CanContinue = true
+                        };
+                    }
 
-                CreateInfobaseTrace.Log("sql.probe",
-                    $"dbms={dbms}; host={probeHost}; port={probePort}; db={dbName}; result={probe}");
+                    // Пользователь подтвердил продолжение при существующей БД в СУБД (issue #197):
+                    // создание продолжается — база добавляется, например, в другой кластер.
+                    // Факт подтверждения фиксируется в журнале.
+                    CreateInfobaseTrace.Warn("sql.exists.confirmed",
+                        $"dbms={dbms}; host={probeHost}; port={probePort}; db={dbName}");
+                }
+                else
+                {
+                    CreateInfobaseTrace.Log("sql.probe",
+                        $"dbms={dbms}; host={probeHost}; port={probePort}; db={dbName}; result={probe}");
+                }
             }
 
             var (ok, error) = OneCLauncher.CreateInfoBase(

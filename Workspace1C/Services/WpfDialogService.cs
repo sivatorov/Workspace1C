@@ -50,6 +50,35 @@ public sealed class WpfDialogService : IDialogService
         }
     }
 
+    public bool ConfirmWithButtons(string message, string title, string okButtonText, string cancelButtonText)
+    {
+        var resolvedTitle = DefaultTitle(title, "Common.Confirm");
+        // Тестовый прогон (UiDialogs.SuppressModalDialogs): окно не показываем,
+        // отвечаем отказом — «пользователь не подтвердил».
+        if (UiDialogs.SuppressModalDialogs)
+        {
+            UiDialogs.TraceSuppressed(nameof(ConfirmWithButtons), resolvedTitle);
+            return false;
+        }
+        try
+        {
+            var win = new MaterialMessageWindow(
+                message, resolvedTitle, MaterialMessageKind.Question,
+                okButtonText: okButtonText, cancelButtonText: cancelButtonText);
+            SetOwnerIfAvailable(win);
+            win.ShowDialog();
+            return win.Confirmed;
+        }
+        catch (Exception ex)
+        {
+            // issue #127: сбой показа material-диалога не должен уводить процесс вниз —
+            // fallback на стандартный MessageBox (кнопки OK/Отмена).
+            LogDialogFallback(resolvedTitle, ex);
+            return TryFallbackMessageBox(message, resolvedTitle, MessageBoxButton.OKCancel,
+                MessageBoxImage.Question, ex) == MessageBoxResult.OK;
+        }
+    }
+
     private static void Show(string message, string title, MaterialMessageKind kind)
     {
         var resolvedTitle = DefaultTitle(title, "Common.Information");

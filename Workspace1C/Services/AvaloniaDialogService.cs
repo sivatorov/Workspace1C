@@ -47,6 +47,31 @@ namespace Workspace1C.Services
         }
 
         /// <summary>
+        /// Issue #197: подтверждение с пользовательскими подписями кнопок (например
+        /// «Продолжить»/«Отмена») для диалога «Хотите продолжить создание базы?».
+        /// </summary>
+        /// <param name="message">Текст вопроса.</param>
+        /// <param name="title">Заголовок окна.</param>
+        /// <param name="okButtonText">Подпись кнопки подтверждения (например «Продолжить»).</param>
+        /// <param name="cancelButtonText">Подпись кнопки отмены (например «Отмена»).</param>
+        /// <returns>True, если пользователь подтвердил действие.</returns>
+        public bool ConfirmWithButtons(string message, string title, string okButtonText, string cancelButtonText)
+        {
+            var resolvedTitle = DefaultTitle(title, "Common.Confirm");
+            // Тестовый прогон (UiDialogs.SuppressModalDialogs): окно не показываем,
+            // отвечаем отказом — «пользователь не подтвердил».
+            if (UiDialogs.SuppressModalDialogs)
+            {
+                UiDialogs.TraceSuppressed(nameof(ConfirmWithButtons), resolvedTitle);
+                return false;
+            }
+            var win = new MaterialMessageWindowAvalonia(
+                message, resolvedTitle, MaterialMessageKind.Question,
+                okButtonText: okButtonText, cancelButtonText: cancelButtonText);
+            return ShowModalSync(win);
+        }
+
+        /// <summary>
         /// Issue #139 (1.0.1.84): подтверждение с окном по содержимому
         /// (<c>fitContent</c>). Используется диалогом перезапуска после скачивания
         /// обновления, чтобы он подчинялся той же политике размеров, что и окно

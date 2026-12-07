@@ -80,10 +80,15 @@ internal sealed class MaterialMessageWindowAvalonia : Window
     /// меняет его скачком. Для обычных сообщений остаётся прежняя фиксированная
     /// ширина и высота по содержимому.
     /// </param>
+    /// <param name="cancelButtonText">
+    /// Необязательная подпись кнопки отмены (issue #197): например «Отмена».
+    /// Пустая строка — стандартная подпись «Нет».
+    /// </param>
     public MaterialMessageWindowAvalonia(
         string message, string title, MaterialMessageKind kind, string? markdownBody = null,
         string? skipButtonText = null, string? okButtonText = null,
-        string? notesLinkText = null, Action? onNotesLink = null, bool fitContent = false)
+        string? notesLinkText = null, Action? onNotesLink = null, bool fitContent = false,
+        string? cancelButtonText = null)
     {
         Title = title;
         _fitContent = fitContent;
@@ -232,7 +237,11 @@ internal sealed class MaterialMessageWindowAvalonia : Window
             // а не жёсткая тёмная надпись на светлой подложке (issue #26).
             Button cancelButton = new()
             {
-                Content = LocalizationManager.T("Common.No"),
+                // issue #197: при заданной пользовательской подписи (например «Отмена»)
+                // используем её вместо стандартной «Нет».
+                Content = string.IsNullOrWhiteSpace(cancelButtonText)
+                    ? LocalizationManager.T("Common.No")
+                    : cancelButtonText,
                 MinWidth = 90,
                 IsCancel = true
             };

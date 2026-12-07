@@ -2093,6 +2093,19 @@ namespace Workspace1C
         {
             try
             {
+                // Issue #195 (уточнение 1.0.1.161): при КАЖДОМ пересчёте радиуса
+                // синхронизируем состояние DWM с фактической политикой скругления.
+                // Раньше ApplyCornerPreference/ApplySystemBackdrop вызывались только из
+                // Apply и на смене темы/композиции/состояния, поэтому после смены
+                // OwnRoundingActive/RemoteSession DWM мог остаться в прежнем режиме —
+                // скруглять окно сам (DWMWCP_ROUND, системный радиус 8) и/или держать
+                // включённый backdrop, который заливал углы за нашей рамкой 10 (H1:
+                // «разные размеры скругления» и цветная заливка за рамкой). Теперь
+                // режим DWM (скругление и подложка) всегда совпадает с вычисленным
+                // радиусом и не рисуется поверх нашего скругления.
+                ApplyCornerPreference(window);
+                ApplySystemBackdrop(window);
+
                 bool maximized = window.WindowState == WindowState.Maximized;
                 bool shown = IsWindowShown(window, out var hwnd);
                 bool stateKnown = TryReadDwmCornerState(hwnd, out bool dwmRounded, out int cornerHr);
@@ -2412,6 +2425,11 @@ namespace Workspace1C
         {
             try
             {
+                // Issue #195 (1.0.1.161): признак удалённого сеанса для журнала — видно,
+                // почему детектор признал сеанс удалённым (sm-remote-session /
+                // sm-remote-control / wts-remote-protocol / local).
+                RemoteSessionDetector.IsRemoteSession(out var remoteReason);
+
                 // Issue #195: диагностика настоящей причины «белой заливки в углах» —
                 // фактический фон окна (тип/альфа), навешен ли скруглённый клип на самый
                 // внешний непрозрачный слой (contentHost/ContentRoot) и применён ли
@@ -2426,6 +2444,8 @@ namespace Workspace1C
                     $"radius={radius:0.#} policy={policy} " +
                     $"previous={(previous.HasValue ? previous.Value.ToString("0.#") : "-")} " +
                     $"changed={changed} remote={remote} " +
+                    // Issue #195 (1.0.1.161): каким признаком сеанс признан удалённым.
+                    $"remoteReason={remoteReason} " +
                     $"frameThickness={frameVisual.ThicknessDip:0.#} " +
                     $"frameContrast={frameContrast:0.00} " +
                     $"frameStrengthened={frameVisual.StrengthenContrast} " +

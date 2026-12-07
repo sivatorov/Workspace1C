@@ -17,6 +17,12 @@ namespace Workspace1C.Tests;
 /// запущенной службы RAS (в отличие от RAC) и использует данные формы
 /// (DBSrvr/DB/DBUID/DBPwd).
 /// </summary>
+/// <remarks>
+/// Коллекция <c>DbmsProbeState</c> сериализует тесты, меняющие статическую подмену
+/// <see cref="DbmsDatabaseExistenceProbe.RunToolOverride"/> (issue #197), — иначе
+/// параллельный прогон с <see cref="Issue197CreateInfobaseContinueTests"/> дал бы гонку.
+/// </remarks>
+[Collection("DbmsProbeState")]
 public sealed class Issue197SqlDatabaseExistenceTests
 {
     // ---------------------- BuildMsSqlDatabaseExistsQuery ----------------------

@@ -21,6 +21,20 @@ public interface IDialogService
     bool Confirm(string message, string title = "");
 
     /// <summary>
+    /// Запрашивает подтверждение с пользовательскими подписями кнопок (issue #197):
+    /// например «Продолжить»/«Отмена» для диалога «Хотите продолжить создание базы?».
+    /// Реализации с собственным диалогом (WPF/Avalonia) показывают заданные подписи;
+    /// прочие реализации используют обычное <see cref="Confirm(string, string)"/>.
+    /// </summary>
+    /// <param name="message">Текст вопроса.</param>
+    /// <param name="title">Заголовок окна.</param>
+    /// <param name="okButtonText">Подпись кнопки подтверждения (например «Продолжить»).</param>
+    /// <param name="cancelButtonText">Подпись кнопки отмены (например «Отмена»).</param>
+    /// <returns>True, если пользователь подтвердил действие.</returns>
+    bool ConfirmWithButtons(string message, string title, string okButtonText, string cancelButtonText)
+        => Confirm(message, title);
+
+    /// <summary>
     /// Открывает диалог выбора одного файла.
     /// </summary>
     /// <param name="title">Заголовок диалога.</param>

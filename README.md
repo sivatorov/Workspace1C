@@ -1,6 +1,6 @@
 # Workspace 1C
 
-![Версия](https://img.shields.io/badge/Версия-1.0.1.160-1F6FEB) ![.NET](https://img.shields.io/badge/.NET-10-512BD4) ![Windows/WPF](https://img.shields.io/badge/Windows-WPF-4B8BBE) ![Linux/Avalonia](https://img.shields.io/badge/Linux-Avalonia%2011-8B5CF6) ![Лицензия](https://img.shields.io/badge/Лицензия-Open%20Source-success) [![Telegram](https://img.shields.io/badge/Telegram-@Workspace1C-26A5E4?logo=telegram&logoColor=white)](https://t.me/Workspace1C)
+![Версия](https://img.shields.io/badge/Версия-1.0.1.161-1F6FEB) ![.NET](https://img.shields.io/badge/.NET-10-512BD4) ![Windows/WPF](https://img.shields.io/badge/Windows-WPF-4B8BBE) ![Linux/Avalonia](https://img.shields.io/badge/Linux-Avalonia%2011-8B5CF6) ![Лицензия](https://img.shields.io/badge/Лицензия-Open%20Source-success) [![Telegram](https://img.shields.io/badge/Telegram-@Workspace1C-26A5E4?logo=telegram&logoColor=white)](https://t.me/Workspace1C)
 
 > **Кроссплатформенное десктопное приложение на .NET для управления информационными базами 1С:Предприятие 8.3**, заменяющее стандартный список баз 1С современным интерфейсом. Одна кодовая база собирается под обе ОС: **WPF** на Windows и **Avalonia 11** на Linux.
 
@@ -8,25 +8,51 @@
 
 **Workspace 1C** — новое название программы «Управление конфигурациями 1С». Возможности
 сохранены полностью, нумерация версий начата заново с **1.0.0.0** (последняя версия под
-прежним названием — 0.3.12.70); актуальная версия — **1.0.1.160**.
+прежним названием — 0.3.12.70); актуальная версия — **1.0.1.161**.
 
 Исполняемые файлы этой версии собираются как self-contained single-file:
 
 | Платформа | Файл сборки | Размер ассета релиза | SHA-256 | Версия |
 |---|---|---|---|---|
-| Windows 10/11 x64 | `Workspace1C.exe` | 86 090 230 байт (82,1 МиБ) | `3A0BDC00691EC773D3A0CED201A56CD56A4AB3A88DD4056EE35D44FF3C1888E6` | `FileVersion` = `1.0.1.160` |
-| Linux x64 | `Workspace1C-linux-x64` | 54 360 301 байт (51,84 МиБ) | `91A5361DF0C97E8E1BDD326F7915B6947076F1413D4012F81022084BD4AF6AE2` | `1.0.1.160` |
+| Windows 10/11 x64 | `Workspace1C.exe` | обновляется релизной сборкой | обновляется релизной сборкой | `FileVersion` = `1.0.1.161` |
+| Linux x64 | `Workspace1C-linux-x64` | обновляется релизной сборкой | обновляется релизной сборкой | `1.0.1.161` |
 
-> Размеры и SHA-256 ассетов заполнены локальной релизной сборкой **`v1.0.1.160`** (задача «г»).
-> Ассеты GitHub Release `v1.0.1.160` собирает CI по тегу, и они могут отличаться побайтово —
+> Размеры и SHA-256 ассетов заполняются локальной релизной сборкой **`v1.0.1.161`** (задача «г»).
+> Ассеты GitHub Release `v1.0.1.161` собирает CI по тегу, и они могут отличаться побайтово —
 > ориентиром служат опубликованные asset'ы релиза.
-> Windows: `FileVersion` = `1.0.1.160`, `--license-info --json` → `proModules=true`.
-> Linux: ELF 64-bit LSB x86-64 (магия `7F 45 4C 46`), строка версии `1.0.1.160` в метаданных
-> сборки, `HasProModules=true`. Обе платформы собирает CI по тегу `v1.0.1.160`; побайтовое
+> Windows: `FileVersion` = `1.0.1.161`, `--license-info --json` → `proModules=true`.
+> Linux: ELF 64-bit LSB x86-64 (магия `7F 45 4C 46`), строка версии `1.0.1.161` в метаданных
+> сборки, `HasProModules=true`. Обе платформы собирает CI по тегу `v1.0.1.161`; побайтовое
 > совпадение single-file сборок между запусками не гарантируется.
 >
 > Обе сборки — self-contained single-file, собраны с модулями ПРО (`PRO_MODULES`,
 > `HasProModules=true`); в каталоге `dist` каждой платформы остаётся ровно один файл.
+
+### Что нового в 1.0.1.161
+
+> Размеры и SHA-256 ассетов релиза `v1.0.1.161` будут зафиксированы локальной релизной
+> сборкой (задача «г»); ассеты GitHub Release `v1.0.1.161` собирает CI по тегу и могут
+> отличаться побайтово — ориентиром служат опубликованные asset'ы релиза.
+
+- **#195 «Края окна 2» (RDP) — исправлена детекция удалённого сеанса.** Предыдущее
+  исправление опиралось только на `SM_REMOTESESSION`, значение которого кэшируется системой:
+  при подключении к сеансу по RDP после локального старта детектор возвращал `false`, ветка
+  собственного скругления не активировалась, и в углах оставалась непрозрачная подложка, а
+  радиусы расходились. Теперь детектор (`Services/RemoteSessionDetector.cs`) сочетает быстрый
+  путь `SM_REMOTESESSION`/`SM_REMOTECONTROL` с динамической проверкой фактического протокола
+  сеанса `WTSQuerySessionInformation(WTSClientProtocolType)` (`IsRemoteSession(out reason)`),
+  а `ApplyFrameCornerRadius` синхронизирует состояние DWM при каждом пересчёте радиуса; в
+  журнал добавлено поле `remoteReason`. Файлы: `Services/RemoteSessionDetector.cs`,
+  `Views/WindowChromeHelper.cs`. Тесты: `Issue195RdpRoundingTests`.
+  ([issue #195](https://github.com/sivatorov/Workspace1C/issues/195))
+- **#197 «Ошибки при создании базы» — диалог продолжения создания базы.** При обнаружении
+  существующей базы на сервере СУБД создание больше не блокируется жёстко: показывается диалог
+  «Хотите продолжить создание базы?» с кнопками «Продолжить»/«Отмена», «Продолжить» выполняет
+  создание (сценарий добавления базы в другой кластер). Новый флаг
+  `CreateInfobaseResult.CanContinue`, параметр `TryCreate(..., confirmDatabaseExists = false)`,
+  метод `IDialogService.ConfirmWithButtons`, локализация RU/EN, паритет WPF/Avalonia; жёсткие
+  блоки для файловой базы и дубликата в списке сохранены, `Unknown`/`NotExists` — fail-open.
+  ([issue #197](https://github.com/sivatorov/Workspace1C/issues/197))
 
 ### Что нового в 1.0.1.160
 

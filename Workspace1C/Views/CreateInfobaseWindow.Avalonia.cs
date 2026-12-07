@@ -1162,27 +1162,17 @@ namespace Workspace1C
                 GroupPath = _selectedGroupPath
             };
 
-            var result = _createService.TryCreate(request, confirmVersionMismatch: false);
-            switch (result.Kind)
+            // issue #197: подтверждения (несовместимая версия платформы, существующая БД
+            // в СУБД) обрабатываются в цикле — каждый «Продолжить» повторяет TryCreate
+            // с соответствующим флагом, не блокируя создание жёстко.
+            var confirmVersionMismatch = false;
+            var confirmDatabaseExists = false;
+            CreateInfobaseResult result;
+            while (true)
             {
-                case CreateInfobaseResultKind.EnterName:
-                    _dialogs.ShowWarning(LocalizationManager.T("CreateInfobase.EnterName"), LocalizationManager.T("CreateInfobase.CreateTitle"));
-                    return;
-                case CreateInfobaseResultKind.EnterTemplateFile:
-                    _dialogs.ShowWarning(LocalizationManager.T("CreateInfobase.EnterTemplateFile"), LocalizationManager.T("CreateInfobase.CreateTitle"));
-                    return;
-                case CreateInfobaseResultKind.NoPlatform:
-                    _dialogs.ShowWarning(
-                        LocalizationManager.T("CreateInfobase.NoPlatform"),
-                        LocalizationManager.T("CreateInfobase.CreateTitle"));
-                    return;
-                case CreateInfobaseResultKind.EnterFilePath:
-                    _dialogs.ShowWarning(LocalizationManager.T("CreateInfobase.EnterFilePath"), LocalizationManager.T("CreateInfobase.CreateTitle"));
-                    return;
-                case CreateInfobaseResultKind.EnterServerAndDb:
-                    _dialogs.ShowWarning(LocalizationManager.T("CreateInfobase.EnterServerAndDb"), LocalizationManager.T("CreateInfobase.CreateTitle"));
-                    return;
-                case CreateInfobaseResultKind.VersionMismatch:
+                result = _createService.TryCreate(request, confirmVersionMismatch, confirmDatabaseExists);
+
+                if (result.Kind == CreateInfobaseResultKind.VersionMismatch)
                 {
                     // Вариант 2 (#91): заранее предупреждаем, если выбранная версия платформы
                     // отличается (по major.minor) от версий, которыми уже работают
@@ -1202,24 +1192,55 @@ namespace Workspace1C
                         LocalizationManager.T("CreateInfobase.VersionMismatchTitle"));
                     if (!proceed)
                         return;
-                    result = _createService.TryCreate(request, confirmVersionMismatch: true);
-                    if (result.Kind == CreateInfobaseResultKind.AlreadyExists)
-                    {
-                        _dialogs.ShowWarning(
-                            result.ErrorMessage ?? LocalizationManager.T("CreateInfobase.AlreadyExistsTitle"),
-                            LocalizationManager.T("CreateInfobase.AlreadyExistsTitle"));
-                        return;
-                    }
-                    if (result.Kind == CreateInfobaseResultKind.CreateFailed)
-                    {
-                        _dialogs.ShowError(BuildCreateFailedMessage(result, serverPort), LocalizationManager.T("CreateInfobase.CreateTitle"));
-                        return;
-                    }
-                    break;
+                    confirmVersionMismatch = true;
+                    continue;
                 }
+
+                if (result.Kind == CreateInfobaseResultKind.AlreadyExists && result.CanContinue)
+                {
+                    // issue #197: база уже найдена в СУБД (SQL-проба), но создание можно
+                    // продолжить — например, базу нужно добавить в другой кластер.
+                    // «Отмена» прерывает создание.
+                    var continueCreate = _dialogs.ConfirmWithButtons(
+                        string.Format(
+                            LocalizationManager.T("CreateInfobase.ConfirmExistingDatabaseFormat"),
+                            (request.DbName ?? string.Empty).Trim(),
+                            (request.DbServer ?? string.Empty).Trim()),
+                        LocalizationManager.T("CreateInfobase.ConfirmExistingDatabaseTitle"),
+                        LocalizationManager.T("Common.Continue"),
+                        LocalizationManager.T("Common.Cancel"));
+                    if (!continueCreate)
+                        return;
+                    confirmDatabaseExists = true;
+                    continue;
+                }
+
+                break;
+            }
+
+            switch (result.Kind)
+            {
+                case CreateInfobaseResultKind.EnterName:
+                    _dialogs.ShowWarning(LocalizationManager.T("CreateInfobase.EnterName"), LocalizationManager.T("CreateInfobase.CreateTitle"));
+                    return;
+                case CreateInfobaseResultKind.EnterTemplateFile:
+                    _dialogs.ShowWarning(LocalizationManager.T("CreateInfobase.EnterTemplateFile"), LocalizationManager.T("CreateInfobase.CreateTitle"));
+                    return;
+                case CreateInfobaseResultKind.NoPlatform:
+                    _dialogs.ShowWarning(
+                        LocalizationManager.T("CreateInfobase.NoPlatform"),
+                        LocalizationManager.T("CreateInfobase.CreateTitle"));
+                    return;
+                case CreateInfobaseResultKind.EnterFilePath:
+                    _dialogs.ShowWarning(LocalizationManager.T("CreateInfobase.EnterFilePath"), LocalizationManager.T("CreateInfobase.CreateTitle"));
+                    return;
+                case CreateInfobaseResultKind.EnterServerAndDb:
+                    _dialogs.ShowWarning(LocalizationManager.T("CreateInfobase.EnterServerAndDb"), LocalizationManager.T("CreateInfobase.CreateTitle"));
+                    return;
                 case CreateInfobaseResultKind.AlreadyExists:
-                    // issue #197: понятная причина вместо «код 1» — база уже существует
-                    // (проверено заранее или 1С сообщила «База данных уже существует»).
+                    // issue #197: понятная причина вместо «код 1» — база уже существует.
+                    // Для SQL-пробы подтверждение обработано выше (CanContinue); здесь —
+                    // жёсткие блоки (файловая база в каталоге, дубликат в списке баз на сервере 1С).
                     _dialogs.ShowWarning(
                         result.ErrorMessage ?? LocalizationManager.T("CreateInfobase.AlreadyExistsTitle"),
                         LocalizationManager.T("CreateInfobase.AlreadyExistsTitle"));

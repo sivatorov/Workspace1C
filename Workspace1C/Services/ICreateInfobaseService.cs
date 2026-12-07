@@ -38,6 +38,9 @@ public enum CreateInfobaseResultKind
     /// файл <c>1Cv8.1CD</c>; клиент-серверная — база с таким Ref уже есть в списке баз
     /// на том же сервере, либо платформа вернула «База данных уже существует».
     /// Понятное сообщение — в <see cref="CreateInfobaseResult.ErrorMessage"/>.
+    /// Для прямой SQL-пробы СУБД (база найдена в СУБД) создание не блокируется жёстко —
+    /// выставляется <see cref="CreateInfobaseResult.CanContinue"/>, и вызывающий код
+    /// запрашивает подтверждение продолжения (сценарий добавления базы в другой кластер).
     /// </summary>
     AlreadyExists,
 
@@ -80,6 +83,15 @@ public sealed class CreateInfobaseResult
     /// созданную вручную (issue #197; по образцу <c>ServerCloneException.InfobasePossiblyCreated</c>).
     /// </summary>
     public bool InfobasePossiblyCreated { get; set; }
+
+    /// <summary>
+    /// true — исход <see cref="CreateInfobaseResultKind.AlreadyExists"/> получен от прямой
+    /// SQL-проверки существования базы в СУБД (issue #197): создание не блокируется жёстко,
+    /// вызывающий код может запросить подтверждение и повторить создание с
+    /// <c>confirmDatabaseExists: true</c> (например, базу нужно добавить в другой кластер).
+    /// false — жёсткий блок (файловая база в каталоге, дубликат в списке баз на сервере 1С).
+    /// </summary>
+    public bool CanContinue { get; set; }
 }
 
 /// <summary>
@@ -94,12 +106,22 @@ public interface ICreateInfobaseService
     /// сервере (#91) и <paramref name="confirmVersionMismatch"/>=false возвращает
     /// <see cref="CreateInfobaseResultKind.VersionMismatch"/> без создания; вызывающий код должен
     /// запросить подтверждение и вызвать метод повторно с confirmVersionMismatch=true.
+    /// При обнаружении базы в СУБД по SQL-проверке (issue #197) и
+    /// <paramref name="confirmDatabaseExists"/>=false возвращает
+    /// <see cref="CreateInfobaseResultKind.AlreadyExists"/> с
+    /// <see cref="CreateInfobaseResult.CanContinue"/>=true; вызывающий код должен запросить
+    /// подтверждение и вызвать метод повторно с confirmDatabaseExists=true.
     /// </summary>
     /// <param name="request">Параметры создания ИБ.</param>
     /// <param name="confirmVersionMismatch">
     /// true — продолжать создание, даже если обнаружена несовместимая версия на сервере.
     /// </param>
-    CreateInfobaseResult TryCreate(CreateInfobaseRequest request, bool confirmVersionMismatch);
+    /// <param name="confirmDatabaseExists">
+    /// true — продолжать создание, даже если база уже найдена в СУБД (issue #197):
+    /// пользователь подтвердил продолжение (например, база добавляется в другой кластер).
+    /// </param>
+    CreateInfobaseResult TryCreate(
+        CreateInfobaseRequest request, bool confirmVersionMismatch, bool confirmDatabaseExists = false);
 
     /// <summary>
     /// Запоминает последний использованный сервер СУБД, его порт и тип базы (issue #305):

@@ -15,6 +15,39 @@
 
 Следующий выпуск пока не начат.
 
+## [1.0.1.161] — 2026-12-07
+
+### Исправлено
+
+- **#195 «Края окна 2» (RDP) — исправлена детекция удалённого сеанса; в углах больше нет
+  непрозрачной подложки и расхождения радиусов.** **Причина.** Предыдущее исправление
+  (1.0.1.160) опиралось только на `SM_REMOTESESSION`, а это значение кэшируется системой на
+  время жизни процесса: при подключении к уже запущенному локально сеансу по RDP детектор
+  возвращал `false`, ветка «собственное скругление» не активировалась, поэтому в углах
+  оставалась непрозрачная подложка темы, а радиусы рамки и содержимого расходились с
+  фактической кромкой. **Исправление.** Усилена детекция в `Services/RemoteSessionDetector.cs`:
+  быстрый путь `SM_REMOTESESSION`/`SM_REMOTECONTROL` дополнен динамической проверкой
+  фактического протокола сеанса `WTSQuerySessionInformation(WTSClientProtocolType)`, добавлен
+  перегруз `IsRemoteSession(out reason)`. Состояние DWM синхронизируется при каждом пересчёте
+  радиуса — `ApplyFrameCornerRadius` вызывает `ApplyCornerPreference`/`ApplySystemBackdrop`;
+  в журнал добавлено поле `remoteReason`. Файлы: `Services/RemoteSessionDetector.cs`,
+  `Views/WindowChromeHelper.cs`. Тесты: `Issue195RdpRoundingTests` (74/74).
+  ([issue #195](https://github.com/sivatorov/Workspace1C/issues/195))
+- **#197 «Ошибки при создании базы» — при обнаружении существующей базы создание больше не
+  блокируется жёстко, а спрашивает подтверждение.** При обнаружении существующей базы на
+  сервере СУБД (прямая SQL-проверка из 1.0.1.160) показывается диалог «Хотите продолжить
+  создание базы?» с кнопками «Продолжить»/«Отмена»; «Продолжить» выполняет создание
+  (сценарий добавления базы в другой кластер). **Исправление.** Новый флаг
+  `CreateInfobaseResult.CanContinue`, параметр `TryCreate(..., confirmDatabaseExists = false)`,
+  метод `IDialogService.ConfirmWithButtons`, локализация RU/EN, паритет WPF/Avalonia. Жёсткие
+  блоки для файловой базы и дубликата в списке сохранены; результат `Unknown`/`NotExists` —
+  fail-open. Файлы: `Services/ICreateInfobaseService.cs`, `Services/CreateInfobaseService.cs`,
+  `Services/IDialogService.cs`, `Services/WpfDialogService.cs`, `Services/AvaloniaDialogService.cs`,
+  `Services/MaterialMessageWindow.xaml.cs`, `Services/MaterialMessageWindow.Avalonia.cs`,
+  `Views/CreateInfobaseWindow.xaml.cs`, `Views/CreateInfobaseWindow.Avalonia.cs`,
+  `Localization/Languages/{ru,en}.json`. Тесты: `Issue197CreateInfobaseContinueTests` (110/110).
+  ([issue #197](https://github.com/sivatorov/Workspace1C/issues/197))
+
 ## [1.0.1.160] — 2026-12-07
 
 ### Исправлено

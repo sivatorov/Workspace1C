@@ -7,19 +7,29 @@ using Xunit;
 namespace Workspace1C.Tests;
 
 /// <summary>
-/// Issue #195 «Края окна 2» (подзадача цикла 1.0.1.160): в удалённом сеансе (RDP) на
+/// Issue #195 «Края окна 2» (подзадача цикла 1.0.1.161): в удалённом сеансе (RDP) на
 /// Windows 11 DWM формально «обещает» скругление (build ≥ 22000, композиция включена),
 /// но фактически окно не клипует. Из-за этого оставались непрозрачная подложка темы в
 /// четырёх углах («заливка») и расхождение радиусов рамки/содержимого («разные размеры
 /// скругления»).
 /// <para>
-/// Исправление: единый детектор <see cref="RemoteSessionDetector"/> (SM_REMOTESESSION);
-/// чистая политика <see cref="WindowSizeMath.ResolveFrameCornerRadius"/> при
-/// <c>RemoteSession=true</c> не доверяет DWM и уходит в
-/// <see cref="WindowSizeMath.FrameCornerPolicy.ContentRadius"/> (радиус содержимого 10),
-/// а <c>WindowChromeHelper.IsDwmRoundingExpected</c> возвращает <c>false</c> — включается
-/// собственное скругление (регион HWND, backdrop off, прозрачный фон), радиус рамки,
-/// содержимого, полосы заголовка и клипа совпадает. Версия не менялась (1.0.1.159).
+/// Корневая причина повторного дефекта (1.0.1.160 не помогло в RDP): детекция сеанса по
+/// одному <c>SM_REMOTESESSION</c> ненадёжна — значение кэшируется на время жизни
+/// процесса, поэтому подключение по RDP ПОСЛЕ локального старта приложения не
+/// распознавалось, и ветка собственного скругления не активировалась (окно оставалось с
+/// непрозрачной подложкой в углах). Уточнение 1.0.1.161: динамическая проверка протокола
+/// сеанса <c>WTSQuerySessionInformation(WTSClientProtocolType)</c>, плюс синхронизация
+/// состояния DWM (<c>ApplyCornerPreference</c>/<c>ApplySystemBackdrop</c>) при каждом
+/// пересчёте радиуса — DWM не рисует своё скругление поверх нашего.
+/// </para>
+/// <para>
+/// Единый детектор <see cref="RemoteSessionDetector"/>; чистая политика
+/// <see cref="WindowSizeMath.ResolveFrameCornerRadius"/> при <c>RemoteSession=true</c> не
+/// доверяет DWM и уходит в <see cref="WindowSizeMath.FrameCornerPolicy.ContentRadius"/>
+/// (радиус содержимого 10), а <c>WindowChromeHelper.IsDwmRoundingExpected</c> возвращает
+/// <c>false</c> — включается собственное скругление (регион HWND, backdrop off,
+/// прозрачный фон), радиус рамки, содержимого, полосы заголовка и клипа совпадает.
+/// Версия не менялась.
 /// </para>
 /// </summary>
 public sealed class Issue195RdpRoundingTests
@@ -141,6 +151,58 @@ public sealed class Issue195RdpRoundingTests
     }
 
     [Fact]
+    public void RemoteSession_DwmClaimsRounded_StillOwnContentRadius()
+    {
+        // Issue #195 (уточнение 1.0.1.161): даже если DWM формально сообщил скругление
+        // (dwmState=rounded, osRounds=true), в RDP ему НЕ доверяем — политика уходит в
+        // ContentRadius (радиус 10) и регион HWND. Иначе DWM скруглял бы окно по
+        // системному радиусу 8 поверх нашей рамки 10 — «разные размеры скругления».
+        var frame = WindowSizeMath.ResolveFrameCornerRadius(new WindowSizeMath.FrameRoundingInputs(
+            DwmStateKnown: true,
+            DwmRounded: true,
+            WindowShown: true,
+            Maximized: false,
+            CompositionEnabled: true,
+            OsRoundsWindows: true,
+            ContentCornerRadius: WindowSizeMath.DefaultContentCornerRadius,
+            SystemRadius: 8,
+            RemoteSession: true));
+
+        Assert.Equal(WindowSizeMath.FrameCornerPolicy.ContentRadius, frame.Policy);
+        Assert.Equal(WindowSizeMath.DefaultContentCornerRadius, frame.Radius);
+
+        var region = WindowSizeMath.ResolveWindowRegion(new WindowSizeMath.WindowRegionInputs(
+            Policy: frame.Policy, RadiusDip: frame.Radius, FrameOptOut: false, DpiScale: 1.0));
+        Assert.True(region.Apply);
+        Assert.Equal(20, region.DiameterPixels);
+    }
+
+    [Theory]
+    [InlineData(1.0, 20)]
+    [InlineData(1.25, 25)]
+    [InlineData(1.5, 30)]
+    [InlineData(2.0, 40)]
+    public void RemoteSession_RegionDiameterMatchesContentRadiusAtDpi(double scale, int expectedDiameter)
+    {
+        // Issue #195 (H2): кромка GDI-региона согласована с радиусом содержимого по DPI —
+        // diameter = ceil(radius × scale × 2), т.е. угловой радиус региона (diameter/2)
+        // в физических пикселях точно соответствует радиусу клипа/рамки (radius DIP).
+        // Поэтому кромка региона и WPF-рамки совпадают, а не дают «разные размеры».
+        var region = WindowSizeMath.ResolveWindowRegion(new WindowSizeMath.WindowRegionInputs(
+            Policy: WindowSizeMath.FrameCornerPolicy.ContentRadius,
+            RadiusDip: WindowSizeMath.DefaultContentCornerRadius,
+            FrameOptOut: false,
+            DpiScale: scale));
+
+        Assert.True(region.Apply);
+        Assert.Equal(expectedDiameter, region.DiameterPixels);
+        Assert.Equal(
+            WindowSizeMath.DefaultContentCornerRadius,
+            region.DiameterPixels / 2.0 / scale,
+            precision: 6);
+    }
+
+    [Fact]
     public void RemoteSession_WithoutOwnRounding_StraightCorners()
     {
         // В RDP, но окно не рисует собственного скругления (contentRadius=0) — углы
@@ -228,6 +290,59 @@ public sealed class Issue195RdpRoundingTests
         Assert.Contains("0x1000", code, StringComparison.Ordinal);
         Assert.Contains("GetSystemMetrics", code, StringComparison.Ordinal);
         Assert.Contains("#if WINDOWS", code, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void SourceGuard_FrameCorner_SyncsDwmRoundingAndBackdrop()
+    {
+        // Issue #195 (уточнение 1.0.1.161): при КАЖДОМ пересчёте радиуса
+        // ApplyFrameCornerRadius синхронизирует состояние DWM — снимает системное
+        // скругление (ApplyCornerPreference) и подложку (ApplySystemBackdrop). Иначе
+        // после смены OwnRoundingActive/RemoteSession DWM оставался бы в прежнем режиме
+        // и скруглял окно сам (радиус 8) поверх нашей рамки 10 (H1).
+        var helper = ReadProjectFile("Workspace1C", "Views", "WindowChromeHelper.cs");
+
+        int idx = helper.IndexOf(
+            "private static void ApplyFrameCornerRadius(Window window, string reason)",
+            StringComparison.Ordinal);
+        Assert.True(idx >= 0, "ApplyFrameCornerRadius(window, reason) не найден");
+        int next = helper.IndexOf("private static bool ApplyWindowRegion(", idx, StringComparison.Ordinal);
+        Assert.True(next > idx, "Не найден конец ApplyFrameCornerRadius");
+        string body = helper[idx..next];
+
+        Assert.Contains("ApplyCornerPreference(window);", body, StringComparison.Ordinal);
+        Assert.Contains("ApplySystemBackdrop(window);", body, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void SourceGuard_RemoteSessionDetector_UsesDynamicProtocolCheck()
+    {
+        // Issue #195 (уточнение 1.0.1.161): детектор дополнительно проверяет фактический
+        // протокол сеанса (WTSQuerySessionInformation/WTSClientProtocolType). Иначе
+        // подключение по RDP ПОСЛЕ локального старта приложения (SM_REMOTESESSION
+        // закэширован как 0) не активировало бы ветку собственного скругления.
+        var code = ReadProjectFile("Workspace1C", "Services", "RemoteSessionDetector.cs");
+        Assert.Contains("WTSQuerySessionInformation", code, StringComparison.Ordinal);
+        Assert.Contains("WTSClientProtocolType", code, StringComparison.Ordinal);
+        Assert.Contains("IsRemoteSession(out string reason)", code, StringComparison.Ordinal);
+
+        // Признак удалённого сеанса пишется в журнал frame-corner (remoteReason=…).
+        var helper = ReadProjectFile("Workspace1C", "Views", "WindowChromeHelper.cs");
+        Assert.Contains("remoteReason={remoteReason}", helper, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void RemoteSessionDetector_WithReason_DoesNotThrow()
+    {
+        // Детектор с причиной не бросает исключений и всегда возвращает непустую
+        // причину (для журнала): на локальной машине — local/non-windows, в RDP — признак.
+        var ex = Record.Exception(() =>
+        {
+            var remote = RemoteSessionDetector.IsRemoteSession(out var reason);
+            Assert.False(string.IsNullOrWhiteSpace(reason));
+            _ = remote;
+        });
+        Assert.Null(ex);
     }
 
     [Fact]
