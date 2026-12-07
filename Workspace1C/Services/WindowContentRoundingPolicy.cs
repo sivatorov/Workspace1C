@@ -93,42 +93,4 @@ public static class WindowContentRoundingPolicy
     /// <param name="maximized">Окно развёрнуто (углы прямые, как и у DWM).</param>
     public static bool ShouldClipOutermostOpaqueLayer(double radius, bool maximized)
         => ShouldClipContent(radius, maximized);
-
-    /// <summary>
-    /// Нужно ли обрезать HWND окна по скруглённому контуру (регион <c>SetWindowRgn</c>),
-    /// даже когда ОС «скругляет окна» (Windows 11), но фактическое скругление DWM
-    /// <b>не подтверждено</b> (<c>DWMWA_WINDOW_CORNER_STATE</c> недоступен —
-    /// <c>dwmState=unknown</c> на RDP/в виртуализации, <c>dwmCornerHr=0x80070057</c>).
-    /// <para>
-    /// В таком состоянии оценка «Windows 11 скругляет сама» ненадёжна: если DWM
-    /// фактически окно не клипует, а регион не применён, в четырёх углах за круглой
-    /// рамкой просвечивает непрозрачный слой окна — «белая заливка в углах»
-    /// (issue #195, регресс 1.0.1.152). Когда окно рисует собственное скруглённое
-    /// содержимое (<paramref name="ownRounding"/>) и DWM скругление не подтвердил
-    /// (<paramref name="dwmRoundingConfirmed"/> = false), регион обязателен:
-    /// скругляем сами и обрезаем HWND — в углах пусто. Если же DWM подтвердил
-    /// скругление, регион не нужен (сломал бы системную тень), как и раньше.
-    /// </para>
-    /// </summary>
-    public static bool ShouldClipWindowRegionDespiteOsRounding(
-        bool ownRounding, bool dwmRoundingConfirmed)
-        => ownRounding && !dwmRoundingConfirmed;
-
-    /// <summary>
-    /// Issue #195 (уточнение 1.0.1.156): нужно ли обрезать HWND скруглённым регионом
-    /// при собственном скруглении окна <b>всегда</b> — в том числе когда DWM заявляет
-    /// системное скругление (Windows 11). Прошлые заходы (1.0.1.146…155) не помогли:
-    /// на Windows 11 DWM скругляет РАМКУ, но непрозрачная подложка/backdrop
-    /// (acrylic/mica) и фон окна заливают прямоугольник HWND, и за круглой рамкой в
-    /// четырёх углах остаётся «белая заливка». Регион физически срезает углы HWND,
-    /// поэтому непрозрачный слой в углах не рисуется независимо от DWM. Не нужен в
-    /// развёрнутом окне (углы прямые) и при системной рамке (собственного скругления
-    /// нет). Предикат платформенно-независим и общий для WPF и Avalonia.
-    /// </summary>
-    /// <param name="ownRounding">Окно рисует собственное скруглённое содержимое (радиус > 0).</param>
-    /// <param name="maximized">Окно развёрнуто (углы прямые).</param>
-    /// <param name="systemFrame">Окно использует системную рамку (собственного скругления нет).</param>
-    public static bool ShouldClipWindowRegionForOwnRounding(
-        bool ownRounding, bool maximized, bool systemFrame)
-        => ownRounding && !maximized && !systemFrame;
 }

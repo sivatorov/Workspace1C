@@ -1400,15 +1400,18 @@ namespace Workspace1C
         }
 
         /// <summary>
-        /// Issue #195 (уточнение 1.0.1.156): активно ли собственное скругление содержимого
-        /// главного окна — собственная шапка (не системная рамка), окно не развёрнуто.
-        /// В этом режиме фон окна прозрачный, подложка темы — на обрезанном по скруглению
-        /// <c>RootContentHost</c>, acrylic/mica не включается, а углы HWND срезаются
-        /// регионом, поэтому за круглой рамкой в четырёх углах ничего не рисуется.
+        /// Issue #195 (уточнение 1.0.1.158): <b>нужно ли скруглять главное окно своими
+        /// средствами</b> — собственная шапка (не системная рамка), окно не развёрнуто
+        /// И DWM окно само НЕ скругляет (<see cref="WindowChromeHelper.IsDwmRoundingExpected"/>).
+        /// Только в этом режиме фон окна прозрачный, подложка темы — на обрезанном по
+        /// скруглению <c>RootContentHost</c>, acrylic/mica не включается, а углы HWND
+        /// срезаются регионом. На Windows 11, где DWM скругляет окно сам, доверяем
+        /// системе: регион не применяется, backdrop включён (регресс 1.0.1.156).
         /// </summary>
         private bool OwnContentRoundingActive =>
             !_usesSystemTitleBar && RootContentHost is not null
-            && WindowState != WindowState.Maximized;
+            && WindowState != WindowState.Maximized
+            && !WindowChromeHelper.IsDwmRoundingExpected(this);
 
         /// <summary>
         /// Полупрозрачная подложка окна: берём текущий цвет темы (ContentBackgroundBrush,

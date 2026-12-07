@@ -32,6 +32,14 @@ namespace Workspace1C.Tests;
 /// <c>frame-corner</c> добавлена диагностика фактического фона окна и скруглённого
 /// клипа.
 /// </para>
+/// <para>
+/// Исправление 1.0.1.158 (регресс 1.0.1.156): «собственное скругление» включается
+/// только там, где DWM окно НЕ скругляет (Windows 10/RDP, выключенная композиция,
+/// DWM явно «не скруглять»). На Windows 11, где DWM скругляет окно сам, регион HWND
+/// не применяется, backdrop не выключается, а фон/скругление доверены системе —
+/// именно это убирает «белый край» (жёсткий <c>SetWindowRgn</c> резал сглаженную
+/// кромку) и цветную заливку за рамкой до угла.
+/// </para>
 /// </summary>
 public sealed class Issue195WindowCornerClipTests
 {
@@ -204,29 +212,13 @@ public sealed class Issue195WindowCornerClipTests
     // ============ Уточнение 1.0.1.153: нет белой заливки при неподтверждённом DWM ============
 
     [Fact]
-    public void ContentRoundingPolicy_ClipsWindowRegionWhenDwmRoundingUnconfirmed()
+    public void FrameCorner_Win11UnknownDwm_TrustsDwmRounding()
     {
-        // Собственное скругление + DWM скругление НЕ подтверждено (RDP/виртуализация,
-        // dwmState=unknown) — регион окна обязателен, иначе в четырёх углах за круглой
-        // рамкой просвечивает непрозрачный слой («белая заливка в углах», issue #195).
-        Assert.True(WindowContentRoundingPolicy.ShouldClipWindowRegionDespiteOsRounding(
-            ownRounding: true, dwmRoundingConfirmed: false));
-        // DWM подтвердил скругление — регион не нужен (сохраняем системную тень).
-        Assert.False(WindowContentRoundingPolicy.ShouldClipWindowRegionDespiteOsRounding(
-            ownRounding: true, dwmRoundingConfirmed: true));
-        // Своего скругления нет — обрезать нечего.
-        Assert.False(WindowContentRoundingPolicy.ShouldClipWindowRegionDespiteOsRounding(
-            ownRounding: false, dwmRoundingConfirmed: false));
-    }
-
-    [Fact]
-    public void FrameCorner_Win11UnknownDwmWithOwnRounding_ClipsRegion()
-    {
-        // Ровно случай из журнала frame-corner этого окружения (issue #195, регресс
-        // 1.0.1.152): osRounds=True (Windows 11), но dwmState=unknown
-        // (dwmCornerHr=0x80070057), окно рисует собственное скруглённое содержимое
-        // (contentRadius=10). Раньше выбиралась политика DwmRounded (radius=8) и регион
-        // НЕ применялся (regionApplied=False) — в углах оставалась непрозрачная заливка.
+        // Issue #195 (1.0.1.158): Windows 11, dwmState=unknown (RDP/виртуализация,
+        // dwmCornerHr=0x80070057), но композиция включена — доверяем системному
+        // скруглению DWM (policy=DwmRounded, радиус 8), регион HWND НЕ применяем.
+        // Прошлый заход 1.0.1.156 форсировал собственный регион даже здесь — жёсткий
+        // SetWindowRgn резал сглаженную кромку («белый край») и давал заливку до угла.
         var frame = WindowSizeMath.ResolveFrameCornerRadius(new WindowSizeMath.FrameRoundingInputs(
             DwmStateKnown: false,
             DwmRounded: false,
@@ -237,17 +229,30 @@ public sealed class Issue195WindowCornerClipTests
             ContentCornerRadius: WindowSizeMath.DefaultContentCornerRadius,
             SystemRadius: 8));
 
-        Assert.Equal(WindowSizeMath.FrameCornerPolicy.ContentRadius, frame.Policy);
-        Assert.Equal(WindowSizeMath.DefaultContentCornerRadius, frame.Radius);
+        Assert.Equal(WindowSizeMath.FrameCornerPolicy.DwmRounded, frame.Policy);
+        Assert.Equal(8, frame.Radius);
 
         var region = WindowSizeMath.ResolveWindowRegion(new WindowSizeMath.WindowRegionInputs(
             Policy: frame.Policy,
             RadiusDip: frame.Radius,
             FrameOptOut: false,
             DpiScale: 1.0));
-        Assert.True(region.Apply);
-        Assert.Equal((int)Math.Ceiling(frame.Radius * 2), region.DiameterPixels);
-        Assert.Equal(20, region.DiameterPixels);
+        Assert.False(region.Apply);
+    }
+
+    [Fact]
+    public void SourceGuard_OwnRoundingDeferredToDwm()
+    {
+        // Issue #195 (1.0.1.158): «собственное скругление» включается только там, где
+        // DWM окно НЕ скругляет. И главное окно, и помощник дочерних окон спрашивают
+        // WindowChromeHelper.IsDwmRoundingExpected — на Windows 11 собственный регион и
+        // выключение backdrop/скругления DWM не применяются (регресс 1.0.1.156).
+        var helper = ReadProjectFile("Workspace1C", "Views", "WindowChromeHelper.cs");
+        Assert.Contains("public static bool IsDwmRoundingExpected(Window window)", helper, StringComparison.Ordinal);
+        Assert.Contains("&& !IsDwmRoundingExpected(window);", helper, StringComparison.Ordinal);
+
+        var main = ReadProjectFile("Workspace1C", "Views", "MainWindow.xaml.cs");
+        Assert.Contains("!WindowChromeHelper.IsDwmRoundingExpected(this)", main, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -320,13 +325,12 @@ public sealed class Issue195WindowCornerClipTests
     [Fact]
     public void SourceGuard_FrameRoundingConsultsWindowRegionPolicy()
     {
-        // Единая точка: расчёт радиуса рамки обращается к политике региона окна, поэтому
-        // «белая заливка в углах» при неподтверждённом DWM исключена (issue #195).
+        // Единая точка (issue #195, 1.0.1.158): расчёт радиуса рамки на Windows 11 с
+        // композицией доверяет системному скруглению DWM (policy=DwmRounded), а регион
+        // HWND применяется только при policy=ContentRadius (Windows 10/RDP).
         var math = ReadProjectFile("Workspace1C", "Services", "WindowSizeMath.cs");
-        Assert.Contains("ShouldClipWindowRegionDespiteOsRounding", math, StringComparison.Ordinal);
-
-        var policy = ReadProjectFile("Workspace1C", "Services", "WindowContentRoundingPolicy.cs");
-        Assert.Contains("ShouldClipWindowRegionDespiteOsRounding", policy, StringComparison.Ordinal);
+        Assert.Contains("FrameCornerPolicy.DwmRounded", math, StringComparison.Ordinal);
+        Assert.Contains("if (inputs.Policy != FrameCornerPolicy.ContentRadius)", math, StringComparison.Ordinal);
     }
 
     // ====== Уточнение 1.0.1.154: клип на самом внешнем непрозрачном слое (issue #195) ======
@@ -410,59 +414,38 @@ public sealed class Issue195WindowCornerClipTests
     // ====== Уточнение 1.0.1.156: регион HWND при собственном скруглении ВСЕГДА ======
 
     [Fact]
-    public void ContentRoundingPolicy_OwnRoundingRegion_AlwaysWhenOwnRounding()
+    public void ResolveWindowRegion_OwnRounding_AppliesRegionOnlyWhenDwmDoesNotRound()
     {
-        // Issue #195 (1.0.1.156): при собственном скруглении окна регион HWND обязателен
-        // ВСЕГДА — в т.ч. на Windows 11, где DWM заявляет системное скругление. Иначе
-        // непрозрачная подложка/backdrop заливает четыре угла за круглой рамкой.
-        Assert.True(WindowContentRoundingPolicy.ShouldClipWindowRegionForOwnRounding(
-            ownRounding: true, maximized: false, systemFrame: false));
-        // Развёрнуто — углы прямые.
-        Assert.False(WindowContentRoundingPolicy.ShouldClipWindowRegionForOwnRounding(
-            ownRounding: true, maximized: true, systemFrame: false));
-        // Системная рамка — собственного скругления нет.
-        Assert.False(WindowContentRoundingPolicy.ShouldClipWindowRegionForOwnRounding(
-            ownRounding: true, maximized: false, systemFrame: true));
-        // Нет собственного скругления — обрезать нечего.
-        Assert.False(WindowContentRoundingPolicy.ShouldClipWindowRegionForOwnRounding(
-            ownRounding: false, maximized: false, systemFrame: false));
-    }
-
-    [Fact]
-    public void ResolveWindowRegion_OwnRounding_AppliesEvenWhenDwmRounds()
-    {
-        // Windows 11, DWM подтвердил скругление (policy=DwmRounded, radius=8), но окно
-        // рисует собственное скруглённое содержимое: с флагом OwnRounding регион
-        // применяется — физически срезает углы HWND (issue #195, 1.0.1.156).
-        var region = WindowSizeMath.ResolveWindowRegion(new WindowSizeMath.WindowRegionInputs(
-            Policy: WindowSizeMath.FrameCornerPolicy.DwmRounded,
-            RadiusDip: 8,
+        // Issue #195 (1.0.1.158): собственное скругление (policy=ContentRadius,
+        // Windows 10/RDP) по-прежнему обрезает HWND регионом — иначе вне рамки
+        // остаются «белые углы». На Windows 11 (policy=DwmRounded) регион не нужен.
+        var own = WindowSizeMath.ResolveWindowRegion(new WindowSizeMath.WindowRegionInputs(
+            Policy: WindowSizeMath.FrameCornerPolicy.ContentRadius,
+            RadiusDip: WindowSizeMath.DefaultContentCornerRadius,
             FrameOptOut: false,
-            DpiScale: 1.0,
-            OwnRounding: true));
+            DpiScale: 1.0));
+        Assert.True(own.Apply);
+        Assert.Equal(20, own.DiameterPixels);
 
-        Assert.True(region.Apply);
-        Assert.Equal(16, region.DiameterPixels);
-
-        // Без флага (окно без собственного скругления) — прежнее поведение: без региона.
-        var noOwn = WindowSizeMath.ResolveWindowRegion(new WindowSizeMath.WindowRegionInputs(
+        var dwm = WindowSizeMath.ResolveWindowRegion(new WindowSizeMath.WindowRegionInputs(
             Policy: WindowSizeMath.FrameCornerPolicy.DwmRounded,
             RadiusDip: 8,
             FrameOptOut: false,
             DpiScale: 1.0));
-
-        Assert.False(noOwn.Apply);
+        Assert.False(dwm.Apply);
     }
 
     [Fact]
-    public void WpfHelper_PassesOwnRoundingToRegionPolicy()
+    public void WpfHelper_ConsultsDwmRoundingExpectation()
     {
-        // Source-гвард: расчёт региона в WPF передаёт флаг собственного скругления
-        // (иначе на Windows 11 регион не применялся бы и углы оставались белыми).
+        // Source-гвард (issue #195, 1.0.1.158): решение «собственное скругление или
+        // системное» принимает IsDwmRoundingExpected, а расчёт региона больше не
+        // форсирует SetWindowRgn при системном скруглении DWM.
         var code = ReadProjectFile("Workspace1C", "Views", "WindowChromeHelper.cs");
-        Assert.Contains("ShouldClipWindowRegionForOwnRounding(", code, StringComparison.Ordinal);
-        Assert.Contains("OwnRounding: ownRoundingRegion", code, StringComparison.Ordinal);
-        Assert.Contains("ownRounding={contentRadius > 0}", code, StringComparison.Ordinal);
+        Assert.Contains("IsDwmRoundingExpected(window)", code, StringComparison.Ordinal);
+        Assert.Contains("TryReadDwmCornerState(hwnd, out bool rounded, out _)", code, StringComparison.Ordinal);
+        Assert.DoesNotContain("OwnRounding: ownRoundingRegion", code, StringComparison.Ordinal);
+        Assert.DoesNotContain("ShouldClipWindowRegionForOwnRounding", code, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -508,19 +491,21 @@ public sealed class Issue195WindowCornerClipTests
     }
 
     [Fact]
-    public void Policy_OwnRounding_RegionAlwaysApplied()
+    public void Policy_OwnRounding_RegionOnlyWhenDwmDoesNotRound()
     {
-        // При собственном скруглении регион HWND обязателен ВСЕГДА — в том числе на
-        // Windows 11, где DWM заявляет системное скругление: регион физически срезает
-        // углы HWND, поэтому непрозрачный слой в углах не рисуется (issue #195, 1.0.1.156).
-        Assert.True(WindowContentRoundingPolicy.ShouldClipWindowRegionForOwnRounding(
-            ownRounding: true, maximized: false, systemFrame: false));
-        // Развёрнуто — углы прямые.
-        Assert.False(WindowContentRoundingPolicy.ShouldClipWindowRegionForOwnRounding(
-            ownRounding: true, maximized: true, systemFrame: false));
-        // Системная рамка — собственного скругления нет.
-        Assert.False(WindowContentRoundingPolicy.ShouldClipWindowRegionForOwnRounding(
-            ownRounding: true, maximized: false, systemFrame: true));
+        // Issue #195 (1.0.1.158): регион HWND применяется только при
+        // policy=ContentRadius (DWM окно не скругляет). На Windows 11 (policy=DwmRounded)
+        // жёсткий регион НЕ применяется — доверяем системному скруглению DWM.
+        var dwm = WindowSizeMath.ResolveWindowRegion(new WindowSizeMath.WindowRegionInputs(
+            Policy: WindowSizeMath.FrameCornerPolicy.DwmRounded,
+            RadiusDip: 8, FrameOptOut: false, DpiScale: 1.0));
+        Assert.False(dwm.Apply);
+
+        var own = WindowSizeMath.ResolveWindowRegion(new WindowSizeMath.WindowRegionInputs(
+            Policy: WindowSizeMath.FrameCornerPolicy.ContentRadius,
+            RadiusDip: WindowSizeMath.DefaultContentCornerRadius,
+            FrameOptOut: false, DpiScale: 1.0));
+        Assert.True(own.Apply);
     }
 
     [Fact]
@@ -543,6 +528,9 @@ public sealed class Issue195WindowCornerClipTests
         Assert.Contains("ShouldRoundViaDwm(", helper, StringComparison.Ordinal);
         Assert.Contains("private static bool OwnRoundingActive(Window window)",
             helper, StringComparison.Ordinal);
+        // Issue #195 (1.0.1.158): собственный режим включается только там, где DWM
+        // окно не скругляет — иначе на Windows 11 backdrop/скругление не трогаем.
+        Assert.Contains("IsDwmRoundingExpected", helper, StringComparison.Ordinal);
     }
 
     [Fact]

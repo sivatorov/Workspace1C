@@ -28,28 +28,27 @@ public static class SystemTitleBarCompositionPolicy
     public static bool UseAcrylicBackdrop(bool systemFrame) => !systemFrame;
 
     /// <summary>
-    /// Issue #195 (уточнение 1.0.1.156): запрещён ли системный acrylic/mica backdrop
-    /// (<c>DWMWA_SYSTEMBACKDROP_TYPE = DWMSBT_NONE</c>) при собственном скруглении окна.
-    /// <para>
-    /// Прямоугольную подложку DWM Windows 11 рисует на всю площадь HWND, и за круглой
-    /// рамкой в четырёх углах остаётся «белая заливка» (в светлой теме). Ни клип
-    /// WPF-элемента, ни регион <c>SetWindowRgn</c> её не отменяют — поэтому при
-    /// собственном скруглении backdrop обязан быть выключен, а вызывающий явно
-    /// выставляет <c>DWMSBT_NONE</c>. Развёрнутое окно и системная рамка собственного
-    /// скругления не имеют — там backdrop разрешён по общим правилам.
-    /// </para>
+    /// Issue #195 (уточнение 1.0.1.158): запрещён ли системный acrylic/mica backdrop
+    /// (<c>DWMWA_SYSTEMBACKDROP_TYPE = DWMSBT_NONE</c>) при скруглении окна своими
+    /// средствами. Backdrop запрещён только тогда, когда окно скругляет СЕБЯ (регион
+    /// HWND, потому что DWM окно не скругляет): прямоугольную подложку DWM Windows 11
+    /// рисует на всю площадь HWND, и за круглой рамкой в четырёх углах остаётся «белая
+    /// заливка». Когда DWM скругляет окно сам (Windows 11, локальная машина), backdrop
+    /// НЕ выключается: системное скругление обрежет и подложку, и содержимое — это и
+    /// даёт нормальные скруглённые углы. Регресс 1.0.1.156 выключал backdrop всегда,
+    /// что вместе с жёстким регионом рисовало артефакты.
     /// </summary>
-    /// <param name="ownRounding">Окно рисует собственное скруглённое содержимое.</param>
+    /// <param name="ownRounding">Окно скругляет себя само (DWM окно не скругляет).</param>
     public static bool IsBackdropForbiddenForOwnRounding(bool ownRounding) => ownRounding;
 
     /// <summary>
     /// Issue #195: должно ли окно скругляться средствами DWM (<c>DWMWCP_ROUND</c>).
-    /// При собственном скруглении — нет (<c>DWMWCP_DONOTROUND</c>): скругление даёт
-    /// регион HWND (<c>SetWindowRgn</c>), иначе DWM рисовал бы своё скругление поверх
-    /// нашей прямоугольной подложки и в углах оставалась бы заливка. Развёрнутое окно
-    /// тоже получает прямые углы.
+    /// Пока окно скругляет себя само (регион HWND, <c>DWMWCP_DONOTROUND</c>) — нет:
+    /// иначе DWM рисовал бы своё скругление поверх нашей подложки. Когда DWM скругляет
+    /// окно сам (<paramref name="ownRounding"/> = false, Windows 11) — да, доверяем
+    /// системе (сглаженное скругление без «белого края»). Развёрнутое окно — прямые углы.
     /// </summary>
-    /// <param name="ownRounding">Окно рисует собственное скруглённое содержимое.</param>
+    /// <param name="ownRounding">Окно скругляет себя само (DWM окно не скругляет).</param>
     /// <param name="maximized">Окно развёрнуто (углы прямые).</param>
     public static bool ShouldRoundViaDwm(bool ownRounding, bool maximized)
         => !ownRounding && !maximized;

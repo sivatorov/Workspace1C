@@ -248,20 +248,14 @@ public static class WindowSizeMath
         }
 
         // Windows 11 (в том числе до показа окна, когда состояние DWM ещё
-        // недостоверно): системный радиус — поведение 1.0.1.61 без регрессии.
-        // НО если окно рисует СВОЁ скруглённое содержимое, а DWM скругление НЕ
-        // подтвердил (dwmState=unknown: RDP/виртуализация, DWMWA_WINDOW_CORNER_STATE
-        // недоступен, dwmCornerHr=0x80070057), оценке «Windows 11 скругляет сама»
-        // доверять нельзя: регион окна не применялся бы, и в четырёх углах за круглой
-        // рамкой просвечивал бы непрозрачный слой окна — «белая заливка в углах»
-        // (issue #195, регресс 1.0.1.152). В этом случае скругляем сами
-        // (policy=ContentRadius): HWND обрезается регионом по скруглённому контуру,
-        // и в углах ничего не рисуется. Если DWM скругление подтвердил — прежнее
-        // поведение (системный радиус, без региона).
-        if (inputs.CompositionEnabled && inputs.OsRoundsWindows && systemRadius > 0
-            && !WindowContentRoundingPolicy.ShouldClipWindowRegionDespiteOsRounding(
-                ownRounding: contentRadius > 0,
-                dwmRoundingConfirmed: inputs.DwmStateKnown))
+        // недостоверно): доверяем системному скруглению DWM — поведение 1.0.1.61
+        // без регрессии. Issue #195 (1.0.1.158): прошлый заход 1.0.1.156 при
+        // собственном скруглении заставлял применять жёсткий регион HWND
+        // (SetWindowRgn) даже здесь — это и дало «белый край» (регион режет
+        // сглаженную кромку) и цветную заливку за рамкой на локальной машине.
+        // Теперь, если DWM скругляет окно сам (Windows 11 с композицией), регион
+        // не применяется вовсе — скругление и его сглаживание целиком на DWM.
+        if (inputs.CompositionEnabled && inputs.OsRoundsWindows && systemRadius > 0)
             return new(systemRadius, FrameCornerPolicy.DwmRounded);
 
         // DWM не сообщил состояние (RDP/Windows 10) либо композиция выключена, но
@@ -286,8 +280,7 @@ public static class WindowSizeMath
         FrameCornerPolicy Policy,
         double RadiusDip,
         bool FrameOptOut,
-        double DpiScale,
-        bool OwnRounding = false);
+        double DpiScale);
 
     /// <summary>
     /// Решение о регионе окна: применять ли <c>SetWindowRgn</c> и каким диаметром
@@ -323,13 +316,13 @@ public static class WindowSizeMath
     {
         if (inputs.FrameOptOut)
             return new(false, 0);
-        // Issue #195 (уточнение 1.0.1.156): при собственном скруглении окна регион
-        // применяется ВСЕГДА — в том числе когда DWM заявляет системное скругление
-        // (Windows 11). Иначе непрозрачная подложка/backdrop заливает прямоугольник
-        // HWND, и за круглой рамкой в четырёх углах остаётся «белая заливка».
-        var applyOwnRounding = inputs.OwnRounding
-            && inputs.Policy == FrameCornerPolicy.DwmRounded;
-        if (inputs.Policy != FrameCornerPolicy.ContentRadius && !applyOwnRounding)
+        // Issue #195 (уточнение 1.0.1.158): регион HWND применяется ТОЛЬКО когда
+        // скругление рисуем мы сами (policy=ContentRadius: Windows 10/RDP,
+        // выключенная композиция, DWM явно «не скруглять»). На Windows 11, где DWM
+        // скругляет окно сам (policy=DwmRounded), регион НЕ применяется — жёсткий
+        // SetWindowRgn резал сглаженную кромку («белый край») и ломал системную тень
+        // (регресс 1.0.1.156; исправление 1.0.1.158).
+        if (inputs.Policy != FrameCornerPolicy.ContentRadius)
             return new(false, 0);
         if (!(inputs.RadiusDip > 0))
             return new(false, 0);

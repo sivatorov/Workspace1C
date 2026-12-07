@@ -1953,16 +1953,54 @@ namespace Workspace1C
         }
 
         /// <summary>
-        /// Issue #195 (уточнение 1.0.1.156): рисует ли окно собственное скруглённое
-        /// содержимое (есть контейнер содержимого — <c>contentHost</c> диалога или
-        /// <c>RootContentHost</c> главного окна), не развёрнуто и без системной рамки.
-        /// В этом режиме backdrop DWM запрещён, а скругление даёт регион HWND.
-        /// Единый предикат региона — <see cref="WindowContentRoundingPolicy.ShouldClipWindowRegionForOwnRounding"/>.
+        /// Issue #195 (уточнение 1.0.1.158): <b>нужно ли скруглять окно своими
+        /// средствами</b> — у окна есть собственный контейнер содержимого
+        /// (<c>contentHost</c> диалога или <c>RootContentHost</c> главного окна), оно
+        /// не развёрнуто, без системной рамки И DWM окно само НЕ скругляет
+        /// (<see cref="IsDwmRoundingExpected"/> = false: Windows 10/RDP, выключенная
+        /// композиция, DWM явно «не скруглять»). Только в этом режиме backdrop DWM
+        /// запрещён, а скругление даёт регион HWND (<c>SetWindowRgn</c>). На Windows 11,
+        /// где DWM скругляет окно сам, собственное скругление не нужно — доверяем
+        /// системе (регресс 1.0.1.156: жёсткий регион давал «белый край» и заливку).
         /// </summary>
         private static bool OwnRoundingActive(Window window)
             => !UseSystemTitleBar
                && window.WindowState != WindowState.Maximized
-               && (GetContentBorder(window) is not null || GetContentRoot(window) is not null);
+               && (GetContentBorder(window) is not null || GetContentRoot(window) is not null)
+               && !IsDwmRoundingExpected(window);
+
+        /// <summary>
+        /// Issue #195 (уточнение 1.0.1.158): скругляет ли окно сам DWM — так, что
+        /// собственное скругление (регион HWND, backdrop off) не требуется. Истинно,
+        /// когда окно не развёрнуто, ОС скругляет окна (Windows 11, build >= 22000),
+        /// композиция включена и DWM не сообщил «не скруглять». Если состояние
+        /// <c>DWMWA_WINDOW_CORNER_STATE</c> недоступно (RDP/виртуализация), доверяем
+        /// системному скруглению Windows 11 — именно этот путь на локальной машине
+        /// рисует нормальные скругления с системной рамкой. Единый источник истины и
+        /// для главного окна (<c>MainWindow.xaml.cs</c>).
+        /// </summary>
+        public static bool IsDwmRoundingExpected(Window window)
+        {
+            try
+            {
+                if (window.WindowState == WindowState.Maximized)
+                    return false;
+                if (Environment.OSVersion.Version.Build < 22000)
+                    return false;
+                var hwnd = new System.Windows.Interop.WindowInteropHelper(window).Handle;
+                if (hwnd == IntPtr.Zero)
+                    return true; // HWND ещё нет, но ОС — Windows 11: рассчитываем на DWM.
+                if (!TryGetDwmCompositionEnabled())
+                    return false;
+                if (TryReadDwmCornerState(hwnd, out bool rounded, out _))
+                    return rounded;
+                return true; // Windows 11, состояние неизвестно — доверяем системному скруглению.
+            }
+            catch
+            {
+                return false;
+            }
+        }
 
         /// <summary>
         /// Включает системный размытый фон: на Windows 11 — acrylic, при недоступности —
@@ -2107,21 +2145,17 @@ namespace Workspace1C
                 // обрезается тем же радиусом; на Windows 11 (DWM скругляет сам),
                 // в maximized и при opt-out регион снимается, чтобы не отключать
                 // системную тень/анимацию.
-                // Issue #195 (уточнение 1.0.1.156): при собственном скруглении окна
-                // регион применяется ВСЕГДА — в т.ч. на Windows 11, где DWM заявляет
-                // системное скругление. Иначе непрозрачная подложка/backdrop заливает
-                // четыре угла HWND за круглой рамкой («белая заливка»). Единый предикат
-                // обеих платформ — WindowContentRoundingPolicy.
-                bool ownRoundingRegion = WindowContentRoundingPolicy.ShouldClipWindowRegionForOwnRounding(
-                    ownRounding: contentRadius > 0,
-                    maximized: maximized,
-                    systemFrame: UseSystemTitleBar);
+                // Issue #195 (уточнение 1.0.1.158): регион HWND применяется только
+                // тогда, когда скругление рисуем мы сами (policy=ContentRadius:
+                // Windows 10/RDP, выключенная композиция, DWM явно «не скруглять»).
+                // На Windows 11, где DWM скругляет окно сам (policy=DwmRounded),
+                // регион НЕ применяется — жёсткий SetWindowRgn резал сглаженную кромку
+                // («белый край») и ломал системную тень (регресс 1.0.1.156).
                 var region = WindowSizeMath.ResolveWindowRegion(new WindowSizeMath.WindowRegionInputs(
                     Policy: policy.Policy,
                     RadiusDip: radius,
                     FrameOptOut: !GetShowWindowFrame(window),
-                    DpiScale: GetWindowDpiScale(window).X,
-                    OwnRounding: ownRoundingRegion));
+                    DpiScale: GetWindowDpiScale(window).X));
                 if (tracking is not null)
                     tracking.OwnRounding = region.Apply;
                 bool regionApplied = ApplyWindowRegion(window, hwnd, region);
@@ -2847,11 +2881,11 @@ namespace Workspace1C
 
             ApplyOutermostOpaqueLayerClip(window, contentRoot);
             // Issue #195: корневой контейнер зарегистрирован как ContentRoot — теперь
-            // политика видит собственное скругление главного окна (contentRadius > 0)
-            // и обязана применить скруглённый регион HWND. Пересчитываем сразу, не
-            // дожидаясь отложенного повтора: иначе до ~200 мс в углах остаётся
-            // непрозрачная подложка (регресс «белой заливки», 1.0.1.153 — у главного
-            // окна contentRadius был 0 в момент attach, и регион не применялся).
+            // политика видит собственное скругление главного окна (contentRadius > 0).
+            // Пересчитываем сразу, не дожидаясь отложенного повтора: на Windows 10/RDP
+            // это своевременно применяет скруглённый регион HWND и клип внешнего слоя,
+            // а на Windows 11 — согласует радиус рамки/клипа с системным скруглением
+            // DWM (1.0.1.153: у главного окна contentRadius был 0 в момент attach).
             ApplyFrameCornerRadius(window, "attach-content");
         }
 
