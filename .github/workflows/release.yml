@@ -428,14 +428,66 @@ jobs:
             "_telegram_msg_${ver}.txt"; do
             if [ -f "$cand" ]; then found="$cand"; break; fi
           done
-          if [ -n "$found" ]; then
-            echo "Текст новости: $found"
-            cp "$found" dist/tg.txt
-          else
-            echo "Файл новости не найден — берём первые строки заметок релиза."
-            { echo "🚀 Workspace 1C ${ver}"; echo; head -c 3000 dist/notes.md; echo; echo; echo "$url"; } > dist/tg.txt
+
+          # Сборка payload гарантированно валидным UTF-8.
+          # Раньше fallback делал `head -c 3000 dist/notes.md` — обрезка ПО БАЙТАМ рвала
+          # многобайтовый символ UTF-8 (эмодзи/кириллица) на границе, и Telegram отвечал
+          # HTTP 400 "strings must be encoded in UTF-8" (цикл 1.0.1.163, run 48016733508).
+          # Теперь: чтение/декодирование UTF-8, обрезка ПО СИМВОЛАМ и лимит Telegram 4096.
+          python3 - "$found" "$ver" "$url" > dist/tg.txt <<'PY'
+          import sys
+
+          found, ver, url = sys.argv[1], sys.argv[2], sys.argv[3]
+          LIMIT = 4096  # лимит Telegram sendMessage (символы)
+
+          def read_utf8(path):
+              data = open(path, "rb").read()
+              try:
+                  # utf-8-sig снимает BOM, если он есть; иначе — строгий utf-8.
+                  return data.decode("utf-8-sig")
+              except UnicodeDecodeError:
+                  sys.stderr.write(
+                      "::warning::Файл %s не является валидным UTF-8 — санитизирую.\n" % path
+                  )
+                  return data.decode("utf-8", errors="replace")
+
+          if found:
+              sys.stderr.write("Текст новости: %s\n" % found)
+              text = read_utf8(found)
+          else:
+              sys.stderr.write("Файл новости не найден — берём первые строки заметок релиза.\n")
+              # notes[:3000] — обрезка ПО СИМВОЛАМ (не по байтам, как было в head -c).
+              text = "🚀 Workspace 1C " + ver + "\n\n" + read_utf8("dist/notes.md")[:3000] + "\n\n"
+
+          text = text.rstrip("\r\n")
+          if url not in text:
+              text = text + "\n\n" + url
+
+          # Гарантия лимита Telegram 4096 символов с сохранением ссылки на релиз.
+          if len(text) > LIMIT:
+              if url in text:
+                  head, sep, tail = text.rpartition(url)
+                  keep = LIMIT - len(sep) - len(tail) - 2  # 2 — на разделитель "\n\n"
+                  head = head[: max(0, keep)].rstrip()
+                  text = (head + "\n\n" + sep + tail) if head else (sep + tail)
+              else:
+                  text = text[:LIMIT]
+
+          sys.stdout.buffer.write(text.encode("utf-8"))
+          PY
+
+          # Валидация кодировки: битый UTF-8 в Telegram не отправляем.
+          if ! iconv -f UTF-8 -t UTF-8 dist/tg.txt >/dev/null 2>&1; then
+            echo "::error title=Telegram::dist/tg.txt не является валидным UTF-8 — отправка отменена"
+            exit 1
           fi
-          grep -q "$url" dist/tg.txt || { echo; echo "$url"; } >> dist/tg.txt
+          tg_chars=$(python3 -c "import sys;print(len(open('dist/tg.txt','rb').read().decode('utf-8')))")
+          echo "payload: $(wc -c < dist/tg.txt) байт, ${tg_chars} символов (лимит Telegram 4096)"
+          if [ "$tg_chars" -gt 4096 ]; then
+            echo "::error title=Telegram::payload длиннее лимита Telegram (${tg_chars} > 4096) — отправка отменена"
+            exit 1
+          fi
+
           code=$(curl -sS -o dist/tg.json -w '%{http_code}' \
             "https://api.telegram.org/bot${TG_TOKEN}/sendMessage" \
             --data-urlencode "chat_id=${chat}" \
