@@ -1,3 +1,5 @@
+using System;
+
 namespace Workspace1C;
 
 /// <summary>
@@ -93,4 +95,69 @@ public static class WindowContentRoundingPolicy
     /// <param name="maximized">Окно развёрнуто (углы прямые, как и у DWM).</param>
     public static bool ShouldClipOutermostOpaqueLayer(double radius, bool maximized)
         => ShouldClipContent(radius, maximized);
+
+    /// <summary>
+    /// Углы скругления слоя окна (issue #195 «Края окна 2», уточнение 1.0.1.166): какие
+    /// из четырёх углов обязаны быть скруглены у рамки, клипа и подложки слоя.
+    /// <para>
+    /// Позволяет одним значением выразить правило «шапка — только верхние углы,
+    /// содержимое — только нижние, самый внешний непрозрачный слой — все четыре
+    /// (контур рамки)» и покрыть его юнит-тестами. Именно это устраняет «двойное
+    /// скругление внизу заголовка» (H2) и «белую заливку за границей подчинённых окон»
+    /// (H3): каждый слой скругляет ровно свои углы, а не все четыре.
+    /// </para>
+    /// </summary>
+    [Flags]
+    public enum RoundedCorners
+    {
+        None = 0,
+        TopLeft = 1,
+        TopRight = 2,
+        BottomRight = 4,
+        BottomLeft = 8,
+        /// <summary>Верхние углы (шапка окна).</summary>
+        Top = TopLeft | TopRight,
+        /// <summary>Нижние углы (содержимое/тело окна).</summary>
+        Bottom = BottomRight | BottomLeft,
+        /// <summary>Все четыре угла (контур рамки/самого внешнего слоя).</summary>
+        All = Top | Bottom
+    }
+
+    /// <summary>Роль слоя окна в скруглении (issue #195).</summary>
+    public enum WindowRoundingLayer
+    {
+        /// <summary>
+        /// Самый внешний непрозрачный слой (подложка темы + скруглённый клип):
+        /// совпадает с контуром видимой рамки — все четыре угла.
+        /// </summary>
+        Outermost,
+        /// <summary>Полоса заголовка — только верхние углы (низ заголовка прямой, H2).</summary>
+        Header,
+        /// <summary>Содержимое (тело окна) — только нижние (внешние) углы.</summary>
+        Content
+    }
+
+    /// <summary>
+    /// Углы, которые обязан скруглять слой окна (issue #195): шапка — только верхние,
+    /// содержимое — только нижние, самый внешний непрозрачный слой — все четыре (контур
+    /// рамки). Единый источник истины для WPF (<c>WindowChromeHelper</c>) и Avalonia;
+    /// платформенно-независим и покрыт юнит-тестами.
+    /// </summary>
+    public static RoundedCorners ResolveLayerCorners(WindowRoundingLayer layer) => layer switch
+    {
+        WindowRoundingLayer.Header => RoundedCorners.Top,
+        WindowRoundingLayer.Content => RoundedCorners.Bottom,
+        _ => RoundedCorners.All
+    };
+
+    /// <summary>
+    /// Углы, которые обязан скруглять КЛИП слоя (issue #195): пока окно рисует
+    /// собственное скругление (<paramref name="radius"/> > 0) и не развёрнуто —
+    /// все четыре угла контура рамки; иначе клип прямоугольный
+    /// (<see cref="RoundedCorners.None"/>). Единая точка решения для WPF и Avalonia.
+    /// </summary>
+    /// <param name="radius">Радиус собственного скругления содержимого (DIP).</param>
+    /// <param name="maximized">Окно развёрнуто (углы прямые).</param>
+    public static RoundedCorners ResolveClipCorners(double radius, bool maximized)
+        => ShouldClipContent(radius, maximized) ? RoundedCorners.All : RoundedCorners.None;
 }

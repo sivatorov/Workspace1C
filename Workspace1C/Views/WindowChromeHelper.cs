@@ -1520,6 +1520,88 @@ namespace Workspace1C
         }
 
         /// <summary>
+        /// Обрезает элемент по скруглённому контуру с ЯВНО заданными углами
+        /// (issue #195 «Края окна 2», уточнение 1.0.1.166). В отличие от
+        /// <see cref="ApplyRoundedContentClip"/> (все четыре угла), этот метод скругляет
+        /// только нужные: шапке — только верхние (<see cref="WindowContentRoundingPolicy.WindowRoundingLayer.Header"/>),
+        /// содержимому — только нижние. Поэтому низ заголовка никогда не получает
+        /// «лишнее» скругление (H2), а внешний слой обрезан ровно по контуру рамки.
+        /// Решение о наборе углов принимает единая политика
+        /// <see cref="WindowContentRoundingPolicy.ResolveLayerCorners"/> (паритет с Avalonia).
+        /// </summary>
+        private static void ApplyRoundedCornersClip(
+            FrameworkElement element, double radius, WindowContentRoundingPolicy.RoundedCorners corners)
+        {
+            try
+            {
+                if (radius <= 0 || corners == WindowContentRoundingPolicy.RoundedCorners.None
+                    || element.ActualWidth <= 0 || element.ActualHeight <= 0)
+                {
+                    element.Clip = null;
+                    return;
+                }
+
+                // Все четыре угла — прежний прямоугольный клип (сохраняет форму
+                // RectangleGeometry, которую читает диагностика GetClipCornerRadius).
+                if (corners == WindowContentRoundingPolicy.RoundedCorners.All)
+                {
+                    element.Clip = new RectangleGeometry(
+                        new Rect(0, 0, element.ActualWidth, element.ActualHeight), radius, radius);
+                    return;
+                }
+
+                element.Clip = BuildCornerClip(
+                    element.ActualWidth, element.ActualHeight, radius, corners);
+            }
+            catch
+            {
+                // Клип — косметика: при сбое содержимое просто останется прямоугольным.
+                element.Clip = null;
+            }
+        }
+
+        /// <summary>
+        /// Строит скруглённый прямоугольник с РАЗНЫМ радиусом по углам (issue #195):
+        /// скругляются только углы из <paramref name="corners"/> (остальные прямые).
+        /// Используется, чтобы шапка скругляла только верхние углы, а низ заголовка
+        /// оставался прямым (H2). Радиус клампится половиной меньшей стороны.
+        /// </summary>
+        private static Geometry BuildCornerClip(
+            double width, double height, double radius,
+            WindowContentRoundingPolicy.RoundedCorners corners)
+        {
+            double r = Math.Max(0, Math.Min(radius, Math.Min(width, height) / 2));
+            bool tl = (corners & WindowContentRoundingPolicy.RoundedCorners.TopLeft) != 0;
+            bool tr = (corners & WindowContentRoundingPolicy.RoundedCorners.TopRight) != 0;
+            bool br = (corners & WindowContentRoundingPolicy.RoundedCorners.BottomRight) != 0;
+            bool bl = (corners & WindowContentRoundingPolicy.RoundedCorners.BottomLeft) != 0;
+
+            var geometry = new StreamGeometry();
+            using (var ctx = geometry.Open())
+            {
+                ctx.BeginFigure(new Point(tl ? r : 0, 0), isFilled: true, isClosed: true);
+                // Верхняя кромка.
+                ctx.LineTo(new Point(tr ? width - r : width, 0), true, false);
+                if (tr)
+                    ctx.ArcTo(new Point(width, r), new Size(r, r), 0, false, SweepDirection.Clockwise, true, false);
+                // Правая кромка.
+                ctx.LineTo(new Point(width, br ? height - r : height), true, false);
+                if (br)
+                    ctx.ArcTo(new Point(width - r, height), new Size(r, r), 0, false, SweepDirection.Clockwise, true, false);
+                // Нижняя кромка.
+                ctx.LineTo(new Point(bl ? r : 0, height), true, false);
+                if (bl)
+                    ctx.ArcTo(new Point(0, height - r), new Size(r, r), 0, false, SweepDirection.Clockwise, true, false);
+                // Левая кромка.
+                ctx.LineTo(new Point(0, tl ? r : 0), true, false);
+                if (tl)
+                    ctx.ArcTo(new Point(r, 0), new Size(r, r), 0, false, SweepDirection.Clockwise, true, false);
+            }
+            geometry.Freeze();
+            return geometry;
+        }
+
+        /// <summary>
         /// Текущий радиус скруглённого клипа элемента (0, если клипа нет или он не
         /// прямоугольный со скруглением). Нужен для диагностики журнала frame-corner
         /// (issue #195): по нему видно, навешен ли скруглённый клип на самый внешний
@@ -1780,10 +1862,13 @@ namespace Workspace1C
 
             var bar = new Border
             {
-                // Скругляем два верхних угла с тем же радиусом, что и окно (DWM, Windows 11).
-                // Иначе прямоугольная полоса не доходит до скруглённых углов окна и в углах
-                // шапки просвечивает стеклянная подложка/рабочий стол — «недозалитые» углы.
-                CornerRadius = new CornerRadius(DwmCornerRadius, DwmCornerRadius, 0, 0)
+                // Скругляем два верхних угла с ЕДИНЫМ радиусом собственного скругления
+                // содержимого (issue #195, уточнение 1.0.1.166), а НЕ с системным радиусом
+                // DWM (8). В RDP системный радиус DWM не используется вовсе — шапка, рамка,
+                // содержимое, клип и регион должны иметь один радиус (10), иначе в углах
+                // шапки остаётся «недозалитая» полоса/расхождение радиусов (H4). Полоса
+                // скругляет ТОЛЬКО верхние углы — низ заголовка прямой (H2).
+                CornerRadius = new CornerRadius(FrameContentCornerRadius, FrameContentCornerRadius, 0, 0)
             };
             // Запоминаем полосу, чтобы ApplyFrameCornerRadius (issue #126) мог
             // обновить её скругление при максимизации/восстановлении окна: у
@@ -2313,10 +2398,23 @@ namespace Workspace1C
                 // фактического размера контейнера и пересинхронизируется после layout.
                 double outerClipRadius = WindowContentRoundingPolicy
                     .ShouldClipOutermostOpaqueLayer(radius, maximized) ? radius : 0;
+                // Единый набор углов клипа (политика): у самого внешнего слоя — контур
+                // рамки (все четыре угла). Решение совпадает с Avalonia.
+                var outerClipCorners = WindowContentRoundingPolicy.ResolveClipCorners(
+                    radius, maximized);
                 if (GetContentBorder(window) is { } clipContent)
-                    ApplyRoundedContentClip(clipContent, outerClipRadius);
+                    ApplyRoundedCornersClip(clipContent, outerClipRadius, outerClipCorners);
                 if (GetContentRoot(window) is { } clipRoot)
-                    ApplyRoundedContentClip(clipRoot, outerClipRadius);
+                    ApplyRoundedCornersClip(clipRoot, outerClipRadius, outerClipCorners);
+                // Issue #195 (уточнение 1.0.1.166): полоса заголовка обрезается ТОЛЬКО по
+                // ВЕРХНИМ углам (политика ResolveLayerCorners → Header) — низ заголовка
+                // всегда прямой, поэтому «двойного скругления внизу заголовка» (H2) быть
+                // не может, даже если родительский слой скруглён иначе. Клип зависит от
+                // фактической высоты шапки, поэтому применяем его на каждом пересчёте.
+                if (GetTitleBarBorder(window) is { } clipTitleBar)
+                    ApplyRoundedCornersClip(clipTitleBar, outerClipRadius,
+                        WindowContentRoundingPolicy.ResolveLayerCorners(
+                            WindowContentRoundingPolicy.WindowRoundingLayer.Header));
 
                 double? previous = tracking?.LastRadius;
                 bool changed = previous is null || Math.Abs(previous.Value - radius) > 0.01;

@@ -1,6 +1,6 @@
 # Workspace 1C
 
-![Версия](https://img.shields.io/badge/Версия-1.0.1.165-1F6FEB) ![.NET](https://img.shields.io/badge/.NET-10-512BD4) ![Windows/WPF](https://img.shields.io/badge/Windows-WPF-4B8BBE) ![Linux/Avalonia](https://img.shields.io/badge/Linux-Avalonia%2011-8B5CF6) ![Лицензия](https://img.shields.io/badge/Лицензия-Open%20Source-success) [![Telegram](https://img.shields.io/badge/Telegram-@Workspace1C-26A5E4?logo=telegram&logoColor=white)](https://t.me/Workspace1C)
+![Версия](https://img.shields.io/badge/Версия-1.0.1.166-1F6FEB) ![.NET](https://img.shields.io/badge/.NET-10-512BD4) ![Windows/WPF](https://img.shields.io/badge/Windows-WPF-4B8BBE) ![Linux/Avalonia](https://img.shields.io/badge/Linux-Avalonia%2011-8B5CF6) ![Лицензия](https://img.shields.io/badge/Лицензия-Open%20Source-success) [![Telegram](https://img.shields.io/badge/Telegram-@Workspace1C-26A5E4?logo=telegram&logoColor=white)](https://t.me/Workspace1C)
 
 > **Кроссплатформенное десктопное приложение на .NET для управления информационными базами 1С:Предприятие 8.3**, заменяющее стандартный список баз 1С современным интерфейсом. Одна кодовая база собирается под обе ОС: **WPF** на Windows и **Avalonia 11** на Linux.
 
@@ -8,25 +8,49 @@
 
 **Workspace 1C** — новое название программы «Управление конфигурациями 1С». Возможности
 сохранены полностью, нумерация версий начата заново с **1.0.0.0** (последняя версия под
-прежним названием — 0.3.12.70); актуальная версия — **1.0.1.165**.
+прежним названием — 0.3.12.70); актуальная версия — **1.0.1.166**.
 
 Исполняемые файлы этой версии собираются как self-contained single-file:
 
 | Платформа | Файл сборки | Размер ассета релиза | SHA-256 | Версия |
 |---|---|---|---|---|
-| Windows 10/11 x64 | `Workspace1C.exe` | 86 103 578 байт | `81E6893B9058F3373CCA7BF96474A4B82AE1BC0BF729AD4DFB2B8715E48436DF` | `FileVersion` = `1.0.1.165` |
-| Linux x64 | `Workspace1C-linux-x64` | 54 375 533 байт | `6AF2B18FC92BEC3B3B0A50104E679CF49E3507BC3A1283D70BBBC9789E44650C` | `1.0.1.165` |
+| Windows 10/11 x64 | `Workspace1C.exe` | 86 110 990 байт | `53D2589E09D53D88891E0FC6C9EB9F672684FC7211AE4CF65C2AEF5DD60F435E` | `FileVersion` = `1.0.1.166` |
+| Linux x64 | `Workspace1C-linux-x64` | 54 380 845 байт | `5D27E880AC6039A60B23CF2E89DA45EF0A12BE3ECEB5ECD2898700FCBC862B90` | `1.0.1.166` |
 
-> Размеры и SHA-256 ассетов релиза **`v1.0.1.165`** зафиксированы локальной релизной
-> сборкой (подзадача C); ассеты GitHub Release `v1.0.1.165` собирает CI по тегу, и они могут
-> отличаться побайтово — ориентиром служат опубликованные asset'ы релиза.
-> Windows: `FileVersion` = `1.0.1.165`, `--license-info --json` → `proModules=true`.
-> Linux: ELF 64-bit LSB x86-64 (магия `7F 45 4C 46`), строка версии `1.0.1.165` в метаданных
-> сборки, `HasProModules=true`. Обе платформы собирает CI по тегу `v1.0.1.165`; побайтовое
+> Размеры и SHA-256 ассетов релиза **`v1.0.1.166`** зафиксированы локальной релизной сборкой;
+> ассеты GitHub Release `v1.0.1.166` собирает CI по тегу, и они могут отличаться побайтово —
+> ориентиром служат локальные значения.
+> Windows: `FileVersion` = `1.0.1.166`, `--license-info --json` → `proModules=true`.
+> Linux: ELF 64-bit LSB x86-64 (магия `7F 45 4C 46`), строка версии `1.0.1.166` в метаданных
+> сборки, `HasProModules=true`. Обе платформы собирает CI по тегу `v1.0.1.166`; побайтовое
 > совпадение single-file сборок между запусками не гарантируется.
 >
 > Обе сборки — self-contained single-file, собраны с модулями ПРО (`PRO_MODULES`,
 > `HasProModules=true`); в каталоге `dist` каждой платформы остаётся ровно один файл.
+
+### Что нового в 1.0.1.166
+
+> Размеры и SHA-256 ассетов релиза `v1.0.1.166` зафиксированы локальной релизной сборкой;
+> ассеты GitHub Release `v1.0.1.166` собирает CI по тегу и могут отличаться побайтово —
+> ориентиром служат локальные значения.
+
+- **#195 «Края окна 2» (RDP) — устранены чёрная заливка за границей главного окна, лишнее
+  скругление внизу заголовка и белая заливка подчинённых окон.** Единый радиус
+  рамки/шапки/содержимого/клипа/региона; corner-aware клип (шапка — только верхние углы,
+  содержимое — только нижние, внешний слой — все четыре); системный радиус DWM (8) больше не
+  используется в шапке. Windows (WPF) и Linux (Avalonia). Файлы:
+  `Views/WindowChromeHelper.cs`, `Services/WindowContentRoundingPolicy.cs`. Тесты:
+  `Issue195RdpRoundingTests`, `Issue195WindowCornerClipTests`, `Issue126FrameCornerRadiusTests`.
+  ([issue #195](https://github.com/sivatorov/Workspace1C/issues/195))
+- **#203 «Недостаточно прав» (ПРО) — справка окна «Роли и права» спрятана в кнопку «(?)»,
+  добавлен запрет самоповышения роли, пояснена модель ролей при распределённых машинах.**
+  Справка вынесена в компактную кнопку «(?)»; при открытии и сохранении окна ролей
+  проверяется право `ManageRoles` (без него изменения не сохраняются); пояснена модель ролей —
+  общий сетевой каталог профиля (единая настройка) либо локальные профили, роль по умолчанию
+  и 4-eyes. Ключи `ProGov.Help.*` (RU/EN) сохранены. Файлы ПРО: `GovernanceModule.cs`,
+  `RolesViewModel.cs`, `RolePermissionEngine.cs`, `RolesWindow.cs`, `RolesWindow.Avalonia.cs`.
+  Тесты ПРО: `GovernanceHelpTests`, `GovernanceSelfElevationTests`.
+  ([issue #203](https://github.com/sivatorov/Workspace1C/issues/203))
 
 ### Что нового в 1.0.1.165
 

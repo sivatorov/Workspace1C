@@ -596,8 +596,43 @@ public sealed class Issue195WindowCornerClipTests
         // Клип внешнего слоя берёт ровно тот же radius, что и рамка.
         Assert.Contains("ShouldClipOutermostOpaqueLayer(radius, maximized) ? radius : 0",
             code, StringComparison.Ordinal);
-        Assert.Contains("ApplyRoundedContentClip(clipContent, outerClipRadius)", code, StringComparison.Ordinal);
-        Assert.Contains("ApplyRoundedContentClip(clipRoot, outerClipRadius)", code, StringComparison.Ordinal);
+        // Issue #195 (1.0.1.166): клип внешнего слоя идёт через единый набор углов
+        // (ResolveClipCorners → All) тем же радиусом, что и рамка.
+        Assert.Contains("ApplyRoundedCornersClip(clipContent, outerClipRadius, outerClipCorners)",
+            code, StringComparison.Ordinal);
+        Assert.Contains("ApplyRoundedCornersClip(clipRoot, outerClipRadius, outerClipCorners)",
+            code, StringComparison.Ordinal);
+        Assert.Contains("WindowContentRoundingPolicy.ResolveClipCorners(", code, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void WpfTitleBar_ClipsOnlyTopCorners_NoDoubleRoundingAtHeaderBottom()
+    {
+        // Issue #195 (H2, 1.0.1.166): шапка клипуется ТОЛЬКО по верхним углам —
+        // низ заголовка прямой, поэтому «двойного скругления внизу заголовка» быть
+        // не может. Набор углов — из единой политики (ResolveLayerCorners → Header),
+        // что гарантирует паритет с Avalonia и отсутствие «лишнего радиуса».
+        var code = ReadProjectFile("Workspace1C", "Views", "WindowChromeHelper.cs");
+        Assert.Contains("WindowContentRoundingPolicy.WindowRoundingLayer.Header", code, StringComparison.Ordinal);
+        Assert.Contains("ApplyRoundedCornersClip(clipTitleBar, outerClipRadius,", code, StringComparison.Ordinal);
+        // Скруглённый клип с явным набором углов реально строится (не все 4).
+        Assert.Contains("private static void ApplyRoundedCornersClip(", code, StringComparison.Ordinal);
+        Assert.Contains("private static Geometry BuildCornerClip(", code, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void WpfTitleBar_InitialRadius_UsesContentRadiusNotDwmSystemRadius()
+    {
+        // Issue #195 (H4, 1.0.1.166): шапка диалога инициализируется ЕДИНЫМ радиусом
+        // собственного скругления содержимого (FrameContentCornerRadius = 10), а не
+        // системным радиусом DWM (8): в RDP системный радиус DWM не используется.
+        var code = ReadProjectFile("Workspace1C", "Views", "WindowChromeHelper.cs");
+        Assert.Contains(
+            "CornerRadius = new CornerRadius(FrameContentCornerRadius, FrameContentCornerRadius, 0, 0)",
+            code, StringComparison.Ordinal);
+        Assert.DoesNotContain(
+            "CornerRadius = new CornerRadius(DwmCornerRadius, DwmCornerRadius, 0, 0)",
+            code, StringComparison.Ordinal);
     }
 
     [Theory]

@@ -510,4 +510,68 @@ public sealed class Issue195RdpRoundingTests
         Assert.Contains("WS1C_FORCE_REMOTE_SESSION", code, StringComparison.Ordinal);
         Assert.Contains("forced-remote", code, StringComparison.Ordinal);
     }
+
+    // ===================== Единый радиус и углы слоёв (issue #195, 1.0.1.166) =====================
+
+    [Fact]
+    public void CornerPolicy_HeaderRoundsTop_ContentRoundsBottom_OutermostAll()
+    {
+        // Issue #195 (H2/H3, 1.0.1.166): шапка скругляет ТОЛЬКО верхние углы,
+        // содержимое — ТОЛЬКО нижние, самый внешний непрозрачный слой — все четыре
+        // (контур рамки). Именно это убирает «двойное скругление внизу заголовка» (H2)
+        // и «белую заливку за границей» (H3): каждый слой скругляет ровно свои углы.
+        Assert.Equal(
+            WindowContentRoundingPolicy.RoundedCorners.Top,
+            WindowContentRoundingPolicy.ResolveLayerCorners(
+                WindowContentRoundingPolicy.WindowRoundingLayer.Header));
+        Assert.Equal(
+            WindowContentRoundingPolicy.RoundedCorners.Bottom,
+            WindowContentRoundingPolicy.ResolveLayerCorners(
+                WindowContentRoundingPolicy.WindowRoundingLayer.Content));
+        Assert.Equal(
+            WindowContentRoundingPolicy.RoundedCorners.All,
+            WindowContentRoundingPolicy.ResolveLayerCorners(
+                WindowContentRoundingPolicy.WindowRoundingLayer.Outermost));
+    }
+
+    [Fact]
+    public void CornerPolicy_HeaderCorners_ContainOnlyTopFlags()
+    {
+        // Флаги верхних углов содержат ровно верхние, а не нижние — гарантия, что низ
+        // заголовка не скругляется.
+        var top = WindowContentRoundingPolicy.ResolveLayerCorners(
+            WindowContentRoundingPolicy.WindowRoundingLayer.Header);
+        Assert.True(top.HasFlag(WindowContentRoundingPolicy.RoundedCorners.TopLeft));
+        Assert.True(top.HasFlag(WindowContentRoundingPolicy.RoundedCorners.TopRight));
+        Assert.False(top.HasFlag(WindowContentRoundingPolicy.RoundedCorners.BottomLeft));
+        Assert.False(top.HasFlag(WindowContentRoundingPolicy.RoundedCorners.BottomRight));
+    }
+
+    [Fact]
+    public void ClipCorners_OwnRoundingAll_StraightCornersNone()
+    {
+        // Issue #195 (H4): клип внешнего слоя скругляет все четыре угла контура рамки,
+        // пока окно рисует собственное скругление (радиус > 0) и не развёрнуто; в
+        // maximized/при прямых углах клип прямоугольный (None).
+        Assert.Equal(
+            WindowContentRoundingPolicy.RoundedCorners.All,
+            WindowContentRoundingPolicy.ResolveClipCorners(
+                WindowSizeMath.DefaultContentCornerRadius, maximized: false));
+        Assert.Equal(
+            WindowContentRoundingPolicy.RoundedCorners.None,
+            WindowContentRoundingPolicy.ResolveClipCorners(
+                WindowSizeMath.DefaultContentCornerRadius, maximized: true));
+        Assert.Equal(
+            WindowContentRoundingPolicy.RoundedCorners.None,
+            WindowContentRoundingPolicy.ResolveClipCorners(0, maximized: false));
+    }
+
+    [Fact]
+    public void CornerPolicy_TopAndBottomFlags_ComposeAll()
+    {
+        // Top | Bottom == All — единый контур рамки собирается из верхних и нижних углов.
+        Assert.Equal(
+            WindowContentRoundingPolicy.RoundedCorners.All,
+            WindowContentRoundingPolicy.RoundedCorners.Top | WindowContentRoundingPolicy.RoundedCorners.Bottom);
+    }
 }

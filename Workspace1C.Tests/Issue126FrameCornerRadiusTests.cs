@@ -538,7 +538,10 @@ public sealed class Issue126FrameCornerRadiusTests
         // скруглённым контуром тем же радиусом.
         var code = ReadProjectFile(Path.Combine("Workspace1C", "Views", "WindowChromeHelper.cs"));
         Assert.Contains("ContentBorderProperty", code, StringComparison.Ordinal);
-        Assert.Contains("ApplyRoundedContentClip(clipContent, outerClipRadius)", code, StringComparison.Ordinal);
+        // Issue #195 (1.0.1.166): клип внешнего слоя идёт через единый набор углов
+        // (ResolveClipCorners → All) тем же радиусом, что и рамка.
+        Assert.Contains("ApplyRoundedCornersClip(clipContent, outerClipRadius, outerClipCorners)",
+            code, StringComparison.Ordinal);
         // Issue #195 (регресс 1.0.1.163): контейнер содержимого скругляет только
         // НИЖНИЕ (внешние) углы окна тем же radius, что и рамка; верхние углы даёт
         // шапка — без «шва» в нижней части шапки и разноцветных «заплаток» в углах.
@@ -560,5 +563,40 @@ public sealed class Issue126FrameCornerRadiusTests
         Assert.Contains("compositionEnabled={compositionEnabled}", code, StringComparison.Ordinal);
         Assert.Contains("contentRadius={contentRadius:0.#}", code, StringComparison.Ordinal);
         Assert.Contains("policy={policy}", code, StringComparison.Ordinal);
+    }
+
+    // ---------- Единый радиус и углы слоёв (issue #195, уточнение 1.0.1.166) ----------
+
+    [Fact]
+    public void WindowChromeHelper_Wpf_HeaderUsesContentRadius_NotDwmSystemRadius()
+    {
+        // Issue #195 (H4): полоса заголовка диалога инициализируется единым радиусом
+        // собственного скругления содержимого (10), а не системным радиусом DWM (8):
+        // в RDP системный радиус DWM не используется — рамка/шапка/содержимое/клип/
+        // регион имеют один радиус.
+        var code = ReadProjectFile(Path.Combine("Workspace1C", "Views", "WindowChromeHelper.cs"));
+        Assert.Contains(
+            "CornerRadius = new CornerRadius(FrameContentCornerRadius, FrameContentCornerRadius, 0, 0)",
+            code, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void WindowContentRoundingPolicy_ExposesLayerCornerPolicy()
+    {
+        // Issue #195 (H2/H3): единая политика углов слоёв — шапка только верхние,
+        // содержимое только нижние, внешний слой все четыре. Одна точка решения для
+        // WPF и Avalonia (паритет), покрыта юнит-тестами.
+        Assert.Equal(
+            WindowContentRoundingPolicy.RoundedCorners.Top,
+            WindowContentRoundingPolicy.ResolveLayerCorners(
+                WindowContentRoundingPolicy.WindowRoundingLayer.Header));
+        Assert.Equal(
+            WindowContentRoundingPolicy.RoundedCorners.Bottom,
+            WindowContentRoundingPolicy.ResolveLayerCorners(
+                WindowContentRoundingPolicy.WindowRoundingLayer.Content));
+        Assert.Equal(
+            WindowContentRoundingPolicy.RoundedCorners.All,
+            WindowContentRoundingPolicy.ResolveLayerCorners(
+                WindowContentRoundingPolicy.WindowRoundingLayer.Outermost));
     }
 }
