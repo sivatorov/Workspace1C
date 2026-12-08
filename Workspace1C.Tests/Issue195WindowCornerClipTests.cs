@@ -650,4 +650,47 @@ public sealed class Issue195WindowCornerClipTests
         Assert.Contains("WindowContentRoundingPolicy.ShouldClipContent(", code, StringComparison.Ordinal);
         Assert.Contains("WindowContentRoundingPolicy.ShouldWindowBackgroundBeTransparent(", code, StringComparison.Ordinal);
     }
+
+    // ====== Issue #195 (1.0.1.167): единый радиус окна обновления/диалога сообщений ======
+
+    [Fact]
+    public void UpdateAvailableWindow_NoHardcodedTwelve_UsesSharedRadiusResource()
+    {
+        // Issue #195 (H3, 1.0.1.167): окно обновления рисовало видимое скругление своим
+        // контентом (Border) жёстко зашитым CornerRadius="12", из-за чего его радиус
+        // отличался от главного/дочерних окон (10) — «разные размеры скруглений».
+        // Теперь радиус берётся из общего ресурса WindowContentCornerRadius.
+        var xaml = ReadProjectFile("Workspace1C", "Services", "UpdateAvailableWindow.xaml");
+        Assert.DoesNotContain("CornerRadius=\"12\"", xaml, StringComparison.Ordinal);
+        Assert.Contains("CornerRadius=\"{DynamicResource WindowContentCornerRadius}\"",
+            xaml, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void MaterialMessageWindow_NoHardcodedTwelve_UsesSharedRadiusResource()
+    {
+        // Тот же единый радиус у диалога сообщений (он тоже рисовал скругление своим
+        // Border жёстким CornerRadius="12") — все окна скруглены одинаково.
+        var xaml = ReadProjectFile("Workspace1C", "Services", "MaterialMessageWindow.xaml");
+        Assert.DoesNotContain("CornerRadius=\"12\"", xaml, StringComparison.Ordinal);
+        Assert.Contains("CornerRadius=\"{DynamicResource WindowContentCornerRadius}\"",
+            xaml, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void SharedCornerRadiusResource_MatchesContentRadiusConstant()
+    {
+        // Общий ресурс радиуса окна равен единой константе содержимого (10) — главное,
+        // дочерние окна и окно обновления скруглены одинаково (единый источник радиуса).
+        // Тест не даёт ресурсу и константе разойтись.
+        var app = ReadProjectFile("Workspace1C", "App.xaml");
+        Assert.Contains("x:Key=\"WindowContentCornerRadius\"", app, StringComparison.Ordinal);
+
+        var match = System.Text.RegularExpressions.Regex.Match(
+            app, "<CornerRadius x:Key=\"WindowContentCornerRadius\">([0-9.]+)</CornerRadius>");
+        Assert.True(match.Success, "Ресурс WindowContentCornerRadius не найден в App.xaml");
+        Assert.Equal(
+            WindowSizeMath.DefaultContentCornerRadius,
+            double.Parse(match.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture));
+    }
 }

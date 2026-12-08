@@ -22,7 +22,9 @@
         </Style>
     </Window.Resources>
 
-    <Border Padding="0" CornerRadius="12" Background="{DynamicResource CardBackgroundBrush}">
+    <!-- Issue #195 (1.0.1.167, H3): тот же единый радиус окна, что и у окна обновления
+         и главного/дочерних окон (WindowContentCornerRadius = DefaultContentCornerRadius, 10). -->
+    <Border Padding="0" CornerRadius="{DynamicResource WindowContentCornerRadius}" Background="{DynamicResource CardBackgroundBrush}">
         <Grid Margin="20">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto"/>

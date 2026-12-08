@@ -22,7 +22,12 @@
         </Style>
     </Window.Resources>
 
-    <Border Padding="0" CornerRadius="12" Background="{DynamicResource CardBackgroundBrush}">
+    <!-- Issue #195 (1.0.1.167, H3): скругление окна обновления рисует этот контент
+         (непрозрачная подложка CardBackgroundBrush). Радиус берётся из общего ресурса
+         WindowContentCornerRadius (=WindowSizeMath.DefaultContentCornerRadius, 10), а не
+         из жёстко заданного значения 12 — иначе радиус окна обновления отличался от
+         главного/дочерних окон («разные размеры скруглений»). -->
+    <Border Padding="0" CornerRadius="{DynamicResource WindowContentCornerRadius}" Background="{DynamicResource CardBackgroundBrush}">
         <DockPanel Margin="20">
             <WrapPanel x:Name="OfferButtonsPanel" DockPanel.Dock="Bottom" Visibility="{Binding Visibility, ElementName=OfferPanel}" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,20,0,0">
                 <!-- Issue #116 (v1.0.1.58): когда файл обновления уже скачан в фоне

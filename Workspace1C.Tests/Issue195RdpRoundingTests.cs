@@ -574,4 +574,45 @@ public sealed class Issue195RdpRoundingTests
             WindowContentRoundingPolicy.RoundedCorners.All,
             WindowContentRoundingPolicy.RoundedCorners.Top | WindowContentRoundingPolicy.RoundedCorners.Bottom);
     }
+
+    // ====== Issue #195 (1.0.1.167): единый радиус главное/диалог/окно обновления ======
+
+    [Fact]
+    public void SingleRadius_MainChildAndUpdateWindow_AllTen()
+    {
+        // Issue #195 (H3): главное окно, дочерние диалоги и окно обновления используют
+        // ОДИН радиус (10). Окно обновления больше не зашито жёстко CornerRadius="12",
+        // а берёт радиус из общего ресурса — «разные размеры скруглений» устранены.
+        Assert.Equal(10, WindowSizeMath.DefaultContentCornerRadius);
+        Assert.Equal(
+            WindowSizeMath.DefaultContentCornerRadius,
+            WindowContentRoundingPolicy.ResolveRadius(
+                ownChrome: true, systemFrame: false, opaqueMode: false, maximized: false));
+
+        var updateXaml = ReadProjectFile("Workspace1C", "Services", "UpdateAvailableWindow.xaml");
+        Assert.DoesNotContain("CornerRadius=\"12\"", updateXaml, StringComparison.Ordinal);
+        Assert.Contains("WindowContentCornerRadius", updateXaml, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void RegionCornerRadius_EqualsClipRadius_AtStandardDpi()
+    {
+        // Issue #195: угловой радиус региона HWND (diameter/2 в физических пикселях,
+        // приведённый к DIP) совпадает с радиусом WPF-клипа/рамки (radius DIP) — регион
+        // и клип дают один и тот же контур, а не «разные размеры скруглений». Проверяем
+        // на стандартных масштабах, где diameter = ceil(radius × scale × 2) — целое.
+        foreach (var scale in new[] { 1.0, 1.25, 1.5, 1.75, 2.0 })
+        {
+            var region = WindowSizeMath.ResolveWindowRegion(new WindowSizeMath.WindowRegionInputs(
+                Policy: WindowSizeMath.FrameCornerPolicy.ContentRadius,
+                RadiusDip: WindowSizeMath.DefaultContentCornerRadius,
+                FrameOptOut: false,
+                DpiScale: scale));
+            Assert.True(region.Apply);
+            Assert.Equal(
+                WindowSizeMath.DefaultContentCornerRadius,
+                region.DiameterPixels / 2.0 / scale,
+                precision: 6);
+        }
+    }
 }

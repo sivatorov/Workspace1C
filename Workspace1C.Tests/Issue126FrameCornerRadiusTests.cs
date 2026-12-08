@@ -599,4 +599,25 @@ public sealed class Issue126FrameCornerRadiusTests
             WindowContentRoundingPolicy.ResolveLayerCorners(
                 WindowContentRoundingPolicy.WindowRoundingLayer.Outermost));
     }
+
+    // ---------- Единый радиус рамки и окна обновления (issue #195, уточнение 1.0.1.167) ----------
+
+    [Fact]
+    public void FrameAndUpdateWindow_ShareSingleContentRadius()
+    {
+        // Issue #195 (H3): радиус видимой рамки/шапки/содержимого (FrameContentCornerRadius
+        // = WindowSizeMath.DefaultContentCornerRadius = 10) совпадает с радиусом окна
+        // обновления: окно обновления больше не зашито жёстко CornerRadius="12", а берёт
+        // общий ресурс WindowContentCornerRadius. Иначе «разные размеры скруглений».
+        Assert.Equal(10, WindowSizeMath.DefaultContentCornerRadius);
+
+        var helper = ReadProjectFile(Path.Combine("Workspace1C", "Views", "WindowChromeHelper.cs"));
+        Assert.Contains(
+            "private const double FrameContentCornerRadius = WindowSizeMath.DefaultContentCornerRadius",
+            helper, StringComparison.Ordinal);
+
+        var updateXaml = ReadProjectFile(Path.Combine("Workspace1C", "Services", "UpdateAvailableWindow.xaml"));
+        Assert.DoesNotContain("CornerRadius=\"12\"", updateXaml, StringComparison.Ordinal);
+        Assert.Contains("WindowContentCornerRadius", updateXaml, StringComparison.Ordinal);
+    }
 }
