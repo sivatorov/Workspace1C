@@ -740,11 +740,17 @@
                             Margin="0,0,0,10">
                         <ItemsPresenter Name="PART_ItemsPresenter"/>
                     </Border>
-                    <ContentPresenter Grid.Row="1"
-                                      Name="PART_SelectedContentHost"
-                                      Margin="{TemplateBinding Padding}"
-                                      Content="{TemplateBinding SelectedContent}"
-                                      ContentTemplate="{TemplateBinding SelectedContentTemplate}"/>
+                    <!-- issue #205, пожелание 1: постоянная рамка области данных вкладок
+                         (паритет с WPF TabControl: BorderThickness=1 + BorderBrushColor).
+                         Видна ВСЕГДА, а не только в disabled-состоянии окна. -->
+                    <Border Grid.Row="1"
+                            BorderBrush="{DynamicResource BorderBrushColor}"
+                            BorderThickness="1">
+                        <ContentPresenter Name="PART_SelectedContentHost"
+                                          Margin="{TemplateBinding Padding}"
+                                          Content="{TemplateBinding SelectedContent}"
+                                          ContentTemplate="{TemplateBinding SelectedContentTemplate}"/>
+                    </Border>
                 </Grid>
             </ControlTemplate>
         </Setter>

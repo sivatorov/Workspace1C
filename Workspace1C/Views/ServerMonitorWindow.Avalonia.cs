@@ -250,6 +250,10 @@ namespace Workspace1C
                 if (_serversList.SelectedItem is ManagementServer server)
                     _ = _vm.ConnectToServerAsync(server);
             };
+            // issue #205, пожелание 1: постоянная рамка списка «Сервера управления» —
+            // видна ВСЕГДА (до/во время/после диалога прогресса удаления), а не только
+            // когда окно-владелец заблокировано (IsEnabled=false).
+            ApplyPermanentBorder(_serversList);
 
             // Кнопки управления серверами — иконками без надписей (issue #3, комментарий
             // 7OH 20.10): Добавить, Изменить | Вверх, Вниз | Удалить (как у списка баз).
@@ -702,7 +706,8 @@ namespace Workspace1C
 
             var headerRow = LicenseRow(headerCells, widths, header: true);
             var root = new StackPanel { Children = { headerRow, list } };
-            return root;
+            // issue #205, пожелание 1: постоянная рамка таблицы лицензий (паритет с WPF).
+            return ApplyPermanentTableBorder(root);
         }
 
         /// <summary>Значение ячейки таблицы лицензий (по пути свойства или текст года).</summary>
@@ -861,6 +866,32 @@ namespace Workspace1C
             if (rowSpan > 1)
                 Grid.SetRowSpan(control, rowSpan);
             grid.Children.Add(control);
+        }
+
+        /// <summary>
+        /// Постоянная рамка списка (issue #205, пожелание 1): граница цвета темы
+        /// (<c>BorderBrushColor</c>) толщиной 1 видна ВСЕГДА — до/во время/после диалога
+        /// прогресса удаления, а не только когда окно-владелец заблокировано
+        /// (IsEnabled=false). Раньше рамку давало только disabled-оформление Fluent,
+        /// поэтому в обычном состоянии списки «Сервера»/«Базы» выглядели «безрамными».
+        /// Паритет с WPF (ListBox.BorderBrush=BorderBrushColor, BorderThickness=1).
+        /// </summary>
+        private static T ApplyPermanentBorder<T>(T control) where T : TemplatedControl
+        {
+            control.BorderThickness = new Thickness(1);
+            ThemeBrushes.Bind(control, TemplatedControl.BorderBrushProperty, "BorderBrushColor");
+            return control;
+        }
+
+        /// <summary>
+        /// Постоянная рамка вокруг таблицы вкладки/лицензий (issue #205, пожелание 1):
+        /// обрамляет заголовок и строки — паритет с WPF DataGrid (BorderThickness=1).
+        /// </summary>
+        private static Control ApplyPermanentTableBorder(Control content)
+        {
+            var border = new Border { Child = content, BorderThickness = new Thickness(1) };
+            ThemeBrushes.Bind(border, Border.BorderBrushProperty, "BorderBrushColor");
+            return border;
         }
 
         /// <summary>
@@ -1258,7 +1289,10 @@ namespace Workspace1C
                 .Subscribe(new PropertyObserver<Size>(_ => UpdateTableMinWidth()));
             // Применяем ширины/минимумы после создания контейнеров прокрутки.
             ApplyWidths();
-            return scroll;
+            // issue #205, пожелание 1: постоянная рамка таблицы вкладки (паритет с WPF
+            // DataGrid, у которого BorderThickness=1) — видна ВСЕГДА, а не только в
+            // disabled-состоянии окна во время диалога прогресса.
+            return ApplyPermanentTableBorder(scroll);
         }
 
         /// <summary>
@@ -1824,20 +1858,25 @@ namespace Workspace1C
         }
 
         /// <summary>Список баз: одна колонка с именем; выбор строки включает фильтр.</summary>
-        private ListBox BuildInfobaseList() => new()
+        private ListBox BuildInfobaseList()
         {
-            ItemTemplate = new FuncDataTemplate<RacInfobaseRow>((infobase, _) =>
+            var list = new ListBox
             {
-                var text = new TextBlock
+                ItemTemplate = new FuncDataTemplate<RacInfobaseRow>((infobase, _) =>
                 {
-                    Text = infobase.Name,
-                    FontSize = 13,
-                    TextTrimming = TextTrimming.CharacterEllipsis,
-                    VerticalAlignment = VerticalAlignment.Center
-                };
-                return text;
-            })
-        };
+                    var text = new TextBlock
+                    {
+                        Text = infobase.Name,
+                        FontSize = 13,
+                        TextTrimming = TextTrimming.CharacterEllipsis,
+                        VerticalAlignment = VerticalAlignment.Center
+                    };
+                    return text;
+                })
+            };
+            // issue #205, пожелание 1: постоянная рамка списка «Базы» (паритет с WPF).
+            return ApplyPermanentBorder(list);
+        }
 
         /// <summary>«Добавить базу»: диалог создания (rac «infobase create») → VM → обновление списков.</summary>
         private void OnAddInfobase()

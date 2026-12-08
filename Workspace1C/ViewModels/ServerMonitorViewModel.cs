@@ -1149,6 +1149,9 @@ public sealed class ServerMonitorViewModel : ViewModelBase, IDisposable
         // 2026-10-26): «Повторная попытка завершения сеансов не удалась: <детали rac>» —
         // видно, что завершение сеансов применено, но rac снова вернул ошибку.
         string? retryNote = null;
+        // issue #205, пожелание 2: успешно удалённая строка — для локального оптимистичного
+        // удаления из списка «Базы» (без полного перечитывания RAC, пожелание 3).
+        RacInfobaseRow? droppedRow = null;
         try
         {
             ReportDropProgress(progress, "ServerMonitor.Infobase.Drop.Progress.Prepare");
@@ -1160,7 +1163,13 @@ public sealed class ServerMonitorViewModel : ViewModelBase, IDisposable
                 {
                     StatusText = string.Format(
                         LocalizationManager.T("ServerMonitor.Infobase.Status.DroppedFormat"), row.Name);
-                    return;
+                    // issue #205, пожелание 2: строка убирается из списка ЛОКАЛЬНО (см.
+                    // finally) — база исчезает из «Базы» не позже закрытия окна прогресса.
+                    // Полный Refresh() на успехе НЕ выполняется (пожелание 3: без
+                    // перечитывания всего «infobase summary list» из RAC ради отражения
+                    // удаления — решение опирается на уже загруженную строку Summary).
+                    droppedRow = row;
+                    break;
                 }
 
                 if (blockedByPolicy)
@@ -1270,7 +1279,15 @@ public sealed class ServerMonitorViewModel : ViewModelBase, IDisposable
         finally
         {
             ReportDropProgress(progress, "ServerMonitor.Infobase.Drop.Progress.Refresh");
-            Refresh();
+            // issue #205, пожелания 2 и 3: при УСПЕШНОМ удалении строка убирается из
+            // списка локально (на UI-потоке) — база исчезает из «Базы» не позже закрытия
+            // окна прогресса, БЕЗ полного перечитывания «infobase summary list» из RAC.
+            // При неуспехе/отмене список НЕ меняется — как прежде, перечитываем состояние
+            // (сеансы/соединения/блокировки), чтобы исключить устаревшие строки.
+            if (droppedRow is not null)
+                RemoveDroppedInfobaseFromList(droppedRow);
+            else
+                Refresh();
             // issue #69, комментарий 7OH от 2026-10-27: автообновление возвращается
             // в исходное состояние после операции удаления базы.
             if (autoRefreshWasEnabled)
@@ -1279,6 +1296,39 @@ public sealed class ServerMonitorViewModel : ViewModelBase, IDisposable
             // (успех/ошибка/отмена) и снимает блокировку с окна монитора.
             CloseDropProgress(progress);
         }
+    }
+
+    /// <summary>
+    /// Локальное (оптимистичное) удаление строки базы из списка «Базы» после УСПЕШНОГО
+    /// «infobase drop» (issue #205, пожелание 2): строка убирается из
+    /// <see cref="Infobases"/> немедленно, на UI-потоке (через <see cref="_dispatchToUi"/>),
+    /// ДО закрытия окна прогресса — пользователь не видит «база удалена, а база на месте».
+    /// Если удалялась выбранная база — сбрасываются выбор и активный фильтр по ней;
+    /// обновляются <see cref="HasInfobases"/> и <see cref="InfobasesHeaderText"/>. Полное
+    /// перечитывание «infobase summary list» из RAC при этом НЕ выполняется (пожелание 3).
+    /// </summary>
+    private void RemoveDroppedInfobaseFromList(RacInfobaseRow row)
+    {
+        void Apply()
+        {
+            var toRemove = Infobases.FirstOrDefault(r => r.InfobaseId == row.InfobaseId);
+            if (toRemove is not null)
+                Infobases.Remove(toRemove);
+
+            // Удалялась выбранная база — сбрасываем выбор и фильтр по ней (сеттер
+            // SelectedInfobase сам пересобирает отфильтрованные коллекции, issue #3).
+            if (SelectedInfobase is { } selected && selected.InfobaseId == row.InfobaseId)
+                SelectedInfobase = null;
+
+            OnPropertyChanged(nameof(HasInfobases));
+            OnPropertyChanged(nameof(InfobasesHeaderText));
+            OnPropertyChanged(nameof(CanDropInfobase));
+        }
+
+        if (_dispatchToUi is null)
+            Apply();
+        else
+            _dispatchToUi(Apply);
     }
 
     /// <summary>

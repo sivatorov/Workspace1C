@@ -208,6 +208,112 @@ public sealed class Issue205DropProgressTests
         Assert.Empty(client.DropInfobaseCalls);
     }
 
+    // ===================== Оптимистичное удаление из списка (пожелания 2 и 3) =====================
+
+    [Fact]
+    public async Task DropSelectedInfobase_Success_RemovesRowFromList_BeforeProgressClose()
+    {
+        // issue #205, пожелание 2: при УСПЕШНОМ удалении строка базы исчезает из списка
+        // «Базы» ДО закрытия окна прогресса (оптимистичное локальное удаление) — иначе
+        // пользователь видел «диалог исчез, а база на месте».
+        var client = new FakeRacClient();
+        var dialogs = new RecordingDialogs();
+        ServerMonitorViewModel? vm = null;
+        var progress = new RecordingProgress { OnCloseProbe = () => vm!.Infobases.Count };
+        vm = new ServerMonitorViewModel(client, dialogs, dropProgress: () => progress);
+        await vm.ConnectAsync();
+        await vm.LoadClusterDataAsync(FakeRacClient.ClusterId);
+        vm.SelectedInfobase = vm.Infobases.Single();
+        Assert.Single(vm.Infobases);
+
+        await vm.DropSelectedInfobaseAsync(dropDatabase: false);
+
+        // К моменту закрытия окна прогресса список уже без удалённой базы.
+        Assert.Equal(0, progress.ProbedCountAtClose);
+        Assert.Empty(vm.Infobases);
+        Assert.False(vm.HasInfobases);
+        Assert.Null(vm.SelectedInfobase);
+        // Статус «База удалена» сохранён.
+        Assert.Contains("ServerMonitor.Infobase.Status.DroppedFormat", vm.StatusText);
+        vm.Dispose();
+    }
+
+    [Fact]
+    public async Task DropSelectedInfobase_Success_DoesNotReloadInfobaseSummaryList()
+    {
+        // issue #205, пожелание 3: удаление отражается ЛОКАЛЬНО — полного перечитывания
+        // «infobase summary list» (GetInfobasesAsync) ради этого НЕ выполняется.
+        var client = new FakeRacClient();
+        var dialogs = new RecordingDialogs();
+        var vm = new ServerMonitorViewModel(client, dialogs);
+        await vm.ConnectAsync();
+        await vm.LoadClusterDataAsync(FakeRacClient.ClusterId);
+        vm.SelectedInfobase = vm.Infobases.Single();
+
+        var callsBefore = client.GetInfobasesCalls;
+        await vm.DropSelectedInfobaseAsync(dropDatabase: false);
+
+        Assert.Equal(callsBefore, client.GetInfobasesCalls);
+        Assert.Empty(vm.Infobases);
+        vm.Dispose();
+    }
+
+    [Fact]
+    public async Task DropSelectedInfobase_Failure_StillRefreshes_AndKeepsRow()
+    {
+        // Контроль к пожеланию 3: при НЕУСПЕХЕ/отмене список НЕ меняется, а состояние
+        // перечитывается как прежде (Refresh → GetInfobasesAsync).
+        var client = new FakeRacClient
+        {
+            DropInfobaseFailuresLeft = 5,
+            DropInfobaseFailureError = "rac: ошибка удаления"
+        };
+        var dialogs = new RecordingDialogs();
+        var vm = new ServerMonitorViewModel(client, dialogs,
+            dropRetryDialog: (_, _, _) => DropRetryResult.Cancel);
+        await vm.ConnectAsync();
+        await vm.LoadClusterDataAsync(FakeRacClient.ClusterId);
+        vm.SelectedInfobase = vm.Infobases.Single();
+
+        var callsBefore = client.GetInfobasesCalls;
+        await vm.DropSelectedInfobaseAsync(dropDatabase: false);
+
+        Assert.True(client.GetInfobasesCalls > callsBefore,
+            "при неуспехе состояние перечитывается (Refresh), как прежде");
+        Assert.Single(vm.Infobases);
+        vm.Dispose();
+    }
+
+    // ===================== Постоянные рамки списков (пожелание 1) =====================
+
+    [Fact]
+    public void ServerMonitorWindow_Lists_HavePermanentBorders_WpfAvaloniaParity()
+    {
+        // issue #205, пожелание 1: рамки списков «Сервера»/«Базы» и таблиц вкладок —
+        // ПОСТОЯННЫ (видны всегда), а не только во время диалога прогресса. Раньше
+        // WPF-разметка ссылалась на несуществующий ресурс «BorderBrush», поэтому рамка
+        // появлялась лишь в disabled-состоянии окна.
+        var xaml = ReadProjectFile(Path.Combine("Workspace1C", "Views", "ServerMonitorWindow.xaml"));
+        // Несуществующий ресурс-ключ больше не используется — рамка берётся из BorderBrushColor.
+        Assert.DoesNotContain("DynamicResource BorderBrush}", xaml, StringComparison.Ordinal);
+        Assert.Contains(
+            "BorderBrush=\"{DynamicResource BorderBrushColor}\" BorderThickness=\"1\"",
+            xaml, StringComparison.Ordinal);
+        // Таблицы вкладок (DataGrid) больше не безрамные (BorderThickness="0" → "1").
+        Assert.DoesNotContain("BorderThickness=\"0\"", xaml, StringComparison.Ordinal);
+
+        // Паритет Avalonia: постоянные рамки списков/таблиц применяются и в коде окна,
+        // цвет — BorderBrushColor (как у WPF).
+        var avalonia = ReadProjectFile(Path.Combine("Workspace1C", "Views", "ServerMonitorWindow.Avalonia.cs"));
+        Assert.Contains("ApplyPermanentBorder", avalonia, StringComparison.Ordinal);
+        Assert.Contains("ApplyPermanentTableBorder", avalonia, StringComparison.Ordinal);
+        Assert.Contains("\"BorderBrushColor\"", avalonia, StringComparison.Ordinal);
+
+        // Паритет темы Avalonia: область данных вкладок обведена рамкой BorderBrushColor.
+        var theme = ReadProjectFile(Path.Combine("Workspace1C", "Themes", "Controls.axaml"));
+        Assert.Contains("BorderBrushColor", theme, StringComparison.Ordinal);
+    }
+
     // ===================== Локализация =====================
 
     [Theory]
@@ -286,6 +392,12 @@ public sealed class Issue205DropProgressTests
         public int CloseCount { get; private set; }
         public bool ThrowOnReport { get; set; }
 
+        /// <summary>Пробник состояния списка на момент закрытия окна (issue #205, пожелание 2).</summary>
+        public Func<int>? OnCloseProbe { get; set; }
+
+        /// <summary>Число строк баз, зафиксированное в момент закрытия (null — пробник не задан).</summary>
+        public int? ProbedCountAtClose { get; private set; }
+
         public void Report(string step)
         {
             if (ThrowOnReport)
@@ -293,7 +405,11 @@ public sealed class Issue205DropProgressTests
             Steps.Add(step);
         }
 
-        public void Close() => CloseCount++;
+        public void Close()
+        {
+            ProbedCountAtClose = OnCloseProbe?.Invoke();
+            CloseCount++;
+        }
     }
 
     /// <summary>
@@ -348,10 +464,15 @@ public sealed class Issue205DropProgressTests
             CancellationToken cancellationToken = default)
             => Task.FromResult<IReadOnlyList<RacLockInfo>>(Array.Empty<RacLockInfo>());
 
+        /// <summary>Число вызовов «infobase summary list» (issue #205, пожелание 3).</summary>
+        public int GetInfobasesCalls { get; private set; }
+
         public Task<IReadOnlyList<RacInfobaseSummary>> GetInfobasesAsync(
             RacConnectionParams parameters, Guid clusterId, CancellationToken cancellationToken = default,
             TimeSpan? timeout = null)
-            => Task.FromResult<IReadOnlyList<RacInfobaseSummary>>(new[]
+        {
+            GetInfobasesCalls++;
+            return Task.FromResult<IReadOnlyList<RacInfobaseSummary>>(new[]
             {
                 new RacInfobaseSummary
                 {
@@ -362,6 +483,7 @@ public sealed class Issue205DropProgressTests
                     DbName = "buho"
                 }
             });
+        }
 
         public Task<IReadOnlyList<RacJobInfo>> GetJobsAsync(
             RacConnectionParams parameters, Guid clusterId, CancellationToken cancellationToken = default)

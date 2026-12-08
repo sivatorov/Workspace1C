@@ -249,7 +249,7 @@
             <ListBox x:Name="ServersList" ItemsSource="{Binding Servers}"
                      SelectedItem="{Binding SelectedServer}"
                      MouseDoubleClick="OnServersList_MouseDoubleClick"
-                     BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
+                     BorderBrush="{DynamicResource BorderBrushColor}" BorderThickness="1"
                      Background="{DynamicResource CardBackgroundBrush}">
                 <!-- Строки списка серверов крупнее (issue #3): как строки в списке баз —
                      выше высота и крупнее шрифт (строку удобно выделять для правки). -->
@@ -391,7 +391,7 @@
             <!-- Список баз: одна колонка с именем; клик по строке включает фильтр. -->
             <ListBox x:Name="InfobasesList" ItemsSource="{Binding Infobases}"
                      SelectedItem="{Binding SelectedInfobase}"
-                     BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
+                     BorderBrush="{DynamicResource BorderBrushColor}" BorderThickness="1"
                      Background="{DynamicResource CardBackgroundBrush}">
                 <ListBox.ItemContainerStyle>
                     <Style TargetType="ListBoxItem">
@@ -495,7 +495,7 @@
              Рабочие процессы / Информация о кластере»; вкладка «Базы» перенесена в отдельный
              список слева; в заголовках — количество строк («Сеансы (12)»). -->
         <TabControl Grid.Column="2" Grid.Row="3" Background="{DynamicResource CardBackgroundBrush}"
-                    BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1">
+                    BorderBrush="{DynamicResource BorderBrushColor}" BorderThickness="1">
 
             <!-- Сеансы -->
             <TabItem Header="{Binding SessionsTabText}">
@@ -527,7 +527,7 @@
                           HorizontalGridLinesBrush="{DynamicResource BorderBrushColor}"
                           VerticalGridLinesBrush="{DynamicResource BorderBrushColor}"
                           RowHeight="34" AlternatingRowBackground="{DynamicResource CardBackgroundBrush}"
-                          BorderThickness="0">
+                          BorderThickness="1">
                     <DataGrid.CellStyle>
                         <Style TargetType="DataGridCell" BasedOn="{StaticResource {x:Type DataGridCell}}">
                             <Setter Property="VerticalContentAlignment" Value="Center"/>
@@ -640,7 +640,7 @@
                           HorizontalGridLinesBrush="{DynamicResource BorderBrushColor}"
                           VerticalGridLinesBrush="{DynamicResource BorderBrushColor}"
                           RowHeight="34" AlternatingRowBackground="{DynamicResource CardBackgroundBrush}"
-                          BorderThickness="0">
+                          BorderThickness="1">
                     <DataGrid.CellStyle>
                         <Style TargetType="DataGridCell" BasedOn="{StaticResource {x:Type DataGridCell}}">
                             <Setter Property="VerticalContentAlignment" Value="Center"/>
@@ -695,7 +695,7 @@
                           HorizontalGridLinesBrush="{DynamicResource BorderBrushColor}"
                           VerticalGridLinesBrush="{DynamicResource BorderBrushColor}"
                           RowHeight="34" AlternatingRowBackground="{DynamicResource CardBackgroundBrush}"
-                          BorderThickness="0">
+                          BorderThickness="1">
                     <DataGrid.CellStyle>
                         <Style TargetType="DataGridCell" BasedOn="{StaticResource {x:Type DataGridCell}}">
                             <Setter Property="VerticalContentAlignment" Value="Center"/>
@@ -771,7 +771,7 @@
                           HorizontalGridLinesBrush="{DynamicResource BorderBrushColor}"
                           VerticalGridLinesBrush="{DynamicResource BorderBrushColor}"
                           RowHeight="34" AlternatingRowBackground="{DynamicResource CardBackgroundBrush}"
-                          BorderThickness="0">
+                          BorderThickness="1">
                     <DataGrid.CellStyle>
                         <Style TargetType="DataGridCell" BasedOn="{StaticResource {x:Type DataGridCell}}">
                             <Setter Property="VerticalContentAlignment" Value="Center"/>
@@ -862,7 +862,7 @@
                               HorizontalGridLinesBrush="{DynamicResource BorderBrushColor}"
                               VerticalGridLinesBrush="{DynamicResource BorderBrushColor}"
                               RowHeight="34" AlternatingRowBackground="{DynamicResource CardBackgroundBrush}"
-                              Canvas.ZIndex="10" MinHeight="120" BorderThickness="0">
+                              Canvas.ZIndex="10" MinHeight="120" BorderThickness="1">
                         <DataGrid.CellStyle>
                             <Style TargetType="DataGridCell" BasedOn="{StaticResource {x:Type DataGridCell}}">
                                 <Setter Property="VerticalContentAlignment" Value="Center"/>
@@ -900,7 +900,7 @@
                               HorizontalGridLinesBrush="{DynamicResource BorderBrushColor}"
                               VerticalGridLinesBrush="{DynamicResource BorderBrushColor}"
                               RowHeight="34" AlternatingRowBackground="{DynamicResource CardBackgroundBrush}"
-                              MinHeight="120" BorderThickness="0">
+                              MinHeight="120" BorderThickness="1">
                         <DataGrid.CellStyle>
                             <Style TargetType="DataGridCell" BasedOn="{StaticResource {x:Type DataGridCell}}">
                                 <Setter Property="VerticalContentAlignment" Value="Center"/>

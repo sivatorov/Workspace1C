@@ -1340,9 +1340,10 @@ public sealed class ServerMonitorViewModelTests
         Assert.Equal("секрет", client.DropInfobaseCallsWithCredentials[1].infobasePassword);
         // Диалог показан ровно один раз: после успеха повторного удаления он НЕ открывается.
         Assert.Single(retryShown);
-        // finally → Refresh(): списки перечитаны, статус-строка переустановлена («загружено»).
+        // issue #205: после УСПЕШНОГО удаления список обновляется ЛОКАЛЬНО (без полного
+        // Refresh()), поэтому статус-строка сохраняет «База удалена», а не «загружено».
         Assert.NotEmpty(vm.StatusText);
-        Assert.Contains("ServerMonitor.Status.LoadedFormat", vm.StatusText);
+        Assert.Contains("ServerMonitor.Infobase.Status.DroppedFormat", vm.StatusText);
     }
 
     [Fact]

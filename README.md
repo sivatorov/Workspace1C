@@ -1,6 +1,6 @@
 # Workspace 1C
 
-![Версия](https://img.shields.io/badge/Версия-1.0.1.164-1F6FEB) ![.NET](https://img.shields.io/badge/.NET-10-512BD4) ![Windows/WPF](https://img.shields.io/badge/Windows-WPF-4B8BBE) ![Linux/Avalonia](https://img.shields.io/badge/Linux-Avalonia%2011-8B5CF6) ![Лицензия](https://img.shields.io/badge/Лицензия-Open%20Source-success) [![Telegram](https://img.shields.io/badge/Telegram-@Workspace1C-26A5E4?logo=telegram&logoColor=white)](https://t.me/Workspace1C)
+![Версия](https://img.shields.io/badge/Версия-1.0.1.165-1F6FEB) ![.NET](https://img.shields.io/badge/.NET-10-512BD4) ![Windows/WPF](https://img.shields.io/badge/Windows-WPF-4B8BBE) ![Linux/Avalonia](https://img.shields.io/badge/Linux-Avalonia%2011-8B5CF6) ![Лицензия](https://img.shields.io/badge/Лицензия-Open%20Source-success) [![Telegram](https://img.shields.io/badge/Telegram-@Workspace1C-26A5E4?logo=telegram&logoColor=white)](https://t.me/Workspace1C)
 
 > **Кроссплатформенное десктопное приложение на .NET для управления информационными базами 1С:Предприятие 8.3**, заменяющее стандартный список баз 1С современным интерфейсом. Одна кодовая база собирается под обе ОС: **WPF** на Windows и **Avalonia 11** на Linux.
 
@@ -8,25 +8,47 @@
 
 **Workspace 1C** — новое название программы «Управление конфигурациями 1С». Возможности
 сохранены полностью, нумерация версий начата заново с **1.0.0.0** (последняя версия под
-прежним названием — 0.3.12.70); актуальная версия — **1.0.1.164**.
+прежним названием — 0.3.12.70); актуальная версия — **1.0.1.165**.
 
 Исполняемые файлы этой версии собираются как self-contained single-file:
 
 | Платформа | Файл сборки | Размер ассета релиза | SHA-256 | Версия |
 |---|---|---|---|---|
-| Windows 10/11 x64 | `Workspace1C.exe` | 86 103 987 байт (82,12 МБ) | `E4D363484712FF9B8BACA6B49E282FF27B209A0FAF0C90CD1DAB22E0866D1E8B` | `FileVersion` = `1.0.1.164` |
-| Linux x64 | `Workspace1C-linux-x64` | 54 374 893 байт (51,86 МБ) | `B504ACAC1E5B98F20063859EB08570D0B9B994FEC3720BF4A8AC3141F25AA67C` | `1.0.1.164` |
+| Windows 10/11 x64 | `Workspace1C.exe` | 86 103 578 байт | `81E6893B9058F3373CCA7BF96474A4B82AE1BC0BF729AD4DFB2B8715E48436DF` | `FileVersion` = `1.0.1.165` |
+| Linux x64 | `Workspace1C-linux-x64` | 54 375 533 байт | `6AF2B18FC92BEC3B3B0A50104E679CF49E3507BC3A1283D70BBBC9789E44650C` | `1.0.1.165` |
 
-> Размеры и SHA-256 ассетов зафиксированы локальной релизной сборкой **`v1.0.1.164`**.
-> Ассеты GitHub Release `v1.0.1.164` собирает CI по тегу, и они могут отличаться побайтово —
-> ориентиром служат опубликованные asset'ы релиза.
-> Windows: `FileVersion` = `1.0.1.164`, `--license-info --json` → `proModules=true`.
-> Linux: ELF 64-bit LSB x86-64 (магия `7F 45 4C 46`), строка версии `1.0.1.164` в метаданных
-> сборки, `HasProModules=true`. Обе платформы собирает CI по тегу `v1.0.1.164`; побайтовое
+> Размеры и SHA-256 ассетов релиза **`v1.0.1.165`** зафиксированы локальной релизной
+> сборкой (подзадача C); ассеты GitHub Release `v1.0.1.165` собирает CI по тегу, и они могут
+> отличаться побайтово — ориентиром служат опубликованные asset'ы релиза.
+> Windows: `FileVersion` = `1.0.1.165`, `--license-info --json` → `proModules=true`.
+> Linux: ELF 64-bit LSB x86-64 (магия `7F 45 4C 46`), строка версии `1.0.1.165` в метаданных
+> сборки, `HasProModules=true`. Обе платформы собирает CI по тегу `v1.0.1.165`; побайтовое
 > совпадение single-file сборок между запусками не гарантируется.
 >
 > Обе сборки — self-contained single-file, собраны с модулями ПРО (`PRO_MODULES`,
 > `HasProModules=true`); в каталоге `dist` каждой платформы остаётся ровно один файл.
+
+### Что нового в 1.0.1.165
+
+> Размеры и SHA-256 ассетов релиза `v1.0.1.165` зафиксированы локальной релизной сборкой
+> (подзадача C); ассеты GitHub Release `v1.0.1.165` собирает CI по тегу и могут отличаться
+> побайтово — ориентиром служат опубликованные asset'ы релиза.
+
+- **#205 «Попап при удалении базы из кластера» (пожелание 1) — постоянные рамки списков в окне
+  «Серверы 1С».** Рамка цвета темы видна всегда, а не только при блокирующем окне прогресса;
+  причина — ссылка на несуществующий ресурс `BorderBrush`. Windows (WPF) и Linux (Avalonia).
+  Файлы: `Views/ServerMonitorWindow.xaml`, `Views/ServerMonitorWindow.Avalonia.cs`,
+  `Themes/Controls.axaml`. Тесты: `Issue205DropProgressTests`.
+  ([issue #205](https://github.com/sivatorov/Workspace1C/issues/205))
+- **#205 «Попап при удалении базы из кластера» (пожелание 2) — база удаляется из списка
+  оптимистично.** Запись исчезает из «Базы» не позже закрытия окна прогресса (раньше список
+  обновлялся уже после закрытия диалога). Файлы: `ViewModels/ServerMonitorViewModel.cs`,
+  `Views/ServerMonitorWindow.xaml`. Тесты: `Issue205DropProgressTests`.
+  ([issue #205](https://github.com/sivatorov/Workspace1C/issues/205))
+- **#205 «Попап при удалении базы из кластера» (пожелание 3) — отражение удаления без полного
+  перечитывания `infobase summary list` из RAC.** Файлы: `ViewModels/ServerMonitorViewModel.cs`.
+  Тесты: `Issue205DropProgressTests`.
+  ([issue #205](https://github.com/sivatorov/Workspace1C/issues/205))
 
 ### Что нового в 1.0.1.164
 
@@ -864,6 +886,15 @@ smoke-тест выполняются в CI на `ubuntu-latest`.
 `Workspace1C-linux-x64` (54 374 893 байт, ELF 64-bit LSB x86-64, магия `7F 45 4C 46`,
 e_machine `0x3E`, строка версии `1.0.1.164` в бинаре, SHA-256
 `B504ACAC1E5B98F20063859EB08570D0B9B994FEC3720BF4A8AC3141F25AA67C`). Оба файла —
+self-contained single-file с модулями ПРО (`HasProModules=true`), рядом с каждым в каталоге
+`dist` лежит ровно один файл.
+
+Локальная сборка `v1.0.1.165` (подзадача C): Windows — `Workspace1C.exe` (86 103 578 байт,
+`FileVersion` = `1.0.1.165`, `--license-info --json` → `proModules=true`, SHA-256
+`81E6893B9058F3373CCA7BF96474A4B82AE1BC0BF729AD4DFB2B8715E48436DF`), Linux —
+`Workspace1C-linux-x64` (54 375 533 байт, ELF 64-bit LSB x86-64, магия `7F 45 4C 46`,
+e_machine `0x3E`, строка версии `1.0.1.165` в бинаре, SHA-256
+`6AF2B18FC92BEC3B3B0A50104E679CF49E3507BC3A1283D70BBBC9789E44650C`). Оба файла —
 self-contained single-file с модулями ПРО (`HasProModules=true`), рядом с каждым в каталоге
 `dist` лежит ровно один файл.
 
