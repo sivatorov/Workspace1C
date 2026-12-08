@@ -414,6 +414,10 @@ public sealed class Issue195WindowCornerClipTests
         Assert.Contains("contentRootClip=", code, StringComparison.Ordinal);
         Assert.Contains("DescribeWindowBackground(window)", code, StringComparison.Ordinal);
         Assert.Contains("GetClipCornerRadius(", code, StringComparison.Ordinal);
+        // Issue #195 (регресс 1.0.1.163): в журнал пишется CornerRadius контейнера
+        // содержимого — видно, что контейнер скругляет только нижние углы (0,0,10,10),
+        // а верхние углы окна даёт шапка.
+        Assert.Contains("contentCornerRadius={DescribeContentCornerRadius(window)}", code, StringComparison.Ordinal);
     }
 
     // ====== Уточнение 1.0.1.156: регион HWND при собственном скруглении ВСЕГДА ======
@@ -552,5 +556,63 @@ public sealed class Issue195WindowCornerClipTests
             code, StringComparison.Ordinal);
         Assert.Contains("contentHostBackground=", code, StringComparison.Ordinal);
         Assert.Contains("contentRootBackground=", code, StringComparison.Ordinal);
+    }
+
+    // ====== Регресс 1.0.1.163 (issue #195): верхние углы контейнера = шапка, единый radius ======
+
+    [Fact]
+    public void WpfContentContainer_RoundsOnlyBottomCorners_NotSeparatelyFromHeader()
+    {
+        // Регресс 1.0.1.163: контейнер содержимого скруглял ВСЕ 4 угла «сам по себе»
+        // (new CornerRadius(radius)), из-за чего в нижней части шапки появлялся «шов»,
+        // а в четырёх углах — разноцветные «заплатки» подложки. Теперь контейнер
+        // скругляет только НИЖНИЕ (внешние) углы окна; верхние углы окна даёт полоса
+        // заголовка. Это и есть регресс-гвард: старое поведение не должно вернуться.
+        var code = ReadProjectFile("Workspace1C", "Views", "WindowChromeHelper.cs");
+
+        // Начальное скругление контейнера диалога — только нижние углы.
+        Assert.Contains("new CornerRadius(0, 0, FrameContentCornerRadius, FrameContentCornerRadius)",
+            code, StringComparison.Ordinal);
+        // Пересчёт радиуса — тоже только нижние углы, тем же radius, что и рамка.
+        Assert.Contains("content.CornerRadius = new CornerRadius(0, 0, radius, radius);",
+            code, StringComparison.Ordinal);
+        // Полоса заголовка скругляет ровно верхние углы тем же radius (без «шва»).
+        Assert.Contains("bar.CornerRadius = new CornerRadius(radius, radius, 0, 0);",
+            code, StringComparison.Ordinal);
+        // Старое «скругление всех 4 углов контейнера» не должно вернуться.
+        Assert.DoesNotContain("content.CornerRadius = new CornerRadius(radius);",
+            code, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void WpfClipRadius_EqualsFrameRadius_SingleSource()
+    {
+        // Единый источник радиуса (issue #195): рамка, шапка, контейнер и скруглённый
+        // клип самого внешнего непрозрачного слоя используют ОДИН radius. Клип не может
+        // быть прямоугольным или с другим радиусом, пока фон скруглён (нет случая
+        // «фон скруглён, а клип прямоугольный/с другим радиусом»).
+        var code = ReadProjectFile("Workspace1C", "Views", "WindowChromeHelper.cs");
+        Assert.Contains("frame.CornerRadius = new CornerRadius(radius);", code, StringComparison.Ordinal);
+        // Клип внешнего слоя берёт ровно тот же radius, что и рамка.
+        Assert.Contains("ShouldClipOutermostOpaqueLayer(radius, maximized) ? radius : 0",
+            code, StringComparison.Ordinal);
+        Assert.Contains("ApplyRoundedContentClip(clipContent, outerClipRadius)", code, StringComparison.Ordinal);
+        Assert.Contains("ApplyRoundedContentClip(clipRoot, outerClipRadius)", code, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("MainWindow.Avalonia.cs")]
+    [InlineData("ModalWindowBase.cs")]
+    public void AvaloniaContainerRounding_MatchesClipRadius_AndTransparentBackground(string file)
+    {
+        // Симметричное исправление Avalonia: скругление контейнера и скруглённый клип
+        // используют один и тот же радиус (GlassCornerRadius), а фон самого окна
+        // прозрачный, пока рисуется собственное скругление — за скруглением ничего
+        // не рисуется (единая политика WindowContentRoundingPolicy, паритет с WPF).
+        var code = ReadProjectFile("Workspace1C", "Views", file);
+        Assert.Contains("CornerRadius = new CornerRadius(GlassCornerRadius)", code, StringComparison.Ordinal);
+        Assert.Contains("new RectangleGeometry(new Rect(size), radius, radius)", code, StringComparison.Ordinal);
+        Assert.Contains("WindowContentRoundingPolicy.ShouldClipContent(", code, StringComparison.Ordinal);
+        Assert.Contains("WindowContentRoundingPolicy.ShouldWindowBackgroundBeTransparent(", code, StringComparison.Ordinal);
     }
 }

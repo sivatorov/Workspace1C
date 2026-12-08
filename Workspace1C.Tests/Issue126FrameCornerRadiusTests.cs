@@ -539,7 +539,10 @@ public sealed class Issue126FrameCornerRadiusTests
         var code = ReadProjectFile(Path.Combine("Workspace1C", "Views", "WindowChromeHelper.cs"));
         Assert.Contains("ContentBorderProperty", code, StringComparison.Ordinal);
         Assert.Contains("ApplyRoundedContentClip(clipContent, outerClipRadius)", code, StringComparison.Ordinal);
-        Assert.Contains("content.CornerRadius = new CornerRadius(radius)", code, StringComparison.Ordinal);
+        // Issue #195 (регресс 1.0.1.163): контейнер содержимого скругляет только
+        // НИЖНИЕ (внешние) углы окна тем же radius, что и рамка; верхние углы даёт
+        // шапка — без «шва» в нижней части шапки и разноцветных «заплаток» в углах.
+        Assert.Contains("content.CornerRadius = new CornerRadius(0, 0, radius, radius)", code, StringComparison.Ordinal);
         // Issue #195: «своё скруглённое содержимое» — устойчивый признак
         // HasOwnRoundedChrome (рамка/контейнер/корневой контейнер), единый для
         // главного и дочерних окон.

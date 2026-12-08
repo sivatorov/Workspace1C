@@ -918,6 +918,16 @@ namespace Workspace1C
             glass.SizeChanged += (_, _) => UpdateGlassClip();
             UpdateGlassClip();
 
+            // Issue #195 (регресс 1.0.1.163, симметрично WPF): фон самого окна
+            // прозрачный, пока рисуется собственное скругление (единая политика
+            // WindowContentRoundingPolicy), — иначе непрозрачный фон окна просвечивал
+            // бы за круглой рамкой в четырёх углах. Раньше это делалось только в
+            // наблюдателе состояния (после первой смены состояния окна), а до него
+            // в углах мог остаться непрозрачный фон.
+            if (!IsOpaqueGlass &&
+                WindowContentRoundingPolicy.ShouldWindowBackgroundBeTransparent(GlassCornerRadius))
+                Background = Brushes.Transparent;
+
             // В развёрнутом виде скругление убираем: в углах окна не должно
             // просвечивать содержимое рабочего стола под рамкой соседних окон.
             // WindowStateObserver берёт Action без параметра и читает состояние сам.

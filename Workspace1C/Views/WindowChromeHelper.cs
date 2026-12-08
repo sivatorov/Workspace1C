@@ -1455,7 +1455,14 @@ namespace Workspace1C
             // «срезанные» углы. Радиус и клип синхронизируются в ApplyFrameCornerRadius.
             var contentHost = new Border
             {
-                CornerRadius = new CornerRadius(FrameContentCornerRadius)
+                // Issue #195 (регресс 1.0.1.163): контейнер содержимого скругляет
+                // ТОЛЬКО внешние (нижние) углы окна. Верхние углы окна рисует полоса
+                // заголовка (BuildTitleBar) — если контейнер скруглял и верхние углы
+                // «сам по себе», в нижней части шапки появлялся «шов»/двойное
+                // скругление, а в углах — разноцветные «заплатки» подложки.
+                // Скруглённый клип (ApplyRoundedContentClip) обрезает фон контейнера
+                // по тому же контуру и тем же радиусом, что и шапка/рамка, — без «шва».
+                CornerRadius = new CornerRadius(0, 0, FrameContentCornerRadius, FrameContentCornerRadius)
             };
             contentHost.Child = grid;
             contentHost.SizeChanged += (_, _) =>
@@ -1574,6 +1581,32 @@ namespace Workspace1C
             {
                 return 0;
             }
+        }
+
+        /// <summary>
+        /// Issue #195 (регресс 1.0.1.163): строка <c>CornerRadius</c> контейнера
+        /// содержимого диалога (<c>contentHost</c>) для журнала frame-corner. По ней
+        /// видно, что контейнер скругляет только НИЖНИЕ (внешние) углы окна
+        /// (например <c>0,0,10,10</c>), а верхние углы окна даёт полоса заголовка.
+        /// Раньше контейнер скруглял все четыре угла «сам по себе»
+        /// (<c>10,10,10,10</c>) — это и давало «шов» в нижней части шапки и
+        /// разноцветные «заплатки» подложки в углах.
+        /// </summary>
+        private static string DescribeContentCornerRadius(Window window)
+        {
+            try
+            {
+                if (GetContentBorder(window) is { } border)
+                {
+                    var cr = border.CornerRadius;
+                    return $"{cr.TopLeft:0.#},{cr.TopRight:0.#},{cr.BottomRight:0.#},{cr.BottomLeft:0.#}";
+                }
+            }
+            catch
+            {
+                // Диагностика не должна ломать отрисовку.
+            }
+            return "-";
         }
 
         /// <summary>
@@ -2294,8 +2327,14 @@ namespace Workspace1C
                     // Содержимое диалога скругляется тем же радиусом, что и рамка:
                     // на Windows 10/RDP DWM окно не клипует, и без этого скруглённая
                     // рамка обрамляла бы прямоугольное содержимое (issue #126).
+                    // Issue #195 (регресс 1.0.1.163): контейнер содержимого скругляет
+                    // только нижние (внешние) углы окна; верхние углы окна даёт шапка
+                    // (bar.CornerRadius ниже). Единый радиус без «шва» в нижней части
+                    // шапки. Скруглённый клип контейнера (выше, тем же radius) обрезает
+                    // фон по тому же контуру, поэтому верхние углы контейнера совпадают
+                    // со скруглением шапки.
                     if (GetContentBorder(window) is { } content)
-                        content.CornerRadius = new CornerRadius(radius);
+                        content.CornerRadius = new CornerRadius(0, 0, radius, radius);
                     // Полоса заголовка повторяет геометрию верхних углов окна (issue #135):
                     // при скруглённом окне — скруглённая (включая фолбэк RDP/Win10 по радиусу
                     // содержимого), при maximized/прямых углах — прямая.
@@ -2573,6 +2612,10 @@ namespace Workspace1C
                     // должна лежать подложка темы (обрезанная по скруглению).
                     $"contentHostBackground={DescribeElementBackground(GetContentBorder(window))} " +
                     $"contentRootBackground={DescribeElementBackground(GetContentRoot(window))} " +
+                    // Issue #195 (регресс 1.0.1.163): CornerRadius контейнера содержимого
+                    // (только нижние углы, напр. 0,0,10,10) — видно, что верхние углы
+                    // окна скругляет шапка, а не контейнер «сам по себе».
+                    $"contentCornerRadius={DescribeContentCornerRadius(window)} " +
                     $"contentClipRadius={outerClipRadius:0.#} " +
                     $"contentHostClip={(GetContentBorder(window) is { } cb ? GetClipCornerRadius(cb) : 0):0.#} " +
                     $"contentRootClip={(GetContentRoot(window) is { } cr ? GetClipCornerRadius(cr) : 0):0.#} " +

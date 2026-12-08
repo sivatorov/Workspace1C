@@ -263,7 +263,9 @@ public sealed class Issue195RdpRoundingTests
         // один и тот же (единая переменная radius), поэтому нет «разных размеров».
         var helper = ReadProjectFile("Workspace1C", "Views", "WindowChromeHelper.cs");
         Assert.Contains("frame.CornerRadius = new CornerRadius(radius);", helper, StringComparison.Ordinal);
-        Assert.Contains("content.CornerRadius = new CornerRadius(radius);", helper, StringComparison.Ordinal);
+        // Issue #195 (регресс 1.0.1.163): контейнер содержимого скругляет только
+        // НИЖНИЕ (внешние) углы окна; верхние углы окна даёт шапка (bar). Единый radius.
+        Assert.Contains("content.CornerRadius = new CornerRadius(0, 0, radius, radius);", helper, StringComparison.Ordinal);
         Assert.Contains("bar.CornerRadius = new CornerRadius(radius, radius, 0, 0);", helper, StringComparison.Ordinal);
     }
 
