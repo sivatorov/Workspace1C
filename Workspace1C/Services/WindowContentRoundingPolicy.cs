@@ -66,9 +66,22 @@ public static class WindowContentRoundingPolicy
     /// переносится на контейнер содержимого, обрезанный по скруглению, а фон окна
     /// становится прозрачным. Это убирает «непрозрачную подложку за границами круглой
     /// рамки» даже там, где DWM заявляет скругление, но фактически окно не клипует.
+    /// <para>
+    /// Исключение — удалённый сеанс (RDP, issue #195): клиент RDP не композитит
+    /// прозрачные пиксели окна корректно, поэтому в RDP фон окна прозрачным НЕ
+    /// делается (<paramref name="remoteSession"/> = <c>true</c> → всегда <c>false</c>).
+    /// Скругление там даёт регион HWND, а непрозрачный фон совпадает с подложкой —
+    /// ровно так устроено окно обновления, в котором артефакта нет. Это устраняет
+    /// «разные заливки» за рамкой в RDP.
+    /// </para>
     /// </summary>
-    public static bool ShouldWindowBackgroundBeTransparent(double radius)
-        => radius > 0;
+    /// <param name="radius">Радиус собственного скругления содержимого (DIP).</param>
+    /// <param name="remoteSession">
+    /// Сеанс удалённого рабочего стола (RDP). В RDP фон окна прозрачным не делается.
+    /// Значение по умолчанию <c>false</c> — прежнее поведение существующих вызовов.
+    /// </param>
+    public static bool ShouldWindowBackgroundBeTransparent(double radius, bool remoteSession = false)
+        => radius > 0 && !remoteSession;
 
     /// <summary>
     /// Обязан ли <b>самый внешний непрозрачный слой</b> окна (фон окна либо его

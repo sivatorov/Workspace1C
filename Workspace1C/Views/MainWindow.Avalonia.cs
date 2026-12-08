@@ -925,7 +925,8 @@ namespace Workspace1C
             // наблюдателе состояния (после первой смены состояния окна), а до него
             // в углах мог остаться непрозрачный фон.
             if (!IsOpaqueGlass &&
-                WindowContentRoundingPolicy.ShouldWindowBackgroundBeTransparent(GlassCornerRadius))
+                WindowContentRoundingPolicy.ShouldWindowBackgroundBeTransparent(
+                    GlassCornerRadius, RemoteSessionDetector.IsRemoteSession()))
                 Background = Brushes.Transparent;
 
             // В развёрнутом виде скругление убираем: в углах окна не должно
@@ -952,7 +953,8 @@ namespace Workspace1C
                     // Issue #195: фон самого окна прозрачный, пока рисуется собственное
                     // скругление (единая политика); в maximized фон непрозрачный.
                     if (!IsOpaqueGlass &&
-                        WindowContentRoundingPolicy.ShouldWindowBackgroundBeTransparent(GlassCornerRadius))
+                        WindowContentRoundingPolicy.ShouldWindowBackgroundBeTransparent(
+                            GlassCornerRadius, RemoteSessionDetector.IsRemoteSession()))
                         Background = Brushes.Transparent;
                     // Issue #185: при системной рамке стеклянной рамки/acrylic нет —
                     // ровно одна инвалидация стеклянного корня, без серии InvalidateVisual.

@@ -398,6 +398,51 @@ public sealed class Issue195RdpRoundingTests
     }
 
     [Fact]
+    public void RemoteSession_WindowBackgroundStaysOpaque()
+    {
+        // Issue #195 (RDP): клиент удалённого рабочего стола не композитит прозрачные
+        // пиксели окна корректно — это давало «разные заливки» за скруглением. Поэтому
+        // в удалённом сеансе фон окна прозрачным НЕ делается, даже когда окно рисует
+        // собственное скругление: скругление даёт регион HWND, а непрозрачный фон
+        // совпадает с подложкой (как в окне обновления, где артефакта нет).
+        Assert.False(WindowContentRoundingPolicy.ShouldWindowBackgroundBeTransparent(
+            WindowSizeMath.DefaultContentCornerRadius, remoteSession: true));
+        // Локально поведение прежнее: фон прозрачный при собственном скруглении.
+        Assert.True(WindowContentRoundingPolicy.ShouldWindowBackgroundBeTransparent(
+            WindowSizeMath.DefaultContentCornerRadius, remoteSession: false));
+        // Дефолт remoteSession=false — существующие вызовы без параметра не меняются.
+        Assert.True(WindowContentRoundingPolicy.ShouldWindowBackgroundBeTransparent(
+            WindowSizeMath.DefaultContentCornerRadius));
+    }
+
+    [Fact]
+    public void SourceGuard_RemoteSession_KeepsWindowBackgroundOpaque()
+    {
+        // Issue #195 (RDP): все три ветки прозрачности фона окна (WPF ApplyGlassBackground
+        // и обе Avalonia-ветки — главное окно и диалоги) передают детектор удалённого
+        // сеанса, чтобы в RDP фон оставался непрозрачным.
+        var helper = ReadProjectFile("Workspace1C", "Views", "WindowChromeHelper.cs");
+        int idx = helper.IndexOf(
+            "private static void ApplyGlassBackground(Window window)", StringComparison.Ordinal);
+        Assert.True(idx >= 0, "ApplyGlassBackground не найден");
+        int next = helper.IndexOf("private static bool OwnRoundingActive(", idx, StringComparison.Ordinal);
+        Assert.True(next > idx, "Не найден конец ApplyGlassBackground");
+        string body = helper[idx..next];
+        Assert.Contains("RemoteSessionDetector.IsRemoteSession()", body, StringComparison.Ordinal);
+        Assert.Contains("remoteSession", body, StringComparison.Ordinal);
+
+        var mainAvalonia = ReadProjectFile("Workspace1C", "Views", "MainWindow.Avalonia.cs");
+        var modalAvalonia = ReadProjectFile("Workspace1C", "Views", "ModalWindowBase.cs");
+        // Сравниваем без пробелов/переносов: не зависим от отступов и CRLF/LF.
+        static string Squash(string s) =>
+            new string(s.Where(ch => !char.IsWhiteSpace(ch)).ToArray());
+        const string call =
+            "ShouldWindowBackgroundBeTransparent(GlassCornerRadius,RemoteSessionDetector.IsRemoteSession())";
+        Assert.Contains(Squash(call), Squash(mainAvalonia), StringComparison.Ordinal);
+        Assert.Contains(Squash(call), Squash(modalAvalonia), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void ContentRoundingPolicy_OutermostLayerClippedAtSameRadius()
     {
         // Issue #195: самый внешний непрозрачный слой клипуется по скруглённому контуру

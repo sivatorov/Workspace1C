@@ -1,6 +1,6 @@
 # Workspace 1C
 
-![Версия](https://img.shields.io/badge/Версия-1.0.1.167-1F6FEB) ![.NET](https://img.shields.io/badge/.NET-10-512BD4) ![Windows/WPF](https://img.shields.io/badge/Windows-WPF-4B8BBE) ![Linux/Avalonia](https://img.shields.io/badge/Linux-Avalonia%2011-8B5CF6) ![Лицензия](https://img.shields.io/badge/Лицензия-Open%20Source-success) [![Telegram](https://img.shields.io/badge/Telegram-@Workspace1C-26A5E4?logo=telegram&logoColor=white)](https://t.me/Workspace1C)
+![Версия](https://img.shields.io/badge/Версия-1.0.1.168-1F6FEB) ![.NET](https://img.shields.io/badge/.NET-10-512BD4) ![Windows/WPF](https://img.shields.io/badge/Windows-WPF-4B8BBE) ![Linux/Avalonia](https://img.shields.io/badge/Linux-Avalonia%2011-8B5CF6) ![Лицензия](https://img.shields.io/badge/Лицензия-Open%20Source-success) [![Telegram](https://img.shields.io/badge/Telegram-@Workspace1C-26A5E4?logo=telegram&logoColor=white)](https://t.me/Workspace1C)
 
 > **Кроссплатформенное десктопное приложение на .NET для управления информационными базами 1С:Предприятие 8.3**, заменяющее стандартный список баз 1С современным интерфейсом. Одна кодовая база собирается под обе ОС: **WPF** на Windows и **Avalonia 11** на Linux.
 
@@ -8,25 +8,54 @@
 
 **Workspace 1C** — новое название программы «Управление конфигурациями 1С». Возможности
 сохранены полностью, нумерация версий начата заново с **1.0.0.0** (последняя версия под
-прежним названием — 0.3.12.70); актуальная версия — **1.0.1.167**.
+прежним названием — 0.3.12.70); актуальная версия — **1.0.1.168**.
 
 Исполняемые файлы этой версии собираются как self-contained single-file:
 
 | Платформа | Файл сборки | Размер ассета релиза | SHA-256 | Версия |
 |---|---|---|---|---|
-| Windows 10/11 x64 | `Workspace1C.exe` | 86 116 236 байт | `152BBAAB428F4954796C2889764C89C7E0762923D307D32F61B8F68F5E0410C5` | `FileVersion` = `1.0.1.167` |
-| Linux x64 | `Workspace1C-linux-x64` | 54 382 637 байт | `755C6E72607CD19857963E3AF3C2D56BBBDCFF3F67A58A496D1BD99E09923BAD` | `1.0.1.167` |
+| Windows 10/11 x64 | `Workspace1C.exe` | 86 118 289 байт | `1FE5A3014880889BB2058E573D38ED0FACC30BF476E693A64AA03C8BA6AC6583` | `FileVersion` = `1.0.1.168` |
+| Linux x64 | `Workspace1C-linux-x64` | 54 384 365 байт | `9C470C88C958072EB7E774647971BB0EFF26A82F5EA1765B7D8084EBFC71868A` | `1.0.1.168` |
 
-> Размеры и SHA-256 ассетов релиза **`v1.0.1.167`** зафиксированы локальной релизной сборкой;
-> ассеты GitHub Release `v1.0.1.167` собирает CI по тегу, и они могут отличаться побайтово —
-> ориентиром служат локальные значения.
-> Windows: `FileVersion` = `1.0.1.167`, `--license-info --json` → `proModules=true`.
-> Linux: ELF 64-bit LSB x86-64 (магия `7F 45 4C 46`), строка версии `1.0.1.167` в метаданных
-> сборки, `HasProModules=true`. Обе платформы собирает CI по тегу `v1.0.1.167`; побайтовое
+> Размеры и SHA-256 ассетов релиза **`v1.0.1.168`** зафиксированы локальной релизной
+> сборкой; ассеты GitHub Release `v1.0.1.168` собирает CI по тегу, и они могут
+> отличаться побайтово — ориентиром служат локальные значения.
+> Windows: `FileVersion` = `1.0.1.168`, `--license-info --json` → `proModules=true`.
+> Linux: ELF 64-bit LSB x86-64 (магия `7F 45 4C 46`), строка версии `1.0.1.168` в метаданных
+> сборки, `HasProModules=true`. Обе платформы собирает CI по тегу `v1.0.1.168`; побайтовое
 > совпадение single-file сборок между запусками не гарантируется.
 >
 > Обе сборки — self-contained single-file, собраны с модулями ПРО (`PRO_MODULES`,
 > `HasProModules=true`); в каталоге `dist` каждой платформы остаётся ровно один файл.
+
+### Что нового в 1.0.1.168
+
+> Размеры и SHA-256 ассетов релиза `v1.0.1.168` зафиксированы локальной релизной сборкой;
+> ассеты GitHub Release `v1.0.1.168` собирает CI по тегу и могут отличаться
+> побайтово — ориентиром служат локальные значения.
+
+- **#195 «Края окна 2» (RDP) — в удалённом сеансе фон окна остаётся непрозрачным, поэтому
+  «разные заливки» за скруглённой рамкой главного и дочерних окон больше не возникают.**
+  При собственном скруглении (RDP/Windows 10) фон окна делался прозрачным
+  (`Colors.Transparent`), а клиент удалённого рабочего стола не композитит прозрачные пиксели
+  окна корректно — за скруглением появлялись «заливки» и «белый край». Теперь единая политика
+  `WindowContentRoundingPolicy.ShouldWindowBackgroundBeTransparent` учитывает удалённый сеанс
+  (`remoteSession`): в RDP фон окна прозрачным НЕ делается — скругление даёт регион HWND, а
+  непрозрачный фон совпадает с подложкой (так устроено окно обновления, в котором артефакта
+  нет). Локально (Windows 11) поведение прежнее. Windows (WPF) и Linux (Avalonia). Файлы:
+  `Services/WindowContentRoundingPolicy.cs`, `Views/WindowChromeHelper.cs`,
+  `Views/MainWindow.Avalonia.cs`, `Views/ModalWindowBase.cs`. Тесты: `Issue195RdpRoundingTests`,
+  `Issue126WindowRegionTests`.
+  ([issue #195](https://github.com/sivatorov/Workspace1C/issues/195))
+- **#203 «Недостаточно прав» (ПРО) — устранено слияние перенесённых строк матрицы прав и
+  секции сопоставлений в окне «Роли и права»; увеличен отступ между группами; списки
+  отделены от шапок.** Введена константа `GovernanceHelpLayout.LineSpacing` и функция
+  `EnsureLineGap`; вертикальный зазор применён ко всем детям каждой панели `Wrap`, поэтому
+  перенесённые строки больше не сливаются; `GroupSpacing` поднят до 12; списки ролей и
+  сопоставлений отделены от шапок верхним отступом. Логику справки не меняли. Windows (WPF)
+  и Linux (Avalonia). Файлы ПРО: `GovernanceHelpLayout.cs`, `RolesWindow.cs`,
+  `RolesWindow.Avalonia.cs`. Тесты ПРО: `GovernanceHelpTests`, `GovernanceSelfElevationTests`.
+  ([issue #203](https://github.com/sivatorov/Workspace1C/issues/203))
 
 ### Что нового в 1.0.1.167
 

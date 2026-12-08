@@ -333,7 +333,9 @@ public sealed class Issue126WindowRegionTests
     {
         // Страховка от «белых углов»: подложка темы переносится на контейнер
         // содержимого (обрезан по скруглению), а фон окна в режиме собственного
-        // скругления становится прозрачным.
+        // скругления становится прозрачным — КРОМЕ удалённого сеанса (issue #195):
+        // в RDP прозрачные пиксели окна не композитятся и дают «заливки» за рамкой,
+        // поэтому там фон остаётся непрозрачным (remoteSession).
         var code = NormalizeWhitespace(
             ReadProjectFile(Path.Combine("Workspace1C", "Views", "WindowChromeHelper.cs")));
 
@@ -341,7 +343,8 @@ public sealed class Issue126WindowRegionTests
         Assert.Contains("content.Background = new SolidColorBrush(glassColor)", code, StringComparison.Ordinal);
         Assert.Contains("bool ownRounding = GetFrameTracking(window)?.OwnRounding == true;", code,
             StringComparison.Ordinal);
-        Assert.Contains("ownRounding ? Colors.Transparent : glassColor", code, StringComparison.Ordinal);
+        Assert.Contains("ownRounding && !remoteSession ? Colors.Transparent : glassColor", code,
+            StringComparison.Ordinal);
     }
 
     // ===================== Source-гварды: Avalonia (fallback) =====================

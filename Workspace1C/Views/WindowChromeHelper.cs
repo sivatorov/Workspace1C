@@ -2083,15 +2083,23 @@ namespace Workspace1C
             }
 
             bool ownRounding = GetFrameTracking(window)?.OwnRounding == true;
-            var desired = ownRounding ? Colors.Transparent : glassColor;
+            // Issue #195 (RDP): клиент удалённого рабочего стола не композитит
+            // прозрачные пиксели окна корректно — это давало «разные заливки»/«белый
+            // край» за скруглением в RDP. Поэтому в удалённом сеансе фон окна
+            // прозрачным НЕ делаем: скругление даёт регион HWND, а непрозрачный фон
+            // совпадает с подложкой — ровно так устроено окно обновления, в котором
+            // артефакта нет. Локально (Windows 11) поведение прежнее.
+            bool remoteSession = RemoteSessionDetector.IsRemoteSession();
+            var desired = ownRounding && !remoteSession ? Colors.Transparent : glassColor;
             // Issue #195: пока окно рисует собственное скруглённое содержимое
             // (радиус > 0), фон окна обязан быть прозрачным — иначе непрозрачная
             // подложка темы вылезает за круглую рамку в четырёх углах («основное
             // окно с углом, а подчинённые со скруглением и непрозрачной подложкой за
             // границами круглой рамки»). Это же лечит случай, когда DWM заявляет
-            // скругление, но фактически окно не клипует.
+            // скругление, но фактически окно не клипует. В RDP (remoteSession) фон
+            // остаётся непрозрачным — прозрачные пиксели там дают артефакты.
             if (WindowContentRoundingPolicy.ShouldWindowBackgroundBeTransparent(
-                    GetFrameTracking(window)?.LastRadius ?? 0))
+                    GetFrameTracking(window)?.LastRadius ?? 0, remoteSession))
                 desired = Colors.Transparent;
             if (window.Background is not SolidColorBrush windowBrush || windowBrush.Color != desired)
                 window.Background = new SolidColorBrush(desired);

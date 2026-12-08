@@ -142,7 +142,10 @@ namespace Workspace1C
                     // Issue #195: фон самого окна прозрачный, пока рисуется собственное
                     // скругление (единая политика) — за круглой рамкой в четырёх углах
                     // ничего не рисуется, подложка лежит на обрезанном «стеклянном» корне.
-                    if (WindowContentRoundingPolicy.ShouldWindowBackgroundBeTransparent(GlassCornerRadius))
+                    // В удалённом сеансе (RDP) фон остаётся непрозрачным — прозрачные
+                    // пиксели окна там не композитятся и дают «заливки» за рамкой.
+                    if (WindowContentRoundingPolicy.ShouldWindowBackgroundBeTransparent(
+                            GlassCornerRadius, RemoteSessionDetector.IsRemoteSession()))
                         Background = Brushes.Transparent;
                 }
             }
