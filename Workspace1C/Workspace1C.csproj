@@ -59,10 +59,10 @@
          поэтому AssemblyVersion/FileVersion/Version ограничены 4 частями, а точная
          пользовательская версия «0.3.1.1» задаётся через InformationalVersion
          и выводится в заголовок окна. -->
-    <Version>1.0.1.162</Version>
-    <AssemblyVersion>1.0.1.162</AssemblyVersion>
-    <FileVersion>1.0.1.162</FileVersion>
-    <InformationalVersion>1.0.1.162</InformationalVersion>
+    <Version>1.0.1.163</Version>
+    <AssemblyVersion>1.0.1.163</AssemblyVersion>
+    <FileVersion>1.0.1.163</FileVersion>
+    <InformationalVersion>1.0.1.163</InformationalVersion>
     <!-- RID/SelfContained только при publish, чтобы обычный dotnet run/build не ломался -->
     <PublishReadyToRun>false</PublishReadyToRun>
     <DebugType>embedded</DebugType>
@@ -588,6 +588,9 @@
     <!-- Результат диалога повтора удаления базы из кластера (issue #69): чистый .NET,
          обе платформы — на Linux подключается явно (имя не совпадает с глобом). -->
     <Compile Include="ViewModels\DropRetryResult.cs" />
+    <!-- Контракт области прогресса удаления базы из кластера (issue #205): чистый .NET,
+         обе платформы — на Linux подключается явно (имя не совпадает с глобом). -->
+    <Compile Include="ViewModels\IInfobaseDropProgress.cs" />
     <Compile Include="ViewModels\RacClusterRow.cs" />
     <Compile Include="ViewModels\RacProcessRow.cs" />
     <Compile Include="ViewModels\RacSessionRow.cs" />

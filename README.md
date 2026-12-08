@@ -1,6 +1,6 @@
 # Workspace 1C
 
-![Версия](https://img.shields.io/badge/Версия-1.0.1.162-1F6FEB) ![.NET](https://img.shields.io/badge/.NET-10-512BD4) ![Windows/WPF](https://img.shields.io/badge/Windows-WPF-4B8BBE) ![Linux/Avalonia](https://img.shields.io/badge/Linux-Avalonia%2011-8B5CF6) ![Лицензия](https://img.shields.io/badge/Лицензия-Open%20Source-success) [![Telegram](https://img.shields.io/badge/Telegram-@Workspace1C-26A5E4?logo=telegram&logoColor=white)](https://t.me/Workspace1C)
+![Версия](https://img.shields.io/badge/Версия-1.0.1.163-1F6FEB) ![.NET](https://img.shields.io/badge/.NET-10-512BD4) ![Windows/WPF](https://img.shields.io/badge/Windows-WPF-4B8BBE) ![Linux/Avalonia](https://img.shields.io/badge/Linux-Avalonia%2011-8B5CF6) ![Лицензия](https://img.shields.io/badge/Лицензия-Open%20Source-success) [![Telegram](https://img.shields.io/badge/Telegram-@Workspace1C-26A5E4?logo=telegram&logoColor=white)](https://t.me/Workspace1C)
 
 > **Кроссплатформенное десктопное приложение на .NET для управления информационными базами 1С:Предприятие 8.3**, заменяющее стандартный список баз 1С современным интерфейсом. Одна кодовая база собирается под обе ОС: **WPF** на Windows и **Avalonia 11** на Linux.
 
@@ -8,25 +8,60 @@
 
 **Workspace 1C** — новое название программы «Управление конфигурациями 1С». Возможности
 сохранены полностью, нумерация версий начата заново с **1.0.0.0** (последняя версия под
-прежним названием — 0.3.12.70); актуальная версия — **1.0.1.162**.
+прежним названием — 0.3.12.70); актуальная версия — **1.0.1.163**.
 
 Исполняемые файлы этой версии собираются как self-contained single-file:
 
 | Платформа | Файл сборки | Размер ассета релиза | SHA-256 | Версия |
 |---|---|---|---|---|
-| Windows 10/11 x64 | `Workspace1C.exe` | обновляется релизной сборкой | обновляется релизной сборкой | `FileVersion` = `1.0.1.162` |
-| Linux x64 | `Workspace1C-linux-x64` | обновляется релизной сборкой | обновляется релизной сборкой | `1.0.1.162` |
+| Windows 10/11 x64 | `Workspace1C.exe` | обновляется релизной сборкой | обновляется релизной сборкой | `FileVersion` = `1.0.1.163` |
+| Linux x64 | `Workspace1C-linux-x64` | обновляется релизной сборкой | обновляется релизной сборкой | `1.0.1.163` |
 
-> Размеры и SHA-256 ассетов заполняются локальной релизной сборкой **`v1.0.1.162`** (задача «г»).
-> Ассеты GitHub Release `v1.0.1.162` собирает CI по тегу, и они могут отличаться побайтово —
+> Размеры и SHA-256 ассетов заполняются локальной релизной сборкой **`v1.0.1.163`** (задача «г»).
+> Ассеты GitHub Release `v1.0.1.163` собирает CI по тегу, и они могут отличаться побайтово —
 > ориентиром служат опубликованные asset'ы релиза.
-> Windows: `FileVersion` = `1.0.1.162`, `--license-info --json` → `proModules=true`.
-> Linux: ELF 64-bit LSB x86-64 (магия `7F 45 4C 46`), строка версии `1.0.1.162` в метаданных
-> сборки, `HasProModules=true`. Обе платформы собирает CI по тегу `v1.0.1.162`; побайтовое
+> Windows: `FileVersion` = `1.0.1.163`, `--license-info --json` → `proModules=true`.
+> Linux: ELF 64-bit LSB x86-64 (магия `7F 45 4C 46`), строка версии `1.0.1.163` в метаданных
+> сборки, `HasProModules=true`. Обе платформы собирает CI по тегу `v1.0.1.163`; побайтовое
 > совпадение single-file сборок между запусками не гарантируется.
 >
 > Обе сборки — self-contained single-file, собраны с модулями ПРО (`PRO_MODULES`,
 > `HasProModules=true`); в каталоге `dist` каждой платформы остаётся ровно один файл.
+
+### Что нового в 1.0.1.163
+
+> Размеры и SHA-256 ассетов релиза `v1.0.1.163` будут зафиксированы локальной релизной
+> сборкой (задача «г»); ассеты GitHub Release `v1.0.1.163` собирает CI по тегу и могут
+> отличаться побайтово — ориентиром служат опубликованные asset'ы релиза.
+
+- **#195 «Края окна 2» (RDP) — устранён белый артефакт в углах, единое скругление главного и
+  дочерних окон.** В удалённом сеансе «собственное скругление» применялось непоследовательно:
+  в углах оставался непрозрачный белый артефакт подложки, а радиусы рамки/содержимого главного и
+  дочерних окон расходились. Логика вынесена в общий `Views/WindowChromeHelper.cs`, детектор
+  сеанса `Services/RemoteSessionDetector.cs` дополнен; единая политика применена к главному
+  (`Views/MainWindow.xaml.cs`, `Views/MainWindow.Avalonia.cs`) и дочерним
+  (`Views/ModalWindowBase.cs`) окнам, Windows (WPF) и Linux (Avalonia). Тесты:
+  `Issue195RdpRoundingTests` (+188).
+  ([issue #195](https://github.com/sivatorov/Workspace1C/issues/195))
+- **#203 «Недостаточно прав» (ПРО) — галочка «Требовать согласование опасных операций» выключена
+  по умолчанию, поле «Пользователь» — выбор из списка учётных записей ОС.** В модуле ПРО
+  `Workspace1C.Pro` 4-eyes больше не требуется по умолчанию, а «Пользователь» выбирается из
+  учётных записей ОС (новый `OsUserDirectory.cs`). Файлы: `GovernanceModels.cs`,
+  `RolesViewModel.cs`, `RolesWindow.cs`, `RolesWindow.Avalonia.cs`, `GovernanceModule.cs`,
+  `OsUserDirectory.cs`. Тесты ПРО: 271/271.
+  ([issue #203](https://github.com/sivatorov/Workspace1C/issues/203))
+- **#204 «Удаление базы из кластера» — понятная причина блокировки правом (где выдать право) без
+  запроса логина/пароля ИБ; в редакторе учётной записи показывается назначенная роль.** Файлы:
+  `Services/RacClient.cs`, `Services/IRacClient.cs`, `ViewModels/ServerMonitorViewModel.cs`,
+  `Services/Governance/GovernanceRoleInfoProvider.cs`, `ViewModels/ProfilesViewModel.cs`,
+  `Views/ProfilesPanel.xaml`, `Views/ProfilesWindow.Avalonia.cs`, ПРО `GovernanceModule.cs`.
+  Тесты: `Issue204GovernanceGateTests`.
+  ([issue #204](https://github.com/sivatorov/Workspace1C/issues/204))
+- **#205 «Попап при удалении базы из кластера» — модальное блокирующее окно прогресса с текстовым
+  описанием шага.** Файлы: `ViewModels/IInfobaseDropProgress.cs`, `Views/InfobaseDropProgressWindow.cs`
+  (+`.Avalonia.cs`), `ViewModels/ServerMonitorViewModel.cs`, `Views/ServerMonitorWindow.xaml.cs`
+  (+`.Avalonia.cs`). Тесты: `Issue205DropProgressTests` (11/11).
+  ([issue #205](https://github.com/sivatorov/Workspace1C/issues/205))
 
 ### Что нового в 1.0.1.162
 

@@ -1378,11 +1378,18 @@ namespace Workspace1C
                 // (issue #183) оверлей-рамки нет — системный каркас рисует DWM.
                 if (!_usesSystemTitleBar)
                 {
-                    WindowChromeHelper.AttachFrameCornerTracking(this, WindowFrameBorder);
+                    // Issue #195: шапка главного окна получает тот же радиус верхних
+                    // углов, что рамка и содержимое (раньше TitleBarBorder не передавался
+                    // и верхние углы шапки могли расходиться с рамкой — «разные размеры
+                    // скругления»). Рамка/шапка/содержимое — один радиус.
+                    WindowChromeHelper.AttachFrameCornerTracking(this, WindowFrameBorder, TitleBarBorder);
                     // Issue #195: главное окно клипуется по скруглённому контуру тем
                     // же радиусом, что и видимая рамка, — скругление одинаково с
                     // дочерними окнами, за рамкой в четырёх углах ничего не рисуется.
-                    WindowChromeHelper.AttachOwnContentRounding(this, RootContentHost);
+                    // Обратный вызов переключает подложку при смене режима скругления
+                    // (вход/выход из RDP): прозрачный фон + непрозрачный обрезанный
+                    // слой против acrylic.
+                    WindowChromeHelper.AttachOwnContentRounding(this, RootContentHost, ApplyGlassBackground);
                 }
             }
             catch
@@ -1427,17 +1434,23 @@ namespace Workspace1C
                 // Issue #183/#185: при системной рамке «стеклянная» полупрозрачность
                 // не нужна (она рассчитана на расширенную рамку WindowChrome) — фон
                 // делаем непрозрачным, чтобы окно не просвечивало рабочим столом.
+                // Issue #195: при СОБСТВЕННОМ скруглении (RDP/Windows 10, DWM окно не
+                // скругляет) подложка тоже непрозрачная — acrylic выключен, а
+                // полупрозрачный слой поверх непрокомпозированного фона (белого в RDP)
+                // давал светлый «белый артефакт» в углах. Непрозрачная подложка
+                // совпадает с поведением дочерних окон и не «просвечивает».
                 var opaque = SystemTitleBarCompositionPolicy
-                    .RequiresOpaqueWindowBackground(_usesSystemTitleBar);
+                        .RequiresOpaqueWindowBackground(_usesSystemTitleBar)
+                    || OwnContentRoundingActive;
                 var surface = opaque
                     ? new SolidColorBrush(Color.FromRgb(c.R, c.G, c.B))
                     : new SolidColorBrush(Color.FromArgb(GlassBackgroundAlpha, c.R, c.G, c.B));
                 // Issue #195: подложка темы лежит на корневом контейнере содержимого
                 // (RootContentHost), обрезанном по скруглённому контуру, а фон самого
-                // окна прозрачный — иначе непрозрачная подложка вылезала бы за круглую
-                // рамку в четырёх углах. При системной рамке (окно непрозрачно,
-                // скругления нет) фон остаётся на самом окне, как раньше.
-                if (!opaque && RootContentHost is not null)
+                // окна прозрачный — иначе подложка вылезала бы за круглую рамку в
+                // четырёх углах. При системной рамке (окно непрозрачно, скругления нет)
+                // фон остаётся на самом окне, как раньше.
+                if (!_usesSystemTitleBar && RootContentHost is not null)
                 {
                     RootContentHost.Background = surface;
                     Background = Brushes.Transparent;
@@ -1685,7 +1698,12 @@ namespace Workspace1C
 
                 if (applyGlassThickness)
                 {
-                    var glass = new Thickness(state.GlassFrameThickness);
+                    // Issue #195: при собственном скруглении расширенная «стеклянная»
+                    // рамка снята (0) — иначе DWM рисовал бы белое ребро/подложку за
+                    // нашим скруглением в RDP. Политика геометрии рамки (issue #172)
+                    // про режим скругления не знает, поэтому переопределяем здесь.
+                    double glassThickness = OwnContentRoundingActive ? 0 : state.GlassFrameThickness;
+                    var glass = new Thickness(glassThickness);
                     if (chrome.GlassFrameThickness != glass)
                         chrome.GlassFrameThickness = glass;
                 }

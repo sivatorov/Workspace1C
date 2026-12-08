@@ -208,6 +208,16 @@ namespace Workspace1C
             public bool OwnRounding { get; set; }
 
             /// <summary>
+            /// Issue #195: вызывается при смене режима скругления окна
+            /// («своё скругление ↔ системное DWM»). Окно переключает подложку:
+            /// при своём скруглении фон окна прозрачный, а самый внешний непрозрачный
+            /// слой — непрозрачный (alpha 0xFF) и обрезан по скруглению; при системном
+            /// (Windows 11 локально) — подложка полупрозрачная (acrylic сквозь неё).
+            /// Иначе после входа/выхода из RDP подложка осталась бы в прежнем режиме.
+            /// </summary>
+            public Action? OnOwnRoundingChanged { get; set; }
+
+            /// <summary>
             /// Регион окна (issue #126) применён: вне скругления фон окна прозрачный,
             /// а подложка темы лежит на контейнере содержимого. Нужно, чтобы не
             /// переключать фон зря и снимать регион только когда он реально был.
@@ -1535,6 +1545,38 @@ namespace Workspace1C
             };
 
         /// <summary>
+        /// Issue #195: краткое имя источника скругления для журнала frame-corner
+        /// (<c>own</c> — регион HWND + клип внешнего слоя, <c>dwm</c> — системное
+        /// скругление DWM, <c>none</c> — прямые углы). Единый источник истины для
+        /// главного и дочерних окон.
+        /// </summary>
+        private static string DescribeRoundingSource(WindowSizeMath.FrameCornerPolicy policy)
+            => policy switch
+            {
+                WindowSizeMath.FrameCornerPolicy.ContentRadius => "own",
+                WindowSizeMath.FrameCornerPolicy.DwmRounded => "dwm",
+                _ => "none"
+            };
+
+        /// <summary>
+        /// Issue #195: фактическая толщина системной «стеклянной» рамки
+        /// (<c>WindowChrome.GlassFrameThickness</c>) для журнала frame-corner. При
+        /// собственном скруглении она должна быть 0 (расширенная рамка снята), иначе
+        /// DWM мог бы рисовать белое ребро/подложку за нашим скруглением.
+        /// </summary>
+        private static double DescribeGlassFrame(Window window)
+        {
+            try
+            {
+                return WindowChrome.GetWindowChrome(window)?.GlassFrameThickness.Left ?? 0;
+            }
+            catch
+            {
+                return 0;
+            }
+        }
+
+        /// <summary>
         /// Issue #195 (уточнение 1.0.1.156): фон контейнера содержимого окна
         /// (<c>contentHost</c> диалога / <c>RootContentHost</c> главного окна) для
         /// журнала frame-corner — по нему видно, лежит ли непрозрачная подложка темы
@@ -1951,8 +1993,52 @@ namespace Workspace1C
         private static bool OwnRoundingActive(Window window)
             => !UseSystemTitleBar
                && window.WindowState != WindowState.Maximized
-               && (GetContentBorder(window) is not null || GetContentRoot(window) is not null)
+               && HasOwnRoundedChrome(window)
                && !IsDwmRoundingExpected(window);
+
+        /// <summary>
+        /// Issue #195: у окна есть наш собственный каркас (видимая рамка
+        /// <c>WindowFrameBorder</c>, контейнер содержимого <c>contentHost</c> диалога
+        /// либо корневой контейнер <c>RootContentHost</c> главного окна). Признак
+        /// устойчив и не зависит от момента регистрации контейнера, поэтому политика
+        /// скругления для главного и дочерних окон совпадает в любой момент (в т.ч. в
+        /// RDP, где раньше главное окно могло получить <c>contentRadius=0</c>).
+        /// Окна с <c>ShowWindowFrame=false</c> (без собственной рамки) каркаса не имеют.
+        /// </summary>
+        private static bool HasOwnRoundedChrome(Window window)
+            => GetFrameBorder(window) is not null
+               || GetContentBorder(window) is not null
+               || GetContentRoot(window) is not null;
+
+        /// <summary>
+        /// Issue #195: синхронизирует системную «стеклянную» рамку
+        /// (<c>WindowChrome.GlassFrameThickness</c>) с режимом скругления. При
+        /// собственном скруглении (<paramref name="ownRounding"/> = true) расширенную
+        /// рамку (<c>-1</c>) убираем (<c>0</c>): DWM не рисует свою прямоугольную
+        /// подложку/белое ребро за пределами нашего скругления (в RDP DWM окно не
+        /// клипует — это и давало «белый артефакт у рамки»). Когда скругление даёт DWM
+        /// (Windows 11 локально), рамку возвращаем (<c>-1</c>) — для acrylic.
+        /// Развёрнутое окно не трогаем: его рамкой управляет
+        /// <see cref="UpdateGlassFrameForMaximize"/>.
+        /// </summary>
+        private static void ApplyGlassFrameThicknessForRounding(Window window, bool ownRounding)
+        {
+            try
+            {
+                if (window.WindowState == WindowState.Maximized)
+                    return;
+                var chrome = WindowChrome.GetWindowChrome(window);
+                if (chrome is null)
+                    return;
+                double desired = ownRounding ? 0 : -1;
+                if (Math.Abs(chrome.GlassFrameThickness.Left - desired) > 0.01)
+                    chrome.GlassFrameThickness = new Thickness(desired);
+            }
+            catch
+            {
+                // Рамка — косметика: при сбое останется прежнее значение.
+            }
+        }
 
         /// <summary>
         /// Issue #195 (уточнение 1.0.1.158): скругляет ли окно сам DWM — так, что
@@ -2111,19 +2197,15 @@ namespace Workspace1C
                 bool stateKnown = TryReadDwmCornerState(hwnd, out bool dwmRounded, out int cornerHr);
                 bool osRounds = Environment.OSVersion.Version.Build >= 22000;
                 bool compositionEnabled = TryGetDwmCompositionEnabled(out int compositionHr);
-                // Радиус собственного скруглённого содержимого (issue #126): у диалогов
-                // WPF содержимое обёрнуто в скруглённый контейнер (BuildChrome), поэтому
-                // рамка может повторять его радиус. У окон с собственным каркасом
-                // (главное окно) своего скругления нет — на Windows 10/RDP рамка
-                // остаётся прямой, как и содержимое (нет «круглых углов с квадратной
-                // рамкой» и наоборот).
-                double contentRadius = GetContentBorder(window) is not null ? FrameContentCornerRadius : 0;
-                // Issue #195: главное окно тоже рисует собственное скруглённое
-                // содержимое (корневой контейнер зарегистрирован как ContentRoot) —
-                // рамка и содержимое скругляются тем же радиусом, что и у диалогов,
-                // поэтому главное и дочерние окна выглядят одинаково.
-                if (contentRadius <= 0 && GetContentRoot(window) is not null)
-                    contentRadius = FrameContentCornerRadius;
+                // Issue #195: «своё скруглённое содержимое» определяется устойчивым
+                // признаком наличия нашего каркаса (видимая рамка WindowFrameBorder,
+                // контейнер содержимого contentHost или корневой контейнер ContentRoot),
+                // а не моментом регистрации контейнера. Раньше главное окно в RDP могло
+                // получить contentRadius=0 (ContentRoot ещё/уже не зарегистрирован в
+                // момент пересчёта) и политика давала прямые углы — «основное окно с
+                // углом, а дочерние со скруглением». Теперь главное и дочерние окна
+                // всегда получают один и тот же радиус.
+                double contentRadius = HasOwnRoundedChrome(window) ? FrameContentCornerRadius : 0;
                 // Единая политика скругления (issue #126): чистая функция, покрытая
                 // тестами. В RDP/Windows 10 DWM не сообщает состояние — рамка
                 // повторяет радиус собственного содержимого, а не остаётся квадратной.
@@ -2138,6 +2220,15 @@ namespace Workspace1C
                     SystemRadius: DwmCornerRadius,
                     RemoteSession: RemoteSessionDetector.IsRemoteSession()));
                 var radius = policy.Radius;
+
+                // Issue #195: синхронизируем системную «стеклянную» рамку DWM с режимом
+                // скругления. При собственном скруглении (policy=ContentRadius) расширенную
+                // рамку (GlassFrameThickness=-1) убираем — DWM не должен рисовать свою
+                // прямоугольную подложку/белое ребро за пределами нашего скругления (в RDP
+                // DWM окно не клипует, и это давало «белый артефакт у рамки»). Когда
+                // скругление даёт DWM (Windows 11 локально) — рамку оставляем для acrylic.
+                ApplyGlassFrameThicknessForRounding(
+                    window, ownRounding: policy.Policy == WindowSizeMath.FrameCornerPolicy.ContentRadius);
 
                 var tracking = GetFrameTracking(window);
 
@@ -2160,8 +2251,19 @@ namespace Workspace1C
                     RadiusDip: radius,
                     FrameOptOut: !GetShowWindowFrame(window),
                     DpiScale: GetWindowDpiScale(window).X));
+                bool ownRoundingActive = region.Apply;
                 if (tracking is not null)
-                    tracking.OwnRounding = region.Apply;
+                {
+                    // Issue #195: смена режима «своё скругление ↔ системное (DWM)» —
+                    // сообщаем окну, чтобы оно переключило подложку (прозрачный фон +
+                    // непрозрачный обрезанный слой при своём скруглении против acrylic
+                    // при системном). Иначе после входа/выхода из RDP подложка осталась
+                    // бы в прежнем режиме (полупрозрачная поверх белого → светлый угол).
+                    bool modeChanged = tracking.OwnRounding != ownRoundingActive;
+                    tracking.OwnRounding = ownRoundingActive;
+                    if (modeChanged)
+                        tracking.OnOwnRoundingChanged?.Invoke();
+                }
                 bool regionApplied = ApplyWindowRegion(window, hwnd, region);
                 // Страховка от «белых углов» (issue #126): подложка темы перенесена
                 // на контейнер содержимого, а фон окна в режиме собственного
@@ -2442,6 +2544,12 @@ namespace Workspace1C
                     $"dwmCornerHr=0x{cornerHr:X8} dwmCompositionHr=0x{compositionHr:X8} " +
                     $"contentRadius={contentRadius:0.#} maximized={maximized} " +
                     $"radius={radius:0.#} policy={policy} " +
+                    // Issue #195: единый источник скругления (own = регион HWND +
+                    // клип внешнего слоя, dwm = системное скругление, none = прямые углы)
+                    // и фактическая толщина «стеклянной» рамки DWM — по ним видно, что
+                    // при своём скруглении расширенная рамка снята (glassFrame=0).
+                    $"roundingSource={DescribeRoundingSource(policy)} " +
+                    $"glassFrame={DescribeGlassFrame(window)} " +
                     $"previous={(previous.HasValue ? previous.Value.ToString("0.#") : "-")} " +
                     $"changed={changed} remote={remote} " +
                     // Issue #195 (1.0.1.161): каким признаком сеанс признан удалённым.
@@ -2868,13 +2976,21 @@ namespace Workspace1C
         /// </summary>
         /// <param name="window">Окно, которому принадлежит содержимое.</param>
         /// <param name="contentRoot">Корневой контейнер содержимого окна.</param>
-        public static void AttachOwnContentRounding(Window window, FrameworkElement contentRoot)
+        /// <param name="onOwnRoundingChanged">
+        /// Issue #195: необязательный обратный вызов при смене режима скругления
+        /// («своё ↔ системное DWM»). Главное окно переключает по нему подложку
+        /// (прозрачный фон + непрозрачный обрезанный слой против acrylic).
+        /// </param>
+        public static void AttachOwnContentRounding(
+            Window window, FrameworkElement contentRoot, Action? onOwnRoundingChanged = null)
         {
             if (window is null || contentRoot is null)
                 return;
 
             bool firstHook = GetContentRoot(window) is null;
             SetContentRoot(window, contentRoot);
+            if (GetFrameTracking(window) is { } trackingForCallback)
+                trackingForCallback.OnOwnRoundingChanged = onOwnRoundingChanged;
             if (firstHook)
             {
                 try
@@ -2988,7 +3104,14 @@ namespace Workspace1C
 
                 if (applyGlassThickness)
                 {
-                    var glass = new Thickness(state.GlassFrameThickness);
+                    // Issue #195: при собственном скруглении расширенная «стеклянная»
+                    // рамка снята (0) — иначе DWM рисовал бы белое ребро/подложку за
+                    // нашим скруглением в RDP. Политика стеклянной рамки (issue #172)
+                    // про это не знает, поэтому переопределяем здесь.
+                    double glassThickness = GetFrameTracking(window)?.OwnRounding == true
+                        ? 0
+                        : state.GlassFrameThickness;
+                    var glass = new Thickness(glassThickness);
                     if (chrome.GlassFrameThickness != glass)
                         chrome.GlassFrameThickness = glass;
                 }

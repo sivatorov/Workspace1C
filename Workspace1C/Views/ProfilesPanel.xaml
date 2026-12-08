@@ -145,6 +145,11 @@
                                 </Style>
                             </TextBlock.Style>
                         </TextBlock>
+                        <!-- issue #204: роль, назначенная учётной записи (резолвер модуля ПРО
+                             «Роли и права»); без модуля — «Роль не назначена». -->
+                        <TextBlock x:Name="AssignedRole" Text="{Binding AssignedRoleTitle}"
+                                   Margin="108,10,0,0" TextWrapping="Wrap" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource TextPrimaryBrush}"/>
                     </StackPanel>
                 </StackPanel>
             </Border>

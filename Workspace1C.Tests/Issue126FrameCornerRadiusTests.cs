@@ -540,7 +540,10 @@ public sealed class Issue126FrameCornerRadiusTests
         Assert.Contains("ContentBorderProperty", code, StringComparison.Ordinal);
         Assert.Contains("ApplyRoundedContentClip(clipContent, outerClipRadius)", code, StringComparison.Ordinal);
         Assert.Contains("content.CornerRadius = new CornerRadius(radius)", code, StringComparison.Ordinal);
-        Assert.Contains("GetContentBorder(window) is not null ? FrameContentCornerRadius : 0", code,
+        // Issue #195: «своё скруглённое содержимое» — устойчивый признак
+        // HasOwnRoundedChrome (рамка/контейнер/корневой контейнер), единый для
+        // главного и дочерних окон.
+        Assert.Contains("HasOwnRoundedChrome(window) ? FrameContentCornerRadius : 0", code,
             StringComparison.Ordinal);
     }
 

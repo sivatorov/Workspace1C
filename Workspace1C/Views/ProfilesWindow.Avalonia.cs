@@ -11,6 +11,7 @@ using Workspace1C.Localization;
 using Workspace1C.Themes;
 using Workspace1C.Models;
 using Workspace1C.Services;
+using Workspace1C.Services.Governance;
 using Workspace1C.Services.Secrets;
 
 namespace Workspace1C
@@ -38,6 +39,13 @@ namespace Workspace1C
             TextWrapping = TextWrapping.Wrap,
             Opacity = 0.85,
             IsVisible = false
+        };
+        // issue #204: подпись роли, назначенной выбранной учётной записи (резолвер модуля ПРО).
+        private readonly TextBlock _roleValue = new()
+        {
+            Margin = new Thickness(108, 0, 0, 0),
+            TextWrapping = TextWrapping.Wrap,
+            FontWeight = FontWeight.SemiBold
         };
         private readonly TextBlock _errorLabel;
         private readonly TextBlock _editingTitle;
@@ -216,6 +224,10 @@ namespace Workspace1C
             panel.Children.Add(_protectCheck);
             panel.Children.Add(_encryptCheck);
             panel.Children.Add(_encryptionHint);
+            // issue #204: строка с ролью, назначенной учётной записи; кисть подписи —
+            // TextPrimaryBrush (паритет тем), без жёсткого цвета.
+            ThemeBrushes.Bind(_roleValue, TextBlock.ForegroundProperty, "TextPrimaryBrush");
+            panel.Children.Add(_roleValue);
 
             _protectCheck.IsCheckedChanged += (_, _) => UpdateEncryptionControls();
             _encryptCheck.IsCheckedChanged += (_, _) => UpdateEncryptionControls();
@@ -362,6 +374,8 @@ namespace Workspace1C
             _protectCheck.IsChecked = profile.HasPassword;
             _encryptCheck.IsChecked = profile.EncryptPasswordsWithProfilePassword;
             _passwordInput.Clear();
+            // issue #204: роль зависит от выбранной записи — обновляем подпись.
+            _roleValue.Text = FormatAssignedRole(profile.Name);
             UpdateEncryptionControls();
         }
 
@@ -374,7 +388,21 @@ namespace Workspace1C
             _protectCheck.IsChecked = false;
             _encryptCheck.IsChecked = false;
             _passwordInput.Clear();
+            _roleValue.Text = string.Empty;
             UpdateEncryptionControls();
+        }
+
+        /// <summary>
+        /// Подпись роли, назначенной учётной записи (issue #204): резолвер
+        /// <see cref="GovernanceRoleInfoProvider"/> регистрирует модуль ПРО; без модуля
+        /// или при отсутствии сопоставления показывается «Роль не назначена».
+        /// </summary>
+        private static string FormatAssignedRole(string? accountName)
+        {
+            var title = GovernanceRoleInfoProvider.ResolveRoleTitle(accountName);
+            return string.IsNullOrWhiteSpace(title)
+                ? LocalizationManager.T("Profiles.RoleNotAssigned")
+                : string.Format(LocalizationManager.T("Profiles.AssignedRoleFormat"), title);
         }
 
         /// <summary>

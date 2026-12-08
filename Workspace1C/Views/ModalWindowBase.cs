@@ -478,6 +478,11 @@ namespace Workspace1C
         /// вариант 7OH «или убирать скругления»).
         /// </summary>
         private double GlassCornerRadius =>
+            // Issue #195: общая константа радиуса содержимого с WPF
+            // (WindowChromeHelper) и главным окном Avalonia. В непрозрачном режиме
+            // (X11 без композитора, виртуализация, системный заголовок) углы прямые;
+            // клип по скруглённому контуру — через общую политику
+            // WindowContentRoundingPolicy.ShouldClipContent.
             ShouldRenderOpaque ? 0 : WindowSizeMath.DefaultContentCornerRadius;
 
         /// <summary>

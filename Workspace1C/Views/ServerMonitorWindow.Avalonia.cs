@@ -156,7 +156,17 @@ namespace Workspace1C
                 ringLicenses,
                 licenseAlerts,
                 licenseSettings.LicenseFreeThreshold,
-                licenseSettings.LicenseAlertRepeatHours);
+                licenseSettings.LicenseAlertRepeatHours,
+                dropProgress: () =>
+                {
+                    // issue #205: модальное блокирующее окно прогресса удаления базы —
+                    // интерфейс окна монитора блокируется (IsEnabled=false) на время
+                    // операции; окно закрывается и снимает блокировку по завершении.
+                    var progress = new InfobaseDropProgressWindow(this);
+                    progress.Show(this);
+                    IsEnabled = false;
+                    return progress;
+                });
 
             DataContext = _vm;
             _vm.PropertyChanged += OnVmPropertyChanged;

@@ -5,6 +5,7 @@ using System.Linq;
 using Workspace1C.Localization;
 using Workspace1C.Models;
 using Workspace1C.Services;
+using Workspace1C.Services.Governance;
 using Workspace1C.Services.Secrets;
 
 namespace Workspace1C.ViewModels;
@@ -190,6 +191,23 @@ public sealed class ProfilesViewModel : ViewModelBase
         private set => SetProperty(ref _editingTitle, value);
     }
 
+    /// <summary>
+    /// Отображаемое имя роли, назначенной выбранной учётной записи (issue #204).
+    /// Роли живут в модуле ПРО (G1); резолвер «имя учётной записи → роль» регистрируется
+    /// в <see cref="GovernanceRoleInfoProvider"/>. Без модуля ПРО или при отсутствии
+    /// сопоставления показывается понятная подпись «Роль не назначена».
+    /// </summary>
+    public string AssignedRoleTitle
+    {
+        get
+        {
+            var title = GovernanceRoleInfoProvider.ResolveRoleTitle(SelectedProfile?.Name);
+            return string.IsNullOrWhiteSpace(title)
+                ? LocalizationManager.T("Profiles.RoleNotAssigned")
+                : string.Format(LocalizationManager.T("Profiles.AssignedRoleFormat"), title);
+        }
+    }
+
     /// <summary>Текст ошибки валидации/операции; пустая строка — ошибок нет.</summary>
     public string? ErrorMessage
     {
@@ -244,6 +262,8 @@ public sealed class ProfilesViewModel : ViewModelBase
         EncryptPasswords = profile?.EncryptPasswordsWithProfilePassword ?? false;
         Password = string.Empty;
         OnPropertyChanged(nameof(CanEncryptPasswords));
+        // issue #204: роль зависит от выбранной записи — обновляем подпись вместе с полями.
+        OnPropertyChanged(nameof(AssignedRoleTitle));
     }
 
     private void UpdateEditingTitle()

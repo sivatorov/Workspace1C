@@ -353,4 +353,159 @@ public sealed class Issue195RdpRoundingTests
         var ex = Record.Exception(() => RemoteSessionDetector.IsRemoteSession());
         Assert.Null(ex);
     }
+
+    // ============ Единая политика радиуса содержимого (главное и дочерние окна) ============
+
+    [Fact]
+    public void ContentRoundingPolicy_MainAndChildShareSameRadius()
+    {
+        // Issue #195: единый источник радиуса содержимого для главного и дочерних
+        // окон (WindowContentRoundingPolicy.ResolveRadius) — оба получают один и тот
+        // же радиус, поэтому главное окно не может быть «с углом», а дочерние —
+        // со скруглением.
+        Assert.Equal(
+            WindowSizeMath.DefaultContentCornerRadius,
+            WindowContentRoundingPolicy.ResolveRadius(
+                ownChrome: true, systemFrame: false, opaqueMode: false, maximized: false));
+    }
+
+    [Theory]
+    [InlineData(false, false, false, false)]   // нет собственного каркаса
+    [InlineData(true, true, false, false)]     // системная рамка
+    [InlineData(true, false, true, false)]     // непрозрачный режим (X11 без композитора)
+    [InlineData(true, false, false, true)]     // развёрнутое окно
+    public void ContentRoundingPolicy_StraightCorners_WhenNotOwnChrome(
+        bool ownChrome, bool systemFrame, bool opaqueMode, bool maximized)
+    {
+        // Прямые углы: нет своего каркаса, системная рамка, непрозрачный режим
+        // (X11 без композитора/виртуализация) или развёрнутое окно — единое решение
+        // обеих платформ.
+        Assert.Equal(0, WindowContentRoundingPolicy.ResolveRadius(
+            ownChrome, systemFrame, opaqueMode, maximized));
+    }
+
+    [Fact]
+    public void ContentRoundingPolicy_TransparentBackgroundOutsideRounding()
+    {
+        // Issue #195: пока окно рисует собственное скругление (радиус > 0), фон самого
+        // окна обязан быть прозрачным — иначе непрозрачная подложка вылезает за круглую
+        // рамку в четырёх углах. При прямых углах фон прозрачным быть не обязан.
+        Assert.True(WindowContentRoundingPolicy.ShouldWindowBackgroundBeTransparent(
+            WindowSizeMath.DefaultContentCornerRadius));
+        Assert.False(WindowContentRoundingPolicy.ShouldWindowBackgroundBeTransparent(0));
+    }
+
+    [Fact]
+    public void ContentRoundingPolicy_OutermostLayerClippedAtSameRadius()
+    {
+        // Issue #195: самый внешний непрозрачный слой клипуется по скруглённому контуру
+        // тем же радиусом, что и рамка/содержимое, и не клипуется в maximized/при
+        // прямых углах.
+        Assert.True(WindowContentRoundingPolicy.ShouldClipOutermostOpaqueLayer(
+            WindowSizeMath.DefaultContentCornerRadius, maximized: false));
+        Assert.False(WindowContentRoundingPolicy.ShouldClipOutermostOpaqueLayer(
+            WindowSizeMath.DefaultContentCornerRadius, maximized: true));
+        Assert.False(WindowContentRoundingPolicy.ShouldClipOutermostOpaqueLayer(0, maximized: false));
+    }
+
+    // ===================== Source-гварды: единое решение в WPF =====================
+
+    [Fact]
+    public void SourceGuard_OwnRounding_UsesStableChromePredicate()
+    {
+        // Issue #195: «своё скруглённое содержимое» определяется устойчивым признаком
+        // HasOwnRoundedChrome (рамка/контейнер/корневой контейнер), а не моментом
+        // регистрации ContentRoot — иначе главное окно в RDP могло получить
+        // contentRadius=0 и стать «с углом», как дочерние со скруглением.
+        var helper = ReadProjectFile("Workspace1C", "Views", "WindowChromeHelper.cs");
+        Assert.Contains("HasOwnRoundedChrome", helper, StringComparison.Ordinal);
+        Assert.Contains("double contentRadius = HasOwnRoundedChrome(window) ? FrameContentCornerRadius : 0;",
+            helper, StringComparison.Ordinal);
+        Assert.DoesNotContain("contentRadius <= 0 && GetContentRoot(window) is not null",
+            helper, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void SourceGuard_OwnRounding_SuppressesDwmGlassFrame()
+    {
+        // Issue #195: при собственном скруглении расширенная «стеклянная» рамка DWM
+        // снимается (GlassFrameThickness=0) — DWM не рисует белое ребро/подложку за
+        // нашим скруглением (в RDP DWM окно не клипует).
+        var helper = ReadProjectFile("Workspace1C", "Views", "WindowChromeHelper.cs");
+        Assert.Contains("ApplyGlassFrameThicknessForRounding", helper, StringComparison.Ordinal);
+        Assert.Contains("double desired = ownRounding ? 0 : -1;", helper, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void SourceGuard_MainWindow_HeaderSharesFrameRadius()
+    {
+        // Issue #195: шапке главного окна передаётся тот же радиус верхних углов, что
+        // рамке и содержимому (TitleBarBorder передаётся в AttachFrameCornerTracking) —
+        // «рамка, шапка и содержимое используют один радиус».
+        var code = ReadProjectFile("Workspace1C", "Views", "MainWindow.xaml.cs");
+        Assert.Contains("AttachFrameCornerTracking(this, WindowFrameBorder, TitleBarBorder)",
+            code, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void SourceGuard_MainWindow_OpaqueSurfaceOnOwnRounding()
+    {
+        // Issue #195: при собственном скруглении подложка главного окна непрозрачна
+        // (полупрозрачный слой поверх непрокомпозированного белого фона давал светлый
+        // «белый артефакт» в углах); фон окна при этом прозрачный, подложка — на
+        // корневом контейнере, обрезанном по скруглению.
+        var code = ReadProjectFile("Workspace1C", "Views", "MainWindow.xaml.cs");
+        Assert.Contains("|| OwnContentRoundingActive", code, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void SourceGuard_OwnRounding_NotifiesModeChange()
+    {
+        // Issue #195: смена режима «своё скругление ↔ системное DWM» сообщается окну
+        // (OnOwnRoundingChanged), чтобы оно переключило подложку (вход/выход из RDP),
+        // и подложка не осталась в прежнем режиме.
+        var helper = ReadProjectFile("Workspace1C", "Views", "WindowChromeHelper.cs");
+        Assert.Contains("OnOwnRoundingChanged", helper, StringComparison.Ordinal);
+        Assert.Contains("tracking.OnOwnRoundingChanged?.Invoke();", helper, StringComparison.Ordinal);
+        var code = ReadProjectFile("Workspace1C", "Views", "MainWindow.xaml.cs");
+        Assert.Contains("AttachOwnContentRounding(this, RootContentHost, ApplyGlassBackground)",
+            code, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void SourceGuard_FrameCorner_LogsRoundingSourceAndGlassFrame()
+    {
+        // Issue #195: журнал frame-corner показывает источник скругления
+        // (roundingSource) и толщину «стеклянной» рамки (glassFrame) — по ним видно,
+        // что при своём скруглении расширенная рамка снята (glassFrame=0).
+        var helper = ReadProjectFile("Workspace1C", "Views", "WindowChromeHelper.cs");
+        Assert.Contains("roundingSource={DescribeRoundingSource(policy)}", helper, StringComparison.Ordinal);
+        Assert.Contains("glassFrame={DescribeGlassFrame(window)}", helper, StringComparison.Ordinal);
+    }
+
+    // ===================== Source-гварды: паритет платформ =====================
+
+    [Theory]
+    [InlineData("MainWindow.Avalonia.cs")]
+    [InlineData("ModalWindowBase.cs")]
+    public void SourceGuard_Avalonia_UsesSharedRadiusConstantAndClipPolicy(string file)
+    {
+        // Issue #195: Avalonia-слой использует ту же общую константу радиуса содержимого,
+        // что и WPF (WindowSizeMath.DefaultContentCornerRadius), и общий предикат клипа
+        // (WindowContentRoundingPolicy.ShouldClipContent) — паритет платформ.
+        var code = ReadProjectFile("Workspace1C", "Views", file);
+        Assert.Contains("WindowSizeMath.DefaultContentCornerRadius", code, StringComparison.Ordinal);
+        Assert.Contains("WindowContentRoundingPolicy.ShouldClipContent(", code, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void SourceGuard_RemoteSessionDetector_SupportsForcedOverride()
+    {
+        // Issue #195 (диагностика): детектор поддерживает принудительный режим
+        // (WS1C_FORCE_REMOTE_SESSION) для локального воспроизведения RDP-ветки и
+        // записи признака в журнал frame-corner (remoteReason=forced-remote).
+        var code = ReadProjectFile("Workspace1C", "Services", "RemoteSessionDetector.cs");
+        Assert.Contains("WS1C_FORCE_REMOTE_SESSION", code, StringComparison.Ordinal);
+        Assert.Contains("forced-remote", code, StringComparison.Ordinal);
+    }
 }

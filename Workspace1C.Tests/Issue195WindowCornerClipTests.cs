@@ -153,7 +153,9 @@ public sealed class Issue195WindowCornerClipTests
         // Главное окно WPF регистрирует корневой контейнер содержимого как ContentRoot
         // и клипуется по скруглённому контуру тем же механизмом, что и диалоги.
         var code = ReadProjectFile("Workspace1C", "Views", "MainWindow.xaml.cs");
-        Assert.Contains("WindowChromeHelper.AttachOwnContentRounding(this, RootContentHost)",
+        // Issue #195: главное окно регистрирует корневой контейнер (с колбэком смены
+        // режима скругления) — фон окна прозрачный, подложка на обрезанном контейнере.
+        Assert.Contains("WindowChromeHelper.AttachOwnContentRounding(this, RootContentHost",
             code, StringComparison.Ordinal);
 
         var xaml = ReadProjectFile("Workspace1C", "Views", "MainWindow.xaml");
@@ -168,7 +170,10 @@ public sealed class Issue195WindowCornerClipTests
         var code = ReadProjectFile("Workspace1C", "Views", "WindowChromeHelper.cs");
         Assert.Contains("ContentRootProperty", code, StringComparison.Ordinal);
         Assert.Contains("public static void AttachOwnContentRounding", code, StringComparison.Ordinal);
-        Assert.Contains("if (contentRadius <= 0 && GetContentRoot(window) is not null)",
+        // Issue #195: «своё скруглённое содержимое» — устойчивый признак
+        // HasOwnRoundedChrome (рамка/контейнер/корневой контейнер), поэтому главное
+        // окно в RDP не может получить contentRadius=0 и стать «с углом».
+        Assert.Contains("HasOwnRoundedChrome(window) ? FrameContentCornerRadius : 0",
             code, StringComparison.Ordinal);
         // Клип самого внешнего непрозрачного слоя идёт через общий предикат.
         Assert.Contains("ApplyOutermostOpaqueLayerClip(window, contentRoot)", code, StringComparison.Ordinal);

@@ -64,6 +64,34 @@ public static class RemoteSessionDetector
 #endif
 
     /// <summary>
+    /// Issue #195 (диагностика): принудительное значение детекции для локального
+    /// воспроизведения ветки «собственного скругления» без реального RDP.
+    /// Задаётся переменной окружения <c>WS1C_FORCE_REMOTE_SESSION</c>
+    /// (<c>1</c>/<c>true</c> — как удалённый сеанс, <c>0</c>/<c>false</c> — как локальный;
+    /// пусто/не задано — обычная детекция). Нужно, чтобы снять и сравнить
+    /// frame-corner-диагностику и скриншоты углов в RDP-режиме на локальной машине.
+    /// </summary>
+    private static readonly bool? ForcedOverride = ReadForcedOverride();
+
+    private static bool? ReadForcedOverride()
+    {
+        try
+        {
+            var raw = Environment.GetEnvironmentVariable("WS1C_FORCE_REMOTE_SESSION");
+            if (string.IsNullOrWhiteSpace(raw))
+                return null;
+            raw = raw.Trim();
+            if (raw is "0" or "false" or "False" or "FALSE")
+                return false;
+            return true;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
     /// <c>true</c> — текущий сеанс удалённый (RDP/Remote Desktop Services); иначе
     /// <c>false</c>. На не-Windows всегда <c>false</c>. Не бросает исключений: при
     /// недоступности Win32 API считает сеанс локальным (безопасный фолбэк — поведение
@@ -81,6 +109,13 @@ public static class RemoteSessionDetector
     public static bool IsRemoteSession(out string reason)
     {
 #if WINDOWS
+        // Issue #195 (диагностика): принудительный режим для локального
+        // воспроизведения RDP-ветки (переменная окружения WS1C_FORCE_REMOTE_SESSION).
+        if (ForcedOverride is { } forced)
+        {
+            reason = forced ? "forced-remote" : "forced-local";
+            return forced;
+        }
         reason = "local";
         try
         {

@@ -1256,7 +1256,18 @@ public sealed class RacClient : IRacClient
             Governance.DangerousOperationKind.DropServerInfobase,
             $"{parameters?.Address}:{parameters?.Port}", $"infobase={infobaseId}");
         if (gate.IsBlocked)
+        {
+            // issue #204: причина блокировки правами роли (или требование согласования
+            // второго участника) НЕ теряется — попадает в LastActionError, чтобы
+            // вызывающий код (монитор серверов) показал пользователю понятное сообщение
+            // с указанием, где выдать право («Утилиты → Роли и права… · ПРО»), а не
+            // диалог с запросом логина/пароля администратора ИБ. Признак
+            // LastActionBlockedByPolicy позволяет отличить блокировку правами от ошибки rac.
+            LastActionError = gate.Message;
+            LastActionBlockedByPolicy = true;
             return false;
+        }
+        LastActionBlockedByPolicy = false;
 
         var ok = await RunActionAsync(parameters, cancellationToken,
             InfobaseDropArgs(clusterId, infobaseId, dropDatabase, infobaseUser, infobasePassword)).ConfigureAwait(false);
@@ -1267,6 +1278,9 @@ public sealed class RacClient : IRacClient
 
     /// <inheritdoc />
     public string LastActionError { get; private set; } = string.Empty;
+
+    /// <inheritdoc />
+    public bool LastActionBlockedByPolicy { get; private set; }
 
     /// <summary>
     /// Собирает аргументы командной строки rac:

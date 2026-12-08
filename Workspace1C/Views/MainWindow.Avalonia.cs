@@ -159,6 +159,11 @@ namespace Workspace1C
         /// «без скругления»).
         /// </summary>
         private double GlassCornerRadius =>
+            // Issue #195: общая константа радиуса содержимого с WPF
+            // (WindowChromeHelper). Скругление не рисуем при системной рамке/в
+            // непрозрачном режиме (там углы прямые). Клип по скруглённому контуру —
+            // через общую политику WindowContentRoundingPolicy.ShouldClipContent,
+            // поэтому главное и дочерние окна совпадают.
             _useSystemTitleBar || _opaqueWindow ? 0 : WindowSizeMath.DefaultContentCornerRadius;
 
         public MainWindow(MainViewModel viewModel)

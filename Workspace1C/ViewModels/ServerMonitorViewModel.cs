@@ -61,6 +61,16 @@ public sealed class ServerMonitorViewModel : ViewModelBase, IDisposable
     private readonly Func<string, string?, string?, DropRetryResult>? _dropRetryDialog;
 
     /// <summary>
+    /// Создание модального блокирующего окна прогресса удаления базы из кластера
+    /// (issue #205): реализует окно монитора (WPF/Avalonia), чтобы VM оставалась
+    /// тестируемой. VM сообщает текущий шаг через <see cref="IInfobaseDropProgress.Report"/>
+    /// и закрывает окно по завершении операции (успех/ошибка/отмена) через
+    /// <see cref="IInfobaseDropProgress.Close"/>. null — окно прогресса недоступно
+    /// (тесты/окно без поддержки): прежнее поведение без окна.
+    /// </summary>
+    private readonly Func<IInfobaseDropProgress?>? _dropProgressFactory;
+
+    /// <summary>
     /// Провайдер асинхронной паузы (issue #69): в продакшене null (используется
     /// Task.Delay), в тестах — мгновенная задержка, чтобы ретраи завершения сеансов
     /// не ждали реальные 1–2 секунды.
@@ -146,6 +156,13 @@ public sealed class ServerMonitorViewModel : ViewModelBase, IDisposable
     /// тестируемой; null — диалог недоступен, при ошибке удаления показывается
     /// прежнее предупреждение с одной кнопкой OK.
     /// </param>
+    /// <param name="dropProgress">
+    /// Создание модального блокирующего окна прогресса удаления базы из кластера
+    /// (issue #205): фабрика возвращает область прогресса, которой VM сообщает
+    /// текущий шаг операции. Реализует окно монитора — чтобы VM оставалась
+    /// тестируемой; null — окно прогресса недоступно (тесты/окно без поддержки),
+    /// прежнее поведение без окна.
+    /// </param>
     public ServerMonitorViewModel(
         IRacClient rac,
         IDialogService dialogs,
@@ -156,13 +173,15 @@ public sealed class ServerMonitorViewModel : ViewModelBase, IDisposable
         LicenseManager? licenseAlerts = null,
         int licenseFreeThreshold = 0,
         int licenseAlertRepeatHours = 24,
-        Func<TimeSpan, Task>? asyncDelay = null)
+        Func<TimeSpan, Task>? asyncDelay = null,
+        Func<IInfobaseDropProgress?>? dropProgress = null)
     {
         _rac = rac ?? throw new ArgumentNullException(nameof(rac));
         _dialogs = dialogs ?? throw new ArgumentNullException(nameof(dialogs));
         _dispatchToUi = dispatchToUi;
         _serverListStore = serverListStore;
         _dropRetryDialog = dropRetryDialog;
+        _dropProgressFactory = dropProgress;
         _ringLicenses = ringLicenses;
         _licenseAlerts = licenseAlerts;
         _licenseFreeThreshold = licenseFreeThreshold;
@@ -1107,6 +1126,12 @@ public sealed class ServerMonitorViewModel : ViewModelBase, IDisposable
         if (row is null || !HasConnected || SelectedClusterId is not Guid clusterId)
             return;
 
+        // issue #205: модальное блокирующее окно прогресса с текстовым описанием
+        // текущего действия. Окно создаётся колбэком из окна монитора (VM остаётся
+        // тестируемой); при отсутствии колбэка прогресс не показывается — прежнее
+        // поведение. Закрывается в finally (успех/ошибка/отмена).
+        var progress = CreateDropProgress();
+
         // issue #69, комментарий 7OH от 2026-10-27: «отключать автообновление данных
         // на время, если оно было включено» — тик таймера перезапрашивает сеансы/
         // соединения и может пересоздавать соединения во время удаления базы.
@@ -1126,14 +1151,27 @@ public sealed class ServerMonitorViewModel : ViewModelBase, IDisposable
         string? retryNote = null;
         try
         {
+            ReportDropProgress(progress, "ServerMonitor.Infobase.Drop.Progress.Prepare");
             while (true)
             {
-                var (ok, detail) = await TryDropInfobaseAsync(
-                    row, clusterId, dropDatabase, infobaseUser, infobasePassword).ConfigureAwait(false);
+                var (ok, detail, blockedByPolicy) = await TryDropInfobaseAsync(
+                    row, clusterId, dropDatabase, infobaseUser, infobasePassword, progress).ConfigureAwait(false);
                 if (ok)
                 {
                     StatusText = string.Format(
                         LocalizationManager.T("ServerMonitor.Infobase.Status.DroppedFormat"), row.Name);
+                    return;
+                }
+
+                if (blockedByPolicy)
+                {
+                    // issue #204: операция запрещена правом учётной записи (или требует
+                    // согласования второго участника) — показываем понятную причину
+                    // (сообщение единой точки проверки) с указанием, где выдать право
+                    // («Утилиты → Роли и права… · ПРО»), и НЕ предлагаем ввод логина/
+                    // пароля администратора ИБ (диалог повтора не открывается).
+                    ShowWarningOnUi(detail, LocalizationManager.T("ServerMonitor.Infobase.DropBlockedTitle"));
+                    StatusText = detail;
                     return;
                 }
 
@@ -1163,6 +1201,7 @@ public sealed class ServerMonitorViewModel : ViewModelBase, IDisposable
                 // «Установить блокировку регламентных заданий» в диалоге повтора).
                 if (answer.BlockScheduledJobs)
                 {
+                    ReportDropProgress(progress, "ServerMonitor.Infobase.Drop.Progress.BlockJobs");
                     // Учётные данные администратора ИБ из диалога применяются к rac
                     // «infobase info» (догрузка параметров СУБД) и к «infobase update
                     // --scheduled-jobs-deny=on» (issue #69, комментарий 7OH от 2026-10-27:
@@ -1190,6 +1229,7 @@ public sealed class ServerMonitorViewModel : ViewModelBase, IDisposable
 
                 if (answer.TerminateSessions)
                 {
+                    ReportDropProgress(progress, "ServerMonitor.Infobase.Drop.Progress.ReleaseSessions");
                     // issue #69: rac не удаляет базу, пока её занимают активные сеансы
                     // (соединения, HTTP-сервисы). Кнопка диалога «Завершить сеансы и
                     // повторить» — явное согласие пользователя на разрыв сеансов; сам
@@ -1229,11 +1269,71 @@ public sealed class ServerMonitorViewModel : ViewModelBase, IDisposable
         }
         finally
         {
+            ReportDropProgress(progress, "ServerMonitor.Infobase.Drop.Progress.Refresh");
             Refresh();
             // issue #69, комментарий 7OH от 2026-10-27: автообновление возвращается
             // в исходное состояние после операции удаления базы.
             if (autoRefreshWasEnabled)
                 SetAutoRefreshEnabled(true);
+            // issue #205: окно прогресса закрывается по завершении операции
+            // (успех/ошибка/отмена) и снимает блокировку с окна монитора.
+            CloseDropProgress(progress);
+        }
+    }
+
+    /// <summary>
+    /// Создание модального окна прогресса удаления базы (issue #205) через фабрику
+    /// из окна монитора. null — фабрика не задана (тесты/окно без поддержки).
+    /// Ошибка создания окна не должна ронять операцию удаления: прогресс просто
+    /// не показывается.
+    /// </summary>
+    private IInfobaseDropProgress? CreateDropProgress()
+    {
+        if (_dropProgressFactory is null)
+            return null;
+        try
+        {
+            return _dropProgressFactory();
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// Сообщение текущего шага окну прогресса (issue #205). Ошибка отображения
+    /// прогресса не должна ронять операцию удаления.
+    /// </summary>
+    private static void ReportDropProgress(IInfobaseDropProgress? progress, string stepKey)
+    {
+        if (progress is null)
+            return;
+        try
+        {
+            progress.Report(LocalizationManager.T(stepKey));
+        }
+        catch
+        {
+            // Ошибка отображения шага прогресса не важна для самой операции.
+        }
+    }
+
+    /// <summary>
+    /// Закрытие окна прогресса удаления базы (issue #205). Ошибка закрытия не
+    /// должна ронять операцию удаления.
+    /// </summary>
+    private static void CloseDropProgress(IInfobaseDropProgress? progress)
+    {
+        if (progress is null)
+            return;
+        try
+        {
+            progress.Close();
+        }
+        catch
+        {
+            // Ошибка закрытия окна прогресса не важна для самой операции.
         }
     }
 
@@ -1242,11 +1342,15 @@ public sealed class ServerMonitorViewModel : ViewModelBase, IDisposable
     /// администратора ИБ, issue #69): исключения rac превращаются в текст ошибки,
     /// наружу не пробрасываются — цикл повтора решает, пробовать ли ещё.
     /// </summary>
-    private async Task<(bool Ok, string Detail)> TryDropInfobaseAsync(
-        RacInfobaseRow row, Guid clusterId, bool dropDatabase, string? infobaseUser, string? infobasePassword)
+    private async Task<(bool Ok, string Detail, bool BlockedByPolicy)> TryDropInfobaseAsync(
+        RacInfobaseRow row, Guid clusterId, bool dropDatabase, string? infobaseUser, string? infobasePassword,
+        IInfobaseDropProgress? progress = null)
     {
         try
         {
+            // issue #205: перед разрывом соединений/завершением сеансов базы окно
+            // прогресса показывает «Снятие активных сеансов…».
+            ReportDropProgress(progress, "ServerMonitor.Infobase.Drop.Progress.ReleaseSessions");
             // issue #69, комментарий 7OH от 2026-10-26: перед КАЖДЫМ «infobase drop»
             // (и при повторе) гарантированно разрываем соединения и завершаем сеансы
             // именно этой базы — иначе rac возвращает «Информационная база имеет
@@ -1258,7 +1362,7 @@ public sealed class ServerMonitorViewModel : ViewModelBase, IDisposable
             var (releaseOk, releaseDetail, disconnected, terminated) = await ReleaseInfobaseActivityAsync(
                 row.InfobaseId, clusterId, infobaseUser, infobasePassword).ConfigureAwait(false);
             if (!releaseOk)
-                return (false, releaseDetail);
+                return (false, releaseDetail, false);
             if (disconnected > 0 || terminated > 0)
             {
                 // Сводка шагов остаётся в статус-строке: «Перед удалением завершено
@@ -1266,16 +1370,19 @@ public sealed class ServerMonitorViewModel : ViewModelBase, IDisposable
                 StatusText = releaseDetail;
             }
 
+            // issue #205: перед самим удалением окно прогресса показывает
+            // «Удаление базы из кластера…».
+            ReportDropProgress(progress, "ServerMonitor.Infobase.Drop.Progress.Dropping");
             var ok = await _rac.DropInfobaseAsync(
                 BuildParams(), clusterId, row.InfobaseId, dropDatabase,
                 infobaseUser, infobasePassword).ConfigureAwait(false);
             return ok
-                ? (true, string.Empty)
-                : (false, BuildActionError(_rac.LastActionError));
+                ? (true, string.Empty, false)
+                : (false, BuildActionError(_rac.LastActionError), _rac.LastActionBlockedByPolicy);
         }
         catch (Exception ex)
         {
-            return (false, BuildErrorMessage(ex));
+            return (false, BuildErrorMessage(ex), false);
         }
     }
 

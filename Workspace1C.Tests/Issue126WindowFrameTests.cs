@@ -128,7 +128,9 @@ namespace Workspace1C.Tests
             Assert.Contains("BorderThickness=\"1\" CornerRadius=\"0\"", xaml, StringComparison.Ordinal);
 
             var code = ReadProjectFile(Path.Combine("Workspace1C", "Views", "MainWindow.xaml.cs"));
-            Assert.Contains("WindowChromeHelper.AttachFrameCornerTracking(this, WindowFrameBorder)",
+            // Issue #195: вместе с рамкой передаётся шапка (TitleBarBorder) — её верхние
+            // углы получают тот же радиус, что рамка и содержимое.
+            Assert.Contains("WindowChromeHelper.AttachFrameCornerTracking(this, WindowFrameBorder, TitleBarBorder)",
                 code, StringComparison.Ordinal);
         }
 
@@ -169,7 +171,10 @@ namespace Workspace1C.Tests
             // В политику передаётся фактический радиус содержимого: у диалогов — общая
             // константа, у окон с собственным каркасом — 0 (явный opt-out).
             Assert.Contains("ContentCornerRadius: contentRadius", code, StringComparison.Ordinal);
-            Assert.Contains("GetContentBorder(window) is not null ? FrameContentCornerRadius : 0", code,
+            // Issue #195: «своё скруглённое содержимое» — устойчивый признак
+            // HasOwnRoundedChrome (рамка/контейнер/корневой контейнер), единый для
+            // главного и дочерних окон.
+            Assert.Contains("HasOwnRoundedChrome(window) ? FrameContentCornerRadius : 0", code,
                 StringComparison.Ordinal);
             Assert.Contains("WindowSizeMath.ResolveFrameCornerRadius(", code, StringComparison.Ordinal);
         }
@@ -250,7 +255,9 @@ namespace Workspace1C.Tests
             // WindowSizeMath.DefaultContentCornerRadius, поэтому рамка и содержимое
             // совпадают на обеих платформах.
             var wpf = ReadProjectFile(Path.Combine("Workspace1C", "Views", "WindowChromeHelper.cs"));
-            Assert.Contains("GetContentBorder(window) is not null ? FrameContentCornerRadius : 0", wpf,
+            // Issue #195: радиус содержимого берётся из устойчивого признака своего
+            // каркаса (главное и дочерние окна совпадают), константа — общая с Avalonia.
+            Assert.Contains("HasOwnRoundedChrome(window) ? FrameContentCornerRadius : 0", wpf,
                 StringComparison.Ordinal);
             Assert.Contains("FrameContentCornerRadius = WindowSizeMath.DefaultContentCornerRadius", wpf,
                 StringComparison.Ordinal);
