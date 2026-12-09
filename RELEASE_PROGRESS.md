@@ -17,7 +17,7 @@
 |---|----------|-------|--------------|-----------------|--------|---------|
 | 195 | Края окна 2 | 7OH | 33 | 7OH | **READY** | Б |
 | 206 | Заливка поплыла | 7OH | 4 | 7OH | **READY** | Б |
-| 203 | Недостаточно прав | 7OH | 18 | 7OH | **READY** | Б |
+| 203 | Недостаточно прав | 7OH | 18 | 7OH | **DONE** | Б |
 | 207 | Кнопка Очистить в поле поиска по настройкам | ArtyoZ | 3 | 7OH | **DONE** | Б |
 
 У всех 4 Issue последний комментарий — не от `sivatorov` → все подлежат обработке (Вариант Б).
@@ -38,9 +38,9 @@
 ### Общий прогресс (1.0.2.2)
 
 - Найдено открытых Issues: 4
-- READY: 3 (#195, #206, #203)
+- READY: 2 (#195, #206)
 - IN_PROGRESS: 0
-- DONE: 1 (#207)
+- DONE: 2 (#207, #203)
 - SKIPPED (последний комментарий от меня): 0
 - BLOCKED: 0
 - NEEDS_CLARIFICATION: 0
@@ -126,6 +126,46 @@
 **Ограничения.** Полноценные UI-тесты недоступны (WPF/Avalonia требуют реального окна) — поведение
 проверено source-guard'ами по разметке/коду и логике ветвления; финальная визуальная проверка ESC —
 на последующих этапах/релизной приёмке.
+
+### Реализация Issue #203 (ЭТАП 6 — DONE)
+
+Статус: **DONE**. Локальный коммит в репозитории ПРО (`main`, push не выполнялся). Версия исходников
+не менялась — остаётся **1.0.2.1** (поднятие до 1.0.2.2 выполняется один раз на ЭТАПЕ 10).
+
+**Суть.** Устранена остаточная вертикальная прокрутка окна «Роли и права» и уменьшены вертикальные
+зазоры «ряд кнопок → список» в двух местах (список ролей и список сопоставлений). Введена отдельная
+константа `ListGap` (= 4 DIP, меньше `GroupSpacing` = 8): список относится к той же логической группе,
+что и кнопки, поэтому не должен отделяться «межгрупповым» зазором. Обе реализации (`WithListGap` в WPF
+и Avalonia) переведены на `ListGap`; `EstimatedContentHeight()` пересчитан (два слагаемых
+`GroupSpacing + ListHeight` → `ListGap + ListHeight`), запас бюджета при дефолтном размере окна (700 DIP)
+вырос с 34 до 42 DIP. `ScrollViewer` сохранён как страховка для уменьшенного окна.
+
+**Изменённые файлы (ПРО):**
+- [`GovernanceHelpLayout.cs`](../Workspace1C.Pro/src/Governance/GovernanceHelpLayout.cs) — новая константа
+  `ListGap = 4`; `EstimatedContentHeight()` использует `ListGap` для обоих списков (роли и сопоставления).
+- [`RolesWindow.cs`](../Workspace1C.Pro/src/Governance/RolesWindow.cs) (WPF) — `WithListGap` использует
+  `GovernanceHelpLayout.ListGap` (зазор «кнопки → список» в 2 местах).
+- [`RolesWindow.Avalonia.cs`](../Workspace1C.Pro/src/Governance/RolesWindow.Avalonia.cs) (Avalonia) —
+  симметричный `WithListGap`.
+- [`GovernanceTests.cs`](../Workspace1C.Pro/tests/Workspace1C.Pro.Tests/GovernanceTests.cs) — обновлены
+  `EstimatedContentHeight_FitsDefaultWindow` (запас ≥ 40 DIP), `LayoutPolicy_ValuesWithinSpec` (границы
+  `ListGap`), `LineSpacing_AppliedToWrapPanelsAndLists_InBothRoleWindows` (использование `ListGap`);
+  добавлены `ListGap_SmallerThanGroupSpacing` и `WithListGap_UsesListGap_BothWindows`.
+
+**Тесты ПРО.** Целевые `--filter "FullyQualifiedName~Governance"` (`-c Release`) — **пройдено 35,
+не пройдено 0**; новые тесты #203 — **4/4**; полный прогон `Workspace1C.Pro.Tests` (`-c Release`) —
+**пройдено 287, не пройдено 0, пропущено 0**.
+
+**Сборки.** WPF (Windows): `build-windows-single-file.ps1 -Configuration Release` → `Workspace1C.exe`
+(82.1 МБ), `proModules=true`, **0 ошибок**; Linux/Avalonia: `build-linux-single-file.ps1 -Configuration Release`
+→ `Workspace1C` (51.9 МБ), **0 ошибок**.
+
+**Коммит ПРО.** `87558e5` — `#203: уменьшены отступы «кнопки → список», устранена остаточная прокрутка (ПРО)`
+(`main`, push не выполнялся).
+
+**Ограничения.** Полноценные UI-тесты окна недоступны (WPF/Avalonia требуют реального окна) — бюджет и
+зазоры проверены чистой политикой `GovernanceHelpLayout` и source-guard'ами по обеим реализациям;
+финальная визуальная проверка (отсутствие прокрутки) — на регрессной/релизной приёмке.
 
 ## Общая информация
 
