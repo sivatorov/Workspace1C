@@ -566,6 +566,7 @@
     "Settings.Title": "Настройки",
     "Settings.Search.Placeholder": "Поиск по настройкам…",
     "Settings.Search.NoResults": "Ничего не найдено",
+    "Settings.Search.Clear": "Очистить поиск",
     "Settings.Search.ResultsSection": "Раздел",
     "Settings.TabPlatforms": "Платформы",
     "Settings.TabDisplay": "Отображение",

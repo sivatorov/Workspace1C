@@ -369,14 +369,28 @@
                 <ColumnDefinition Width="Auto"/>
             </Grid.ColumnDefinitions>
             <Grid Grid.Column="0">
-                <TextBox x:Name="SettingsSearchBox" Height="34"
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <TextBox x:Name="SettingsSearchBox" Grid.Column="0" Height="34"
                          VerticalContentAlignment="Center" Padding="10,0,10,0"
                          TextChanged="OnSettingsSearchTextChanged"/>
-                <TextBlock x:Name="SettingsSearchPlaceholder"
+                <TextBlock x:Name="SettingsSearchPlaceholder" Grid.Column="0"
                            Text="{loc:Loc Settings.Search.Placeholder}"
                            Margin="12,0,0,0" VerticalAlignment="Center"
                            IsHitTestVisible="False"
                            Foreground="{DynamicResource TextSecondaryBrush}"/>
+                <!-- Кнопка очистки поля поиска (issue #207): видна только при непустом
+                     тексте, по нажатию очищает запрос и возвращает фокус в поле. -->
+                <Button x:Name="SettingsSearchClearButton" Grid.Column="1"
+                        Background="Transparent" BorderThickness="0"
+                        Padding="8,0" Margin="2,0,0,0" Cursor="Hand"
+                        Visibility="Collapsed" Click="OnSettingsSearchClear"
+                        ToolTip="{loc:Loc Settings.Search.Clear}">
+                    <Path Data="{DynamicResource IconClose}" Stretch="Uniform"
+                          Fill="{DynamicResource TextSecondaryBrush}" Width="13" Height="13"/>
+                </Button>
             </Grid>
             <TextBlock x:Name="SettingsSearchNoResults" Grid.Column="1"
                        Margin="10,0,0,0" VerticalAlignment="Center"

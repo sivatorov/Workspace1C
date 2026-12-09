@@ -566,6 +566,7 @@
     "Settings.Title": "Settings",
     "Settings.Search.Placeholder": "Search settings…",
     "Settings.Search.NoResults": "Nothing found",
+    "Settings.Search.Clear": "Clear search",
     "Settings.Search.ResultsSection": "Section",
     "Settings.TabPlatforms": "Platforms",
     "Settings.TabDisplay": "Display",

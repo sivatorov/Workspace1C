@@ -26,6 +26,20 @@ namespace Workspace1C
         }
 
         /// <summary>
+        /// Сброс поиска по настройкам (issue #207): очищает поле и возвращает фокус.
+        /// Пустой текст пересобирает результаты — попап и «ничего не найдено»
+        /// закрываются существующей логикой <see cref="UpdateSettingsSearchResults"/>.
+        /// </summary>
+        private void OnSettingsSearchClear(object sender, RoutedEventArgs e)
+        {
+            if (SettingsSearchBox == null)
+                return;
+
+            SettingsSearchBox.Text = string.Empty;
+            SettingsSearchBox.Focus();
+        }
+
+        /// <summary>
         /// Обновляет результаты поиска по текущему запросу. Пустой запрос очищает
         /// список и прячет попап (issue #201: «пустой запрос → пусто»).
         /// </summary>
@@ -36,6 +50,10 @@ namespace Workspace1C
 
             if (SettingsSearchPlaceholder != null)
                 SettingsSearchPlaceholder.Visibility = hasQuery ? Visibility.Collapsed : Visibility.Visible;
+
+            // Кнопка очистки видна только при непустом запросе (issue #207).
+            if (SettingsSearchClearButton != null)
+                SettingsSearchClearButton.Visibility = hasQuery ? Visibility.Visible : Visibility.Collapsed;
 
             if (!hasQuery)
             {
