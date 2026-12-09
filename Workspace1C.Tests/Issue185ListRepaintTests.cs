@@ -140,14 +140,17 @@ public sealed class Issue185ListRepaintTests
         var source = ReadProjectFile("Workspace1C", "Views", "MainWindow.xaml.cs");
         var body = ExtractMethod(source, "private void OnWindowSourceInitialized");
 
-        // Вызов ApplySystemBackdrop гейтится политикой: при системной рамке не
-        // выполняется (no-op), фон остаётся непрозрачным (ApplyGlassBackground).
-        var gate = body.IndexOf("UseAcrylicBackdrop(_usesSystemTitleBar)", StringComparison.Ordinal);
-        var call = body.IndexOf("ApplySystemBackdrop(hwnd);", StringComparison.Ordinal);
-        Assert.True(gate >= 0,
-            "OnWindowSourceInitialized не использует SystemTitleBarCompositionPolicy.");
-        Assert.True(call > gate,
-            "ApplySystemBackdrop вызывается без гейта _usesSystemTitleBar.");
+        // Issue #195/#206 (1.0.2.3): режим окна применяется из ЕДИНОЙ точки
+        // ApplyBackdropMode (вместо разрозненных ApplySystemBackdrop/ApplyCornerPreference).
+        var call = body.IndexOf("WindowChromeHelper.ApplyBackdropMode(this)", StringComparison.Ordinal);
+        Assert.True(call >= 0,
+            "OnWindowSourceInitialized не вызывает WindowChromeHelper.ApplyBackdropMode.");
+
+        // Гейт системной рамки (#185) — внутри помощника: при системной рамке acrylic
+        // не включается (no-op), фон остаётся непрозрачным (ApplyGlassBackground).
+        var helper = ReadProjectFile("Workspace1C", "Views", "WindowChromeHelper.cs");
+        Assert.Contains("SystemTitleBarCompositionPolicy.UseAcrylicBackdrop(UseSystemTitleBar)",
+            helper, StringComparison.Ordinal);
     }
 
     [Fact]

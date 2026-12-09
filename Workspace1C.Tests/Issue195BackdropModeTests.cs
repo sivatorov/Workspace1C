@@ -1,0 +1,278 @@
+using System;
+using System.IO;
+using System.Linq;
+using Workspace1C;
+using Xunit;
+
+namespace Workspace1C.Tests;
+
+/// <summary>
+/// Issue #195 «Края окна 2» / #206 «Заливка поплыла» (цикл 1.0.2.3): стражи единого
+/// «авторитета» скругления и фона на окно:
+/// <list type="bullet">
+/// <item>чистая политика режима окна <see cref="WindowBackdropModePolicy"/>
+/// (<c>DwmRounded</c>/<c>OwnRounded</c>/<c>Square</c>) — матрица сред §3 дизайна;</item>
+/// <item>единая точка применения режима <c>ApplyBackdropMode</c>;</item>
+/// <item>единый помощник скругления слоя <c>ApplyLayerRounding</c> (CornerRadius и Clip
+/// вместе из одного набора углов — H2);</item>
+/// <item>регион с перерисовкой на ресайзе (#206).</item>
+/// </list>
+/// </summary>
+public sealed class Issue195BackdropModeTests
+{
+    private static string FindRepoRoot()
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "Workspace1C.slnx")))
+            dir = dir.Parent;
+        Assert.NotNull(dir);
+        return dir!.FullName;
+    }
+
+    private static string ReadProjectFile(params string[] parts)
+    {
+        var path = Path.Combine(new[] { FindRepoRoot() }.Concat(parts).ToArray());
+        Assert.True(File.Exists(path), $"Файл проекта не найден: {path}");
+        return File.ReadAllText(path);
+    }
+
+    private static string Squash(string s) =>
+        new string(s.Where(ch => !char.IsWhiteSpace(ch)).ToArray());
+
+    private static string ExtractBetween(string source, string startAnchor, string endAnchor)
+    {
+        int start = source.IndexOf(startAnchor, StringComparison.Ordinal);
+        Assert.True(start >= 0, $"Не найден якорь начала: {startAnchor}");
+        int end = source.IndexOf(endAnchor, start, StringComparison.Ordinal);
+        Assert.True(end > start, $"Не найден якорь конца: {endAnchor}");
+        return source[start..end];
+    }
+
+    private static WindowBackdropModePolicy.Inputs Inputs(
+        bool composition = true, bool remote = false, bool osRounds = true,
+        bool maximized = false, bool systemFrame = false, bool optOut = false,
+        bool doNotRound = false, bool ownChrome = true) =>
+        new(CompositionEnabled: composition, RemoteSession: remote, OsRoundsWindows: osRounds,
+            Maximized: maximized, SystemFrame: systemFrame, FrameOptOut: optOut,
+            DwmDoNotRound: doNotRound, HasOwnChrome: ownChrome);
+
+    // ===================== Матрица сред (§3): ровно один режим =====================
+
+    [Fact]
+    public void Resolve_LocalWindows11_Composited_DwmRounded()
+    {
+        // Локальная Windows 11, композиция вкл.: скругление и обрезку подложки даёт
+        // DWM — регион не нужен, backdrop разрешён, фон может быть прозрачным.
+        var mode = WindowBackdropModePolicy.Resolve(Inputs());
+
+        Assert.Equal(WindowBackdropMode.DwmRounded, mode);
+        Assert.True(WindowBackdropModePolicy.AllowsSystemBackdrop(mode));
+        Assert.False(WindowBackdropModePolicy.RequiresWindowRegion(mode));
+        Assert.False(WindowBackdropModePolicy.RequiresOpaqueWindowBackground(mode));
+    }
+
+    [Fact]
+    public void Resolve_RemoteSession_OwnRounded()
+    {
+        // RDP/ICA: системному скруглению не доверяем — скругление рисуем сами
+        // (регион + клип), фон непрозрачный, backdrop снят.
+        var mode = WindowBackdropModePolicy.Resolve(Inputs(remote: true));
+
+        Assert.Equal(WindowBackdropMode.OwnRounded, mode);
+        Assert.True(WindowBackdropModePolicy.RequiresWindowRegion(mode));
+        Assert.False(WindowBackdropModePolicy.AllowsSystemBackdrop(mode));
+        Assert.True(WindowBackdropModePolicy.RequiresOpaqueWindowBackground(mode));
+    }
+
+    [Theory]
+    [InlineData(false, true)]  // Windows 10 (ОС не скругляет окна)
+    [InlineData(true, false)]  // композиция выключена
+    [InlineData(false, false)] // и то, и другое
+    public void Resolve_Win10OrCompositionOff_OwnRounded(bool composition, bool osRounds)
+    {
+        var mode = WindowBackdropModePolicy.Resolve(Inputs(composition: composition, osRounds: osRounds));
+
+        Assert.Equal(WindowBackdropMode.OwnRounded, mode);
+        Assert.True(WindowBackdropModePolicy.RequiresWindowRegion(mode));
+    }
+
+    [Fact]
+    public void Resolve_DwmDoNotRound_OwnRounded()
+    {
+        // DWM явно «не скруглять» (DWMWCS_DO_NOT_ROUND): скругление рисуем сами.
+        var mode = WindowBackdropModePolicy.Resolve(Inputs(doNotRound: true));
+        Assert.Equal(WindowBackdropMode.OwnRounded, mode);
+    }
+
+    [Fact]
+    public void Resolve_Maximized_Square()
+    {
+        var mode = WindowBackdropModePolicy.Resolve(Inputs(maximized: true));
+        Assert.Equal(WindowBackdropMode.Square, mode);
+        Assert.False(WindowBackdropModePolicy.RequiresWindowRegion(mode));
+        Assert.True(WindowBackdropModePolicy.RequiresOpaqueWindowBackground(mode));
+    }
+
+    [Fact]
+    public void Resolve_SystemFrame_Square()
+    {
+        // Системная рамка (#183): своего скругления нет — прямые углы.
+        var mode = WindowBackdropModePolicy.Resolve(Inputs(systemFrame: true));
+        Assert.Equal(WindowBackdropMode.Square, mode);
+        Assert.False(WindowBackdropModePolicy.AllowsSystemBackdrop(mode));
+    }
+
+    [Fact]
+    public void Resolve_FrameOptOut_Square()
+    {
+        // Отказ от собственной рамки (ShowWindowFrame=false) — прямые углы.
+        var mode = WindowBackdropModePolicy.Resolve(Inputs(optOut: true));
+        Assert.Equal(WindowBackdropMode.Square, mode);
+    }
+
+    [Fact]
+    public void Resolve_NoOwnChrome_StraightCorners()
+    {
+        // Нет собственного каркаса — не «угадываем» скругление даже там, где оно
+        // в принципе могло бы рисоваться своими средствами (RDP/Win10).
+        var mode = WindowBackdropModePolicy.Resolve(Inputs(remote: true, ownChrome: false));
+        Assert.Equal(WindowBackdropMode.Square, mode);
+    }
+
+    [Fact]
+    public void Resolve_Priority_MaximizedBeatsOwnRounding()
+    {
+        // Приоритет: maximized/systemFrame/opt-out перебивают собственное скругление.
+        Assert.Equal(WindowBackdropMode.Square,
+            WindowBackdropModePolicy.Resolve(Inputs(remote: true, maximized: true)));
+        Assert.Equal(WindowBackdropMode.Square,
+            WindowBackdropModePolicy.Resolve(Inputs(remote: true, systemFrame: true)));
+        Assert.Equal(WindowBackdropMode.Square,
+            WindowBackdropModePolicy.Resolve(Inputs(remote: true, optOut: true)));
+    }
+
+    [Fact]
+    public void Resolve_Priority_RemoteBeatsDwm()
+    {
+        // RDP перебивает «Windows 11 + композиция»: DWM окно не клипует.
+        Assert.Equal(WindowBackdropMode.OwnRounded,
+            WindowBackdropModePolicy.Resolve(Inputs(remote: true, osRounds: true, composition: true)));
+    }
+
+    [Fact]
+    public void BackgroundOpacity_OwnRoundedAndSquare_Opaque()
+    {
+        // Фон непрозрачен везде, где композитор прозрачность не гарантирует
+        // (OwnRounded/Square); прозрачность допустима только в DwmRounded.
+        Assert.True(WindowBackdropModePolicy.RequiresOpaqueWindowBackground(WindowBackdropMode.OwnRounded));
+        Assert.True(WindowBackdropModePolicy.RequiresOpaqueWindowBackground(WindowBackdropMode.Square));
+        Assert.False(WindowBackdropModePolicy.RequiresOpaqueWindowBackground(WindowBackdropMode.DwmRounded));
+    }
+
+    // ===================== Единая точка применения режима =====================
+
+    [Fact]
+    public void Helper_HasSingleApplyBackdropModeUsingPolicy()
+    {
+        var helper = ReadProjectFile("Workspace1C", "Views", "WindowChromeHelper.cs");
+        var body = ExtractBetween(helper,
+            "public static void ApplyBackdropMode(Window window)",
+            "private static WindowBackdropMode ResolveBackdropMode(Window window)");
+
+        Assert.Contains("ResolveBackdropMode(window)", body, StringComparison.Ordinal);
+        Assert.Contains("ApplyCornerPreference(window)", body, StringComparison.Ordinal);
+        Assert.Contains("ApplySystemBackdrop(window)", body, StringComparison.Ordinal);
+        Assert.Contains("ApplyGlassFrameThicknessForRounding(", body, StringComparison.Ordinal);
+
+        var resolve = ExtractBetween(helper,
+            "private static WindowBackdropMode ResolveBackdropMode(Window window)",
+            "/// <summary>");
+        Assert.Contains("WindowBackdropModePolicy.Resolve(", resolve, StringComparison.Ordinal);
+        Assert.Contains("new WindowBackdropModePolicy.Inputs(", resolve, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void MainWindow_AppliesModeFromSinglePoint()
+    {
+        // OnWindowSourceInitialized применяет режим из ЕДИНОЙ точки и больше НЕ вызывает
+        // разрозненные ApplySystemBackdrop(hwnd)/ApplyCornerPreference().
+        var code = ReadProjectFile("Workspace1C", "Views", "MainWindow.xaml.cs");
+        var body = ExtractBetween(code,
+            "private void OnWindowSourceInitialized",
+            "private bool OwnContentRoundingActive");
+
+        Assert.Contains("WindowChromeHelper.ApplyBackdropMode(this)", body, StringComparison.Ordinal);
+        Assert.DoesNotContain("ApplySystemBackdrop(hwnd)", body, StringComparison.Ordinal);
+        Assert.DoesNotContain("ApplyCornerPreference();", body, StringComparison.Ordinal);
+    }
+
+    // ===================== Непрозрачный фон WPF (нет Transparent) =====================
+
+    [Theory]
+    [InlineData("MainWindow.xaml.cs")]
+    [InlineData("WindowChromeHelper.cs")]
+    public void WpfPaths_NoUnconditionalTransparentWindowBackground(string file)
+    {
+        // В WPF-путях нет безусловного `Background = Brushes.Transparent;` (окно не
+        // многослойное — фон всегда непрозрачен).
+        var code = ReadProjectFile("Workspace1C", "Views", file);
+        Assert.DoesNotContain("Background = Brushes.Transparent;", code, StringComparison.Ordinal);
+    }
+
+    // ===================== H2: единый помощник скругления слоя =====================
+
+    [Fact]
+    public void Helper_ApplyLayerRounding_SetsCornerAndClipTogether()
+    {
+        var helper = ReadProjectFile("Workspace1C", "Views", "WindowChromeHelper.cs");
+        var body = ExtractBetween(helper,
+            "private static void ApplyLayerRounding(",
+            "private static CornerRadius ToCornerRadius(");
+
+        // CornerRadius и Clip задаются ВМЕСТЕ из одного набора углов.
+        Assert.Contains("border.CornerRadius = ToCornerRadius(radius, corners)", body, StringComparison.Ordinal);
+        Assert.Contains("ApplyRoundedCornersClip(element, radius, corners)", body, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Helper_ApplyLayerRounding_AppliedToContentRootHeaderFrame()
+    {
+        var helper = ReadProjectFile("Workspace1C", "Views", "WindowChromeHelper.cs");
+        Assert.Contains("ApplyLayerRounding(content, layerRadius,", helper, StringComparison.Ordinal);
+        Assert.Contains("ApplyLayerRounding(contentRoot, layerRadius,", helper, StringComparison.Ordinal);
+        Assert.Contains("ApplyLayerRounding(bar, layerRadius,", helper, StringComparison.Ordinal);
+        Assert.Contains("ApplyLayerRounding(frame, layerRadius,", helper, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Helper_ToCornerRadius_MapsCornersToOneRadius()
+    {
+        var helper = ReadProjectFile("Workspace1C", "Views", "WindowChromeHelper.cs");
+        var body = ExtractBetween(helper,
+            "private static CornerRadius ToCornerRadius(",
+            "/// <summary>");
+
+        Assert.Contains("RoundedCorners.TopLeft", body, StringComparison.Ordinal);
+        Assert.Contains("RoundedCorners.TopRight", body, StringComparison.Ordinal);
+        Assert.Contains("RoundedCorners.BottomRight", body, StringComparison.Ordinal);
+        Assert.Contains("RoundedCorners.BottomLeft", body, StringComparison.Ordinal);
+    }
+
+    // ===================== #206: регион с перерисовкой на ресайзе =====================
+
+    [Fact]
+    public void WmSize_ResizesRegionWithRedraw()
+    {
+        var helper = Squash(ReadProjectFile("Workspace1C", "Views", "WindowChromeHelper.cs"));
+
+        int sizeIdx = helper.IndexOf("if(msg==WmSize)", StringComparison.Ordinal);
+        int enterIdx = helper.IndexOf("if(msg==WmEnterSizeMove)", sizeIdx, StringComparison.Ordinal);
+        Assert.True(sizeIdx >= 0 && enterIdx > sizeIdx, "Не найден блок WM_SIZE");
+        string sizeBlock = helper[sizeIdx..enterIdx];
+
+        // Регион пересоздаётся С ПЕРЕРИСОВКОЙ (bRedraw=true) — иначе устаревшие пиксели
+        // у кромки («заливка поплыла»).
+        Assert.Contains("ResizeWindowRegion(window,redraw:true);", sizeBlock, StringComparison.Ordinal);
+        Assert.Contains("EnsureDwmBackdropForbidden(window)", sizeBlock, StringComparison.Ordinal);
+    }
+}

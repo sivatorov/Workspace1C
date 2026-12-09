@@ -1353,7 +1353,6 @@ namespace Workspace1C
 
             try
             {
-                var hwnd = new System.Windows.Interop.WindowInteropHelper(this).Handle;
                 // Issue #179: HWND уже создан — сразу ставим тёмный системный заголовок
                 // и caption-цвета темы до первой отрисовки, иначе при старте в тёмной
                 // теме заголовок появлялся белым и темнел только после манипуляций.
@@ -1388,16 +1387,12 @@ namespace Workspace1C
                     // слой против acrylic.
                     WindowChromeHelper.AttachOwnContentRounding(this, RootContentHost, ApplyGlassBackground);
                 }
-                // Issue #185: при системной рамке WindowChrome снят — расширенной
-                // стеклянной рамки нет, acrylic/mica включать не нужно. Политика
-                // гейтит вызов backdrop, чтобы DWM не пересоздавал композицию.
-                // Issue #195 (1.0.1.156): вызываем всегда в безрамковом режиме —
-                // ApplySystemBackdrop сам выключает backdrop (DWMSBT_NONE) при
-                // собственном скруглении, иначе прямоугольная подложка DWM заливает
-                // четыре угла за круглой рамкой («белая заливка»).
-                if (SystemTitleBarCompositionPolicy.UseAcrylicBackdrop(_usesSystemTitleBar))
-                    ApplySystemBackdrop(hwnd);
-                ApplyCornerPreference();
+                // Issue #195/#206 (1.0.2.3): ЕДИНАЯ точка применения режима окна —
+                // backdrop + corner preference + glass frame — из чистой политики
+                // WindowBackdropModePolicy (один «авторитет» скругления и фона на окно).
+                // Заменяет разрозненные ApplySystemBackdrop/ApplyCornerPreference.
+                // Системная рамка (#185) учтена внутри политики (SystemFrame → Square).
+                WindowChromeHelper.ApplyBackdropMode(this);
             }
             catch
             {
@@ -1454,31 +1449,32 @@ namespace Workspace1C
                     : new SolidColorBrush(Color.FromArgb(GlassBackgroundAlpha, c.R, c.G, c.B));
                 // Issue #195 (H1, исправление 1.0.1.170): решение о прозрачности фона
                 // окна принимает ЕДИНАЯ политика WindowContentRoundingPolicy (та же, что
-                // у диалогов) с полным набором флагов среды. Фон прозрачен ТОЛЬКО там,
-                // где пиксели композитятся (локальная Windows 11 с системным скруглением);
-                // в RDP/системной рамке фон непрозрачен и равен подложке, поэтому за
-                // скруглением нет чёрной заливки (H1) даже при рассинхроне региона/клипа.
+                // у диалогов) с полным набором флагов среды.
+                // Issue #195/#206 (1.0.2.3): окно WPF НЕ многослойное
+                // (AllowsTransparency == false) — композитор прозрачность НЕ гарантирует
+                // (compositorGuaranteesTransparency: false), поэтому фон окна всегда
+                // НЕПРОЗРАЧЕН (= подложке темы). Непрокрашенный угол больше не может
+                // показать «заливку» за скруглением (H1/H3).
                 bool transparent = WindowContentRoundingPolicy.ShouldWindowBackgroundBeTransparent(
                     WindowSizeMath.DefaultContentCornerRadius,
                     RemoteSessionDetector.IsRemoteSession(),
                     systemFrame: _usesSystemTitleBar,
-                    opaqueMode: false);
+                    opaqueMode: false,
+                    compositorGuaranteesTransparency: false);
+                // Непрозрачный фон окна (сплошной цвет подложки темы).
+                var windowSurface = new SolidColorBrush(Color.FromRgb(c.R, c.G, c.B));
                 // Issue #195: подложка темы лежит на корневом контейнере содержимого
                 // (RootContentHost), обрезанном по скруглённому контуру, а фон самого
-                // окна — прозрачный (где есть композиция) либо непрозрачный (= подложке,
-                // где композиции нет). При системной рамке (окно непрозрачно, скругления
-                // нет) фон остаётся на самом окне, как раньше.
+                // окна — непрозрачный (= подложке темы). При системной рамке фон тоже
+                // на самом окне, как раньше.
                 if (!_usesSystemTitleBar && RootContentHost is not null)
                 {
                     RootContentHost.Background = surface;
-                    if (transparent)
-                        Background = Brushes.Transparent;
-                    else
-                        Background = surface;
+                    Background = transparent ? Brushes.Transparent : windowSurface;
                 }
                 else
                 {
-                    Background = surface;
+                    Background = transparent ? Brushes.Transparent : windowSurface;
                 }
             }
         }

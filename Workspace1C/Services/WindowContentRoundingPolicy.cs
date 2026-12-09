@@ -81,18 +81,39 @@ public static class WindowContentRoundingPolicy
     /// <param name="remoteSession">Сеанс удалённого рабочего стола (RDP/ICA).</param>
     /// <param name="systemFrame">Окно использует системную рамку (собственного скругления нет).</param>
     /// <param name="opaqueMode">Непрозрачный режим окна (X11 без композитора/виртуализация).</param>
+    /// <param name="compositorGuaranteesTransparency">
+    /// Гарантирует ли платформа, что прозрачные пиксели окна реально композитятся
+    /// (issue #195/#206, цикл 1.0.2.3). Для WPF-окна (<c>AllowsTransparency == false</c>)
+    /// это ВСЕГДА <c>false</c>: окно не многослойное, непрокрашенный угол показывается
+    /// как «заливка». Для Avalonia с композитором (Wayland) — <c>true</c>.
+    /// </param>
+    public static bool ShouldWindowBackgroundBeTransparent(
+        double radius, bool remoteSession, bool systemFrame, bool opaqueMode,
+        bool compositorGuaranteesTransparency)
+        => radius > 0 && !remoteSession && !systemFrame && !opaqueMode
+           && compositorGuaranteesTransparency;
+
+    /// <summary>
+    /// Перегрузка для WPF-путей: платформа (<c>AllowsTransparency == false</c>) прозрачность
+    /// НЕ гарантирует, поэтому фон окна всегда непрозрачен (<c>compositorGuaranteesTransparency:
+    /// false</c>). Сохранена для совместимости существующих вызовов (issue #195/#206, 1.0.2.3).
+    /// </summary>
     public static bool ShouldWindowBackgroundBeTransparent(
         double radius, bool remoteSession, bool systemFrame, bool opaqueMode)
-        => radius > 0 && !remoteSession && !systemFrame && !opaqueMode;
+        => ShouldWindowBackgroundBeTransparent(
+            radius, remoteSession, systemFrame, opaqueMode,
+            compositorGuaranteesTransparency: false);
 
     /// <summary>
     /// Перегрузка для вызовов, которым достаточно флага удалённого сеанса
     /// (<paramref name="remoteSession"/>): делегирует в полную политику с
-    /// <c>systemFrame: false, opaqueMode: false</c>. Сохранена для совместимости
-    /// существующих вызовов.
+    /// <c>systemFrame: false, opaqueMode: false</c> и WPF-семантикой (прозрачность не
+    /// гарантирована). Сохранена для совместимости существующих вызовов.
     /// </summary>
     public static bool ShouldWindowBackgroundBeTransparent(double radius, bool remoteSession = false)
-        => ShouldWindowBackgroundBeTransparent(radius, remoteSession, systemFrame: false, opaqueMode: false);
+        => ShouldWindowBackgroundBeTransparent(
+            radius, remoteSession, systemFrame: false, opaqueMode: false,
+            compositorGuaranteesTransparency: false);
 
     /// <summary>
     /// Обязан ли <b>самый внешний непрозрачный слой</b> окна (фон окна либо его

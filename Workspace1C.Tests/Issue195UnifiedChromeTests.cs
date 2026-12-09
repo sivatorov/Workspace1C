@@ -94,14 +94,21 @@ public sealed class Issue195UnifiedChromeTests
     [Fact]
     public void WindowBackground_Composited_Transparent()
     {
-        // Локальная Windows 11 (DWM) / Avalonia с композитором: пиксели композитятся —
-        // фон прозрачен, подложка темы лежит на обрезанном по скруглению слое.
+        // Issue #195/#206 (1.0.2.3): фон прозрачен ТОЛЬКО там, где композитор это
+        // гарантирует (compositorGuaranteesTransparency: true) — Avalonia/Wayland.
+        // Для WPF (по умолчанию, без флага) фон всегда непрозрачен.
         Assert.True(WindowContentRoundingPolicy.ShouldWindowBackgroundBeTransparent(
             WindowSizeMath.DefaultContentCornerRadius,
-            remoteSession: false, systemFrame: false, opaqueMode: false));
+            remoteSession: false, systemFrame: false, opaqueMode: false,
+            compositorGuaranteesTransparency: true));
         // Прямые углы (radius <= 0) — прозрачность не нужна в любом режиме.
         Assert.False(WindowContentRoundingPolicy.ShouldWindowBackgroundBeTransparent(
-            0, remoteSession: false, systemFrame: false, opaqueMode: false));
+            0, remoteSession: false, systemFrame: false, opaqueMode: false,
+            compositorGuaranteesTransparency: true));
+        // WPF-семантика (флаг не задан → false): фон непрозрачен даже при композиции.
+        Assert.False(WindowContentRoundingPolicy.ShouldWindowBackgroundBeTransparent(
+            WindowSizeMath.DefaultContentCornerRadius,
+            remoteSession: false, systemFrame: false, opaqueMode: false));
     }
 
     // ===================== Единый путь отрисовки (source-guards) =====================
@@ -170,10 +177,10 @@ public sealed class Issue195UnifiedChromeTests
             Assert.Contains("WindowContentRoundingPolicy.ShouldWindowBackgroundBeTransparent(",
                 code, StringComparison.Ordinal);
 
-        // Единая точка набора углов клипа слоя (внешний/шапка/содержимое) и самого
-        // внешнего непрозрачного слоя.
-        Assert.Contains("WindowContentRoundingPolicy.ResolveLayerClipCorners(", helperWpf, StringComparison.Ordinal);
-        Assert.Contains("WindowContentRoundingPolicy.ResolveClipCorners(", helperWpf, StringComparison.Ordinal);
+        // Единая точка набора углов скругления слоя (внешний/шапка/содержимое) —
+        // ResolveLayerCorners (issue #195/#206, 1.0.2.3) — и самого внешнего
+        // непрозрачного слоя.
+        Assert.Contains("WindowContentRoundingPolicy.ResolveLayerCorners(", helperWpf, StringComparison.Ordinal);
         Assert.Contains("WindowContentRoundingPolicy.ShouldClipOutermostOpaqueLayer(", helperWpf, StringComparison.Ordinal);
     }
 
@@ -187,11 +194,12 @@ public sealed class Issue195UnifiedChromeTests
         Assert.DoesNotContain("<Grid x:Name=\"RootContentHost\">", xaml, StringComparison.Ordinal);
 
         var helper = ReadProjectFile("Workspace1C", "Views", "WindowChromeHelper.cs");
-        // Охватывающий слой главного окна (ContentRoot — Border) скругляет только снизу...
-        Assert.Contains("GetContentRoot(window) is Border rootBorder", helper, StringComparison.Ordinal);
-        Assert.Contains("rootBorder.CornerRadius = new CornerRadius(0, 0, radius, radius);", helper, StringComparison.Ordinal);
-        // ...ровно как контейнер содержимого диалогов.
-        Assert.Contains("content.CornerRadius = new CornerRadius(0, 0, radius, radius);", helper, StringComparison.Ordinal);
+        // Issue #195/#206 (1.0.2.3): CornerRadius и Clip охватывающего слоя главного
+        // окна (ContentRoot) и контейнера содержимого диалогов задаются ВМЕСТЕ единым
+        // помощником ApplyLayerRounding — только нижние (внешние) углы.
+        Assert.Contains("ApplyLayerRounding(contentRoot, layerRadius,", helper, StringComparison.Ordinal);
+        Assert.Contains("ApplyLayerRounding(content, layerRadius,", helper, StringComparison.Ordinal);
+        Assert.Contains("WindowContentRoundingPolicy.WindowRoundingLayer.Content", helper, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -211,18 +219,18 @@ public sealed class Issue195UnifiedChromeTests
         Assert.True(methodEnd > methodIdx, "Не найден конец ApplyFrameCornerRadius");
         string body = code[methodIdx..methodEnd];
 
-        // Клип шапки — только верхние углы, через единую точку политики.
-        Assert.Contains("ResolveLayerClipCorners(", body, StringComparison.Ordinal);
+        // Клип и CornerRadius шапки — только верхние углы, через единый помощник
+        // ApplyLayerRounding (из одного набора углов ResolveLayerCorners → Header).
+        Assert.Contains("ApplyLayerRounding(bar, layerRadius,", body, StringComparison.Ordinal);
         Assert.Contains("WindowRoundingLayer.Header", body, StringComparison.Ordinal);
-        Assert.Contains("bar.CornerRadius = new CornerRadius(radius, radius, 0, 0);", body, StringComparison.Ordinal);
 
-        // CornerRadius шапки — ВНЕ ветки `if (changed)`.
+        // CornerRadius/Clip шапки — ВНЕ ветки `if (changed)`.
         int changedIdx = body.IndexOf("if (changed)", StringComparison.Ordinal);
         Assert.True(changedIdx >= 0, "Ветка if (changed) не найдена");
         int openBrace = body.IndexOf('{', changedIdx);
         Assert.True(openBrace > changedIdx, "Не найдено тело if (changed)");
         string changedBlock = ExtractBlock(body, openBrace);
-        Assert.DoesNotContain("bar.CornerRadius =", changedBlock, StringComparison.Ordinal);
+        Assert.DoesNotContain("ApplyLayerRounding(bar,", changedBlock, StringComparison.Ordinal);
     }
 
     [Fact]

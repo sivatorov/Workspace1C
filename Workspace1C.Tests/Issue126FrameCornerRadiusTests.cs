@@ -189,7 +189,9 @@ public sealed class Issue126FrameCornerRadiusTests
         Assert.Contains("WindowSizeMath.ResolveFrameCornerRadius(new WindowSizeMath.FrameRoundingInputs(", code,
             StringComparison.Ordinal);
         Assert.Contains("var radius = policy.Radius;", code, StringComparison.Ordinal);
-        Assert.Contains("frame.CornerRadius = new CornerRadius(radius)", code, StringComparison.Ordinal);
+        // Issue #195/#206 (1.0.2.3): рамка-оверлей скругляется единым помощником
+        // ApplyLayerRounding (CornerRadius и Clip вместе) из набора углов Outermost.
+        Assert.Contains("ApplyLayerRounding(frame, layerRadius,", code, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -210,10 +212,11 @@ public sealed class Issue126FrameCornerRadiusTests
     public void WindowChromeHelper_Wpf_TitleBarRadiusFollowsFrame()
     {
         // Полоса заголовка повторяет геометрию верхних углов окна: обновляется тем же
-        // механизмом (radius, radius, 0, 0) — при maximized углы шапки прямые (issue #135).
+        // механизмом через единый помощник ApplyLayerRounding (набор углов Header →
+        // верхние углы) — при maximized углы шапки прямые (issue #135, H2 1.0.2.3).
         var code = ReadProjectFile(Path.Combine("Workspace1C", "Views", "WindowChromeHelper.cs"));
         Assert.Contains("SetTitleBarBorder(window, bar)", code, StringComparison.Ordinal);
-        Assert.Contains("new CornerRadius(radius, radius, 0, 0)", code, StringComparison.Ordinal);
+        Assert.Contains("ApplyLayerRounding(bar, layerRadius,", code, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -538,14 +541,11 @@ public sealed class Issue126FrameCornerRadiusTests
         // скруглённым контуром тем же радиусом.
         var code = ReadProjectFile(Path.Combine("Workspace1C", "Views", "WindowChromeHelper.cs"));
         Assert.Contains("ContentBorderProperty", code, StringComparison.Ordinal);
-        // Issue #195 (1.0.1.166): клип внешнего слоя идёт через единый набор углов
-        // (ResolveClipCorners → All) тем же радиусом, что и рамка.
-        Assert.Contains("ApplyRoundedCornersClip(clipContent, outerClipRadius, outerClipCorners)",
-            code, StringComparison.Ordinal);
-        // Issue #195 (регресс 1.0.1.163): контейнер содержимого скругляет только
-        // НИЖНИЕ (внешние) углы окна тем же radius, что и рамка; верхние углы даёт
-        // шапка — без «шва» в нижней части шапки и разноцветных «заплаток» в углах.
-        Assert.Contains("content.CornerRadius = new CornerRadius(0, 0, radius, radius)", code, StringComparison.Ordinal);
+        // Issue #195/#206 (1.0.2.3): CornerRadius и Clip контейнера содержимого
+        // задаются ВМЕСТЕ единым помощником ApplyLayerRounding тем же layerRadius,
+        // что и рамка; контейнер скругляет только НИЖНИЕ (внешние) углы окна, верхние
+        // даёт шапка — без «шва» в нижней части шапки и «заплаток» в углах.
+        Assert.Contains("ApplyLayerRounding(content, layerRadius,", code, StringComparison.Ordinal);
         // Issue #195: «своё скруглённое содержимое» — устойчивый признак
         // HasOwnRoundedChrome (рамка/контейнер/корневой контейнер), единый для
         // главного и дочерних окон.

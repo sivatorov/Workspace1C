@@ -97,12 +97,13 @@ public sealed class Issue206ResizeRegionTests
     [Fact]
     public void SizeChanged_ClipRegisteredForDialogAndMainWindow()
     {
-        // Единый механизм: клип скруглённого слоя обновляется по SizeChanged и у диалогов
-        // (contentHost), и у главного окна (ContentRoot) — «плывущая» кромка исчезает.
+        // Единый механизм: скругление (CornerRadius и Clip вместе) обновляется по
+        // SizeChanged и у диалогов (contentHost), и у главного окна (ContentRoot) —
+        // «плывущая» кромка исчезает (issue #195/#206, 1.0.2.3).
         var helper = Squash(ReadProjectFile("Workspace1C", "Views", "WindowChromeHelper.cs"));
 
         Assert.Contains(
-            "contentHost.SizeChanged+=(_,_)=>ApplyRoundedContentClip(contentHost,GetFrameTracking(window)?.LastRadius??0);",
+            "contentHost.SizeChanged+=(_,_)=>ApplyContentHostRounding(window,contentHost);",
             helper, StringComparison.Ordinal);
         Assert.Contains(
             "contentRoot.SizeChanged+=(_,_)=>ApplyOutermostOpaqueLayerClip(window,contentRoot);",

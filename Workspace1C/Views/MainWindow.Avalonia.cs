@@ -927,7 +927,11 @@ namespace Workspace1C
             if (!IsOpaqueGlass &&
                 WindowContentRoundingPolicy.ShouldWindowBackgroundBeTransparent(
                     GlassCornerRadius, RemoteSessionDetector.IsRemoteSession(),
-                    systemFrame: _useSystemTitleBar, opaqueMode: _opaqueWindow))
+                    systemFrame: _useSystemTitleBar, opaqueMode: _opaqueWindow,
+                    // Issue #195/#206 (1.0.2.3): прозрачность запрашивает композитор
+                    // (Wayland) — она гарантирована. На X11 без композитора фон
+                    // непрозрачен (IsOpaqueGlass/opaque-ветка выше).
+                    compositorGuaranteesTransparency: true))
                 Background = Brushes.Transparent;
 
             // В развёрнутом виде скругление убираем: в углах окна не должно
@@ -956,7 +960,8 @@ namespace Workspace1C
                     if (!IsOpaqueGlass &&
                         WindowContentRoundingPolicy.ShouldWindowBackgroundBeTransparent(
                             GlassCornerRadius, RemoteSessionDetector.IsRemoteSession(),
-                            systemFrame: _useSystemTitleBar, opaqueMode: _opaqueWindow))
+                            systemFrame: _useSystemTitleBar, opaqueMode: _opaqueWindow,
+                            compositorGuaranteesTransparency: true))
                         Background = Brushes.Transparent;
                     // Issue #185: при системной рамке стеклянной рамки/acrylic нет —
                     // ровно одна инвалидация стеклянного корня, без серии InvalidateVisual.

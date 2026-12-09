@@ -260,13 +260,13 @@ public sealed class Issue195RdpRoundingTests
     public void SourceGuard_FrameContentAndTitleBar_ShareSameRadius()
     {
         // Issue #195 (1.0.1.160): в RDP радиус рамки, содержимого и полосы заголовка —
-        // один и тот же (единая переменная radius), поэтому нет «разных размеров».
+        // один и тот же (единая переменная layerRadius), поэтому нет «разных размеров».
+        // Issue #195/#206 (1.0.2.3): CornerRadius и Clip каждого слоя задаются ВМЕСТЕ
+        // единым помощником ApplyLayerRounding (контейнер — нижние углы, шапка — верхние).
         var helper = ReadProjectFile("Workspace1C", "Views", "WindowChromeHelper.cs");
-        Assert.Contains("frame.CornerRadius = new CornerRadius(radius);", helper, StringComparison.Ordinal);
-        // Issue #195 (регресс 1.0.1.163): контейнер содержимого скругляет только
-        // НИЖНИЕ (внешние) углы окна; верхние углы окна даёт шапка (bar). Единый radius.
-        Assert.Contains("content.CornerRadius = new CornerRadius(0, 0, radius, radius);", helper, StringComparison.Ordinal);
-        Assert.Contains("bar.CornerRadius = new CornerRadius(radius, radius, 0, 0);", helper, StringComparison.Ordinal);
+        Assert.Contains("ApplyLayerRounding(frame, layerRadius,", helper, StringComparison.Ordinal);
+        Assert.Contains("ApplyLayerRounding(content, layerRadius,", helper, StringComparison.Ordinal);
+        Assert.Contains("ApplyLayerRounding(bar, layerRadius,", helper, StringComparison.Ordinal);
     }
 
     [Theory]
@@ -389,12 +389,16 @@ public sealed class Issue195RdpRoundingTests
     [Fact]
     public void ContentRoundingPolicy_TransparentBackgroundOutsideRounding()
     {
-        // Issue #195: пока окно рисует собственное скругление (радиус > 0), фон самого
-        // окна обязан быть прозрачным — иначе непрозрачная подложка вылезает за круглую
-        // рамку в четырёх углах. При прямых углах фон прозрачным быть не обязан.
-        Assert.True(WindowContentRoundingPolicy.ShouldWindowBackgroundBeTransparent(
+        // Issue #195/#206 (1.0.2.3): WPF-окно не многослойное — фон окна всегда
+        // непрозрачен (композитор прозрачность не гарантирует). Прозрачность допустима
+        // только там, где её гарантирует композитор (compositorGuaranteesTransparency: true).
+        Assert.False(WindowContentRoundingPolicy.ShouldWindowBackgroundBeTransparent(
             WindowSizeMath.DefaultContentCornerRadius));
         Assert.False(WindowContentRoundingPolicy.ShouldWindowBackgroundBeTransparent(0));
+        Assert.True(WindowContentRoundingPolicy.ShouldWindowBackgroundBeTransparent(
+            WindowSizeMath.DefaultContentCornerRadius,
+            remoteSession: false, systemFrame: false, opaqueMode: false,
+            compositorGuaranteesTransparency: true));
     }
 
     [Fact]
@@ -403,13 +407,16 @@ public sealed class Issue195RdpRoundingTests
         // Issue #195 (H1/H3, исправление регресса 1.0.1.169): в удалённом сеансе (RDP)
         // фон окна НЕ прозрачный, пока рисуется собственное скругление. Прозрачные
         // пиксели в RDP не композитятся и дают «заливку» за скруглением (чёрную у
-        // главного окна — H1, белую у дочернего — H3). Фон непрозрачен и равен подложке
-        // темы, а скругление даёт регион HWND — рассинхрон региона/клипа невидим.
-        // Локально (композитор) фон остаётся прозрачным.
+        // главного окна — H1, белую у дочернего — H3).
+        // Issue #195/#206 (1.0.2.3): прозрачность допустима только при гарантии
+        // композитора (Avalonia/Wayland); локально в WPF фон тоже непрозрачен.
         Assert.False(WindowContentRoundingPolicy.ShouldWindowBackgroundBeTransparent(
             WindowSizeMath.DefaultContentCornerRadius, remoteSession: true));
-        Assert.True(WindowContentRoundingPolicy.ShouldWindowBackgroundBeTransparent(
+        Assert.False(WindowContentRoundingPolicy.ShouldWindowBackgroundBeTransparent(
             WindowSizeMath.DefaultContentCornerRadius, remoteSession: false));
+        Assert.True(WindowContentRoundingPolicy.ShouldWindowBackgroundBeTransparent(
+            WindowSizeMath.DefaultContentCornerRadius, remoteSession: false,
+            systemFrame: false, opaqueMode: false, compositorGuaranteesTransparency: true));
         // При прямых углах фон прозрачным быть не обязан.
         Assert.False(WindowContentRoundingPolicy.ShouldWindowBackgroundBeTransparent(
             0, remoteSession: false));
@@ -446,11 +453,15 @@ public sealed class Issue195RdpRoundingTests
         Assert.Contains(Squash(call), Squash(mainAvalonia), StringComparison.Ordinal);
         Assert.Contains(Squash(call), Squash(modalAvalonia), StringComparison.Ordinal);
 
-        // Решение политики: в RDP непрозрачно, локально (композитор) — прозрачно.
+        // Решение политики: в RDP непрозрачно, а прозрачно — только при гарантии
+        // композитора (Avalonia/Wayland); локально в WPF фон тоже непрозрачен.
         Assert.False(WindowContentRoundingPolicy.ShouldWindowBackgroundBeTransparent(
             WindowSizeMath.DefaultContentCornerRadius, remoteSession: true));
-        Assert.True(WindowContentRoundingPolicy.ShouldWindowBackgroundBeTransparent(
+        Assert.False(WindowContentRoundingPolicy.ShouldWindowBackgroundBeTransparent(
             WindowSizeMath.DefaultContentCornerRadius, remoteSession: false));
+        Assert.True(WindowContentRoundingPolicy.ShouldWindowBackgroundBeTransparent(
+            WindowSizeMath.DefaultContentCornerRadius, remoteSession: false,
+            systemFrame: false, opaqueMode: false, compositorGuaranteesTransparency: true));
     }
 
     [Fact]

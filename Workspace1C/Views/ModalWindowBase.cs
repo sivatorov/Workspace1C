@@ -146,7 +146,12 @@ namespace Workspace1C
                     // пиксели окна там не композитятся и дают «заливки» за рамкой.
                     if (WindowContentRoundingPolicy.ShouldWindowBackgroundBeTransparent(
                             GlassCornerRadius, RemoteSessionDetector.IsRemoteSession(),
-                            systemFrame: useSystemTitleBar, opaqueMode: ShouldRenderOpaque))
+                            systemFrame: useSystemTitleBar, opaqueMode: ShouldRenderOpaque,
+                            // Issue #195/#206 (1.0.2.3): в этой (непрозрачно-непрозрачной)
+                            // ветке прозрачность запрашивает композитор (Wayland) — она
+                            // гарантирована. На X11 без композитора ветка не выполняется
+                            // (opaque=true выше), фон остаётся непрозрачным.
+                            compositorGuaranteesTransparency: true))
                         Background = Brushes.Transparent;
                 }
             }

@@ -135,8 +135,9 @@ public sealed class Issue195BackdropOrderTests
     public void OnWindowSourceInitialized_RegistersChromeBeforeDwmSync()
     {
         // Сначала регистрируем собственный каркас (FrameBorder/TitleBar/ContentRoot),
-        // и только потом синхронизируем DWM (backdrop/скругление) — устранение H1/H3
-        // первого кадра.
+        // и только потом применяем режим окна из ЕДИНОЙ точки ApplyBackdropMode
+        // (backdrop + corner preference + glass frame) — устранение H1/H3 первого кадра
+        // и единый «авторитет» скругления/фона (issue #195/#206, 1.0.2.3).
         var code = ReadProjectFile("Workspace1C", "Views", "MainWindow.xaml.cs");
 
         int start = code.IndexOf("private void OnWindowSourceInitialized", StringComparison.Ordinal);
@@ -149,22 +150,16 @@ public sealed class Issue195BackdropOrderTests
             "AttachFrameCornerTracking(this, WindowFrameBorder, TitleBarBorder)", StringComparison.Ordinal);
         int attachContent = body.IndexOf(
             "AttachOwnContentRounding(this, RootContentHost, ApplyGlassBackground)", StringComparison.Ordinal);
-        int backdrop = body.IndexOf("ApplySystemBackdrop(hwnd)", StringComparison.Ordinal);
-        int corner = body.IndexOf("ApplyCornerPreference()", StringComparison.Ordinal);
+        int mode = body.IndexOf("WindowChromeHelper.ApplyBackdropMode(this)", StringComparison.Ordinal);
 
         Assert.True(attachFrame >= 0, "AttachFrameCornerTracking не найден");
         Assert.True(attachContent >= 0, "AttachOwnContentRounding не найден");
-        Assert.True(backdrop >= 0, "ApplySystemBackdrop(hwnd) не найден");
-        Assert.True(corner >= 0, "ApplyCornerPreference() не найден");
+        Assert.True(mode >= 0, "ApplyBackdropMode(this) не найден");
 
-        Assert.True(attachFrame < backdrop,
-            "Регистрация каркаса (AttachFrameCornerTracking) должна идти ДО ApplySystemBackdrop");
-        Assert.True(attachContent < backdrop,
-            "Регистрация содержимого (AttachOwnContentRounding) должна идти ДО ApplySystemBackdrop");
-        Assert.True(attachFrame < corner,
-            "Регистрация каркаса должна идти ДО ApplyCornerPreference");
-        Assert.True(attachContent < corner,
-            "Регистрация содержимого должна идти ДО ApplyCornerPreference");
+        Assert.True(attachFrame < mode,
+            "Регистрация каркаса (AttachFrameCornerTracking) должна идти ДО ApplyBackdropMode");
+        Assert.True(attachContent < mode,
+            "Регистрация содержимого (AttachOwnContentRounding) должна идти ДО ApplyBackdropMode");
     }
 
     // ===================== C. Пересинхронизация backdrop при ресайзе =====================
@@ -215,10 +210,11 @@ public sealed class Issue195BackdropOrderTests
     [Fact]
     public void OuterLayerCornerRadius_AppliedTogetherWithClip_NotOnlyOnRadiusChange()
     {
-        // H2: CornerRadius охватывающего слоя и шапки задаётся БЕЗУСЛОВНО — вместе с их
-        // скруглённым клипом (выше). Иначе при отложенном пересчёте/смене темы (radius
-        // не менялся) клип и CornerRadius рассинхронизируются, и низ шапки главного окна
-        // покажет скругление охватывающего слоя.
+        // H2 (issue #195/#206, 1.0.2.3): CornerRadius и Clip охватывающего слоя и шапки
+        // задаются ВМЕСТЕ единым помощником ApplyLayerRounding (из одного набора углов) —
+        // БЕЗУСЛОВНО, вне ветки if (changed). Иначе при отложенном пересчёте/смене темы
+        // (radius не менялся) клип и CornerRadius рассинхронизировались бы, и низ шапки
+        // главного окна показал бы скругление охватывающего слоя.
         var helper = ReadProjectFile("Workspace1C", "Views", "WindowChromeHelper.cs");
         string body = MethodBody(
             helper, "private static void ApplyFrameCornerRadius(Window window, string reason)");
@@ -229,21 +225,14 @@ public sealed class Issue195BackdropOrderTests
         Assert.True(openBrace > changedIdx, "Не найдено тело if (changed)");
         string changedBlock = ExtractBlock(body, openBrace);
 
-        // CornerRadius внешнего слоя/шапки — ВНЕ ветки if (changed).
-        Assert.DoesNotContain("content.CornerRadius =", changedBlock, StringComparison.Ordinal);
-        Assert.DoesNotContain("rootBorder.CornerRadius =", changedBlock, StringComparison.Ordinal);
-        Assert.DoesNotContain("bar.CornerRadius =", changedBlock, StringComparison.Ordinal);
+        // Скругление внешнего слоя/шапки — ВНЕ ветки if (changed).
+        Assert.DoesNotContain("ApplyLayerRounding(content,", changedBlock, StringComparison.Ordinal);
+        Assert.DoesNotContain("ApplyLayerRounding(contentRoot,", changedBlock, StringComparison.Ordinal);
+        Assert.DoesNotContain("ApplyLayerRounding(bar,", changedBlock, StringComparison.Ordinal);
 
         // ...и присутствуют в теле метода (вместе с клипом внешнего слоя).
-        Assert.Contains("content.CornerRadius = new CornerRadius(0, 0, radius, radius);", body,
-            StringComparison.Ordinal);
-        Assert.Contains("rootBorder.CornerRadius = new CornerRadius(0, 0, radius, radius);", body,
-            StringComparison.Ordinal);
-        Assert.Contains("bar.CornerRadius = new CornerRadius(radius, radius, 0, 0);", body,
-            StringComparison.Ordinal);
-        Assert.Contains("ApplyRoundedCornersClip(clipContent, outerClipRadius, outerClipCorners)", body,
-            StringComparison.Ordinal);
-        Assert.Contains("ApplyRoundedCornersClip(clipRoot, outerClipRadius, outerClipCorners)", body,
-            StringComparison.Ordinal);
+        Assert.Contains("ApplyLayerRounding(content, layerRadius,", body, StringComparison.Ordinal);
+        Assert.Contains("ApplyLayerRounding(contentRoot, layerRadius,", body, StringComparison.Ordinal);
+        Assert.Contains("ApplyLayerRounding(bar, layerRadius,", body, StringComparison.Ordinal);
     }
 }
