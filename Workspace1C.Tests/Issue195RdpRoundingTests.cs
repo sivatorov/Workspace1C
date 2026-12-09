@@ -398,21 +398,22 @@ public sealed class Issue195RdpRoundingTests
     }
 
     [Fact]
-    public void RemoteSession_WindowBackgroundStaysOpaque()
+    public void RemoteSession_WindowBackgroundAlsoTransparentWhenRounded()
     {
-        // Issue #195 (RDP): клиент удалённого рабочего стола не композитит прозрачные
-        // пиксели окна корректно — это давало «разные заливки» за скруглением. Поэтому
-        // в удалённом сеансе фон окна прозрачным НЕ делается, даже когда окно рисует
-        // собственное скругление: скругление даёт регион HWND, а непрозрачный фон
-        // совпадает с подложкой (как в окне обновления, где артефакта нет).
-        Assert.False(WindowContentRoundingPolicy.ShouldWindowBackgroundBeTransparent(
+        // Issue #195 (уточнение после 1.0.1.168): фон окна прозрачен ВСЕГДА, пока окно
+        // рисует собственное скругление (радиус > 0), — независимо от удалённого сеанса.
+        // Раньше в RDP фон оставляли непрозрачным (скругление якобы давал регион HWND), но
+        // при задержке/сбое региона непрозрачная прямоугольная подложка заливала углы за
+        // скруглением (7OH: «подчинённые окна всё ещё с заливкой за скруглением»). Теперь
+        // диалог и главное окно рисуют одинаково: прозрачный фон + обрезанная подложка
+        // контейнера; регион HWND — лишь страховка.
+        Assert.True(WindowContentRoundingPolicy.ShouldWindowBackgroundBeTransparent(
             WindowSizeMath.DefaultContentCornerRadius, remoteSession: true));
-        // Локально поведение прежнее: фон прозрачный при собственном скруглении.
         Assert.True(WindowContentRoundingPolicy.ShouldWindowBackgroundBeTransparent(
             WindowSizeMath.DefaultContentCornerRadius, remoteSession: false));
-        // Дефолт remoteSession=false — существующие вызовы без параметра не меняются.
-        Assert.True(WindowContentRoundingPolicy.ShouldWindowBackgroundBeTransparent(
-            WindowSizeMath.DefaultContentCornerRadius));
+        // При прямых углах фон прозрачным быть не обязан.
+        Assert.False(WindowContentRoundingPolicy.ShouldWindowBackgroundBeTransparent(
+            0, remoteSession: true));
     }
 
     [Fact]
