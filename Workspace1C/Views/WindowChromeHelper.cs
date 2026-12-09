@@ -92,6 +92,13 @@ namespace Workspace1C
         // по прежнему размеру окна.
         private const int WmSize = 0x0005;
 
+        // Issue #206 «Заливка поплыла»: начало и конец интерактивного перетаскивания
+        // размера окна. WM_ENTERSIZEMOVE — начало (регион применяем без перерисовки,
+        // чтобы подложка не мерцала и не «скакала»); WM_EXITSIZEMOVE — конец
+        // (финальный пересчёт с перерисовкой по фактическому состоянию окна).
+        private const int WmEnterSizeMove = 0x0231;
+        private const int WmExitSizeMove = 0x0232;
+
         // Задержка отложенного повтора пересчёта радиуса после показа окна:
         // один кадр (Dispatcher) закрывает обычный случай, ~200 мс — медленное
         // применение темы/композиции (холодный старт, RDP, виртуализация).
@@ -232,6 +239,29 @@ namespace Workspace1C
 
             /// <summary>Высота окна, для которой построен регион (физические пиксели).</summary>
             public int RegionHeight { get; set; }
+
+            /// <summary>
+            /// Issue #206: последнее вычисленное решение о регионе (Apply + диаметр в
+            /// физических пикселях). Нужно, чтобы пересоздать регион на WM_SIZE
+            /// СИНХРОННО, без повторного опроса DWM: диаметр берётся из единого расчёта
+            /// <see cref="WindowSizeMath.ResolveWindowRegion"/> (общий источник радиуса
+            /// с клипом/рамкой), формула не дублируется.
+            /// </summary>
+            public WindowSizeMath.WindowRegionResult LastRegion { get; set; }
+
+            /// <summary>
+            /// Issue #206: идёт интерактивное перетаскивание размера
+            /// (WM_ENTERSIZEMOVE … WM_EXITSIZEMOVE). В этом режиме регион применяется
+            /// без перерисовки (bRedraw=false) — иначе подложка мерцает/«скачет».
+            /// </summary>
+            public bool Resizing { get; set; }
+
+            /// <summary>
+            /// Issue #206: защита от реентерабельности синхронного пересчёта региона
+            /// (WM_SIZE → SetWindowRgn → перерисовка). Повторный вход игнорируется,
+            /// чтобы не зацикливать сообщение.
+            /// </summary>
+            public bool RegionUpdateInProgress { get; set; }
 
             /// <summary>
             /// Предупреждение «показанное окно, но DWM не сообщил состояние скругления»
@@ -2379,6 +2409,11 @@ namespace Workspace1C
                     RadiusDip: radius,
                     FrameOptOut: !GetShowWindowFrame(window),
                     DpiScale: GetWindowDpiScale(window).X));
+                // Issue #206: запоминаем решение о регионе (Apply + диаметр) — оно
+                // используется для СИНХРОННОГО пересчёта региона на WM_SIZE без
+                // повторного опроса DWM/DPI. Диаметр — из единого расчёта выше.
+                if (tracking is not null)
+                    tracking.LastRegion = region;
                 bool ownRoundingActive = region.Apply;
                 if (tracking is not null)
                 {
@@ -2487,9 +2522,19 @@ namespace Workspace1C
         /// поэтому ширина/высота увеличены на 1 пиксель.
         /// </para>
         /// </summary>
+        /// <param name="redraw">
+        /// Issue #206: перерисовывать ли окно после смены региона (<c>bRedraw</c>).
+        /// На время перетаскивания размера — <c>false</c> (без мерцания), при обычном
+        /// пересчёте и по завершении ресайза — <c>true</c>.
+        /// </param>
+        /// <param name="force">
+        /// Issue #206: применить регион даже если диаметр и размер не изменились
+        /// (обойти дедупликацию) — нужно для финальной перерисовки по WM_EXITSIZEMOVE.
+        /// </param>
         /// <returns><c>true</c>, если регион фактически применён.</returns>
         private static bool ApplyWindowRegion(
-            Window window, IntPtr hwnd, WindowSizeMath.WindowRegionResult region)
+            Window window, IntPtr hwnd, WindowSizeMath.WindowRegionResult region,
+            bool redraw = true, bool force = false)
         {
             try
             {
@@ -2522,8 +2567,9 @@ namespace Workspace1C
                 if (width <= 0 || height <= 0)
                     return false;
 
-                // Регион уже построен для этого размера и диаметра — не пересоздаём.
-                if (tracking is { RegionApplied: true } &&
+                // Регион уже построен для этого размера и диаметра — не пересоздаём
+                // (кроме force: финальная перерисовка по WM_EXITSIZEMOVE).
+                if (!force && tracking is { RegionApplied: true } &&
                     tracking.RegionDiameter == region.DiameterPixels &&
                     tracking.RegionWidth == width &&
                     tracking.RegionHeight == height)
@@ -2538,7 +2584,7 @@ namespace Workspace1C
                 if (hrgn == IntPtr.Zero)
                     return false;
 
-                if (SetWindowRgn(hwnd, hrgn, true) == 0)
+                if (SetWindowRgn(hwnd, hrgn, redraw) == 0)
                 {
                     // Система не забрала владение регионом — освобождаем сами,
                     // иначе утечка GDI-объекта на каждом пересчёте.
@@ -2562,6 +2608,63 @@ namespace Workspace1C
                 // Регион — страховка от «белых углов»: при сбое остаётся
                 // прозрачный фон окна и клип содержимого.
                 return false;
+            }
+        }
+
+        /// <summary>
+        /// Issue #206 «Заливка поплыла»: синхронный пересчёт ТОЛЬКО региона окна при
+        /// изменении размера — без повторного опроса DWM/DPI и без пересчёта радиуса.
+        /// Диаметр и решение берутся из последнего расчёта
+        /// <see cref="WindowSizeMath.ResolveWindowRegion"/> (единый источник радиуса),
+        /// сохранённого в <see cref="FrameCornerTracking.LastRegion"/>.
+        /// <para>
+        /// Вызывается ПРЯМО из WndProc (WM_SIZE/WM_ENTERSIZEMOVE/WM_EXITSIZEMOVE),
+        /// поэтому регион соответствует новому размеру в том же сообщении, а не в
+        /// следующем кадре. Ранее пересчёт откладывался через
+        /// <c>Dispatcher.BeginInvoke</c>, и в модальном цикле перетаскивания размера
+        /// регион «отставал» от фактического размера окна — подложка за скруглением
+        /// то искажалась, то растягивалась до края (в RDP особенно заметно).
+        /// </para>
+        /// </summary>
+        /// <param name="window">Окно, которому принадлежит регион.</param>
+        /// <param name="redraw">
+        /// Перерисовывать ли окно после смены региона. На время перетаскивания размера —
+        /// <c>false</c> (без мерцания), по завершении — <c>true</c>.
+        /// </param>
+        /// <param name="force">
+        /// Применить регион даже при неизменных размере/диаметре (финальная
+        /// перерисовка по WM_EXITSIZEMOVE).
+        /// </param>
+        private static void ResizeWindowRegion(Window window, bool redraw, bool force = false)
+        {
+            try
+            {
+                var tracking = GetFrameTracking(window);
+                if (tracking is null || tracking.Closed || tracking.RegionUpdateInProgress)
+                    return;
+                // Регион нужен только там, где скругление рисуем мы сами
+                // (policy=ContentRadius): на Windows 11/maximized/opt-out решение
+                // Apply=false — пересчёт не нужен.
+                if (!tracking.LastRegion.Apply)
+                    return;
+                var hwnd = new System.Windows.Interop.WindowInteropHelper(window).Handle;
+                if (hwnd == IntPtr.Zero)
+                    return;
+
+                tracking.RegionUpdateInProgress = true;
+                try
+                {
+                    ApplyWindowRegion(window, hwnd, tracking.LastRegion, redraw, force);
+                }
+                finally
+                {
+                    tracking.RegionUpdateInProgress = false;
+                }
+            }
+            catch
+            {
+                // Регион — страховка от «белых углов»: при сбое остаётся клип
+                // содержимого и прозрачный фон окна.
             }
         }
 
@@ -2968,30 +3071,46 @@ namespace Workspace1C
                 {
                     // Регион окна (issue #126) задан в координатах HWND: после
                     // изменения размера его нужно пересоздать, иначе углы обрежутся
-                    // по прежнему размеру окна. Пересчёт — только если регион реально
-                    // применён (на Windows 11/maximized он не нужен).
+                    // по прежнему размеру окна.
                     if (msg == WmSize)
                     {
-                        if (GetFrameTracking(window) is { RegionApplied: true })
-                        {
-                            try
-                            {
-                                // Issue #206: регион задан в координатах HWND и при
-                                // изменении размера должен пересоздаваться ДО следующего
-                                // кадра. Приоритет Background откладывал пересчёт до
-                                // простоя диспетчера, поэтому во время перетаскивания
-                                // размера регион «отставал» от нового размера окна —
-                                // подложка за скруглением то искажалась, то растягивалась
-                                // до края (в RDP это особенно заметно). Render выполняет
-                                // пересчёт в том же кадре, до отрисовки.
-                                window.Dispatcher.BeginInvoke(DispatcherPriority.Render,
-                                    new Action(() => RefreshFrameCornerRadius(window, "size-changed")));
-                            }
-                            catch
-                            {
-                                // Окно закрывается — пересчёт не нужен.
-                            }
-                        }
+                        // Issue #206 «Заливка поплыла»: пересчёт региона СИНХРОННЫЙ —
+                        // прямо в этом сообщении, а не через отложенный вызов диспетчера.
+                        // Даже DispatcherPriority.Render откладывал пересчёт до
+                        // следующего прохода диспетчера: в модальном цикле
+                        // перетаскивания размера регион «отставал» от нового размера
+                        // окна — подложка за скруглением то искажалась, то
+                        // растягивалась до края (в RDP особенно заметно).
+                        // ResizeWindowRegion перестраивает регион по последнему
+                        // диаметру (единый расчёт WindowSizeMath) без повторного
+                        // опроса DWM; на время перетаскивания — без перерисовки
+                        // (tracking.Resizing), чтобы не мерцать.
+                        ResizeWindowRegion(window,
+                            redraw: !(GetFrameTracking(window)?.Resizing ?? false));
+                        return IntPtr.Zero;
+                    }
+
+                    // Issue #206: начало интерактивного перетаскивания размера —
+                    // регион применяем без перерисовки (bRedraw=false), чтобы
+                    // подложка не мерцала и не «скакала» во время ресайза.
+                    if (msg == WmEnterSizeMove)
+                    {
+                        if (GetFrameTracking(window) is { } enterTracking)
+                            enterTracking.Resizing = true;
+                        ResizeWindowRegion(window, redraw: false);
+                        return IntPtr.Zero;
+                    }
+
+                    // Issue #206: завершение перетаскивания размера — финальный
+                    // пересчёт радиуса/клипа/рамки по фактическому состоянию окна и
+                    // принудительное переприменение региона с перерисовкой (минуя
+                    // дедупликацию: размер с последнего WM_SIZE не менялся).
+                    if (msg == WmExitSizeMove)
+                    {
+                        if (GetFrameTracking(window) is { } exitTracking)
+                            exitTracking.Resizing = false;
+                        RefreshFrameCornerRadius(window, "resize-end");
+                        ResizeWindowRegion(window, redraw: true, force: true);
                         return IntPtr.Zero;
                     }
 

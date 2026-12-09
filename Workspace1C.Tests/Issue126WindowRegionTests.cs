@@ -312,7 +312,56 @@ public sealed class Issue126WindowRegionTests
 
         Assert.Contains("private const int WmSize = 0x0005;", code, StringComparison.Ordinal);
         Assert.Contains("if (msg == WmSize)", code, StringComparison.Ordinal);
-        Assert.Contains("RefreshFrameCornerRadius(window, \"size-changed\")", code, StringComparison.Ordinal);
+        // Issue #206: пересчёт синхронный — через лёгкий ResizeWindowRegion
+        // (только регион, по последнему диаметру WindowSizeMath), а не через
+        // отложенный RefreshFrameCornerRadius.
+        Assert.Contains("ResizeWindowRegion(window,", code, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void WindowChromeHelper_Wpf_ResizeRegionIsSynchronous()
+    {
+        // Issue #206 «Заливка поплыла»: пересчёт региона при WM_SIZE должен быть
+        // СИНХРОННЫМ, прямо в WndProc. Отложенный Dispatcher.BeginInvoke (даже на
+        // DispatcherPriority.Render) давал рассинхрон кадра в модальном цикле
+        // перетаскивания размера — регион «отставал» от фактического размера окна,
+        // и подложка за скруглением искажалась/растягивалась (в RDP особенно).
+        var code = ReadProjectFile(Path.Combine("Workspace1C", "Views", "WindowChromeHelper.cs"));
+
+        // Границы блока обработчика WM_SIZE (до WM_ENTERSIZEMOVE).
+        int sizeIdx = code.IndexOf("if (msg == WmSize)", StringComparison.Ordinal);
+        Assert.True(sizeIdx >= 0, "Обработчик WM_SIZE не найден.");
+        int enterIdx = code.IndexOf("if (msg == WmEnterSizeMove)", StringComparison.Ordinal);
+        Assert.True(enterIdx > sizeIdx, "Обработчик WM_ENTERSIZEMOVE не найден после WM_SIZE.");
+        var sizeBlock = code.Substring(sizeIdx, enterIdx - sizeIdx);
+
+        // Синхронный лёгкий пересчёт региона в самом сообщении.
+        Assert.Contains("ResizeWindowRegion(window,", sizeBlock, StringComparison.Ordinal);
+        // Никакого отложенного пересчёта внутри WM_SIZE.
+        Assert.DoesNotContain("Dispatcher.BeginInvoke", sizeBlock, StringComparison.Ordinal);
+        Assert.DoesNotContain("RefreshFrameCornerRadius", sizeBlock, StringComparison.Ordinal);
+
+        // Начало/конец перетаскивания размера: без перерисовки / с перерисовкой.
+        Assert.Contains("private const int WmEnterSizeMove = 0x0231;", code, StringComparison.Ordinal);
+        Assert.Contains("private const int WmExitSizeMove = 0x0232;", code, StringComparison.Ordinal);
+        Assert.Contains("if (msg == WmEnterSizeMove)", code, StringComparison.Ordinal);
+        Assert.Contains("if (msg == WmExitSizeMove)", code, StringComparison.Ordinal);
+        Assert.Contains("ResizeWindowRegion(window, redraw: false)", code, StringComparison.Ordinal);
+        Assert.Contains("ResizeWindowRegion(window, redraw: true, force: true)", code, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void WindowChromeHelper_Wpf_ResizeUsesSingleRegionDiameter()
+    {
+        // Issue #206: диаметр региона для синхронного пересчёта берётся из единого
+        // расчёта WindowSizeMath (сохранён в LastRegion), формула не дублируется;
+        // ResizeWindowRegion вызывает ApplyWindowRegion с готовым решением региона.
+        var code = NormalizeWhitespace(
+            ReadProjectFile(Path.Combine("Workspace1C", "Views", "WindowChromeHelper.cs")));
+
+        Assert.Contains("tracking.LastRegion = region;", code, StringComparison.Ordinal);
+        Assert.Contains("ApplyWindowRegion(window, hwnd, tracking.LastRegion, redraw, force);", code,
+            StringComparison.Ordinal);
     }
 
     [Fact]
@@ -374,6 +423,24 @@ public sealed class Issue126WindowRegionTests
         Assert.Contains("_useSystemTitleBar || _opaqueWindow ? 0 : WindowSizeMath.DefaultContentCornerRadius", code,
             StringComparison.Ordinal);
         Assert.Contains("CornerRadius = new CornerRadius(GlassCornerRadius)", code, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Avalonia_RoundedClip_FollowsWindowResize()
+    {
+        // Issue #206, паритет WPF/Avalonia: на Linux регион HWND не используется —
+        // скругление даёт managed-клип контейнера. Он ОБЯЗАН пересчитываться при
+        // изменении размера окна (обновление RectangleGeometry по фактическим
+        // Bounds), иначе клип «отстал» бы от размера — как регион HWND до правки.
+        var main = NormalizeWhitespace(
+            ReadProjectFile(Path.Combine("Workspace1C", "Views", "MainWindow.Avalonia.cs")));
+        var dialog = NormalizeWhitespace(
+            ReadProjectFile(Path.Combine("Workspace1C", "Views", "ModalWindowBase.cs")));
+
+        Assert.Contains("glass.SizeChanged += (_, _) => UpdateGlassClip();", main, StringComparison.Ordinal);
+        Assert.Contains("new RectangleGeometry(new Rect(size), radius, radius)", main, StringComparison.Ordinal);
+        Assert.Contains("glass.SizeChanged += (_, _) => UpdateGlassClip();", dialog, StringComparison.Ordinal);
+        Assert.Contains("new RectangleGeometry(new Rect(size), radius, radius)", dialog, StringComparison.Ordinal);
     }
 
     // ===================== Чистая политика — общая для платформ =====================
