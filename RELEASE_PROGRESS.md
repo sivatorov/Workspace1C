@@ -15,8 +15,9 @@
 - Дата цикла: 2026-12-09.
 - Статус процесса: **В РАБОТЕ** — реализованы #207, #203, #206 и #195 (этапы 6–7: код, тесты,
   локальные коммиты); версия поднята до **1.0.1.170**, обновлены CHANGELOG/README/rel_notes,
-  выполнена финальная проверка (этапы 8–10: сборки WPF/Linux, полный прогон тестов). Сборка
-  релизных бинарников, тег, релиз и публикация — следующими задачами.
+  выполнена финальная проверка (этапы 8–10: сборки WPF/Linux, полный прогон тестов). Релизные
+  бинарники 1.0.1.170 (Windows/Linux, self-contained single-file) собраны локально и проверены
+  (этапы 11–12). Тег, релиз и публикация — следующими задачами.
 
 ## Issues — реестр цикла 1.0.1.170
 
@@ -229,6 +230,44 @@
 - Флаки-тест Process Inspector при полном прогоне не проявился (0 падений).
 - Секреты и временные файлы в коммит не включаются.
 
+## Этап 11–12 — сборка релизных бинарников 1.0.1.170 и финальное тестирование
+
+- Конфигурация сборки не менялась: повторён формат ассетов релиза 1.0.1.169
+  ([`.github/workflows/release.yml`](.github/workflows/release.yml)) — self-contained single-file,
+  Windows `win-x64` (WPF) и Linux `linux-x64` (Avalonia), с модулями ПРО. Ассеты кладутся в
+  `dist/release/` под именами CI: `Workspace1C.exe` и `Workspace1C-linux-x64`.
+- **Windows** (WPF, `net10.0-windows`, `win-x64`, self-contained single-file):
+  `powershell -NoProfile -ExecutionPolicy Bypass -File Workspace1C\build-windows-single-file.ps1 -Configuration Release`
+  → `Workspace1C/dist/win-x64/Workspace1C.exe` → копия `dist/release/Workspace1C.exe`.
+  - Размер: **86 122 035 байт** (82.1 МБ).
+  - SHA-256: `D46DAAD01D18D0C95AE0B308B15E1908370C484E49D06118AC9DBFD7EF589550`.
+  - Метаданные (`(Get-Item ...).VersionInfo`): `FileVersion` = **1.0.1.170**,
+    `ProductVersion` = `1.0.1.170+fc105b6e566e0ce0cfabffe06f802ff851d38061`.
+  - Smoke-запуск `Workspace1C.exe --license-info --json` → код возврата **0**,
+    `data.proModules` = **true**, `edition` = `pro` — процесс не падает, модули 2.x в бинаре.
+  - В выходном каталоге только один исполняемый файл (внешние `Localization/Languages/*.json`
+    удалены скриптом; языки вкомпилированы в ресурсы).
+- **Linux** (Avalonia, `net10.0`, `linux-x64`, self-contained single-file, кросс-сборка из Windows):
+  `powershell -NoProfile -ExecutionPolicy Bypass -File Workspace1C\build-linux-single-file.ps1 -Configuration Release`
+  (то же, что `FORCE_LINUX=1 ./build-linux-single-file.sh Release`, `-p:ForceLinux=true`)
+  → `Workspace1C/dist/linux-x64/Workspace1C` → копия `dist/release/Workspace1C-linux-x64`.
+  - Размер: **54 387 501 байт** (51.9 МБ).
+  - SHA-256: `EA101B7353DD8CC1C65BFDD30251FCDB0C4A74C5C93907EC408783DB56489E96`.
+  - ELF: магия `7F 45 4C 46`, `EI_CLASS` = 2 (64-бит), `EI_DATA` = 1 (little-endian),
+    `e_machine` = `0x003E` (x86-64) — корректный ELF x86-64.
+  - Строка версии `1.0.1.170` присутствует в метаданных бинарника.
+  - Формат релиза — **сырой ELF** (не архив), поэтому архивы не готовятся; бит исполнения
+    проставляет релизный конвейер (`chmod +x dist/release/Workspace1C-linux-x64`,
+    [`release.yml`](.github/workflows/release.yml:323)) и сохраняет файловая система Linux.
+- **Ограничение (Linux-запуск):** прямой запуск Linux-бинаря на Windows-хосте невозможен
+  (нет Linux-рантайма и библиотек Avalonia) — проверены только ELF-структура, строка версии и
+  хэш. Реальный запуск и smoke-тест Linux-бинаря выполняет CI на `ubuntu-latest` под `xvfb`
+  (15 секунд, [`release.yml`](.github/workflows/release.yml:301)) — локально не воспроизводимо.
+- Локальные размеры/хэши могут отличаться побайтово от ассетов GitHub Release: их пересобирает
+  CI по тегу (`release.yml`). Push, тег, релиз и публикация в этом цикле **не выполнялись**.
+- Временные логи сборки (`_rel170_build_*.log`) оставлены untracked, в коммит не входят;
+  артефакты `dist/` покрыты `.gitignore`.
+
 ## Общий прогресс
 
 - Найдено открытых Issues: 4
@@ -263,5 +302,6 @@
 2. Проверить `git status`, теги и релизы (`gh release list`).
 3. Проверить открытые Issues (`gh issue list --state open`).
 4. Реализация, документация и версия 1.0.1.170 готовы (локальные коммиты, **без push**).
-   Не публиковать релиз, не создавать тег, не закрывать Issues, не отправлять Telegram,
-   не собирать релизные бинарники — это отдельный следующий этап.
+   Релизные бинарники 1.0.1.170 собраны локально и проверены (этапы 11–12, см. выше).
+   Не публиковать релиз, не создавать тег, не закрывать Issues, не отправлять Telegram —
+   это отдельные следующие этапы.

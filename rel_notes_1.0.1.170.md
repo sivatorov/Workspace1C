@@ -65,8 +65,16 @@ EN «Clear search»). Windows (WPF) и Linux (Avalonia).
 - Сборка Windows (WPF) и Linux (Avalonia): 0 ошибок.
 - Тесты основного проекта (`Workspace1C.Tests`) и ПРО (`Workspace1C.Pro.Tests`): результаты — в
   журнале [`RELEASE_PROGRESS.md`](RELEASE_PROGRESS.md).
-- Сборки self-contained single-file для версии **1.0.1.170** (метаданные exe/ELF) —
-  на отдельном релизном этапе.
+- Релизные сборки self-contained single-file для версии **1.0.1.170** собраны локально и
+  проверены (см. [`RELEASE_PROGRESS.md`](RELEASE_PROGRESS.md), этапы 11–12):
+  - Windows `Workspace1C.exe` — `FileVersion` = `1.0.1.170`, 86 122 035 байт, SHA-256
+    `D46DAAD01D18D0C95AE0B308B15E1908370C484E49D06118AC9DBFD7EF589550`,
+    smoke `--license-info --json` → `proModules=true`;
+  - Linux `Workspace1C-linux-x64` — ELF x86-64, строка версии `1.0.1.170`, 54 387 501 байт,
+    SHA-256 `EA101B7353DD8CC1C65BFDD30251FCDB0C4A74C5C93907EC408783DB56489E96`.
+- Локальные хэши — для проверки перед выпуском; ассеты GitHub Release пересобирает CI по тегу
+  ([`.github/workflows/release.yml`](.github/workflows/release.yml)) и они могут отличаться
+  побайтово.
 
 ## Платформы
 
