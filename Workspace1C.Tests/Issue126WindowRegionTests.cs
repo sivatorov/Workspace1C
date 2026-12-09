@@ -381,19 +381,19 @@ public sealed class Issue126WindowRegionTests
     public void WindowChromeHelper_Wpf_MovesThemeBackgroundToContentHost()
     {
         // Страховка от «белых углов»: подложка темы переносится на контейнер
-        // содержимого (обрезан по скруглению), а фон окна в режиме собственного
-        // скругления становится прозрачным — КРОМЕ удалённого сеанса (issue #195):
-        // в RDP прозрачные пиксели окна не композитятся и дают «заливки» за рамкой,
-        // поэтому там фон остаётся непрозрачным (remoteSession).
+        // содержимого (обрезан по скруглению), а фон окна решает ЕДИНАЯ политика
+        // WindowContentRoundingPolicy (issue #195, исправление 1.0.1.170): прозрачен
+        // ТОЛЬКО там, где пиксели композитятся; в RDP/системной рамке/непрозрачном
+        // режиме фон непрозрачен (= подложке), поэтому «заливок» за скруглением нет.
         var code = NormalizeWhitespace(
             ReadProjectFile(Path.Combine("Workspace1C", "Views", "WindowChromeHelper.cs")));
 
         Assert.Contains("if (GetContentBorder(window) is { } content)", code, StringComparison.Ordinal);
         Assert.Contains("content.Background = new SolidColorBrush(glassColor)", code, StringComparison.Ordinal);
-        Assert.Contains("bool ownRounding = GetFrameTracking(window)?.OwnRounding == true;", code,
+        Assert.Contains("WindowContentRoundingPolicy.ShouldWindowBackgroundBeTransparent(", code,
             StringComparison.Ordinal);
-        Assert.Contains("ownRounding && !remoteSession ? Colors.Transparent : glassColor", code,
-            StringComparison.Ordinal);
+        Assert.Contains("remoteSession", code, StringComparison.Ordinal);
+        Assert.Contains("? Colors.Transparent : glassColor", code, StringComparison.Ordinal);
     }
 
     // ===================== Source-гварды: Avalonia (fallback) =====================

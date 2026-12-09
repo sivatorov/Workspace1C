@@ -2112,27 +2112,23 @@ namespace Workspace1C
                     content.Background = new SolidColorBrush(glassColor);
             }
 
-            bool ownRounding = GetFrameTracking(window)?.OwnRounding == true;
-            // Issue #195 (RDP): клиент удалённого рабочего стола не композитит
-            // прозрачные пиксели окна корректно — это давало «разные заливки»/«белый
-            // край» за скруглением в RDP. Поэтому в удалённом сеансе фон окна
-            // прозрачным НЕ делаем: скругление даёт регион HWND, а непрозрачный фон
-            // совпадает с подложкой — ровно так устроено окно обновления, в котором
-            // артефакта нет. Локально (Windows 11) поведение прежнее.
+            // Issue #195 (H3, исправление 1.0.1.170): решение о прозрачности фона окна
+            // принимает ЕДИНАЯ политика WindowContentRoundingPolicy с полным набором
+            // флагов среды — ровно как у главного окна. Фон прозрачный ТОЛЬКО там, где
+            // пиксели композитятся (локальная Windows 11, Avalonia с композитором); в
+            // RDP/системной рамке/непрозрачном режиме фон непрозрачен и равен подложке
+            // темы, поэтому рассинхрон региона HWND/клипа невидим (нет чёрных/белых
+            // треугольников за скруглением). Раньше здесь после вызова политики стояло
+            // безусловное присваивание Transparent — оно перебивало политику и
+            // возвращало «заливку» за скруглением у подчинённых окон (регресс 1.0.1.169).
             bool remoteSession = RemoteSessionDetector.IsRemoteSession();
-            var desired = ownRounding && !remoteSession ? Colors.Transparent : glassColor;
-            // Issue #195 (уточнение после 1.0.1.168): решение о прозрачности фона
-            // окна принимает ЕДИНАЯ политика WindowContentRoundingPolicy —
-            // фон прозрачный всегда, пока окно рисует собственное скруглённое
-            // содержимое (радиус > 0), и непрозрачный при прямых углах. Это устраняет
-            // непрозрачную прямоугольную подложку за круглой рамкой у подчинённых
-            // окон (7OH: «подчинённые окна всё ещё с заливкой за скруглением»):
-            // подложка темы лежит на контейнере содержимого, обрезанном по скруглению,
-            // а регион HWND остаётся лишь страховкой. Диалог и главное окно рисуют
-            // одинаково.
-            if (WindowContentRoundingPolicy.ShouldWindowBackgroundBeTransparent(
-                    GetFrameTracking(window)?.LastRadius ?? 0, remoteSession))
-                desired = Colors.Transparent;
+            var desired = WindowContentRoundingPolicy.ShouldWindowBackgroundBeTransparent(
+                    GetFrameTracking(window)?.LastRadius ?? 0,
+                    remoteSession,
+                    systemFrame: UseSystemTitleBar,
+                    opaqueMode: false)
+                ? Colors.Transparent
+                : glassColor;
             if (window.Background is not SolidColorBrush windowBrush || windowBrush.Color != desired)
                 window.Background = new SolidColorBrush(desired);
         }
@@ -2458,8 +2454,9 @@ namespace Workspace1C
                 // фактической высоты шапки, поэтому применяем его на каждом пересчёте.
                 if (GetTitleBarBorder(window) is { } clipTitleBar)
                     ApplyRoundedCornersClip(clipTitleBar, outerClipRadius,
-                        WindowContentRoundingPolicy.ResolveLayerCorners(
-                            WindowContentRoundingPolicy.WindowRoundingLayer.Header));
+                        WindowContentRoundingPolicy.ResolveLayerClipCorners(
+                            WindowContentRoundingPolicy.WindowRoundingLayer.Header,
+                            radius, maximized));
 
                 double? previous = tracking?.LastRadius;
                 bool changed = previous is null || Math.Abs(previous.Value - radius) > 0.01;
@@ -2478,14 +2475,28 @@ namespace Workspace1C
                     // со скруглением шапки.
                     if (GetContentBorder(window) is { } content)
                         content.CornerRadius = new CornerRadius(0, 0, radius, radius);
-                    // Полоса заголовка повторяет геометрию верхних углов окна (issue #135):
-                    // при скруглённом окне — скруглённая (включая фолбэк RDP/Win10 по радиусу
-                    // содержимого), при maximized/прямых углах — прямая.
-                    if (GetTitleBarBorder(window) is { } bar)
-                        bar.CornerRadius = new CornerRadius(radius, radius, 0, 0);
                     if (tracking != null)
                         tracking.LastRadius = radius;
                 }
+
+                // Issue #195 (H2, исправление 1.0.1.170): CornerRadius полосы заголовка и
+                // охватывающего слоя задаётся БЕЗУСЛОВНО (вне ветки if (changed)), как и
+                // их скруглённый клип (выше). Раньше радиус шапки обновлялся только при
+                // смене radius, поэтому при отложенном пересчёте/смене темы (radius не
+                // менялся) клип и CornerRadius шапки рассинхронизировались — низ шапки
+                // ГЛАВНОГО окна показывал скругление охватывающего слоя. Теперь полоса
+                // заголовка повторяет геометрию верхних углов окна (issue #135): при
+                // скруглённом окне — скруглённая (включая фолбэк RDP/Win10 по радиусу
+                // содержимого), при maximized/прямых углах — прямая.
+                if (GetTitleBarBorder(window) is { } bar)
+                    bar.CornerRadius = new CornerRadius(radius, radius, 0, 0);
+                // Issue #195 (H2): охватывающий слой ГЛАВНОГО окна (RootContentHost —
+                // Border) скругляет ТОЛЬКО нижние (внешние) углы окна — ровно как
+                // contentHost диалогов. Верхние углы окна даёт шапка, поэтому между
+                // низом шапки и телом нет второго скруглённого слоя. Единый путь
+                // отрисовки главного окна и диалогов.
+                if (GetContentRoot(window) is Border rootBorder)
+                    rootBorder.CornerRadius = new CornerRadius(0, 0, radius, radius);
 
                 // Видимость рамки (issue #126): при отсутствии системного ребра/тени
                 // (Windows 10/RDP, выключенная композиция) усиливаем контраст рамки,

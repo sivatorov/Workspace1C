@@ -1445,15 +1445,29 @@ namespace Workspace1C
                 var surface = opaque
                     ? new SolidColorBrush(Color.FromRgb(c.R, c.G, c.B))
                     : new SolidColorBrush(Color.FromArgb(GlassBackgroundAlpha, c.R, c.G, c.B));
+                // Issue #195 (H1, исправление 1.0.1.170): решение о прозрачности фона
+                // окна принимает ЕДИНАЯ политика WindowContentRoundingPolicy (та же, что
+                // у диалогов) с полным набором флагов среды. Фон прозрачен ТОЛЬКО там,
+                // где пиксели композитятся (локальная Windows 11 с системным скруглением);
+                // в RDP/системной рамке фон непрозрачен и равен подложке, поэтому за
+                // скруглением нет чёрной заливки (H1) даже при рассинхроне региона/клипа.
+                bool transparent = WindowContentRoundingPolicy.ShouldWindowBackgroundBeTransparent(
+                    WindowSizeMath.DefaultContentCornerRadius,
+                    RemoteSessionDetector.IsRemoteSession(),
+                    systemFrame: _usesSystemTitleBar,
+                    opaqueMode: false);
                 // Issue #195: подложка темы лежит на корневом контейнере содержимого
                 // (RootContentHost), обрезанном по скруглённому контуру, а фон самого
-                // окна прозрачный — иначе подложка вылезала бы за круглую рамку в
-                // четырёх углах. При системной рамке (окно непрозрачно, скругления нет)
-                // фон остаётся на самом окне, как раньше.
+                // окна — прозрачный (где есть композиция) либо непрозрачный (= подложке,
+                // где композиции нет). При системной рамке (окно непрозрачно, скругления
+                // нет) фон остаётся на самом окне, как раньше.
                 if (!_usesSystemTitleBar && RootContentHost is not null)
                 {
                     RootContentHost.Background = surface;
-                    Background = Brushes.Transparent;
+                    if (transparent)
+                        Background = Brushes.Transparent;
+                    else
+                        Background = surface;
                 }
                 else
                 {

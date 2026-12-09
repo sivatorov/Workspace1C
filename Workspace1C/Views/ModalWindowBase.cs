@@ -145,7 +145,8 @@ namespace Workspace1C
                     // В удалённом сеансе (RDP) фон остаётся непрозрачным — прозрачные
                     // пиксели окна там не композитятся и дают «заливки» за рамкой.
                     if (WindowContentRoundingPolicy.ShouldWindowBackgroundBeTransparent(
-                            GlassCornerRadius, RemoteSessionDetector.IsRemoteSession()))
+                            GlassCornerRadius, RemoteSessionDetector.IsRemoteSession(),
+                            systemFrame: useSystemTitleBar, opaqueMode: ShouldRenderOpaque))
                         Background = Brushes.Transparent;
                 }
             }

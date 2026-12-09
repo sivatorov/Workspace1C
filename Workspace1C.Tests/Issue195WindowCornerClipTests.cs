@@ -184,13 +184,16 @@ public sealed class Issue195WindowCornerClipTests
     [Fact]
     public void WpfHelper_NoOpaqueBackingBehindRoundedFrame()
     {
-        // Непрозрачная подложка не вылезает за круглую рамку: пока рисуется собственное
-        // скругление, фон самого окна прозрачный (единая политика), а подложка темы
-        // лежит на контейнере, обрезанном по скруглению.
+        // Непрозрачная подложка не вылезает за круглую рамку: фон самого окна прозрачен
+        // ТАМ, ГДЕ ПИКСЕЛИ КОМПОЗИТЯТСЯ (единая политика с флагами среды), а подложка
+        // темы лежит на контейнере, обрезанном по скруглению. В RDP/системной рамке фон
+        // непрозрачен (= подложке), поэтому рассинхрон региона/клипа невидим. Раньше
+        // безусловное `desired = Colors.Transparent;` перебивало политику и возвращало
+        // «заливку» за скруглением (H3, регресс 1.0.1.169).
         var code = ReadProjectFile("Workspace1C", "Views", "WindowChromeHelper.cs");
         Assert.Contains("WindowContentRoundingPolicy.ShouldWindowBackgroundBeTransparent(",
             code, StringComparison.Ordinal);
-        Assert.Contains("desired = Colors.Transparent;", code, StringComparison.Ordinal);
+        Assert.DoesNotContain("desired = Colors.Transparent;", code, StringComparison.Ordinal);
     }
 
     [Fact]

@@ -62,27 +62,37 @@ public static class WindowContentRoundingPolicy
     /// <summary>
     /// Обязан ли фон самого окна быть прозрачным, чтобы за круглой рамкой в четырёх
     /// углах ничего не рисовалось. true, пока окно рисует собственное скруглённое
-    /// содержимое (<paramref name="radius"/> > 0): непрозрачная подложка темы
-    /// переносится на контейнер содержимого, обрезанный по скруглению, а фон окна
-    /// становится прозрачным. Это убирает «непрозрачную подложку за границами круглой
-    /// рамки» даже там, где DWM заявляет скругление, но фактически окно не клипует.
+    /// содержимое (<paramref name="radius"/> > 0) И среда композитит прозрачные
+    /// пиксели: непрозрачная подложка темы переносится на контейнер содержимого,
+    /// обрезанный по скруглению, а фон окна становится прозрачным.
     /// <para>
-    /// Issue #195 (уточнение после 1.0.1.168): прозрачность фона окна больше НЕ
-    /// зависит от удалённого сеанса. Непрозрачная ПРЯМОУГОЛЬНАЯ подложка в RDP
-    /// заливала углы за скруглением, если регион HWND применялся с задержкой или
-    /// не срабатывал (7OH: «подчинённые окна всё ещё с заливкой за скруглением»).
-    /// Теперь фон прозрачен всегда, пока окно рисует собственное скруглённое
-    /// содержимое: подложка темы лежит на контейнере, обрезанном по скруглению, —
-    /// ровно так устроено главное окно. Диалог и главное окно рисуют одинаково.
+    /// Issue #195 «Края окна 2» (регресс 1.0.1.169 → исправление 1.0.1.170):
+    /// прозрачный фон окна допустим ТОЛЬКО там, где пиксели действительно
+    /// композитятся (локальная Windows 11 с системным скруглением DWM, Avalonia с
+    /// композитором). В средах без композиции (RDP, системная рамка, непрозрачный
+    /// режим X11/виртуализация) прозрачные пиксели не отрисовываются и дают «заливку»
+    /// за скруглением (чёрную у главного окна, белую у дочернего). Там фон окна
+    /// обязан быть НЕПРОЗРАЧНЫМ и равным подложке темы, поэтому рассинхрон региона
+    /// HWND/клипа становится невидимым. Отмена учёта <paramref name="remoteSession"/>
+    /// в 1.0.1.169 вернула H1/H3 — параметры среды восстановлены.
     /// </para>
     /// </summary>
     /// <param name="radius">Радиус собственного скругления содержимого (DIP).</param>
-    /// <param name="remoteSession">
-    /// Сеанс удалённого рабочего стола (RDP). Оставлен для совместимости вызовов;
-    /// на решение о прозрачности фона больше не влияет.
-    /// </param>
+    /// <param name="remoteSession">Сеанс удалённого рабочего стола (RDP/ICA).</param>
+    /// <param name="systemFrame">Окно использует системную рамку (собственного скругления нет).</param>
+    /// <param name="opaqueMode">Непрозрачный режим окна (X11 без композитора/виртуализация).</param>
+    public static bool ShouldWindowBackgroundBeTransparent(
+        double radius, bool remoteSession, bool systemFrame, bool opaqueMode)
+        => radius > 0 && !remoteSession && !systemFrame && !opaqueMode;
+
+    /// <summary>
+    /// Перегрузка для вызовов, которым достаточно флага удалённого сеанса
+    /// (<paramref name="remoteSession"/>): делегирует в полную политику с
+    /// <c>systemFrame: false, opaqueMode: false</c>. Сохранена для совместимости
+    /// существующих вызовов.
+    /// </summary>
     public static bool ShouldWindowBackgroundBeTransparent(double radius, bool remoteSession = false)
-        => radius > 0;
+        => ShouldWindowBackgroundBeTransparent(radius, remoteSession, systemFrame: false, opaqueMode: false);
 
     /// <summary>
     /// Обязан ли <b>самый внешний непрозрачный слой</b> окна (фон окна либо его
@@ -174,4 +184,25 @@ public static class WindowContentRoundingPolicy
     /// <param name="maximized">Окно развёрнуто (углы прямые).</param>
     public static RoundedCorners ResolveClipCorners(double radius, bool maximized)
         => ShouldClipContent(radius, maximized) ? RoundedCorners.All : RoundedCorners.None;
+
+    /// <summary>
+    /// Углы скругления КЛИПА слоя окна (issue #195 «Края окна 2», уточнение 1.0.1.170):
+    /// единая точка решения для трёх слоёв — самого внешнего непрозрачного
+    /// (<see cref="WindowRoundingLayer.Outermost"/> → <see cref="ResolveClipCorners"/>:
+    /// все четыре угла контура рамки, пока рисуется скругление), шапки
+    /// (<see cref="WindowRoundingLayer.Header"/> → только верхние углы) и содержимого
+    /// (<see cref="WindowRoundingLayer.Content"/> → только нижние). Гарантирует, что у
+    /// главного окна и диалогов шапка клипуется одинаково — только по верхним углам (H2),
+    /// а охватывающий слой — по контуру рамки.
+    /// </summary>
+    /// <param name="layer">Роль слоя окна.</param>
+    /// <param name="radius">Радиус собственного скругления содержимого (DIP).</param>
+    /// <param name="maximized">Окно развёрнуто (углы прямые).</param>
+    public static RoundedCorners ResolveLayerClipCorners(
+        WindowRoundingLayer layer, double radius, bool maximized) => layer switch
+    {
+        WindowRoundingLayer.Header => ResolveLayerCorners(WindowRoundingLayer.Header),
+        WindowRoundingLayer.Content => ResolveLayerCorners(WindowRoundingLayer.Content),
+        _ => ResolveClipCorners(radius, maximized)
+    };
 }

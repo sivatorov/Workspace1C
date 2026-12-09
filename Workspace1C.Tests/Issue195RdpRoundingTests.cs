@@ -398,30 +398,32 @@ public sealed class Issue195RdpRoundingTests
     }
 
     [Fact]
-    public void RemoteSession_WindowBackgroundAlsoTransparentWhenRounded()
+    public void RemoteSession_WindowBackgroundOpaqueWhenRounded()
     {
-        // Issue #195 (уточнение после 1.0.1.168): фон окна прозрачен ВСЕГДА, пока окно
-        // рисует собственное скругление (радиус > 0), — независимо от удалённого сеанса.
-        // Раньше в RDP фон оставляли непрозрачным (скругление якобы давал регион HWND), но
-        // при задержке/сбое региона непрозрачная прямоугольная подложка заливала углы за
-        // скруглением (7OH: «подчинённые окна всё ещё с заливкой за скруглением»). Теперь
-        // диалог и главное окно рисуют одинаково: прозрачный фон + обрезанная подложка
-        // контейнера; регион HWND — лишь страховка.
-        Assert.True(WindowContentRoundingPolicy.ShouldWindowBackgroundBeTransparent(
+        // Issue #195 (H1/H3, исправление регресса 1.0.1.169): в удалённом сеансе (RDP)
+        // фон окна НЕ прозрачный, пока рисуется собственное скругление. Прозрачные
+        // пиксели в RDP не композитятся и дают «заливку» за скруглением (чёрную у
+        // главного окна — H1, белую у дочернего — H3). Фон непрозрачен и равен подложке
+        // темы, а скругление даёт регион HWND — рассинхрон региона/клипа невидим.
+        // Локально (композитор) фон остаётся прозрачным.
+        Assert.False(WindowContentRoundingPolicy.ShouldWindowBackgroundBeTransparent(
             WindowSizeMath.DefaultContentCornerRadius, remoteSession: true));
         Assert.True(WindowContentRoundingPolicy.ShouldWindowBackgroundBeTransparent(
             WindowSizeMath.DefaultContentCornerRadius, remoteSession: false));
         // При прямых углах фон прозрачным быть не обязан.
         Assert.False(WindowContentRoundingPolicy.ShouldWindowBackgroundBeTransparent(
-            0, remoteSession: true));
+            0, remoteSession: false));
     }
 
     [Fact]
     public void SourceGuard_RemoteSession_KeepsWindowBackgroundOpaque()
     {
-        // Issue #195 (RDP): все три ветки прозрачности фона окна (WPF ApplyGlassBackground
-        // и обе Avalonia-ветки — главное окно и диалоги) передают детектор удалённого
-        // сеанса, чтобы в RDP фон оставался непрозрачным.
+        // Issue #195 (H1/H3): все ветки прозрачности фона окна (WPF ApplyGlassBackground
+        // и обе Avalonia-ветки — главное окно и диалоги) решают по ЕДИНОЙ политике с
+        // полным набором флагов среды (remoteSession/systemFrame/opaqueMode). В RDP фон
+        // остаётся непрозрачным. Раньше после вызова политики стояло безусловное
+        // `desired = Colors.Transparent;` — оно перебивало политику и возвращало
+        // «заливку» за скруглением у подчинённых окон (регресс 1.0.1.169).
         var helper = ReadProjectFile("Workspace1C", "Views", "WindowChromeHelper.cs");
         int idx = helper.IndexOf(
             "private static void ApplyGlassBackground(Window window)", StringComparison.Ordinal);
@@ -430,7 +432,9 @@ public sealed class Issue195RdpRoundingTests
         Assert.True(next > idx, "Не найден конец ApplyGlassBackground");
         string body = helper[idx..next];
         Assert.Contains("RemoteSessionDetector.IsRemoteSession()", body, StringComparison.Ordinal);
-        Assert.Contains("remoteSession", body, StringComparison.Ordinal);
+        Assert.Contains("ShouldWindowBackgroundBeTransparent(", body, StringComparison.Ordinal);
+        // Фон не перебивается безусловным Transparent после вызова политики (H3).
+        Assert.DoesNotContain("desired = Colors.Transparent;", body, StringComparison.Ordinal);
 
         var mainAvalonia = ReadProjectFile("Workspace1C", "Views", "MainWindow.Avalonia.cs");
         var modalAvalonia = ReadProjectFile("Workspace1C", "Views", "ModalWindowBase.cs");
@@ -438,9 +442,15 @@ public sealed class Issue195RdpRoundingTests
         static string Squash(string s) =>
             new string(s.Where(ch => !char.IsWhiteSpace(ch)).ToArray());
         const string call =
-            "ShouldWindowBackgroundBeTransparent(GlassCornerRadius,RemoteSessionDetector.IsRemoteSession())";
+            "ShouldWindowBackgroundBeTransparent(GlassCornerRadius,RemoteSessionDetector.IsRemoteSession(),";
         Assert.Contains(Squash(call), Squash(mainAvalonia), StringComparison.Ordinal);
         Assert.Contains(Squash(call), Squash(modalAvalonia), StringComparison.Ordinal);
+
+        // Решение политики: в RDP непрозрачно, локально (композитор) — прозрачно.
+        Assert.False(WindowContentRoundingPolicy.ShouldWindowBackgroundBeTransparent(
+            WindowSizeMath.DefaultContentCornerRadius, remoteSession: true));
+        Assert.True(WindowContentRoundingPolicy.ShouldWindowBackgroundBeTransparent(
+            WindowSizeMath.DefaultContentCornerRadius, remoteSession: false));
     }
 
     [Fact]
