@@ -387,6 +387,30 @@ PATCH не меняется) выполнено **один раз за цикл*
 в `main` (push не выполнялся); теги/релизы/Telegram не создавались; Issues не закрывались
 и не комментировались.
 
+### Сборка релизных бинарников 1.0.2.2 (ЭТАП 11–12 — DONE)
+
+- Конфигурация сборки не менялась (как в 1.0.2.1): self-contained single-file, Windows `win-x64`
+  (WPF) и Linux `linux-x64` (Avalonia), с модулями ПРО.
+- **Windows** (`build-windows-single-file.ps1 -Configuration Release`, EXIT=0, 0 ошибок):
+  - `Workspace1C/Workspace1C/dist/win-x64/Workspace1C.exe` → копия `dist/release/Workspace1C.exe`.
+  - Размер: **86 122 721 байт** (82.1 МБ). SHA-256:
+    `70D7C7670416BA6BFF957A26D79E043AF1FD1D0EB83F0617C53F72173EA0A73E`.
+  - Метаданные: `FileVersion` = **1.0.2.2**, `ProductVersion` = `1.0.2.2+49afbbf8…` (коммит `49afbbf8`).
+  - Smoke-запуск `Workspace1C.exe --license-info --json` → `ok=true`, `edition=pro`,
+    `status=Valid`, `proModules=true` — процесс не падает, модули ПРО в бинаре.
+- **Linux** (`build-linux-single-file.ps1 -Configuration Release`, EXIT=0, 0 ошибок):
+  - `Workspace1C/Workspace1C/dist/linux-x64/Workspace1C` → копия `dist/release/Workspace1C-linux-x64`.
+  - Размер: **54 388 137 байт** (51.9 МБ). SHA-256:
+    `1F659809A4BF1E05B186A2FFD0ED1BB3B0A2D71CBC03DCAAA23CF34240FB96A4`.
+  - ELF: магия `7F 45 4C 46`, `EI_CLASS`=2 (64-бит), `EI_DATA`=1 (LE), `e_machine`=0x003E (x86-64).
+    Строка версии `1.0.2.2` присутствует (2 вхождения).
+- Обе сборки: версия `1.0.2.2`, зависимости включены, артефакты `dist/` покрыты `.gitignore`
+  (в коммит не входят).
+- **Ограничение (Linux-запуск):** прямой запуск Linux-бинаря на Windows-хосте невозможен
+  (нет Linux-рантайма/Avalonia) — проверены ELF-структура, строка версии и хэш; реальный запуск
+  Linux-бинаря выполняет релизный CI на `ubuntu-latest` под `xvfb` (см. `.github/workflows/release.yml`).
+- Локальные хэши могут отличаться побайтово от ассетов GitHub Release (CI пересобирает по тегу).
+
 ## Общая информация
 
 - Репозиторий: https://github.com/sivatorov/Workspace1C
