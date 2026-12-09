@@ -353,12 +353,17 @@ public sealed class Release100125Tests
     {
         // v1.0.1.26: версия ушла вперёд — тест проверяет, что версия НЕ НИЖЕ 1.0.1.25
         // (актуальная версия и все 4 свойства тестируются в Release100126Tests).
+        // Сравнение семантическое (System.Version), а не строковым шаблоном линии
+        // «1.0.1.x»: автокоррекция нумерации по правилу BUILD ≤ 99 перевела версию
+        // на линию 1.0.2.x (1.0.1.169 → 1.0.2.1), инвариант «не ниже 1.0.1.25»
+        // при этом сохраняется.
         var csproj = ReadProjectFile("Workspace1C/Workspace1C.csproj");
-        // \d{3,} — версии с трёхзначным последним компонентом (1.0.1.100 и далее).
-        Assert.Matches(@"<Version>1\.0\.1\.(2[5-9]|[3-9]\d|\d{3,})</Version>", csproj);
-        Assert.Matches(@"<AssemblyVersion>1\.0\.1\.(2[5-9]|[3-9]\d|\d{3,})</AssemblyVersion>", csproj);
-        Assert.Matches(@"<FileVersion>1\.0\.1\.(2[5-9]|[3-9]\d|\d{3,})</FileVersion>", csproj);
-        Assert.Matches(@"<InformationalVersion>1\.0\.1\.(2[5-9]|[3-9]\d|\d{3,})</InformationalVersion>", csproj);
+        foreach (var tag in new[] { "Version", "AssemblyVersion", "FileVersion", "InformationalVersion" })
+        {
+            var m = System.Text.RegularExpressions.Regex.Match(csproj, $"<{tag}>([0-9.]+)</{tag}>");
+            Assert.True(m.Success, tag);
+            Assert.True(new Version(m.Groups[1].Value) >= new Version(1, 0, 1, 25), tag);
+        }
     }
 
     [Fact]
