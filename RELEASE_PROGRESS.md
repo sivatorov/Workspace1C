@@ -15,8 +15,8 @@
 
 | # | Название | Автор | Комментариев | Последний автор | Статус | Вариант |
 |---|----------|-------|--------------|-----------------|--------|---------|
-| 195 | Края окна 2 | 7OH | 33 | 7OH | **READY** | Б |
-| 206 | Заливка поплыла | 7OH | 4 | 7OH | **READY** | Б |
+| 195 | Края окна 2 | 7OH | 33 | 7OH | **DONE** | Б |
+| 206 | Заливка поплыла | 7OH | 4 | 7OH | **DONE** | Б |
 | 203 | Недостаточно прав | 7OH | 18 | 7OH | **DONE** | Б |
 | 207 | Кнопка Очистить в поле поиска по настройкам | ArtyoZ | 3 | 7OH | **DONE** | Б |
 
@@ -38,9 +38,9 @@
 ### Общий прогресс (1.0.2.2)
 
 - Найдено открытых Issues: 4
-- READY: 2 (#195, #206)
+- READY: 0
 - IN_PROGRESS: 0
-- DONE: 2 (#207, #203)
+- DONE: 4 (#207, #203, #195, #206)
 - SKIPPED (последний комментарий от меня): 0
 - BLOCKED: 0
 - NEEDS_CLARIFICATION: 0
@@ -166,6 +166,67 @@
 **Ограничения.** Полноценные UI-тесты окна недоступны (WPF/Avalonia требуют реального окна) — бюджет и
 зазоры проверены чистой политикой `GovernanceHelpLayout` и source-guard'ами по обеим реализациям;
 финальная визуальная проверка (отсутствие прокрутки) — на регрессной/релизной приёмке.
+
+### Реализация Issues #195 и #206 (ЭТАП 6 — DONE)
+
+Статус: **DONE** (единый механизм DWM-backdrop/скругления/региона). Локальный коммит в `main`
+(push не выполнялся). Версия исходников не менялась — остаётся **1.0.2.1** (поднятие до 1.0.2.2
+выполняется один раз на ЭТАПЕ 10). Issues **не закрывались** и не комментировались.
+
+**Первопричины (по выводу архитектора).**
+- **H1/H3 (#195):** DWM-backdrop включается в `OnWindowSourceInitialized` **до** регистрации
+  собственного каркаса, поэтому признак «есть наш каркас» (`HasOwnRoundedChrome`, зависящий от
+  момента регистрации `FrameBorder`/`ContentBorder`/`ContentRoot`) на первом кадре ложен →
+  включается прямоугольный backdrop DWM; «чёрная заливка» за скруглением главного окна исчезает
+  лишь после первого `WM_EXITSIZEMOVE` («пропадает после первого перетаскивания»). H2 — асимметрия
+  `CornerRadius` (только низ) и `Clip` (все углы) внешнего слоя, задававшихся порознь.
+- **#206:** при `WM_ENTERSIZEMOVE … WM_SIZE` backdrop не пересинхронизировался, прямоугольный слой
+  растягивался вместе с окном (особенно заметно в RDP).
+
+**Что изменено (подзадачи A–F).**
+- **A.** В [`WindowChromeHelper.cs`](Workspace1C/Views/WindowChromeHelper.cs) введён
+  **регистрационно-независимый** предикат `OwnRoundingExpected` (`!UseSystemTitleBar` && не
+  maximized && `ShowWindowFrame` && `!IsDwmRoundingExpected`); `OwnRoundingActive` теперь делегирует
+  в него. DWM-backdrop и системное скругление больше не зависят от момента регистрации каркаса.
+  `HasOwnRoundedChrome` остаётся только для `contentRadius` (клип/регион).
+- **B.** [`MainWindow.xaml.cs`](Workspace1C/Views/MainWindow.xaml.cs) — в `OnWindowSourceInitialized`
+  порядок изменён на «регистрация каркаса (`AttachFrameCornerTracking`/`AttachOwnContentRounding`) →
+  синхронизация DWM (`ApplySystemBackdrop`/`ApplyCornerPreference`)» — устранён артефакт первого
+  кадра (H1/H3).
+- **C.** `EnsureDwmBackdropForbidden` — пересинхронизация backdrop: снятие при `WM_ENTERSIZEMOVE`
+  (до растягивания) и гарантия `DWMSBT_NONE` на `WM_SIZE` во время ресайза (идемпотентно, без опроса
+  DWM каждый кадр) — устранение #206.
+- **D.** `CornerRadius` внешнего слоя/шапки задаётся **безусловно** — вместе с их скруглённым клипом
+  (вне ветки `if (changed)`); инвариант «`CornerRadius` и `Clip` слоя не задаются порознь» (H2).
+- **E.** Паритет Avalonia: [`MainWindow.Avalonia.cs`](Workspace1C/Views/MainWindow.Avalonia.cs) и
+  [`ModalWindowBase.cs`](Workspace1C/Views/ModalWindowBase.cs) уже используют общую политику
+  (`ShouldWindowBackgroundBeTransparent`/`ShouldClipContent`) и клип по `SizeChanged`
+  (`glass.SizeChanged → UpdateGlassClip`) — подтверждено страж-тестами.
+- **F.** Тесты-стражи: [`Issue195BackdropOrderTests.cs`](Workspace1C.Tests/Issue195BackdropOrderTests.cs),
+  [`Issue206ResizeRegionTests.cs`](Workspace1C.Tests/Issue206ResizeRegionTests.cs).
+
+**Изменённые файлы:**
+- WPF: [`WindowChromeHelper.cs`](Workspace1C/Views/WindowChromeHelper.cs),
+  [`MainWindow.xaml.cs`](Workspace1C/Views/MainWindow.xaml.cs).
+- Тесты: [`Issue195BackdropOrderTests.cs`](Workspace1C.Tests/Issue195BackdropOrderTests.cs) (новый),
+  [`Issue206ResizeRegionTests.cs`](Workspace1C.Tests/Issue206ResizeRegionTests.cs) (новый).
+
+**Тесты.** Целевые
+`--filter "FullyQualifiedName~Issue195|FullyQualifiedName~Issue126|FullyQualifiedName~WindowSizeMath"`
+(`-c Release`) — **пройдено 266, не пройдено 0**; полный прогон `Workspace1C.Tests` (`-c Release`) —
+**пройдено 9577, не пройдено 0, пропущено 0**.
+
+**Сборки.** `dotnet build Workspace1C.slnx -c Release` — **0 ошибок**; Linux-таргет
+`dotnet build Workspace1C/Workspace1C.csproj -c Release -p:ForceLinux=true` — **0 ошибок**
+(53 предупреждения — предсуществующие, не связаны с правкой).
+
+**Коммит.** `e77bf374` — `#195/#206: единый механизм backdrop/скругления/региона (первый кадр + ресайз)`
+(в `main`, push не выполнялся).
+
+**Ограничения.** Реальный RDP-сеанс для визуальной приёмки скруглений/заливки **недоступен** —
+проверка выполнена на уровне чистой политики/логики, source-guard'ов по коду и сборок WPF/Linux;
+визуальная приёмка (отсутствие заливки за скруглением при первом показе и при ресайзе, прямой низ
+шапки) остаётся за репортёром. Issues **не закрываем**.
 
 ## Общая информация
 
