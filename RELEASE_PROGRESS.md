@@ -228,6 +228,62 @@
 визуальная приёмка (отсутствие заливки за скруглением при первом показе и при ресайзе, прямой низ
 шапки) остаётся за репортёром. Issues **не закрываем**.
 
+### Тестирование/регресс (ЭТАП 7 — DONE)
+
+Статус: **DONE**. Консолидированное регрессионное тестирование после реализации Issues #207, #203,
+#195, #206. Версия исходников **не менялась** — остаётся **1.0.2.1** (поднятие до 1.0.2.2 — на
+ЭТАПЕ 10). Issues не закрывались и не комментировались; теги/релизы/Telegram не создавались.
+Изменений кода не потребовалось (регрессий не обнаружено); исправлялись только обнаруженные дефекты,
+которых не нашлось.
+
+**Сборки (0 ошибок):**
+
+- WPF: `dotnet build Workspace1C.slnx -c Release` — **0 ошибок** (99 предупреждений — предсуществующие).
+- Linux-таргет: `dotnet build Workspace1C/Workspace1C.csproj -c Release -p:ForceLinux=true` —
+  **0 ошибок** (53 предупреждения).
+- ПРО: `dotnet build Workspace1C.Pro.slnx -c Release` — **0 ошибок** (50 предупреждений).
+
+**Полные прогоны тестов (Release):**
+
+- `Workspace1C.Tests` — **пройдено 9577, не пройдено 0, пропущено 0**.
+- `Workspace1C.Pro.Tests` — **пройдено 287, не пройдено 0, пропущено 0**.
+
+**Целевые регресс-фильтры (0 падений):**
+
+- main `--filter "FullyQualifiedName~Issue207|~Issue201|~Issue195|~Issue206|~Issue126|~WindowSizeMath"`
+  — **пройдено 354, не пройдено 0**.
+- ПРО `--filter "FullyQualifiedName~Governance"` — **пройдено 35, не пройдено 0**.
+- Инвариантный фильтр main
+  `--filter "~Issue185|~Issue195|~Issue206|~Issue207|~EscClose|~Hotkey|~Tray"` — **пройдено 501,
+  не пройдено 0**.
+
+**Кросс-проверка инвариантов (чистая политика + source-guard'ы; UI-тесты недоступны):**
+
+- **#195/#206 — локальная Windows 11 (acrylic/mica) и непрозрачный режим не сломаны.** Стражи
+  [`Issue195WindowCornerClipTests`](Workspace1C.Tests/Issue195WindowCornerClipTests.cs)
+  (`Policy_OwnRounding_BackdropForbidden`; `IsDwmRoundingExpected` → на Windows 11 системное
+  скругление/backdrop не трогаются),
+  [`Issue195RdpRoundingTests`](Workspace1C.Tests/Issue195RdpRoundingTests.cs) (RDP → собственное
+  скругление),
+  [`Issue185ListRepaintTests`](Workspace1C.Tests/Issue185ListRepaintTests.cs)
+  (system frame → непрозрачный фон без acrylic; custom frame → acrylic сохранён).
+- **#207 — хоткеи/закрытие/трей не сломаны.** Стражи
+  [`Issue207SettingsSearchClearTests`](Workspace1C.Tests/Issue207SettingsSearchClearTests.cs)
+  (ветка очистки поиска стоит ДО ветки «Esc → в трей» в WPF и Avalonia; в настройках — до
+  `IsCancel`-кнопки), `EscCloseWindowsTests`, `GlobalHotkeyTests`/`BookmarksMenuHotkeyTests`.
+- **#203 — визуальная группировка сохранена.** Стражи `GovernanceTests`
+  (`ListGap_SmallerThanGroupSpacing`, `WithListGap_UsesListGap_BothWindows`,
+  `LayoutPolicy_ValuesWithinSpec`, `EstimatedContentHeight_FitsDefaultWindow`).
+
+**Вердикт:** **регрессий не обнаружено** — все три сборки дали 0 ошибок, все прогоны (полные и
+целевые) — 0 падений; исходники не изменялись, версия остаётся **1.0.2.1**. Исправления не
+требовались.
+
+**Ограничения.** Реальные UI/RDP-сеансы и визуальная приёмка (отсутствие заливки/прокрутки, поведение
+Esc, acrylic/mica) на этой машине недоступны — проверка выполнена чистой политикой, source-guard'ами
+по обеим платформам и полными прогонами тестов; финальная визуальная приёмка — за репортёром.
+Временные логи прогонов (`_etap7_*.log`) лежат вне git-репозитория и в коммит не входят.
+
 ## Общая информация
 
 - Репозиторий: https://github.com/sivatorov/Workspace1C
