@@ -6,7 +6,9 @@
 
 ## Текущий цикл 1.0.2.2 — реестр и статус
 
-- Статус: **IN_PROGRESS** (начат 2026-12-09).
+- Статус: **ЗАВЕРШЁН** (начат 2026-12-09). Версия **1.0.2.2** выпущена: релиз опубликован на GitHub
+  (`v1.0.2.2`, ассеты `Workspace1C.exe` / `Workspace1C-linux-x64`), комментарии добавлены в 4 Issue,
+  новость отправлена релизным CI ровно один раз. Итоговый отчёт — `docs/final-report-1.0.2.2.md`.
 - Исходная версия: **1.0.2.1** (последний опубликованный релиз — `v1.0.2.1`).
 - Планируемая версия: **1.0.2.2** (плановое увеличение BUILD: `1 → 2`; PATCH не меняется).
 - Дата начала цикла: 2026-12-09.
@@ -44,6 +46,8 @@
 - SKIPPED (последний комментарий от меня): 0
 - BLOCKED: 0
 - NEEDS_CLARIFICATION: 0
+- Комментарии: добавлены (4/4)
+- Релиз: опубликован — `v1.0.2.2`
 
 ### План цикла 1.0.2.2 (ЭТАП 5 — DONE)
 
@@ -410,6 +414,51 @@ PATCH не меняется) выполнено **один раз за цикл*
   (нет Linux-рантайма/Avalonia) — проверены ELF-структура, строка версии и хэш; реальный запуск
   Linux-бинаря выполняет релизный CI на `ubuntu-latest` под `xvfb` (см. `.github/workflows/release.yml`).
 - Локальные хэши могут отличаться побайтово от ассетов GitHub Release (CI пересобирает по тегу).
+
+### Публикация и релиз 1.0.2.2 (ЭТАП 13–14 — DONE)
+
+- Предварительные проверки: рабочее дерево `main` чистое (untracked только временные логи `_*.log`);
+  тег `v1.0.2.2` отсутствовал; релиз `v1.0.2.2` отсутствовал.
+- Push основного репозитория: `git -C Workspace1C push origin main` → `90d5beaa..18acbf2a`.
+  Push ПРО: `git -C Workspace1C.Pro push origin main` → `879f067..87558e5`. После push —
+  `main...origin/main` без «ahead».
+- Тег: `git -C Workspace1C tag -a v1.0.2.2 -m "Workspace1C 1.0.2.2"` и
+  `git -C Workspace1C push origin v1.0.2.2` → `* [new tag] v1.0.2.2`. Тег указывает на коммит
+  `18acbf2a`.
+- Релизный CI (`release.yml`, триггер — push тега `v*`): run **48358389504** — **success**
+  (jobs: проверка параметров, Windows, Linux, GitHub Release — все success). Релиз создан
+  автоматически (`softprops/action-gh-release@v2`), ручное создание не требовалось.
+- GitHub Release: тег **v1.0.2.2**, имя «Workspace 1C 1.0.2.2», `isDraft=false`,
+  `isPrerelease=false`, создан `2026-12-09T17:10:37Z`;
+  https://github.com/sivatorov/Workspace1C/releases/tag/v1.0.2.2
+  - Ассет `Workspace1C.exe` — **85 853 996** Б, state `uploaded`; HTTP HEAD → 200, len 85 853 996.
+  - Ассет `Workspace1C-linux-x64` — **54 141 731** Б, state `uploaded`; HTTP HEAD → 200, len 54 141 731.
+- Ошибочный релиз `v1.0.1.170` и релиз `v1.0.2.1` не затрагивались.
+
+### Комментарии в Issues (ЭТАП 15 — DONE)
+
+- Статус: **добавлены** в 4 реализованных Issue (Issues НЕ закрывались), автор — `sivatorov`:
+  - #195 — https://github.com/sivatorov/Workspace1C/issues/195#issuecomment-7559649613
+  - #206 — https://github.com/sivatorov/Workspace1C/issues/206#issuecomment-7559650371
+  - #203 — https://github.com/sivatorov/Workspace1C/issues/203#issuecomment-7559651290
+  - #207 — https://github.com/sivatorov/Workspace1C/issues/207#issuecomment-7559651962
+- Формат: «Исправлено в версии 1.0.2.2» + «Что сделано» + «Изменённые компоненты» +
+  «Проверки» (сборки WPF/Linux — 0 ошибок; тесты main 9577/0, ПРО 287/0) + ссылка на релиз `v1.0.2.2`.
+- Проверка: у каждого Issue последний комментарий — автор `sivatorov`; состояние всех четырёх —
+  **OPEN**.
+
+### Новость в Telegram (ЭТАП 16 — DONE)
+
+- Статус: **отправлена релизным CI ровно один раз**; ручная отправка не выполнялась (дубликат
+  не создавался).
+- Источник: шаг «Новость в Telegram» workflow `release.yml` (job `GitHub Release`,
+  id `148499969253`), run **48358389504**.
+- Лог: `payload: 4757 байт, 3088 символов (лимит Telegram 4096)`, `Telegram HTTP 200`, `"ok":true`.
+  Куда: `chat_id=-1004425443528`. Токен — секрет `TELEGRAM_BOT_TOKEN` (в файлы не записывается).
+
+### Итоговый отчёт (ЭТАП 17 — DONE)
+
+- Сформирован отчёт [`docs/final-report-1.0.2.2.md`](docs/final-report-1.0.2.2.md).
 
 ## Общая информация
 
