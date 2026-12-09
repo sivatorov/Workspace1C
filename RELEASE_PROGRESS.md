@@ -237,7 +237,7 @@
   Telegram»).
 
 Локальный коммит (ЭТАП 8, ветка `main`, push не выполнялся):
-сообщение `1.0.2.3: CHANGELOG/README/rel_notes/telegram`.
+**`90fe6f6d`** — `1.0.2.3: CHANGELOG/README/rel_notes/telegram` (5 файлов, +205/−2).
 
 ## Текущий цикл 1.0.2.2 — реестр и статус
 
