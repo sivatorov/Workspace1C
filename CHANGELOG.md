@@ -15,6 +15,64 @@
 
 Следующий выпуск пока не начат.
 
+## [1.0.2.3] — 2026-12-09
+
+> **Релиз цикла 1.0.2.3.** Единый механизм DWM-backdrop/скругления/региона для Issues **#195**
+> и **#206**: введена единая политика режима окна `WindowBackdropMode`, фон окна WPF сделан
+> **непрозрачным**, регион пересоздаётся с перерисовкой при ресайзе. Версия поднимается планово
+> `1.0.2.2 → 1.0.2.3` (`BUILD 2 → 3`, компонента PATCH не меняется).
+
+### Исправлено
+
+- **#195 «Края окна 2» — устранены дефекты H1/H2/H3 (заливка/скругление углов) единой моделью
+  скругления и фона.** **Причина.** Окно одновременно управлялось несколькими «авторитетами»
+  скругления/фона (DWM, WPF-клип, регион HWND), переключаемыми **неатомарно**, а фон окна WPF
+  делался **прозрачным** (`Window.Background = Transparent`) при `AllowsTransparency == false`
+  (окно не многослойное) — там, где композитор не гарантирует прозрачность, непрокрашенный угол
+  показывался как заливка: **H1** — заливка в верхних углах главного окна, исчезавшая после
+  перемещения; **H2** — лишнее скругление внизу заголовка (рассинхрон `CornerRadius` и `Clip`
+  внешнего слоя); **H3** — заливка у дочерних окон. **Исправление.** Введена единая политика
+  режима окна (`DwmRounded` / `OwnRounded` / `Square`) и флаг «композитор гарантирует
+  прозрачность»; фон окна WPF стал **непрозрачным**; применение режима (backdrop + corner
+  preference + glass frame + background + region) собрано в одну точку; `CornerRadius` и `Clip`
+  слоя задаются вместе единым помощником. Windows (WPF) и Linux (Avalonia). Файлы:
+  `Services/WindowBackdropModePolicy.cs` (новый), `Services/WindowContentRoundingPolicy.cs`,
+  `Views/WindowChromeHelper.cs`, `Views/MainWindow.xaml.cs`, `Views/MainWindow.Avalonia.cs`,
+  `Views/ModalWindowBase.cs`. Тесты: `Issue195BackdropModeTests` (новый),
+  `Issue195WindowCornerClipTests`, `Issue195UnifiedChromeTests`, `Issue195RdpRoundingTests`,
+  `Issue195BackdropOrderTests`, `Issue126FrameCornerRadiusTests`, `Issue185ListRepaintTests`.
+  ([issue #195](https://github.com/sivatorov/Workspace1C/issues/195))
+- **#206 «Заливка поплыла» — регион окна пересоздаётся с перерисовкой при ресайзе; единый путь
+  локально и в RDP.** **Причина.** При изменении размера окна регион либо не пересоздавался
+  (локально — доверяли DWM), либо создавался с `bRedraw = false` (в RDP) — без перерисовки
+  оставались устаревшие пиксели, подложка за скруглением «скакала». **Исправление.** `WM_SIZE`
+  пересоздаёт регион **с перерисовкой** (`redraw: true`); путь единый локально и в удалённом
+  сеансе. Windows (WPF); в Avalonia скруглённый клип пересчитывается на изменении размера.
+  Файл: `Views/WindowChromeHelper.cs`. Тесты: `Issue206ResizeRegionTests`.
+  ([issue #206](https://github.com/sivatorov/Workspace1C/issues/206))
+
+### Добавлено
+
+- **Единая политика режима окна `WindowBackdropMode` (`DwmRounded` / `OwnRounded` / `Square`).**
+  Новый `Services/WindowBackdropModePolicy.cs` (`WindowBackdropMode` + `Resolve`; входы — только
+  логические флаги) и флаг `compositorGuaranteesTransparency` в `WindowContentRoundingPolicy`.
+  Единая точка применения режима `WindowChromeHelper.ApplyBackdropMode(window)`; единый помощник
+  `WindowChromeHelper.ApplyLayerRounding(element, radius, corners)` (CornerRadius и Clip вместе).
+  Паритет Avalonia (главное окно и диалоги) через ту же политику.
+
+### Важно для пользователей
+
+- **На локальной Windows 11 фон окна теперь непрозрачный — acrylic-размытие сквозь окно
+  утрачивается.** Это **осознанный размен**: непрозрачный фон устраняет класс дефектов
+  «непрокрашенный угол = заливка» (H1/H3) и обеспечивает корректное скругление углов. В RDP и
+  на Windows 10 поведение соответствует выбранному режиму окна.
+
+### Версия
+
+- Плановое поднятие версии: `1.0.2.2 → 1.0.2.3` (`BUILD 2 → 3`, компонента PATCH не меняется).
+  Поднятие выполняется один раз на ЭТАПЕ 10 — в этой секции зафиксирован план.
+- Проверка правила нумерации: `BUILD = 3 ∈ [1..99]`.
+
 ## [1.0.2.2] — 2026-12-09
 
 > **Плановый релиз цикла 1.0.2.2.** Состав изменений кода тот же, что и в `1.0.2.1`
