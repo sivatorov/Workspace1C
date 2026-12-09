@@ -15,6 +15,71 @@
 
 Следующий выпуск пока не начат.
 
+## [1.0.2.2] — 2026-12-09
+
+> **Плановый релиз цикла 1.0.2.2.** Состав изменений кода тот же, что и в `1.0.2.1`
+> (#195 / #206 / #203 / #207); отличаются только номера версий. Версия поднимается
+> планово `1.0.2.1 → 1.0.2.2` (`BUILD 1 → 2`, компонента PATCH не меняется).
+
+### Исправлено
+
+- **#195 «Края окна 2» — единый механизм DWM-backdrop/скругления/региона: устранён
+  артефакт первого кадра (H1/H3), согласованы `CornerRadius` и `Clip` внешнего слоя (H2).**
+  **Причина.** DWM-backdrop включался в `OnWindowSourceInitialized` **до** регистрации
+  собственного каркаса: признак «есть наш каркас» (`HasOwnRoundedChrome`) на первом кадре
+  ложен, поэтому показывался прямоугольный backdrop DWM — чёрная заливка за скруглением
+  главного окна (H1) и заливка у подчинённых окон (H3), исчезавшие лишь после первого
+  перетаскивания (`WM_EXITSIZEMOVE`); H2 — `CornerRadius` внешнего слоя задавался порознь
+  от его скруглённого `Clip`. **Исправление.** Регистрационно-независимый предикат
+  `OwnRoundingExpected`; порядок «регистрация каркаса → синхронизация DWM»; `CornerRadius`
+  слоя задаётся безусловно вместе с его `Clip` (инвариант «не задаются порознь»).
+  Windows (WPF) и Linux (Avalonia). Файлы: `Views/WindowChromeHelper.cs`,
+  `Views/MainWindow.xaml.cs`, `Views/MainWindow.Avalonia.cs`, `Views/ModalWindowBase.cs`.
+  Тесты: `Issue195BackdropOrderTests` (новый), `Issue195WindowCornerClipTests`,
+  `Issue195RdpRoundingTests`, `Issue126WindowRegionTests`.
+  ([issue #195](https://github.com/sivatorov/Workspace1C/issues/195))
+- **#206 «Заливка поплыла» — пересинхронизация backdrop при ресайзе: подложка за
+  скруглением больше не «скачет» при изменении размера окна.** **Причина.** При
+  `WM_ENTERSIZEMOVE … WM_SIZE` backdrop не пересинхронизировался, и прямоугольный слой
+  растягивался вместе с окном (в RDP особенно заметно). **Исправление.** Снятие backdrop
+  при `WM_ENTERSIZEMOVE` (до растягивания) и гарантия `DWMSBT_NONE` на `WM_SIZE` во время
+  ресайза (идемпотентно, без опроса DWM каждый кадр); финальная пересинхронизация на
+  `WM_EXITSIZEMOVE`. Windows (WPF); Avalonia — скруглённый клип пересчитывается на
+  `SizeChanged`. Файл: `Views/WindowChromeHelper.cs`. Тесты: `Issue206ResizeRegionTests`
+  (новый), `Issue126WindowRegionTests`, `WindowSizeMathTests`.
+  ([issue #206](https://github.com/sivatorov/Workspace1C/issues/206))
+- **#203 «Недостаточно прав» (ПРО) — уменьшены отступы «кнопки → список», устранена
+  остаточная прокрутка окна «Роли и права».** **Причина.** Зазор «ряд кнопок → список»
+  равнялся межгрупповому (`GroupSpacing`), из-за чего вертикальный бюджет превышал окно и
+  появлялась остаточная прокрутка. **Исправление.** Введена отдельная константа
+  `ListGap` (= 4 DIP, меньше `GroupSpacing` = 8) для списков ролей и сопоставлений;
+  `EstimatedContentHeight()` пересчитан (запас бюджета при дефолтном окне 700 DIP вырос
+  с 34 до 42 DIP); `ScrollViewer` сохранён страховкой для уменьшенного окна.
+  Windows (WPF) и Linux (Avalonia). Файлы ПРО: `GovernanceHelpLayout.cs`, `RolesWindow.cs`,
+  `RolesWindow.Avalonia.cs`. Тесты ПРО: `GovernanceTests` (`ListGap_SmallerThanGroupSpacing`,
+  `WithListGap_UsesListGap_BothWindows`, `EstimatedContentHeight_FitsDefaultWindow`,
+  `LayoutPolicy_ValuesWithinSpec`).
+  ([issue #203](https://github.com/sivatorov/Workspace1C/issues/203))
+
+### Добавлено
+
+- **#207 «Кнопка Очистить в поле поиска по настройкам» — очистка поиска по ESC
+  (настройки + главное окно, WPF и Avalonia).** Если фокус в поле поиска и текст
+  непустой — по ESC поле очищается (попап результатов закрывается), Esc помечается
+  обработанным, и окно НЕ закрывается (настройки) / не уходит в трей (главное окно);
+  если поле пустое или фокус вне поля — Esc работает как раньше. Эталон —
+  `ConfigTypesEditWindow`. Windows (WPF) и Linux (Avalonia). Файлы:
+  `Views/SettingsWindow.Search.cs`, `Views/SettingsWindow.xaml.cs`,
+  `Views/SettingsWindow.Avalonia.Search.cs`, `Views/MainWindow.Hotkeys.cs`,
+  `Views/MainWindow.Avalonia.Hotkeys.cs`. Тесты: `Issue207SettingsSearchClearTests`
+  (дополнен стражами ESC). ([issue #207](https://github.com/sivatorov/Workspace1C/issues/207))
+
+### Версия
+
+- Плановое поднятие версии: `1.0.2.1 → 1.0.2.2` (`BUILD 1 → 2`, компонента PATCH не
+  меняется). Поднятие выполняется один раз на ЭТАПЕ 10 — в этой секции зафиксирован план.
+- Проверка правила нумерации: `BUILD = 2 ∈ [1..99]`.
+
 ## [1.0.2.1] — 2026-12-09
 
 > **Исправляющий релиз версии (автокоррекция нумерации).** Состав изменений кода тот же, что

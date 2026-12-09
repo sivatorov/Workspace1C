@@ -1,6 +1,6 @@
 # Workspace 1C
 
-![Версия](https://img.shields.io/badge/Версия-1.0.2.1-1F6FEB) ![.NET](https://img.shields.io/badge/.NET-10-512BD4) ![Windows/WPF](https://img.shields.io/badge/Windows-WPF-4B8BBE) ![Linux/Avalonia](https://img.shields.io/badge/Linux-Avalonia%2011-8B5CF6) ![Лицензия](https://img.shields.io/badge/Лицензия-Open%20Source-success) [![Telegram](https://img.shields.io/badge/Telegram-@Workspace1C-26A5E4?logo=telegram&logoColor=white)](https://t.me/Workspace1C)
+![Версия](https://img.shields.io/badge/Версия-1.0.2.2-1F6FEB) ![.NET](https://img.shields.io/badge/.NET-10-512BD4) ![Windows/WPF](https://img.shields.io/badge/Windows-WPF-4B8BBE) ![Linux/Avalonia](https://img.shields.io/badge/Linux-Avalonia%2011-8B5CF6) ![Лицензия](https://img.shields.io/badge/Лицензия-Open%20Source-success) [![Telegram](https://img.shields.io/badge/Telegram-@Workspace1C-26A5E4?logo=telegram&logoColor=white)](https://t.me/Workspace1C)
 
 > **Кроссплатформенное десктопное приложение на .NET для управления информационными базами 1С:Предприятие 8.3**, заменяющее стандартный список баз 1С современным интерфейсом. Одна кодовая база собирается под обе ОС: **WPF** на Windows и **Avalonia 11** на Linux.
 
@@ -8,7 +8,7 @@
 
 **Workspace 1C** — новое название программы «Управление конфигурациями 1С». Возможности
 сохранены полностью, нумерация версий начата заново с **1.0.0.0** (последняя версия под
-прежним названием — 0.3.12.70); актуальная версия — **1.0.2.1**.
+прежним названием — 0.3.12.70); актуальная версия — **1.0.2.2**.
 
 Исполняемые файлы последнего опубликованного релиза (`v1.0.1.170`) собираются как
 self-contained single-file; исправляющий релиз **1.0.2.1** (автокоррекция нумерации,
@@ -29,6 +29,32 @@ self-contained single-file; исправляющий релиз **1.0.2.1** (а�
 >
 > Обе сборки — self-contained single-file, собраны с модулями ПРО (`PRO_MODULES`,
 > `HasProModules=true`); в каталоге `dist` каждой платформы остаётся ровно один файл.
+
+### Что нового в 1.0.2.2
+
+> Плановый релиз **1.0.2.2** отличается от `v1.0.2.1` **только номером версии**
+> (плановое увеличение `BUILD` `1 → 2`): состав изменений тот же. Ассеты релиза
+> `v1.0.2.2` будут зафиксированы локальной релизной сборкой на этапе публикации; ассеты
+> GitHub Release `v1.0.2.2` собирает CI по тегу и могут отличаться побайтово — ориентиром
+> служат локальные значения.
+
+- **#195 «Края окна 2» — устранён артефакт первого кадра (H1/H3), согласованы
+  `CornerRadius` и `Clip` внешнего слоя (H2).** Единый механизм
+  DWM-backdrop/скругления/региона для главного окна и диалогов: регистрационно-независимый
+  предикат своего скругления и порядок «регистрация каркаса → синхронизация DWM».
+  Windows (WPF) и Linux (Avalonia). ([issue #195](https://github.com/sivatorov/Workspace1C/issues/195))
+- **#206 «Заливка поплыла» — при изменении размера окна подложка за скруглением больше не
+  «скачет».** Backdrop снимается при входе в ресайз и пересинхронизируется на `WM_SIZE`
+  (гарантия `DWMSBT_NONE`), финально — на `WM_EXITSIZEMOVE`. Windows (WPF).
+  ([issue #206](https://github.com/sivatorov/Workspace1C/issues/206))
+- **#203 «Недостаточно прав» (ПРО) — уменьшены отступы «кнопки → список», устранена
+  остаточная прокрутка окна «Роли и права».** Введена отдельная константа `ListGap`
+  (меньше `GroupSpacing`); содержимое помещается без прокрутки при дефолтном размере окна.
+  Windows (WPF) и Linux (Avalonia). ([issue #203](https://github.com/sivatorov/Workspace1C/issues/203))
+- **#207 «Кнопка Очистить в поле поиска по настройкам» — очистка поиска по ESC
+  (настройки + главное окно).** При фокусе в непустом поле Esc очищает поиск (попап
+  закрывается) и не закрывает окно/не уводит в трей; иначе Esc работает как раньше.
+  Windows (WPF) и Linux (Avalonia). ([issue #207](https://github.com/sivatorov/Workspace1C/issues/207))
 
 ### Что нового в 1.0.2.1
 
