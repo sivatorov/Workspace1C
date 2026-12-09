@@ -264,6 +264,15 @@ namespace Workspace1C
             public bool RegionUpdateInProgress { get; set; }
 
             /// <summary>
+            /// Issue #195/#206 (1.0.2.2): синхронизация DWM-backdrop (<c>DWMSBT_NONE</c>)
+            /// уже выполнена для текущего значения «своё скругление». На <c>WM_SIZE</c>
+            /// во время ресайза не переустанавливаем атрибут DWM каждый кадр (дешёвая
+            /// идемпотентная проверка). Обновляется в <see cref="ApplyFrameCornerRadius"/>
+            /// и <see cref="EnsureDwmBackdropForbidden"/>.
+            /// </summary>
+            public bool? BackdropSyncedForOwnRounding { get; set; }
+
+            /// <summary>
             /// Предупреждение «показанное окно, но DWM не сообщил состояние скругления»
             /// уже записано — повторно не спамим на каждом Activated/DPI.
             /// </summary>
@@ -2145,9 +2154,33 @@ namespace Workspace1C
         /// системе (регресс 1.0.1.156: жёсткий регион давал «белый край» и заливку).
         /// </summary>
         private static bool OwnRoundingActive(Window window)
+            => OwnRoundingExpected(window);
+
+        /// <summary>
+        /// Issue #195/#206 (1.0.2.2): «окно рисует собственное скругление» —
+        /// предикат, который <b>НЕ зависит от момента регистрации</b> собственного
+        /// каркаса (<c>FrameBorder</c>/<c>ContentBorder</c>/<c>ContentRoot</c>).
+        /// От него зависят DWM-backdrop и системное скругление: если они вычисляются
+        /// по признаку «каркас уже зарегистрирован» (<see cref="HasOwnRoundedChrome"/>),
+        /// то на первом кадре (элементы ещё не зарегистрированы) включается
+        /// прямоугольный backdrop DWM и снимается только на первом
+        /// <c>WM_EXITSIZEMOVE</c> — «чёрная заливка» за скруглением главного окна
+        /// (H1) «пропадает после первого перетаскивания». Условия:
+        /// <list type="bullet">
+        /// <item><c>!UseSystemTitleBar</c> — окно без системной рамки;</item>
+        /// <item>окно не развёрнуто (углы прямые);</item>
+        /// <item><c>ShowWindowFrame=true</c> — окно показывает свой каркас
+        /// (регистрационно-независимый opt-out);</item>
+        /// <item>DWM окно сам НЕ скругляет (<see cref="IsDwmRoundingExpected"/> = false:
+        /// Windows 10/RDP, выключенная композиция).</item>
+        /// </list>
+        /// На локальной Windows 11 (<c>IsDwmRoundingExpected == true</c>) предикат
+        /// ложен — backdrop/acrylic сохраняется, регресса нет.
+        /// </summary>
+        private static bool OwnRoundingExpected(Window window)
             => !UseSystemTitleBar
                && window.WindowState != WindowState.Maximized
-               && HasOwnRoundedChrome(window)
+               && GetShowWindowFrame(window)
                && !IsDwmRoundingExpected(window);
 
         /// <summary>
@@ -2345,6 +2378,11 @@ namespace Workspace1C
                 // радиусом и не рисуется поверх нашего скругления.
                 ApplyCornerPreference(window);
                 ApplySystemBackdrop(window);
+                // Issue #195/#206 (1.0.2.2): backdrop синхронизирован с текущим
+                // «своё скругление» — на WM_SIZE во время ресайза не переустанавливаем
+                // атрибут DWM каждый кадр (см. EnsureDwmBackdropForbidden).
+                if (GetFrameTracking(window) is { } backdropTracking)
+                    backdropTracking.BackdropSyncedForOwnRounding = OwnRoundingExpected(window);
 
                 bool maximized = window.WindowState == WindowState.Maximized;
                 bool shown = IsWindowShown(window, out var hwnd);
@@ -2464,37 +2502,28 @@ namespace Workspace1C
                 {
                     if (GetFrameBorder(window) is { } frame)
                         frame.CornerRadius = new CornerRadius(radius);
-                    // Содержимое диалога скругляется тем же радиусом, что и рамка:
-                    // на Windows 10/RDP DWM окно не клипует, и без этого скруглённая
-                    // рамка обрамляла бы прямоугольное содержимое (issue #126).
-                    // Issue #195 (регресс 1.0.1.163): контейнер содержимого скругляет
-                    // только нижние (внешние) углы окна; верхние углы окна даёт шапка
-                    // (bar.CornerRadius ниже). Единый радиус без «шва» в нижней части
-                    // шапки. Скруглённый клип контейнера (выше, тем же radius) обрезает
-                    // фон по тому же контуру, поэтому верхние углы контейнера совпадают
-                    // со скруглением шапки.
-                    if (GetContentBorder(window) is { } content)
-                        content.CornerRadius = new CornerRadius(0, 0, radius, radius);
                     if (tracking != null)
                         tracking.LastRadius = radius;
                 }
 
-                // Issue #195 (H2, исправление 1.0.1.170): CornerRadius полосы заголовка и
-                // охватывающего слоя задаётся БЕЗУСЛОВНО (вне ветки if (changed)), как и
-                // их скруглённый клип (выше). Раньше радиус шапки обновлялся только при
-                // смене radius, поэтому при отложенном пересчёте/смене темы (radius не
-                // менялся) клип и CornerRadius шапки рассинхронизировались — низ шапки
-                // ГЛАВНОГО окна показывал скругление охватывающего слоя. Теперь полоса
-                // заголовка повторяет геометрию верхних углов окна (issue #135): при
-                // скруглённом окне — скруглённая (включая фолбэк RDP/Win10 по радиусу
-                // содержимого), при maximized/прямых углах — прямая.
+                // Issue #195/#206 (H2, 1.0.2.2): CornerRadius охватывающего слоя и шапки
+                // задаётся БЕЗУСЛОВНО (вне ветки if (changed)) — ВМЕСТЕ с их скруглённым
+                // клипом (выше). Инвариант: CornerRadius и Clip слоя никогда не задаются
+                // порознь, иначе при отложенном пересчёте/смене темы (radius не менялся)
+                // клип и CornerRadius рассинхронизируются, и низ шапки ГЛАВНОГО окна
+                // показывал бы скругление охватывающего слоя (H2). Раньше CornerRadius
+                // контейнера содержимого обновлялся только при смене radius.
+                // Содержимое диалога скругляется тем же радиусом, что и рамка: на
+                // Windows 10/RDP DWM окно не клипует, и без этого скруглённая рамка
+                // обрамляла бы прямоугольное содержимое (issue #126).
+                if (GetContentBorder(window) is { } content)
+                    content.CornerRadius = new CornerRadius(0, 0, radius, radius);
+                // Полоса заголовка повторяет геометрию верхних углов окна (issue #135):
+                // при скруглённом окне — скруглённая, при maximized/прямых углах — прямая.
                 if (GetTitleBarBorder(window) is { } bar)
                     bar.CornerRadius = new CornerRadius(radius, radius, 0, 0);
-                // Issue #195 (H2): охватывающий слой ГЛАВНОГО окна (RootContentHost —
-                // Border) скругляет ТОЛЬКО нижние (внешние) углы окна — ровно как
-                // contentHost диалогов. Верхние углы окна даёт шапка, поэтому между
-                // низом шапки и телом нет второго скруглённого слоя. Единый путь
-                // отрисовки главного окна и диалогов.
+                // Охватывающий слой ГЛАВНОГО окна (RootContentHost — Border) скругляет
+                // ТОЛЬКО нижние (внешние) углы окна — ровно как contentHost диалогов.
                 if (GetContentRoot(window) is Border rootBorder)
                     rootBorder.CornerRadius = new CornerRadius(0, 0, radius, radius);
 
@@ -2676,6 +2705,35 @@ namespace Workspace1C
             {
                 // Регион — страховка от «белых углов»: при сбое остаётся клип
                 // содержимого и прозрачный фон окна.
+            }
+        }
+
+        /// <summary>
+        /// Issue #195/#206 (1.0.2.2): гарантирует, что при собственном скруглении
+        /// прямоугольный backdrop DWM снят (<c>DWMSBT_NONE</c>) — пересинхронизирует
+        /// системное скругление и подложку с фактической политикой
+        /// <see cref="OwnRoundingExpected"/>. Вызывается при входе в интерактивный
+        /// ресайз (<c>WM_ENTERSIZEMOVE</c>) и на <c>WM_SIZE</c>: иначе включённый
+        /// backdrop «растягивался» бы вместе с окном — дефект #206 «заливка поплыла»
+        /// (в RDP особенно заметно). Идемпотентно: повторный вызов для того же режима
+        /// не трогает DWM (<see cref="FrameCornerTracking.BackdropSyncedForOwnRounding"/>).
+        /// </summary>
+        private static void EnsureDwmBackdropForbidden(Window window)
+        {
+            try
+            {
+                var tracking = GetFrameTracking(window);
+                bool expected = OwnRoundingExpected(window);
+                if (tracking is { BackdropSyncedForOwnRounding: var synced } && synced == expected)
+                    return;
+                ApplyCornerPreference(window);
+                ApplySystemBackdrop(window);
+                if (tracking is not null)
+                    tracking.BackdropSyncedForOwnRounding = expected;
+            }
+            catch
+            {
+                // Backdrop — косметика: сбой не должен ломать ресайз.
             }
         }
 
@@ -3096,6 +3154,11 @@ namespace Workspace1C
                         // диаметру (единый расчёт WindowSizeMath) без повторного
                         // опроса DWM; на время перетаскивания — без перерисовки
                         // (tracking.Resizing), чтобы не мерцать.
+                        // Issue #206 (1.0.2.2): во время перетаскивания размера
+                        // гарантируем снятый backdrop DWM (идемпотентно, без опроса DWM
+                        // каждый кадр) — прямоугольный слой не «растягивается» с окном.
+                        if (GetFrameTracking(window)?.Resizing == true)
+                            EnsureDwmBackdropForbidden(window);
                         ResizeWindowRegion(window,
                             redraw: !(GetFrameTracking(window)?.Resizing ?? false));
                         return IntPtr.Zero;
@@ -3108,6 +3171,10 @@ namespace Workspace1C
                     {
                         if (GetFrameTracking(window) is { } enterTracking)
                             enterTracking.Resizing = true;
+                        // Issue #206 (1.0.2.2): снимаем backdrop DWM ДО начала
+                        // растягивания — иначе прямоугольная подложка «поплывёт» вместе
+                        // с окном (в RDP особенно заметно).
+                        EnsureDwmBackdropForbidden(window);
                         ResizeWindowRegion(window, redraw: false);
                         return IntPtr.Zero;
                     }

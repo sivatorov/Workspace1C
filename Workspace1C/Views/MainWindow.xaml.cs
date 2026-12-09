@@ -1359,16 +1359,13 @@ namespace Workspace1C
                 // теме заголовок появлялся белым и темнел только после манипуляций.
                 WindowChromeHelper.ApplySystemCaptionTheme(this);
                 ApplyGlassBackground();
-                // Issue #185: при системной рамке WindowChrome снят — расширенной
-                // стеклянной рамки нет, acrylic/mica включать не нужно. Политика
-                // гейтит вызов backdrop, чтобы DWM не пересоздавал композицию.
-                // Issue #195 (1.0.1.156): вызываем всегда в безрамковом режиме —
-                // ApplySystemBackdrop сам выключает backdrop (DWMSBT_NONE) при
-                // собственном скруглении, иначе прямоугольная подложка DWM заливает
-                // четыре угла за круглой рамкой («белая заливка»).
-                if (SystemTitleBarCompositionPolicy.UseAcrylicBackdrop(_usesSystemTitleBar))
-                    ApplySystemBackdrop(hwnd);
-                ApplyCornerPreference();
+                // Issue #195/#206 (1.0.2.2): СНАЧАЛА регистрируем собственный каркас
+                // (рамка/шапка/корневой контейнер), и только ПОТОМ синхронизируем DWM
+                // (backdrop/скругление). Раньше ApplySystemBackdrop/ApplyCornerPreference
+                // вызывались до регистрации: HasOwnRoundedChrome был false, и на первом
+                // кадре включался прямоугольный backdrop DWM — «чёрная заливка» за
+                // скруглением (H1) «пропадала после первого перетаскивания». Порядок
+                // «каркас → DWM» убирает артефакт первого кадра.
                 // Главное окно оформлено собственными средствами и не проходит через
                 // WindowChromeHelper.Apply, поэтому видимая рамка (issue #273) раньше
                 // оставалась прямоугольной при скруглённых углах DWM — «скругление с
@@ -1391,6 +1388,16 @@ namespace Workspace1C
                     // слой против acrylic.
                     WindowChromeHelper.AttachOwnContentRounding(this, RootContentHost, ApplyGlassBackground);
                 }
+                // Issue #185: при системной рамке WindowChrome снят — расширенной
+                // стеклянной рамки нет, acrylic/mica включать не нужно. Политика
+                // гейтит вызов backdrop, чтобы DWM не пересоздавал композицию.
+                // Issue #195 (1.0.1.156): вызываем всегда в безрамковом режиме —
+                // ApplySystemBackdrop сам выключает backdrop (DWMSBT_NONE) при
+                // собственном скруглении, иначе прямоугольная подложка DWM заливает
+                // четыре угла за круглой рамкой («белая заливка»).
+                if (SystemTitleBarCompositionPolicy.UseAcrylicBackdrop(_usesSystemTitleBar))
+                    ApplySystemBackdrop(hwnd);
+                ApplyCornerPreference();
             }
             catch
             {
