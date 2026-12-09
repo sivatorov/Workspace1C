@@ -1253,6 +1253,11 @@ namespace Workspace1C
         /// </summary>
         private void OnSettingsPreviewKeyDown(object sender, KeyEventArgs e)
         {
+            // issue #207: сначала очистка поиска (фокус в поле + непустой текст) —
+            // окно на этом Esc не закрывается; см. TryClearSettingsSearchOnEscape.
+            if (TryClearSettingsSearchOnEscape(e))
+                return;
+
             if (e.Key == Key.Escape &&
                 Keyboard.Modifiers == ModifierKeys.None &&
                 ToolTipCloser.CloseAll(suppressReopen: true))

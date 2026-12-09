@@ -506,6 +506,18 @@ namespace Workspace1C
                 return;
             }
 
+            // issue #207: Esc в поле поиска с непустым текстом очищает запрос, окно в трей
+            // не уводим. Проверка «фокус в поле + непустой текст» — иначе Esc работает как
+            // раньше (закрытие подсказок/попапов, уход в трей).
+            if (e.Key == Key.Escape && e.KeyModifiers == KeyModifiers.None
+                && _searchBox.IsFocused
+                && !string.IsNullOrEmpty(_searchBox.Text))
+            {
+                _vm.ClearSearchCommand.Execute(null);
+                e.Handled = true;
+                return;
+            }
+
             // Сначала закрываем открытую подсказку и пользовательские Popup/оверлеи главного окна
             // (issue #261): первый ESC прячет элемент, а не уводит окно в трей. Иначе окно
             // сворачивается, а всплывающий элемент остаётся «висеть». После закрытия модального

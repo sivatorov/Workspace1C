@@ -43,6 +43,17 @@ namespace Workspace1C
                 VerticalContentAlignment = VerticalAlignment.Center
             };
             _settingsSearchBox.TextChanged += (_, _) => UpdateSettingsSearchResults();
+            // Очистка поиска по Esc (issue #207): при непустом тексте очищаем запрос и
+            // помечаем клавишу обработанной, чтобы ModalWindowBase (CloseOnEscape) не
+            // закрыл окно; при пустом поле Esc идёт обычным маршрутом (закрытие окна).
+            _settingsSearchBox.KeyDown += (_, e) =>
+            {
+                if (e.Key == Key.Escape && !string.IsNullOrEmpty(_settingsSearchBox.Text))
+                {
+                    _settingsSearchBox.Text = string.Empty;
+                    e.Handled = true;
+                }
+            };
 
             _settingsSearchResults = new ListBox
             {

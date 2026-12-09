@@ -829,6 +829,19 @@ namespace Workspace1C
                 return;
             }
 
+            // issue #207: Esc в поле поиска с непустым текстом очищает запрос, окно в трей
+            // не уводим. Проверка «фокус в поле + непустой текст» — иначе Esc работает
+            // как раньше (закрытие подсказок/меню/попапов, уход в трей).
+            if (key == Key.Escape && Keyboard.Modifiers == ModifierKeys.None
+                && SearchTextBox is not null
+                && SearchTextBox.IsKeyboardFocusWithin
+                && !string.IsNullOrEmpty(SearchTextBox.Text))
+            {
+                _viewModel.ClearSearchCommand.Execute(null);
+                e.Handled = true;
+                return;
+            }
+
             // Esc → в трей (если включено в настройках)
             if (key == Key.Escape && Keyboard.Modifiers == ModifierKeys.None)
             {

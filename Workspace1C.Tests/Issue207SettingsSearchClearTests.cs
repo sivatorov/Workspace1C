@@ -39,6 +39,9 @@ public sealed class Issue207SettingsSearchClearTests
     private static string WpfXaml() => ReadSource("Workspace1C", "Views", "SettingsWindow.xaml");
     private static string WpfSearchCode() => ReadSource("Workspace1C", "Views", "SettingsWindow.Search.cs");
     private static string AvaloniaSearchCode() => ReadSource("Workspace1C", "Views", "SettingsWindow.Avalonia.Search.cs");
+    private static string WpfSettingsWindowCode() => ReadSource("Workspace1C", "Views", "SettingsWindow.xaml.cs");
+    private static string WpfMainHotkeys() => ReadSource("Workspace1C", "Views", "MainWindow.Hotkeys.cs");
+    private static string AvaloniaMainHotkeys() => ReadSource("Workspace1C", "Views", "MainWindow.Avalonia.Hotkeys.cs");
 
     // ===================== WPF: разметка кнопки очистки =====================
 
@@ -117,6 +120,93 @@ public sealed class Issue207SettingsSearchClearTests
         Assert.Contains("searchBoxHost.Children.Add(_settingsSearchBox)", code, StringComparison.Ordinal);
         Assert.Contains("searchBoxHost.Children.Add(_settingsSearchClearButton)", code, StringComparison.Ordinal);
         Assert.Contains("Grid.SetColumn(_settingsSearchClearButton, 1)", code, StringComparison.Ordinal);
+    }
+
+    // ===================== Esc-очистка: настройки (issue #207) =====================
+
+    [Fact]
+    public void Wpf_SearchBox_HasEscapeClear()
+    {
+        var code = WpfSearchCode();
+        // Обработчик Esc: проверка фокуса и непустого текста, очистка + Handled.
+        Assert.Contains("TryClearSettingsSearchOnEscape", code, StringComparison.Ordinal);
+        Assert.Contains("e.Key != Key.Escape", code, StringComparison.Ordinal);
+        Assert.Contains("SettingsSearchBox.IsKeyboardFocusWithin", code, StringComparison.Ordinal);
+        Assert.Contains("!string.IsNullOrEmpty(SettingsSearchBox.Text)", code, StringComparison.Ordinal);
+        Assert.Contains("SettingsSearchBox.Text = string.Empty", code, StringComparison.Ordinal);
+        Assert.Contains("e.Handled = true", code, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Wpf_SettingsWindow_HooksEscapeClear_BeforeCancel()
+    {
+        var code = WpfSettingsWindowCode();
+        // Оконный PreviewKeyDown вызывает очистку поиска (до ветки закрытия/подсказок),
+        // поэтому Esc с непустым текстом не доходит до IsCancel-кнопки «Отмена».
+        Assert.Contains("OnSettingsPreviewKeyDown", code, StringComparison.Ordinal);
+        Assert.Contains("TryClearSettingsSearchOnEscape(e)", code, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Avalonia_SearchBox_HasEscapeClear()
+    {
+        var code = AvaloniaSearchCode();
+        // Подписка KeyDown на поле поиска с проверкой непустого текста и очисткой.
+        Assert.Contains("_settingsSearchBox.KeyDown +=", code, StringComparison.Ordinal);
+        Assert.Contains("Key.Escape", code, StringComparison.Ordinal);
+        Assert.Contains("!string.IsNullOrEmpty(_settingsSearchBox.Text)", code, StringComparison.Ordinal);
+        Assert.Contains("_settingsSearchBox.Text = string.Empty", code, StringComparison.Ordinal);
+        Assert.Contains("e.Handled = true", code, StringComparison.Ordinal);
+    }
+
+    // ===================== Esc-очистка: главное окно (issue #207) =====================
+
+    [Fact]
+    public void MainWindow_Wpf_EscapeClearsSearch()
+    {
+        var code = WpfMainHotkeys();
+        Assert.Contains("SearchTextBox.IsKeyboardFocusWithin", code, StringComparison.Ordinal);
+        Assert.Contains("!string.IsNullOrEmpty(SearchTextBox.Text)", code, StringComparison.Ordinal);
+        Assert.Contains("_viewModel.ClearSearchCommand.Execute(null)", code, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void MainWindow_Wpf_EscapeClear_BeforeTray()
+    {
+        var code = WpfMainHotkeys();
+        var clearIndex = code.IndexOf("SearchTextBox.IsKeyboardFocusWithin", StringComparison.Ordinal);
+        var trayIndex = code.IndexOf("// Esc → в трей", StringComparison.Ordinal);
+        Assert.True(clearIndex >= 0 && trayIndex >= 0 && clearIndex < trayIndex,
+            "Ветка очистки поиска должна стоять ДО ветки «Esc → в трей».");
+    }
+
+    [Fact]
+    public void MainWindow_Avalonia_EscapeClearsSearch()
+    {
+        var code = AvaloniaMainHotkeys();
+        Assert.Contains("_searchBox.IsFocused", code, StringComparison.Ordinal);
+        Assert.Contains("!string.IsNullOrEmpty(_searchBox.Text)", code, StringComparison.Ordinal);
+        Assert.Contains("_vm.ClearSearchCommand.Execute(null)", code, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void MainWindow_Avalonia_EscapeClear_BeforeTray()
+    {
+        var code = AvaloniaMainHotkeys();
+        var clearIndex = code.IndexOf("_searchBox.IsFocused", StringComparison.Ordinal);
+        var trayIndex = code.IndexOf("Esc уводит окно в трей", StringComparison.Ordinal);
+        Assert.True(clearIndex >= 0 && trayIndex >= 0 && clearIndex < trayIndex,
+            "Ветка очистки поиска должна стоять ДО ветки «Esc → трей».");
+    }
+
+    [Fact]
+    public void EscapeClear_RequiresNonEmptyAndFocus()
+    {
+        // Инвариант: очистка срабатывает только при фокусе в поле И непустом тексте.
+        Assert.Contains("IsKeyboardFocusWithin", WpfSearchCode(), StringComparison.Ordinal);
+        Assert.Contains("IsFocused", AvaloniaMainHotkeys(), StringComparison.Ordinal);
+        Assert.Contains("!string.IsNullOrEmpty(_settingsSearchBox.Text)",
+            AvaloniaSearchCode(), StringComparison.Ordinal);
     }
 
     // ===================== Локализация RU/EN =====================

@@ -2,6 +2,7 @@
 using System;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using Workspace1C.Services;
 
 namespace Workspace1C
@@ -37,6 +38,30 @@ namespace Workspace1C
 
             SettingsSearchBox.Text = string.Empty;
             SettingsSearchBox.Focus();
+        }
+
+        /// <summary>
+        /// Очистка поиска по настройкам по Esc (issue #207): если фокус в поле поиска и
+        /// текст непустой — очищаем запрос (пустой текст закрывает попап результатов
+        /// существующей логикой <see cref="UpdateSettingsSearchResults"/>) и помечаем Esc
+        /// обработанным, чтобы окно не закрылось кнопкой «Отмена» (IsCancel). Возвращает
+        /// <c>true</c>, если клавиша поглощена и окно закрывать не нужно.
+        /// </summary>
+        private bool TryClearSettingsSearchOnEscape(KeyEventArgs e)
+        {
+            if (e.Key != Key.Escape || Keyboard.Modifiers != ModifierKeys.None)
+                return false;
+
+            if (SettingsSearchBox is not null &&
+                SettingsSearchBox.IsKeyboardFocusWithin &&
+                !string.IsNullOrEmpty(SettingsSearchBox.Text))
+            {
+                SettingsSearchBox.Text = string.Empty;
+                e.Handled = true;
+                return true;
+            }
+
+            return false;
         }
 
         /// <summary>
