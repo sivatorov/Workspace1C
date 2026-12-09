@@ -15,6 +15,75 @@
 
 Следующий выпуск пока не начат.
 
+## [1.0.1.170] — 2026-12-09
+
+### Исправлено
+
+- **#195 «Края окна 2» — единый механизм отрисовки скруглений окон (главное окно +
+  диалоги); устранены регрессы 1.0.1.169: чёрная заливка за главным окном, лишнее
+  скругление внизу заголовка, заливка у подчинённых окон.** **Причина.** Главное окно и
+  диалоги рисовали скругление **разными путями** (у диалогов — `contentHost` через
+  `WindowChromeHelper`, у главного окна — дублирующая логика в `MainWindow.xaml.cs`), а
+  общая политика `WindowContentRoundingPolicy.ShouldWindowBackgroundBeTransparent`
+  перестала учитывать среду (`remoteSession`) и возвращала «прозрачно всегда, пока
+  radius > 0». В RDP/системной рамке прозрачные пиксели окна не композитятся → за
+  скруглением появлялась заливка: **H1** — чёрная у главного окна, **H3** — у подчинённых;
+  **H2** — `bar.CornerRadius` (полоса заголовка) обновлялся только внутри ветки
+  `if (changed)`, тогда как её скруглённый клип навешивался всегда, и низ шапки главного
+  окна показывал скругление охватывающего слоя. **Исправление.** Единый путь скругления
+  для главного окна и диалогов; политика фона снова учитывает среду
+  (`radius > 0 && !remoteSession && !systemFrame && !opaqueMode`); единая точка
+  `ResolveLayerClipCorners` (шапка — только верхние углы, содержимое — только нижние,
+  внешний слой — контур рамки); `bar.CornerRadius` задаётся безусловно; охватывающий слой
+  главного окна (`RootContentHost`) скругляет только нижние углы, как `contentHost`
+  диалогов. Windows (WPF) и Linux (Avalonia). Файлы: `Services/WindowContentRoundingPolicy.cs`,
+  `Views/WindowChromeHelper.cs`, `Views/MainWindow.xaml`, `Views/MainWindow.xaml.cs`,
+  `Views/MainWindow.Avalonia.cs`, `Views/ModalWindowBase.cs`. Тесты: `Issue195RdpRoundingTests`,
+  `Issue195WindowCornerClipTests`, `Issue126WindowRegionTests`, `Issue195UnifiedChromeTests` (новый).
+  ([issue #195](https://github.com/sivatorov/Workspace1C/issues/195))
+- **#206 «Заливка поплыла» — при изменении размера окна подложка за скруглением больше не
+  «скачет».** **Причина.** Регион окна (`SetWindowRgn`) задаётся в координатах HWND и должен
+  пересоздаваться в тот же момент, что и изменение размера. Обработчик `WM_SIZE` лишь
+  **планировал** пересчёт через `Dispatcher.BeginInvoke` (даже на `DispatcherPriority.Render`):
+  в модальном цикле ресайза между `WM_SIZE` и отложенным действием накапливалась задержка —
+  регион «отставал» от фактического размера окна, и подложка то искажалась, то растягивалась
+  до края (в RDP особенно заметно). **Исправление.** Пересчёт региона выполняется **синхронно**
+  прямо в WndProc (`WM_SIZE`); добавлены обработчики `WM_ENTERSIZEMOVE` (пересчёт без
+  перерисовки) и `WM_EXITSIZEMOVE` (финальный пересчёт с перерисовкой); единый диаметр
+  скругления переиспользуется из `WindowSizeMath.ResolveWindowRegion`; защита от
+  реентерабельности. Windows (WPF); Avalonia — скруглённый клип пересчитывается на
+  `SizeChanged`. Файл: `Views/WindowChromeHelper.cs`. Тесты: `Issue126WindowRegionTests`
+  (обновлён и дополнен), `Issue195RdpRoundingTests`, `WindowSizeMathTests`.
+  ([issue #206](https://github.com/sivatorov/Workspace1C/issues/206))
+- **#203 «Недостаточно прав» (ПРО) — уменьшены вертикальные отступы в окне «Роли и права»,
+  устранено удвоение зазора; контент помещается без прокрутки.** **Причина.** После 1.0.1.169
+  раскладка окна ПРО стала приемлемой, но вертикальные отступы избыточны: `LineSpacing`
+  применялся и к верхнему, и к нижнему `Margin` каждого ребёнка `Wrap` (двойной зазор 8+8=16
+  между перенесёнными строками), `GroupSpacing` = 14 на каждую группу, плюс фиксированные
+  высоты списков 130 — суммарный объём превышал окно, и таблица сопоставления с кнопками не
+  помещалась без прокрутки. **Исправление.** `GroupSpacing` 14 → 8, `LineSpacing` 8 → 4;
+  зазор поднимается только по верхнему `Margin` (`EnsureLineGap`), больше не удваивается;
+  добавлена `ListHeight` = 96 (вместо «магического» 130) и бюджетные `AvailableContentHeight` /
+  `EstimatedContentHeight()` (оценка 602 DIP ≤ 636 DIP при окне 700). `ScrollViewer` оставлен
+  страховкой для уменьшенного окна. Windows (WPF) и Linux (Avalonia). Файлы ПРО:
+  `GovernanceHelpLayout.cs`, `RolesWindow.cs`, `RolesWindow.Avalonia.cs`. Тесты ПРО:
+  `GovernanceTests` (`LayoutPolicy_ValuesWithinSpec`,
+  `LineSpacing_AppliedToWrapPanelsAndLists_InBothRoleWindows`, `EstimatedContentHeight_FitsDefaultWindow`).
+  ([issue #203](https://github.com/sivatorov/Workspace1C/issues/203))
+
+### Добавлено
+
+- **#207 «Кнопка Очистить в поле поиска по настройкам» — добавлена кнопка «✕» в поле поиска
+  по настройкам (WPF и Avalonia).** При добавлении поиска по настройкам (issue #201) кнопка
+  сброса текста не была предусмотрена, хотя в других полях поиска приложения она уже есть.
+  Кнопка видна только при непустом тексте; по нажатию текст очищается, фокус возвращается в
+  поле, попап результатов закрывается. Локализация: ключ `Settings.Search.Clear` (RU
+  «Очистить поиск», EN «Clear search»). Windows (WPF) и Linux (Avalonia). Файлы:
+  `Views/SettingsWindow.xaml`, `Views/SettingsWindow.Search.cs`,
+  `Views/SettingsWindow.Avalonia.Search.cs`, `Localization/Languages/ru.json`,
+  `Localization/Languages/en.json`. Тесты: `Issue207SettingsSearchClearTests` (новый),
+  `Issue201SettingsSearch*`. ([issue #207](https://github.com/sivatorov/Workspace1C/issues/207))
+
 ## [1.0.1.169] — 2026-12-09
 
 ### Исправлено
