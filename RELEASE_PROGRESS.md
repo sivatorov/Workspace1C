@@ -52,6 +52,53 @@
   линию `1.0.2.x`; поведение приложения не затрагивалось.
 - Проверка: `BUILD = 1 ∈ [1..99]`; версия единообразна во всех носителях.
 
+## Сборка релизных бинарников 1.0.2.1 и проверка
+
+- Конфигурация сборки не менялась: повторён формат ассетов релиза 1.0.1.170
+  ([`.github/workflows/release.yml`](.github/workflows/release.yml)) — self-contained single-file,
+  Windows `win-x64` (WPF) и Linux `linux-x64` (Avalonia), с модулями ПРО. Ассеты кладутся в
+  `dist/release/` под именами CI: `Workspace1C.exe` и `Workspace1C-linux-x64`.
+- **Windows** (WPF, `net10.0-windows`, `win-x64`, self-contained single-file):
+  `powershell -NoProfile -ExecutionPolicy Bypass -File Workspace1C\Workspace1C\build-windows-single-file.ps1 -Configuration Release`
+  (лог `_rel1021_build_win2.log`, `EXIT=0`, 0 ошибок) →
+  `Workspace1C/dist/win-x64/Workspace1C.exe` → копия `dist/release/Workspace1C.exe`.
+  - Размер: **86 121 792 байт** (82.1 МБ).
+  - SHA-256: `C7523A46167DB18689334D91BF4725258BFCD531E24ED004D77ED019B2F7AEDF`.
+  - Метаданные (`(Get-Item ...).VersionInfo`): `FileVersion` = **1.0.2.1**,
+    `ProductVersion` = `1.0.2.1+23063405175729229e3f787a2f684c524afcbfa6` (суффикс `+<hash>` =
+    коммит `23063405`).
+  - Smoke-запуск `Workspace1C.exe --license-info --json` → код возврата **0**,
+    `data.proModules` = **true**, `edition` = `pro`, `status` = `Valid` — процесс не падает,
+    модули 2.x в бинаре.
+  - В выходном каталоге только один исполняемый файл (внешние `Localization/Languages/*.json`
+    удалены скриптом; языки вкомпилированы в ресурсы).
+- **Linux** (Avalonia, `net10.0`, `linux-x64`, self-contained single-file, кросс-сборка из Windows):
+  `powershell -NoProfile -ExecutionPolicy Bypass -File Workspace1C\Workspace1C\build-linux-single-file.ps1 -Configuration Release`
+  (то же, что `FORCE_LINUX=1 ./build-linux-single-file.sh Release`, `-p:ForceLinux=true`;
+  лог `_rel1021_build_linux2.log`, `EXIT=0`, 0 ошибок) →
+  `Workspace1C/dist/linux-x64/Workspace1C` → копия `dist/release/Workspace1C-linux-x64`.
+  - Размер: **54 387 497 байт** (51.9 МБ).
+  - SHA-256: `12287DB37635C809EAB98C756E3B4A8793A2B93F637E1B82821D669B697E1309`.
+  - ELF: магия `7F 45 4C 46`, `EI_CLASS` = 2 (64-бит), `EI_DATA` = 1 (little-endian),
+    `e_machine` = `0x003E` (x86-64) — корректный ELF x86-64.
+  - Строка версии `1.0.2.1` присутствует в метаданных бинарника (2 вхождения).
+  - Формат релиза — **сырой ELF** (не архив); бит исполнения проставляет релизный конвейер
+    (`chmod +x dist/release/Workspace1C-linux-x64`,
+    [`release.yml`](.github/workflows/release.yml:323)).
+- Сверка копий `dist/release/`: SHA-256 и размеры совпадают с собранными бинарями
+  (`Workspace1C.exe` — `C7523A46…` / 86 121 792; `Workspace1C-linux-x64` — `12287DB3…` / 54 387 497).
+- **Ограничение (Linux-запуск):** прямой запуск Linux-бинаря на Windows-хосте невозможен
+  (нет Linux-рантайма и библиотек Avalonia) — проверены только ELF-структура, строка версии и
+  хэш. Реальный запуск и smoke-тест Linux-бинаря выполняет CI на `ubuntu-latest` под `xvfb`
+  ([`release.yml`](.github/workflows/release.yml:301)) — локально не воспроизводимо.
+- Локальные размеры/хэши могут отличаться побайтово от ассетов GitHub Release: их пересобирает
+  CI по тегу (`release.yml`). Push, тег, релиз и публикация **не выполнялись** (ограничение задачи);
+  выполнена только локальная сборка и проверка. Опубликованный релиз `v1.0.1.170` и его ассеты
+  не затрагивались.
+- Временные логи сборки (`_rel1021_*.log`) и вспомогательные скрипты проверки
+  (`_rel1021_verify_*.ps1`) оставлены untracked, в коммит не входят; артефакты `dist/` покрыты
+  `.gitignore`.
+
 ## Issues — реестр цикла 1.0.1.170
 
 | # | Название | Автор | Комментариев | Последний автор | Статус | Вариант |
