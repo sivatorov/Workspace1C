@@ -1146,7 +1146,7 @@ namespace Workspace1C
                 ResizeBorderThickness = window.ResizeMode is ResizeMode.CanResize or ResizeMode.CanResizeWithGrip
                     ? new Thickness(6)
                     : new Thickness(0),
-                GlassFrameThickness = new Thickness(-1),
+                GlassFrameThickness = new Thickness(0),
                 CornerRadius = new CornerRadius(0),
                 UseAeroCaptionButtons = false
             });
@@ -1500,8 +1500,9 @@ namespace Workspace1C
                 // «сам по себе», в нижней части шапки появлялся «шов»/двойное
                 // скругление, а в углах — разноцветные «заплатки» подложки.
                 // Скруглённый клип (ApplyRoundedContentClip) обрезает фон контейнера
-                // по тому же контуру и тем же радиусом, что и шапка/рамка, — без «шва».
-                CornerRadius = new CornerRadius(0, 0, FrameContentCornerRadius, FrameContentCornerRadius)
+                // Issue #195/#206 (1.0.2.4): форму окна задаёт регион HWND; внутреннее
+                // скругление контейнера убрано (прямоугольный слой внутри региона).
+                CornerRadius = new CornerRadius(0)
             };
             contentHost.Child = grid;
             // Issue #195/#206 (H2, 1.0.2.3): CornerRadius и Clip контейнера задаются
@@ -1643,9 +1644,13 @@ namespace Workspace1C
         /// «чужого» скругления внизу шапки.
         /// </summary>
         private static void ApplyContentHostRounding(Window window, FrameworkElement contentHost)
-            => ApplyLayerRounding(contentHost,
-                GetFrameTracking(window)?.LastRadius ?? 0,
-                WindowContentRoundingPolicy.RoundedCorners.Bottom);
+        {
+            // Issue #195/#206 (1.0.2.4): форму окна задаёт регион HWND; WPF-клип по
+            // контуру окна убран (не влияет на форму HWND — лишь проявлял подложку).
+            contentHost.Clip = null;
+            if (contentHost is Border border)
+                border.CornerRadius = new CornerRadius(0);
+        }
 
         /// <summary>
         /// Строит скруглённый прямоугольник с РАЗНЫМ радиусом по углам (issue #195):
@@ -1954,8 +1959,9 @@ namespace Workspace1C
                 // DWM (8). В RDP системный радиус DWM не используется вовсе — шапка, рамка,
                 // содержимое, клип и регион должны иметь один радиус (10), иначе в углах
                 // шапки остаётся «недозалитая» полоса/расхождение радиусов (H4). Полоса
-                // скругляет ТОЛЬКО верхние углы — низ заголовка прямой (H2).
-                CornerRadius = new CornerRadius(FrameContentCornerRadius, FrameContentCornerRadius, 0, 0)
+                // Issue #195/#206 (1.0.2.4): форму окна задаёт регион HWND; полоса
+                // заголовка прямоугольная (без собственного скругления).
+                CornerRadius = new CornerRadius(0)
             };
             // Запоминаем полосу, чтобы ApplyFrameCornerRadius (issue #126) мог
             // обновить её скругление при максимизации/восстановлении окна: у
@@ -2228,8 +2234,7 @@ namespace Workspace1C
         private static bool OwnRoundingExpected(Window window)
             => !UseSystemTitleBar
                && window.WindowState != WindowState.Maximized
-               && GetShowWindowFrame(window)
-               && !IsDwmRoundingExpected(window);
+               && GetShowWindowFrame(window);
 
         /// <summary>
         /// Issue #195: у окна есть наш собственный каркас (видимая рамка
@@ -2265,7 +2270,10 @@ namespace Workspace1C
                 var chrome = WindowChrome.GetWindowChrome(window);
                 if (chrome is null)
                     return;
-                double desired = ownRounding ? 0 : -1;
+                // Issue #195/#206 (1.0.2.4): расширенная «стеклянная» рамка
+                // (GlassFrameThickness=-1) выключена всегда — форму окна задаёт регион
+                // HWND, а «стекло» на всю клиентскую область давало артефакты у кромки.
+                double desired = 0;
                 if (Math.Abs(chrome.GlassFrameThickness.Left - desired) > 0.01)
                     chrome.GlassFrameThickness = new Thickness(desired);
             }
@@ -2326,51 +2334,26 @@ namespace Workspace1C
         /// </summary>
         private static void ApplySystemBackdrop(Window window)
         {
-            // Issue #185: при системной рамке WindowChrome снят — acrylic/mica не
-            // включаем, фон окна непрозрачный (см. SystemTitleBarCompositionPolicy).
-            if (!SystemTitleBarCompositionPolicy.UseAcrylicBackdrop(UseSystemTitleBar))
-                return;
-
+            // Issue #195/#206 (1.0.2.4): системный backdrop (acrylic/mica/blur-behind)
+            // выключен ВСЕГДА — прямоугольная подложка DWM заливала углы за регионом
+            // HWND (H1/H3) и «растягивалась» при ресайзе (#206). Явно ставим
+            // DWMSBT_NONE, чтобы снять ранее включённый backdrop.
             try
             {
                 var hwnd = new System.Windows.Interop.WindowInteropHelper(window).Handle;
                 if (hwnd == IntPtr.Zero)
                     return;
 
-                // Issue #195: при собственном скруглении backdrop запрещён.
-                bool backdropForbidden = SystemTitleBarCompositionPolicy
-                    .IsBackdropForbiddenForOwnRounding(OwnRoundingActive(window));
-
                 if (Environment.OSVersion.Version.Build >= 22000)
                 {
-                    if (backdropForbidden)
-                    {
-                        // Явно ставим DWMSBT_NONE: если backdrop был включён ранее,
-                        // его нужно снять, иначе прямоугольная подложка DWM зальёт углы.
-                        int none = DwmBackdropNone;
-                        DwmSetWindowAttribute(hwnd, DwmSystemBackdropType, ref none, sizeof(int));
-                        return;
-                    }
-
-                    int backdrop = DwmBackdropAcrylic;
-                    if (DwmSetWindowAttribute(hwnd, DwmSystemBackdropType, ref backdrop, sizeof(int)) == 0)
-                        return;
-
-                    backdrop = DwmBackdropMica;
-                    if (DwmSetWindowAttribute(hwnd, DwmSystemBackdropType, ref backdrop, sizeof(int)) == 0)
-                        return;
+                    int none = DwmBackdropNone;
+                    DwmSetWindowAttribute(hwnd, DwmSystemBackdropType, ref none, sizeof(int));
                 }
-
-                // Старые Windows: blur-behind. При собственном скруглении не включаем.
-                if (backdropForbidden)
-                    return;
-
-                var bb = new DwmBlurBehind { dwFlags = DwmBbEnable, fEnable = 1 };
-                DwmEnableBlurBehindWindow(hwnd, ref bb);
+                // Blur-behind не включаем: фон окна непрозрачный.
             }
             catch
             {
-                // Не блокируем: останется полупрозрачный фон без размытия.
+                // Не блокируем: останется непрозрачный фон без размытия.
             }
         }
 
@@ -2564,34 +2547,11 @@ namespace Workspace1C
                 if (GetContentBorder(window) is not null)
                     ApplyGlassBackground(window);
 
-                // Issue #195/#206 (H2, 1.0.2.3): CornerRadius и Clip каждого слоя окна
-                // задаются ВМЕСТЕ из ОДНОГО набора углов через единый помощник
-                // ApplyLayerRounding — рассинхрон «CornerRadius = низ, Clip = все углы»
-                // невозможен. Самый внешний непрозрачный слой (contentHost диалога /
-                // RootContentHost главного окна) скругляет ТОЛЬКО нижние (внешние) углы
-                // (верхние даёт шапка), полоса заголовка — только верхние (низ прям, H2),
-                // оверлей-рамка — контур окна. Клип применяем ВСЕГДА (не только при смене
-                // радиуса): он зависит от фактического размера слоя и пересинхронизируется
-                // после layout. outerClipRadius сохранён для диагностики журнала frame-corner.
-                double outerClipRadius = WindowContentRoundingPolicy
-                    .ShouldClipOutermostOpaqueLayer(radius, maximized) ? radius : 0;
-                double layerRadius = radius > 0 && !maximized ? radius : 0;
-                if (GetContentBorder(window) is { } content)
-                    ApplyLayerRounding(content, layerRadius,
-                        WindowContentRoundingPolicy.ResolveLayerCorners(
-                            WindowContentRoundingPolicy.WindowRoundingLayer.Content));
-                if (GetContentRoot(window) is { } contentRoot)
-                    ApplyLayerRounding(contentRoot, layerRadius,
-                        WindowContentRoundingPolicy.ResolveLayerCorners(
-                            WindowContentRoundingPolicy.WindowRoundingLayer.Content));
-                if (GetTitleBarBorder(window) is { } bar)
-                    ApplyLayerRounding(bar, layerRadius,
-                        WindowContentRoundingPolicy.ResolveLayerCorners(
-                            WindowContentRoundingPolicy.WindowRoundingLayer.Header));
-                if (GetFrameBorder(window) is { } frame)
-                    ApplyLayerRounding(frame, layerRadius,
-                        WindowContentRoundingPolicy.ResolveLayerCorners(
-                            WindowContentRoundingPolicy.WindowRoundingLayer.Outermost));
+                // Issue #195/#206 (1.0.2.4): WPF-клипы/CornerRadius по контуру окна
+                // УБРАНЫ — форму окна задаёт ТОЛЬКО регион HWND. WPF-клип не влияет на
+                // форму HWND и лишь проявлял подложку в углах (первопричина H1/H2/H3).
+                // outerClipRadius сохранён для диагностики журнала frame-corner.
+                double outerClipRadius = 0;
 
                 double? previous = tracking?.LastRadius;
                 bool changed = previous is null || Math.Abs(previous.Value - radius) > 0.01;
@@ -3458,13 +3418,11 @@ namespace Workspace1C
         /// </summary>
         private static void ApplyOutermostOpaqueLayerClip(Window window, FrameworkElement contentRoot)
         {
-            double radius = GetFrameTracking(window)?.LastRadius ?? 0;
-            bool clip = WindowContentRoundingPolicy.ShouldClipOutermostOpaqueLayer(
-                radius, window.WindowState == WindowState.Maximized);
-            // Issue #195/#206 (H2, 1.0.2.3): CornerRadius и Clip самого внешнего слоя
-            // главного окна задаются ВМЕСТЕ единым помощником (только нижние углы).
-            ApplyLayerRounding(contentRoot, clip ? radius : 0,
-                WindowContentRoundingPolicy.RoundedCorners.Bottom);
+            // Issue #195/#206 (1.0.2.4): форму окна задаёт регион HWND; WPF-клип по
+            // контуру окна убран (не влияет на форму HWND — лишь проявлял подложку).
+            contentRoot.Clip = null;
+            if (contentRoot is Border border)
+                border.CornerRadius = new CornerRadius(0);
         }
 
         /// <summary>
@@ -3488,11 +3446,9 @@ namespace Workspace1C
                 if (hwnd == IntPtr.Zero)
                     return;
 
-                int pref = SystemTitleBarCompositionPolicy.ShouldRoundViaDwm(
-                        ownRounding: OwnRoundingActive(window),
-                        maximized: window.WindowState == WindowState.Maximized)
-                    ? DwmCornerRound
-                    : DwmCornerDoNotRound;
+                // Issue #195/#206 (1.0.2.4): DWM-скругление выключено ВСЕГДА — форму
+                // окна задаёт регион HWND (единый авторитет локально и в RDP).
+                int pref = DwmCornerDoNotRound;
                 // Код возврата DwmSetWindowAttribute не глушим (issue #126): он пишется
                 // в журнал, чтобы по диагностике было видно, применилось ли скругление.
                 int hresult = DwmSetWindowAttribute(hwnd, DwmWindowCornerPreference, ref pref, sizeof(int));

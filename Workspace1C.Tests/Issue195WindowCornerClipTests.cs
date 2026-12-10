@@ -169,21 +169,17 @@ public sealed class Issue195WindowCornerClipTests
     }
 
     [Fact]
-    public void WpfHelper_RoundsOwnContentRootWithSharedRadius()
+    public void WpfHelper_OwnContentRoot_NoContourClip()
     {
-        // Окно с собственным каркасом (главное) считается окном с собственным
-        // скруглённым содержимым — рамка и содержимое скругляются общей константой.
+        // Issue #195/#206 (1.0.2.4): корневой контейнер главного окна не клипуется по
+        // контуру — форму окна задаёт регион HWND (единый авторитет формы).
         var code = ReadProjectFile("Workspace1C", "Views", "WindowChromeHelper.cs");
         Assert.Contains("ContentRootProperty", code, StringComparison.Ordinal);
         Assert.Contains("public static void AttachOwnContentRounding", code, StringComparison.Ordinal);
-        // Issue #195: «своё скруглённое содержимое» — устойчивый признак
-        // HasOwnRoundedChrome (рамка/контейнер/корневой контейнер), поэтому главное
-        // окно в RDP не может получить contentRadius=0 и стать «с углом».
         Assert.Contains("HasOwnRoundedChrome(window) ? FrameContentCornerRadius : 0",
             code, StringComparison.Ordinal);
-        // Клип самого внешнего непрозрачного слоя идёт через общий предикат.
         Assert.Contains("ApplyOutermostOpaqueLayerClip(window, contentRoot)", code, StringComparison.Ordinal);
-        Assert.Contains("WindowContentRoundingPolicy.ShouldClipOutermostOpaqueLayer(",
+        Assert.DoesNotContain("WindowContentRoundingPolicy.ShouldClipOutermostOpaqueLayer(",
             code, StringComparison.Ordinal);
     }
 
@@ -229,13 +225,10 @@ public sealed class Issue195WindowCornerClipTests
     // ============ Уточнение 1.0.1.153: нет белой заливки при неподтверждённом DWM ============
 
     [Fact]
-    public void FrameCorner_Win11UnknownDwm_TrustsDwmRounding()
+    public void FrameCorner_OwnRounding_AppliesRegion()
     {
-        // Issue #195 (1.0.1.158): Windows 11, dwmState=unknown (RDP/виртуализация,
-        // dwmCornerHr=0x80070057), но композиция включена — доверяем системному
-        // скруглению DWM (policy=DwmRounded, радиус 8), регион HWND НЕ применяем.
-        // Прошлый заход 1.0.1.156 форсировал собственный регион даже здесь — жёсткий
-        // SetWindowRgn резал сглаженную кромку («белый край») и давал заливку до угла.
+        // Issue #195/#206 (1.0.2.4): при собственном скруглённом содержимом рамка берёт
+        // радиус содержимого (10) и применяет регион HWND — единый путь локально и в RDP.
         var frame = WindowSizeMath.ResolveFrameCornerRadius(new WindowSizeMath.FrameRoundingInputs(
             DwmStateKnown: false,
             DwmRounded: false,
@@ -246,37 +239,37 @@ public sealed class Issue195WindowCornerClipTests
             ContentCornerRadius: WindowSizeMath.DefaultContentCornerRadius,
             SystemRadius: 8));
 
-        Assert.Equal(WindowSizeMath.FrameCornerPolicy.DwmRounded, frame.Policy);
-        Assert.Equal(8, frame.Radius);
+        Assert.Equal(WindowSizeMath.FrameCornerPolicy.ContentRadius, frame.Policy);
+        Assert.Equal(WindowSizeMath.DefaultContentCornerRadius, frame.Radius);
 
         var region = WindowSizeMath.ResolveWindowRegion(new WindowSizeMath.WindowRegionInputs(
             Policy: frame.Policy,
             RadiusDip: frame.Radius,
             FrameOptOut: false,
             DpiScale: 1.0));
-        Assert.False(region.Apply);
+        Assert.True(region.Apply);
+        Assert.Equal(20, region.DiameterPixels);
     }
 
     [Fact]
-    public void SourceGuard_OwnRoundingDeferredToDwm()
+    public void SourceGuard_OwnRounding_IndependentOfDwm()
     {
-        // Issue #195 (1.0.1.158): «собственное скругление» включается только там, где
-        // DWM окно НЕ скругляет. И главное окно, и помощник дочерних окон спрашивают
-        // WindowChromeHelper.IsDwmRoundingExpected — на Windows 11 собственный регион и
-        // выключение backdrop/скругления DWM не применяются (регресс 1.0.1.156).
+        // Issue #195/#206 (1.0.2.4): «собственное скругление» включается НЕЗАВИСИМО от
+        // DWM — на Windows 11 регион и отключение DWM-скругления/backdrop применяются
+        // так же, как в RDP (единый путь, нет гонки первого кадра).
         var helper = ReadProjectFile("Workspace1C", "Views", "WindowChromeHelper.cs");
         Assert.Contains("public static bool IsDwmRoundingExpected(Window window)", helper, StringComparison.Ordinal);
-        Assert.Contains("&& !IsDwmRoundingExpected(window);", helper, StringComparison.Ordinal);
+        Assert.DoesNotContain("&& !IsDwmRoundingExpected(window);", helper, StringComparison.Ordinal);
 
         var main = ReadProjectFile("Workspace1C", "Views", "MainWindow.xaml.cs");
-        Assert.Contains("!WindowChromeHelper.IsDwmRoundingExpected(this)", main, StringComparison.Ordinal);
+        Assert.DoesNotContain("!WindowChromeHelper.IsDwmRoundingExpected(this)", main, StringComparison.Ordinal);
     }
 
     [Fact]
-    public void FrameCorner_Win11ConfirmedRounding_StaysSystemRoundedNoRegion()
+    public void FrameCorner_Win11ConfirmedRounding_OwnRoundingAppliesRegion()
     {
-        // Windows 11, DWM подтвердил скругление (dwmState=rounded): прежнее поведение —
-        // системный радиус, регион не применяется (сохраняется системная тень).
+        // Issue #195/#206 (1.0.2.4): на Windows 11 с подтверждённым DWM-скруглением
+        // скругление всё равно рисуем сами (ContentRadius) и применяем регион HWND.
         var frame = WindowSizeMath.ResolveFrameCornerRadius(new WindowSizeMath.FrameRoundingInputs(
             DwmStateKnown: true,
             DwmRounded: true,
@@ -287,23 +280,23 @@ public sealed class Issue195WindowCornerClipTests
             ContentCornerRadius: WindowSizeMath.DefaultContentCornerRadius,
             SystemRadius: 8));
 
-        Assert.Equal(WindowSizeMath.FrameCornerPolicy.DwmRounded, frame.Policy);
-        Assert.Equal(8, frame.Radius);
+        Assert.Equal(WindowSizeMath.FrameCornerPolicy.ContentRadius, frame.Policy);
+        Assert.Equal(WindowSizeMath.DefaultContentCornerRadius, frame.Radius);
 
         var region = WindowSizeMath.ResolveWindowRegion(new WindowSizeMath.WindowRegionInputs(
             Policy: frame.Policy,
             RadiusDip: frame.Radius,
             FrameOptOut: false,
             DpiScale: 1.0));
-        Assert.False(region.Apply);
+        Assert.True(region.Apply);
+        Assert.Equal(20, region.DiameterPixels);
     }
 
     [Fact]
-    public void FrameCorner_Win11UnknownDwmWithoutOwnRounding_StaysSystemRounded()
+    public void FrameCorner_WithoutOwnRounding_StraightCorners()
     {
-        // Окно без собственного скругления (contentRadius=0) на Windows 11 при
-        // неизвестном DWM — прежнее поведение (системный радиус): прозрачных углов у
-        // такого окна нет, белой заливки не возникает.
+        // Issue #195/#206 (1.0.2.4): окно без собственного скругления (contentRadius=0)
+        // — прямые углы (policy=CompositionOff), регион не нужен.
         var frame = WindowSizeMath.ResolveFrameCornerRadius(new WindowSizeMath.FrameRoundingInputs(
             DwmStateKnown: false,
             DwmRounded: false,
@@ -314,7 +307,8 @@ public sealed class Issue195WindowCornerClipTests
             ContentCornerRadius: 0,
             SystemRadius: 8));
 
-        Assert.Equal(WindowSizeMath.FrameCornerPolicy.DwmRounded, frame.Policy);
+        Assert.Equal(WindowSizeMath.FrameCornerPolicy.CompositionOff, frame.Policy);
+        Assert.Equal(0, frame.Radius);
     }
 
     [Fact]
@@ -367,15 +361,13 @@ public sealed class Issue195WindowCornerClipTests
     }
 
     [Fact]
-    public void BothPlatforms_UseSharedOutermostLayerClipPolicy()
+    public void BothPlatforms_UseSharedRoundingPolicy()
     {
-        // Обе платформы решают «какой слой обязан быть обрезан» одним предикатом:
-        // WPF — ShouldClipOutermostOpaqueLayer, Avalonia — ShouldClipContent (тот же
-        // смысл; ShouldClipOutermostOpaqueLayer делегирует ему). Source-гвард не даёт
-        // платформам снова разойтись в решении о клипе (issue #195).
+        // Issue #195/#206 (1.0.2.4): WPF-форму окна задаёт регион HWND; Avalonia (Linux)
+        // — managed-клип стеклянного корня. Обе платформы используют общую политику
+        // радиуса WindowContentRoundingPolicy.
         var helper = ReadProjectFile("Workspace1C", "Views", "WindowChromeHelper.cs");
-        Assert.Contains("WindowContentRoundingPolicy.ShouldClipOutermostOpaqueLayer(",
-            helper, StringComparison.Ordinal);
+        Assert.Contains("WindowContentRoundingPolicy", helper, StringComparison.Ordinal);
 
         var mainAvalonia = ReadProjectFile("Workspace1C", "Views", "MainWindow.Avalonia.cs");
         var modalAvalonia = ReadProjectFile("Workspace1C", "Views", "ModalWindowBase.cs");
@@ -457,28 +449,27 @@ public sealed class Issue195WindowCornerClipTests
     }
 
     [Fact]
-    public void WpfHelper_ConsultsDwmRoundingExpectation()
+    public void WpfHelper_RegionDecision_IndependentOfDwmCornerState()
     {
-        // Source-гвард (issue #195, 1.0.1.158): решение «собственное скругление или
-        // системное» принимает IsDwmRoundingExpected, а расчёт региона больше не
-        // форсирует SetWindowRgn при системном скруглении DWM.
+        // Issue #195/#206 (1.0.2.4): регион применяется независимо от DWM-состояния —
+        // IsDwmRoundingExpected остаётся публичным диагностическим API, но решение о
+        // регионе от него не зависит.
         var code = ReadProjectFile("Workspace1C", "Views", "WindowChromeHelper.cs");
-        Assert.Contains("IsDwmRoundingExpected(window)", code, StringComparison.Ordinal);
+        Assert.Contains("public static bool IsDwmRoundingExpected(Window window)", code, StringComparison.Ordinal);
         Assert.Contains("TryReadDwmCornerState(hwnd, out bool rounded, out _)", code, StringComparison.Ordinal);
         Assert.DoesNotContain("OwnRounding: ownRoundingRegion", code, StringComparison.Ordinal);
         Assert.DoesNotContain("ShouldClipWindowRegionForOwnRounding", code, StringComparison.Ordinal);
     }
 
     [Fact]
-    public void WpfHelper_SkipsBackdropWhenOwnRounding()
+    public void WpfHelper_AlwaysForbidsSystemBackdrop()
     {
-        // Source-гвард: при собственном скруглении acrylic/mica (прямоугольная подложка
-        // DWM) не включается — в собственном режиме явно выставляется DWMSBT_NONE,
-        // иначе backdrop заливает четыре угла (issue #195, 1.0.1.156).
+        // Issue #195/#206 (1.0.2.4): системный backdrop (acrylic/mica) выключен ВСЕГДА —
+        // явно выставляется DWMSBT_NONE (прямоугольная подложка DWM заливала углы).
         var code = ReadProjectFile("Workspace1C", "Views", "WindowChromeHelper.cs");
-        Assert.Contains("IsBackdropForbiddenForOwnRounding(OwnRoundingActive(window))",
-            code, StringComparison.Ordinal);
         Assert.Contains("int none = DwmBackdropNone;", code, StringComparison.Ordinal);
+        Assert.Contains("DwmSetWindowAttribute(hwnd, DwmSystemBackdropType, ref none, sizeof(int));",
+            code, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -547,13 +538,10 @@ public sealed class Issue195WindowCornerClipTests
 
         var helper = ReadProjectFile("Workspace1C", "Views", "WindowChromeHelper.cs");
         Assert.Contains("DwmBackdropNone", helper, StringComparison.Ordinal);
-        Assert.Contains("IsBackdropForbiddenForOwnRounding(", helper, StringComparison.Ordinal);
-        Assert.Contains("ShouldRoundViaDwm(", helper, StringComparison.Ordinal);
+        // Issue #195/#206 (1.0.2.4): DWM-скругление выключено всегда.
+        Assert.Contains("DwmCornerDoNotRound", helper, StringComparison.Ordinal);
         Assert.Contains("private static bool OwnRoundingActive(Window window)",
             helper, StringComparison.Ordinal);
-        // Issue #195 (1.0.1.158): собственный режим включается только там, где DWM
-        // окно не скругляет — иначе на Windows 11 backdrop/скругление не трогаем.
-        Assert.Contains("IsDwmRoundingExpected", helper, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -575,70 +563,52 @@ public sealed class Issue195WindowCornerClipTests
     // ====== Регресс 1.0.1.163 (issue #195): верхние углы контейнера = шапка, единый radius ======
 
     [Fact]
-    public void WpfContentContainer_RoundsOnlyBottomCorners_NotSeparatelyFromHeader()
+    public void WpfContentContainer_NoOwnContourRounding()
     {
-        // Регресс 1.0.1.163: контейнер содержимого скруглял ВСЕ 4 угла «сам по себе»
-        // (new CornerRadius(radius)), из-за чего в нижней части шапки появлялся «шов»,
-        // а в четырёх углах — разноцветные «заплатки» подложки. Теперь контейнер
-        // скругляет только НИЖНИЕ (внешние) углы окна; верхние углы окна даёт полоса
-        // заголовка. Это и есть регресс-гвард: старое поведение не должно вернуться.
+        // Issue #195/#206 (1.0.2.4): контейнер содержимого прямоугольный (CornerRadius=0);
+        // форму окна задаёт регион HWND, WPF-клип по контуру убран (H2/H3).
         var code = ReadProjectFile("Workspace1C", "Views", "WindowChromeHelper.cs");
 
-        // Начальное скругление контейнера диалога — только нижние углы.
-        Assert.Contains("new CornerRadius(0, 0, FrameContentCornerRadius, FrameContentCornerRadius)",
+        Assert.Contains("CornerRadius = new CornerRadius(0)", code, StringComparison.Ordinal);
+        Assert.DoesNotContain("new CornerRadius(0, 0, FrameContentCornerRadius, FrameContentCornerRadius)",
             code, StringComparison.Ordinal);
-        // Issue #195/#206 (1.0.2.3): CornerRadius и Clip слоя задаются ВМЕСТЕ единым
-        // помощником ApplyLayerRounding: контейнер содержимого — только нижние углы,
-        // полоса заголовка — только верхние (низ заголовка прямой, H2).
-        Assert.Contains("ApplyLayerRounding(content, layerRadius,", code, StringComparison.Ordinal);
-        Assert.Contains("WindowContentRoundingPolicy.WindowRoundingLayer.Content",
-            code, StringComparison.Ordinal);
-        Assert.Contains("WindowContentRoundingPolicy.WindowRoundingLayer.Header",
-            code, StringComparison.Ordinal);
+        Assert.DoesNotContain("ApplyLayerRounding(content, layerRadius,", code, StringComparison.Ordinal);
         // Старое «скругление всех 4 углов контейнера» не должно вернуться.
         Assert.DoesNotContain("content.CornerRadius = new CornerRadius(radius);",
             code, StringComparison.Ordinal);
     }
 
     [Fact]
-    public void WpfClipRadius_EqualsFrameRadius_SingleSource()
+    public void RegionIsSingleSourceOfWindowShape()
     {
-        // Единый источник радиуса (issue #195/#206, 1.0.2.3): рамка, шапка, контейнер и
-        // скруглённый клип слоя используют ОДИН radius, а CornerRadius и Clip каждого
-        // слоя задаются ВМЕСТЕ единым помощником из одного набора углов.
+        // Issue #195/#206 (1.0.2.4): форму окна задаёт ОДИН регион HWND; WPF-клипы/
+        // CornerRadius по контуру окна убраны (не влияют на форму HWND).
         var code = ReadProjectFile("Workspace1C", "Views", "WindowChromeHelper.cs");
-        // Клип внешнего слоя берёт ровно тот же radius, что и рамка.
-        Assert.Contains("ShouldClipOutermostOpaqueLayer(radius, maximized) ? radius : 0",
-            code, StringComparison.Ordinal);
-        Assert.Contains("ApplyLayerRounding(content, layerRadius,", code, StringComparison.Ordinal);
-        Assert.Contains("ApplyLayerRounding(contentRoot, layerRadius,", code, StringComparison.Ordinal);
-        Assert.Contains("ApplyLayerRounding(frame, layerRadius,", code, StringComparison.Ordinal);
-        Assert.Contains("WindowContentRoundingPolicy.ResolveLayerCorners(", code, StringComparison.Ordinal);
+        Assert.DoesNotContain("ApplyLayerRounding(content, layerRadius,", code, StringComparison.Ordinal);
+        Assert.DoesNotContain("ApplyLayerRounding(contentRoot, layerRadius,", code, StringComparison.Ordinal);
+        Assert.DoesNotContain("ApplyLayerRounding(frame, layerRadius,", code, StringComparison.Ordinal);
+        Assert.Contains("ResolveWindowRegion(", code, StringComparison.Ordinal);
+        Assert.Contains("SetWindowRgn", code, StringComparison.Ordinal);
     }
 
     [Fact]
-    public void WpfTitleBar_ClipsOnlyTopCorners_NoDoubleRoundingAtHeaderBottom()
+    public void WpfTitleBar_NoOwnContourRounding()
     {
-        // Issue #195 (H2, 1.0.1.166): шапка клипуется ТОЛЬКО по верхним углам —
-        // низ заголовка прямой, поэтому «двойного скругления внизу заголовка» быть
-        // не может. Набор углов — из единой политики (ResolveLayerCorners → Header),
-        // что гарантирует паритет с Avalonia и отсутствие «лишнего радиуса».
+        // Issue #195/#206 (1.0.2.4): низ заголовка прямой по построению — полоса
+        // заголовка прямоугольная, WPF-клип по контуру окна убран (H2).
         var code = ReadProjectFile("Workspace1C", "Views", "WindowChromeHelper.cs");
-        Assert.Contains("WindowContentRoundingPolicy.WindowRoundingLayer.Header", code, StringComparison.Ordinal);
-        Assert.Contains("ApplyLayerRounding(bar, layerRadius,", code, StringComparison.Ordinal);
-        // Скруглённый клип с явным набором углов реально строится (не все 4).
-        Assert.Contains("private static void ApplyRoundedCornersClip(", code, StringComparison.Ordinal);
-        Assert.Contains("private static Geometry BuildCornerClip(", code, StringComparison.Ordinal);
+        Assert.DoesNotContain("ApplyLayerRounding(bar, layerRadius,", code, StringComparison.Ordinal);
+        Assert.Contains("CornerRadius = new CornerRadius(0)", code, StringComparison.Ordinal);
     }
 
     [Fact]
-    public void WpfTitleBar_InitialRadius_UsesContentRadiusNotDwmSystemRadius()
+    public void WpfTitleBar_InitialRadius_Rectangular()
     {
-        // Issue #195 (H4, 1.0.1.166): шапка диалога инициализируется ЕДИНЫМ радиусом
-        // собственного скругления содержимого (FrameContentCornerRadius = 10), а не
-        // системным радиусом DWM (8): в RDP системный радиус DWM не используется.
+        // Issue #195/#206 (1.0.2.4): полоса заголовка прямоугольная (CornerRadius=0) —
+        // форму окна задаёт регион HWND, а не собственное скругление слоя.
         var code = ReadProjectFile("Workspace1C", "Views", "WindowChromeHelper.cs");
-        Assert.Contains(
+        Assert.Contains("CornerRadius = new CornerRadius(0)", code, StringComparison.Ordinal);
+        Assert.DoesNotContain(
             "CornerRadius = new CornerRadius(FrameContentCornerRadius, FrameContentCornerRadius, 0, 0)",
             code, StringComparison.Ordinal);
         Assert.DoesNotContain(

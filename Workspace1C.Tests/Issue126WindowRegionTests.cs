@@ -135,16 +135,18 @@ public sealed class Issue126WindowRegionTests
     }
 
     [Fact]
-    public void ResolveWindowRegion_Win11SystemRounding_NoRegion()
+    public void ResolveWindowRegion_Win11_OwnRounding_AppliesRegion()
     {
-        // Windows 11: DWM сам скругляет окно; регион сломал бы системную тень.
+        // Issue #195/#206 (1.0.2.4): на Windows 11 скругление тоже рисуем сами
+        // (policy=ContentRadius) — форму окна задаёт регион HWND одинаково локально
+        // и в RDP; DWM-скруглению не доверяем (гонка первого кадра, H1/H3).
         var frame = Win11Frame();
-        Assert.Equal(WindowSizeMath.FrameCornerPolicy.DwmRounded, frame.Policy);
+        Assert.Equal(WindowSizeMath.FrameCornerPolicy.ContentRadius, frame.Policy);
 
         var region = Region(frame);
 
-        Assert.False(region.Apply);
-        Assert.Equal(0, region.DiameterPixels);
+        Assert.True(region.Apply);
+        Assert.Equal(20, region.DiameterPixels);
     }
 
     [Fact]
@@ -200,9 +202,10 @@ public sealed class Issue126WindowRegionTests
     }
 
     [Fact]
-    public void ResolveWindowRegion_DwmDoNotRound_NoRegion()
+    public void ResolveWindowRegion_OwnChrome_AppliesRegionRegardlessOfDwm()
     {
-        // DWM явно сообщил «не скруглять»: рамка и содержимое прямоугольные.
+        // Issue #195/#206 (1.0.2.4): DWM-состояние больше не влияет на решение — при
+        // собственном каркасе скругление рисуем сами, регион применяется.
         var frame = WindowSizeMath.ResolveFrameCornerRadius(new WindowSizeMath.FrameRoundingInputs(
             DwmStateKnown: true,
             DwmRounded: false,
@@ -213,8 +216,8 @@ public sealed class Issue126WindowRegionTests
             ContentCornerRadius: WindowSizeMath.DefaultContentCornerRadius,
             SystemRadius: SystemRadius));
 
-        Assert.Equal(WindowSizeMath.FrameCornerPolicy.DwmDoNotRound, frame.Policy);
-        Assert.False(Region(frame).Apply);
+        Assert.Equal(WindowSizeMath.FrameCornerPolicy.ContentRadius, frame.Policy);
+        Assert.True(Region(frame).Apply);
     }
 
     [Fact]

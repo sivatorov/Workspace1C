@@ -79,19 +79,19 @@ public sealed class Issue195BackdropOrderTests
     // ===================== A. Регистрационно-независимый предикат =====================
 
     [Fact]
-    public void OwnRoundingExpected_DoesNotDependOnChromeRegistration()
+    public void OwnRoundingExpected_DoesNotDependOnChromeRegistrationOrDwm()
     {
-        // «Своё скругление» НЕ должно вычисляться по признаку «каркас уже
-        // зарегистрирован» (HasOwnRoundedChrome): иначе на первом кадре он ложен и
-        // включается прямоугольный backdrop DWM (H1).
+        // Issue #195/#206 (1.0.2.4): «своё скругление» не зависит ни от момента
+        // регистрации каркаса (HasOwnRoundedChrome), ни от DWM-состояния —
+        // включается всегда при собственном каркасе (единый путь локально и в RDP).
         var helper = ReadProjectFile("Workspace1C", "Views", "WindowChromeHelper.cs");
         string body = MethodBody(helper, "private static bool OwnRoundingExpected(Window window)");
 
         Assert.DoesNotContain("HasOwnRoundedChrome", body, StringComparison.Ordinal);
+        Assert.DoesNotContain("IsDwmRoundingExpected", body, StringComparison.Ordinal);
         Assert.Contains("!UseSystemTitleBar", body, StringComparison.Ordinal);
         Assert.Contains("WindowState.Maximized", body, StringComparison.Ordinal);
         Assert.Contains("GetShowWindowFrame(window)", body, StringComparison.Ordinal);
-        Assert.Contains("!IsDwmRoundingExpected(window)", body, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -112,21 +112,19 @@ public sealed class Issue195BackdropOrderTests
     }
 
     [Fact]
-    public void ApplySystemBackdrop_AndCornerPreference_DoNotUseRegistrationPredicate()
+    public void ApplySystemBackdrop_AndCornerPreference_IndependentOfChrome()
     {
-        // Ни backdrop, ни системное скругление не должны зависеть от
-        // HasOwnRoundedChrome (момент регистрации) — только от OwnRoundingExpected
-        // (через OwnRoundingActive).
+        // Issue #195/#206 (1.0.2.4): backdrop и системное скругление выключены всегда —
+        // не зависят ни от HasOwnRoundedChrome, ни от предиката собственного скругления.
         var helper = ReadProjectFile("Workspace1C", "Views", "WindowChromeHelper.cs");
 
         string backdrop = MethodBody(helper, "private static void ApplySystemBackdrop(Window window)");
         Assert.DoesNotContain("HasOwnRoundedChrome", backdrop, StringComparison.Ordinal);
-        Assert.Contains("IsBackdropForbiddenForOwnRounding(OwnRoundingActive(window))",
-            backdrop, StringComparison.Ordinal);
+        Assert.Contains("DwmBackdropNone", backdrop, StringComparison.Ordinal);
 
         string corner = MethodBody(helper, "private static void ApplyCornerPreference(Window window)");
         Assert.DoesNotContain("HasOwnRoundedChrome", corner, StringComparison.Ordinal);
-        Assert.Contains("OwnRoundingActive(window)", corner, StringComparison.Ordinal);
+        Assert.Contains("DwmCornerDoNotRound", corner, StringComparison.Ordinal);
     }
 
     // ===================== B. Порядок: каркас → DWM =====================
@@ -208,31 +206,18 @@ public sealed class Issue195BackdropOrderTests
     // ===================== D. CornerRadius и Clip слоя — вместе (H2) =====================
 
     [Fact]
-    public void OuterLayerCornerRadius_AppliedTogetherWithClip_NotOnlyOnRadiusChange()
+    public void ApplyFrameCornerRadius_AppliesRegion_NoLayerContourClip()
     {
-        // H2 (issue #195/#206, 1.0.2.3): CornerRadius и Clip охватывающего слоя и шапки
-        // задаются ВМЕСТЕ единым помощником ApplyLayerRounding (из одного набора углов) —
-        // БЕЗУСЛОВНО, вне ветки if (changed). Иначе при отложенном пересчёте/смене темы
-        // (radius не менялся) клип и CornerRadius рассинхронизировались бы, и низ шапки
-        // главного окна показал бы скругление охватывающего слоя.
+        // Issue #195/#206 (1.0.2.4): ApplyFrameCornerRadius больше не навешивает WPF-клипы
+        // по контуру окна — форму окна задаёт регион HWND (SetWindowRgn).
         var helper = ReadProjectFile("Workspace1C", "Views", "WindowChromeHelper.cs");
         string body = MethodBody(
             helper, "private static void ApplyFrameCornerRadius(Window window, string reason)");
 
-        int changedIdx = body.IndexOf("if (changed)", StringComparison.Ordinal);
-        Assert.True(changedIdx >= 0, "Ветка if (changed) не найдена");
-        int openBrace = body.IndexOf('{', changedIdx);
-        Assert.True(openBrace > changedIdx, "Не найдено тело if (changed)");
-        string changedBlock = ExtractBlock(body, openBrace);
-
-        // Скругление внешнего слоя/шапки — ВНЕ ветки if (changed).
-        Assert.DoesNotContain("ApplyLayerRounding(content,", changedBlock, StringComparison.Ordinal);
-        Assert.DoesNotContain("ApplyLayerRounding(contentRoot,", changedBlock, StringComparison.Ordinal);
-        Assert.DoesNotContain("ApplyLayerRounding(bar,", changedBlock, StringComparison.Ordinal);
-
-        // ...и присутствуют в теле метода (вместе с клипом внешнего слоя).
-        Assert.Contains("ApplyLayerRounding(content, layerRadius,", body, StringComparison.Ordinal);
-        Assert.Contains("ApplyLayerRounding(contentRoot, layerRadius,", body, StringComparison.Ordinal);
-        Assert.Contains("ApplyLayerRounding(bar, layerRadius,", body, StringComparison.Ordinal);
+        Assert.DoesNotContain("ApplyLayerRounding(content, layerRadius,", body, StringComparison.Ordinal);
+        Assert.DoesNotContain("ApplyLayerRounding(contentRoot, layerRadius,", body, StringComparison.Ordinal);
+        Assert.DoesNotContain("ApplyLayerRounding(bar, layerRadius,", body, StringComparison.Ordinal);
+        Assert.Contains("ResolveWindowRegion(", body, StringComparison.Ordinal);
+        Assert.Contains("ApplyWindowRegion(window, hwnd, region)", body, StringComparison.Ordinal);
     }
 }

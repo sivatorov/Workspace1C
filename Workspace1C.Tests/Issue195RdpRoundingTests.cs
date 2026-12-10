@@ -83,11 +83,11 @@ public sealed class Issue195RdpRoundingTests
     }
 
     [Fact]
-    public void LocalSession_TrustsDwmRoundingAndSkipsRegion()
+    public void LocalSession_OwnRounded_AppliesRegion()
     {
-        // Локальный сеанс (RemoteSession=false) сохраняет прежнее поведение 1.0.1.158:
-        // доверяем системному скруглению DWM (policy=DwmRounded, радиус 8), регион HWND
-        // не применяется — жёсткий SetWindowRgn резал сглаженную кромку.
+        // Issue #195/#206 (1.0.2.4): локально и в RDP работает ОДИН путь — скругление
+        // рисуем сами (policy=ContentRadius, радиус содержимого 10), регион HWND
+        // применяется. DWM-скруглению не доверяем (гонка первого кадра, H1/H3).
         var frame = WindowSizeMath.ResolveFrameCornerRadius(new WindowSizeMath.FrameRoundingInputs(
             DwmStateKnown: false,
             DwmRounded: false,
@@ -99,22 +99,23 @@ public sealed class Issue195RdpRoundingTests
             SystemRadius: 8,
             RemoteSession: false));
 
-        Assert.Equal(WindowSizeMath.FrameCornerPolicy.DwmRounded, frame.Policy);
-        Assert.Equal(8, frame.Radius);
+        Assert.Equal(WindowSizeMath.FrameCornerPolicy.ContentRadius, frame.Policy);
+        Assert.Equal(WindowSizeMath.DefaultContentCornerRadius, frame.Radius);
 
         var region = WindowSizeMath.ResolveWindowRegion(new WindowSizeMath.WindowRegionInputs(
             Policy: frame.Policy,
             RadiusDip: frame.Radius,
             FrameOptOut: false,
             DpiScale: 1.0));
-        Assert.False(region.Apply);
+        Assert.True(region.Apply);
+        Assert.Equal(20, region.DiameterPixels);
     }
 
     [Fact]
-    public void RemoteSession_DefaultFalse_KeepsExistingCallersBehavior()
+    public void RemoteSession_DefaultFalse_UsesContentRadius()
     {
-        // Новое поле RemoteSession имеет дефолт false: существующие вызовы (без него)
-        // не меняют поведение — как локальный сеанс (DwmRounded, радиус 8).
+        // Issue #195/#206 (1.0.2.4): решение не зависит от RemoteSession — при
+        // собственном каркасе всегда policy=ContentRadius (радиус содержимого 10).
         var frame = WindowSizeMath.ResolveFrameCornerRadius(new WindowSizeMath.FrameRoundingInputs(
             DwmStateKnown: false,
             DwmRounded: false,
@@ -125,8 +126,8 @@ public sealed class Issue195RdpRoundingTests
             ContentCornerRadius: WindowSizeMath.DefaultContentCornerRadius,
             SystemRadius: 8));
 
-        Assert.Equal(WindowSizeMath.FrameCornerPolicy.DwmRounded, frame.Policy);
-        Assert.Equal(8, frame.Radius);
+        Assert.Equal(WindowSizeMath.FrameCornerPolicy.ContentRadius, frame.Policy);
+        Assert.Equal(WindowSizeMath.DefaultContentCornerRadius, frame.Radius);
     }
 
     [Fact]
@@ -264,9 +265,12 @@ public sealed class Issue195RdpRoundingTests
         // Issue #195/#206 (1.0.2.3): CornerRadius и Clip каждого слоя задаются ВМЕСТЕ
         // единым помощником ApplyLayerRounding (контейнер — нижние углы, шапка — верхние).
         var helper = ReadProjectFile("Workspace1C", "Views", "WindowChromeHelper.cs");
-        Assert.Contains("ApplyLayerRounding(frame, layerRadius,", helper, StringComparison.Ordinal);
-        Assert.Contains("ApplyLayerRounding(content, layerRadius,", helper, StringComparison.Ordinal);
-        Assert.Contains("ApplyLayerRounding(bar, layerRadius,", helper, StringComparison.Ordinal);
+        // Issue #195/#206 (1.0.2.4): WPF-клипы по контуру окна убраны — форму окна
+        // задаёт единый регион HWND (один радиус, нет рассинхрона слоёв).
+        Assert.DoesNotContain("ApplyLayerRounding(frame, layerRadius,", helper, StringComparison.Ordinal);
+        Assert.DoesNotContain("ApplyLayerRounding(content, layerRadius,", helper, StringComparison.Ordinal);
+        Assert.DoesNotContain("ApplyLayerRounding(bar, layerRadius,", helper, StringComparison.Ordinal);
+        Assert.Contains("ResolveWindowRegion(", helper, StringComparison.Ordinal);
     }
 
     [Theory]
@@ -502,7 +506,9 @@ public sealed class Issue195RdpRoundingTests
         // нашим скруглением (в RDP DWM окно не клипует).
         var helper = ReadProjectFile("Workspace1C", "Views", "WindowChromeHelper.cs");
         Assert.Contains("ApplyGlassFrameThicknessForRounding", helper, StringComparison.Ordinal);
-        Assert.Contains("double desired = ownRounding ? 0 : -1;", helper, StringComparison.Ordinal);
+        // Issue #195/#206 (1.0.2.4): расширенная стеклянная рамка выключена ВСЕГДА.
+        Assert.Contains("double desired = 0;", helper, StringComparison.Ordinal);
+        Assert.DoesNotContain("ownRounding ? 0 : -1", helper, StringComparison.Ordinal);
     }
 
     [Fact]

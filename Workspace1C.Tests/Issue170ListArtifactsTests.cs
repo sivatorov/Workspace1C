@@ -149,13 +149,14 @@ public sealed class Issue170ListArtifactsTests
     }
 
     [Fact]
-    public void Wpf_ExtendedGlassFrameStillDeclared_AcyclicPreserved()
+    public void Wpf_GlassFrame_DisabledForRegionOnlyChrome()
     {
-        // Расширенная стеклянная рамка (acrylic) должна оставаться в разметке:
-        // политика лишь переключает её толщину, а не отключает эффект навсегда.
+        // Issue #195/#206 (1.0.2.4): расширенная стеклянная рамка (acrylic) выключена —
+        // форму окна задаёт регион HWND, «стекло» на всю клиентскую область давало
+        // артефакты у кромки. Политика толщины рамки (WindowGlassFramePolicy) сохранена.
         var xaml = ReadProjectFile(Path.Combine("Workspace1C", "Views", "MainWindow.xaml"));
 
-        Assert.Contains("GlassFrameThickness=\"-1\"", xaml, StringComparison.Ordinal);
+        Assert.Contains("GlassFrameThickness=\"0\"", xaml, StringComparison.Ordinal);
     }
 
     // ---------- Avalonia: список баз на непрозрачной подложке ----------

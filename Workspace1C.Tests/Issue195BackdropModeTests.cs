@@ -59,16 +59,17 @@ public sealed class Issue195BackdropModeTests
     // ===================== Матрица сред (§3): ровно один режим =====================
 
     [Fact]
-    public void Resolve_LocalWindows11_Composited_DwmRounded()
+    public void Resolve_LocalWindows11_OwnRounded_RegionIsAuthority()
     {
-        // Локальная Windows 11, композиция вкл.: скругление и обрезку подложки даёт
-        // DWM — регион не нужен, backdrop разрешён, фон может быть прозрачным.
+        // Issue #195/#206 (1.0.2.4): и на локальной Windows 11 форму окна задаёт
+        // регион HWND (DWM-скруглению не доверяем — гонка первого кадра). Backdrop
+        // запрещён, фон непрозрачен.
         var mode = WindowBackdropModePolicy.Resolve(Inputs());
 
-        Assert.Equal(WindowBackdropMode.DwmRounded, mode);
-        Assert.True(WindowBackdropModePolicy.AllowsSystemBackdrop(mode));
-        Assert.False(WindowBackdropModePolicy.RequiresWindowRegion(mode));
-        Assert.False(WindowBackdropModePolicy.RequiresOpaqueWindowBackground(mode));
+        Assert.Equal(WindowBackdropMode.OwnRounded, mode);
+        Assert.False(WindowBackdropModePolicy.AllowsSystemBackdrop(mode));
+        Assert.True(WindowBackdropModePolicy.RequiresWindowRegion(mode));
+        Assert.True(WindowBackdropModePolicy.RequiresOpaqueWindowBackground(mode));
     }
 
     [Fact]
@@ -160,13 +161,13 @@ public sealed class Issue195BackdropModeTests
     }
 
     [Fact]
-    public void BackgroundOpacity_OwnRoundedAndSquare_Opaque()
+    public void BackgroundOpacity_AllModes_Opaque()
     {
-        // Фон непрозрачен везде, где композитор прозрачность не гарантирует
-        // (OwnRounded/Square); прозрачность допустима только в DwmRounded.
+        // Issue #195/#206 (1.0.2.4): фон непрозрачен ВСЕГДА — окно WPF не
+        // многослойное, прозрачные пиксели не композитятся (H1/H3).
         Assert.True(WindowBackdropModePolicy.RequiresOpaqueWindowBackground(WindowBackdropMode.OwnRounded));
         Assert.True(WindowBackdropModePolicy.RequiresOpaqueWindowBackground(WindowBackdropMode.Square));
-        Assert.False(WindowBackdropModePolicy.RequiresOpaqueWindowBackground(WindowBackdropMode.DwmRounded));
+        Assert.True(WindowBackdropModePolicy.RequiresOpaqueWindowBackground(WindowBackdropMode.DwmRounded));
     }
 
     // ===================== Единая точка применения режима =====================
@@ -235,13 +236,17 @@ public sealed class Issue195BackdropModeTests
     }
 
     [Fact]
-    public void Helper_ApplyLayerRounding_AppliedToContentRootHeaderFrame()
+    public void Helper_NoWindowContourClip_RegionIsAuthority()
     {
+        // Issue #195/#206 (1.0.2.4): WPF-клипы/CornerRadius по контуру окна УБРАНЫ —
+        // форму окна задаёт только регион HWND (иначе — первопричина H1/H2/H3).
         var helper = ReadProjectFile("Workspace1C", "Views", "WindowChromeHelper.cs");
-        Assert.Contains("ApplyLayerRounding(content, layerRadius,", helper, StringComparison.Ordinal);
-        Assert.Contains("ApplyLayerRounding(contentRoot, layerRadius,", helper, StringComparison.Ordinal);
-        Assert.Contains("ApplyLayerRounding(bar, layerRadius,", helper, StringComparison.Ordinal);
-        Assert.Contains("ApplyLayerRounding(frame, layerRadius,", helper, StringComparison.Ordinal);
+        Assert.DoesNotContain("ApplyLayerRounding(content, layerRadius,", helper, StringComparison.Ordinal);
+        Assert.DoesNotContain("ApplyLayerRounding(contentRoot, layerRadius,", helper, StringComparison.Ordinal);
+        Assert.DoesNotContain("ApplyLayerRounding(bar, layerRadius,", helper, StringComparison.Ordinal);
+        Assert.DoesNotContain("ApplyLayerRounding(frame, layerRadius,", helper, StringComparison.Ordinal);
+        // Углы окна определяет регион HWND.
+        Assert.Contains("SetWindowRgn", helper, StringComparison.Ordinal);
     }
 
     [Fact]

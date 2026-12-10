@@ -1419,8 +1419,7 @@ namespace Workspace1C
         /// </summary>
         private bool OwnContentRoundingActive =>
             !_usesSystemTitleBar && RootContentHost is not null
-            && WindowState != WindowState.Maximized
-            && !WindowChromeHelper.IsDwmRoundingExpected(this);
+            && WindowState != WindowState.Maximized;
 
         /// <summary>
         /// Полупрозрачная подложка окна: берём текущий цвет темы (ContentBackgroundBrush,

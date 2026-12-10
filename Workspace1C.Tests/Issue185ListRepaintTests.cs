@@ -135,22 +135,20 @@ public sealed class Issue185ListRepaintTests
     }
 
     [Fact]
-    public void WpfSourceInitialized_SkipsBackdropForSystemFrame()
+    public void WpfSourceInitialized_AppliesBackdropMode()
     {
         var source = ReadProjectFile("Workspace1C", "Views", "MainWindow.xaml.cs");
         var body = ExtractMethod(source, "private void OnWindowSourceInitialized");
 
-        // Issue #195/#206 (1.0.2.3): режим окна применяется из ЕДИНОЙ точки
-        // ApplyBackdropMode (вместо разрозненных ApplySystemBackdrop/ApplyCornerPreference).
+        // Issue #195/#206 (1.0.2.4): режим окна применяется из ЕДИНОЙ точки
+        // ApplyBackdropMode; системный backdrop выключен ВСЕГДА (не только при
+        // системной рамке) — форму окна задаёт регион HWND, фон непрозрачен.
         var call = body.IndexOf("WindowChromeHelper.ApplyBackdropMode(this)", StringComparison.Ordinal);
         Assert.True(call >= 0,
             "OnWindowSourceInitialized не вызывает WindowChromeHelper.ApplyBackdropMode.");
 
-        // Гейт системной рамки (#185) — внутри помощника: при системной рамке acrylic
-        // не включается (no-op), фон остаётся непрозрачным (ApplyGlassBackground).
         var helper = ReadProjectFile("Workspace1C", "Views", "WindowChromeHelper.cs");
-        Assert.Contains("SystemTitleBarCompositionPolicy.UseAcrylicBackdrop(UseSystemTitleBar)",
-            helper, StringComparison.Ordinal);
+        Assert.Contains("DwmBackdropNone", helper, StringComparison.Ordinal);
     }
 
     [Fact]

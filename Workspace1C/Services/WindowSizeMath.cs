@@ -246,48 +246,26 @@ public static class WindowSizeMath
     /// </summary>
     public static FrameCornerRadiusResult ResolveFrameCornerRadius(FrameRoundingInputs inputs)
     {
+        // Issue #195/#206 (цикл 1.0.2.4): DWM-скруглению больше НЕ доверяем ни в одной
+        // среде (в т.ч. локальной Windows 11). Форму окна задаёт ТОЛЬКО регион HWND
+        // (policy=ContentRadius) — детерминированно локально и в RDP. Это устраняет
+        // первопричину H1/H3/#206: асинхронную гонку «DWM применяет маску после первого
+        // кадра» и расхождение радиусов DWM(8)/своего(10). Параметры DWM-состояния
+        // (<c>DwmStateKnown</c>/<c>DwmRounded</c>/<c>SystemRadius</c>/<c>OsRoundsWindows</c>/
+        // <c>RemoteSession</c>/<c>CompositionEnabled</c>/<c>WindowShown</c>) сохранены в
+        // <see cref="FrameRoundingInputs"/> для совместимости вызовов, но решение от них
+        // не зависит.
         if (inputs.Maximized)
             return new(0, FrameCornerPolicy.Maximized);
 
-        double systemRadius = inputs.SystemRadius > 0 ? inputs.SystemRadius : 0;
         double contentRadius = inputs.ContentCornerRadius > 0 ? inputs.ContentCornerRadius : 0;
 
-        // Issue #195 (уточнение 1.0.1.160): в удалённом сеансе (RDP) DWM окно
-        // фактически не скругляет — системному состоянию не доверяем и ведём себя
-        // как на Windows 10: скругление рисуем сами (регион HWND), рамка/содержимое
-        // повторяют радиус содержимого. Иначе в RDP на Windows 11 формально
-        // «скруглённое» окно остаётся с непрозрачной подложкой в углах («заливка»),
-        // а радиусы рамки и содержимого расходятся.
-        bool trustDwm = !inputs.RemoteSession;
-
-        // Показанное окно с достоверным состоянием DWM: следуем фактическому
-        // состоянию. При выключенной композиции ответ DWM недостоверен — пропускаем.
-        if (trustDwm && inputs.CompositionEnabled && inputs.WindowShown && inputs.DwmStateKnown)
-        {
-            if (inputs.DwmRounded && systemRadius > 0)
-                return new(systemRadius, FrameCornerPolicy.DwmRounded);
-            return new(0, FrameCornerPolicy.DwmDoNotRound);
-        }
-
-        // Windows 11 (в том числе до показа окна, когда состояние DWM ещё
-        // недостоверно): доверяем системному скруглению DWM — поведение 1.0.1.61
-        // без регрессии. Issue #195 (1.0.1.158): прошлый заход 1.0.1.156 при
-        // собственном скруглении заставлял применять жёсткий регион HWND
-        // (SetWindowRgn) даже здесь — это и дало «белый край» (регион режет
-        // сглаженную кромку) и цветную заливку за рамкой на локальной машине.
-        // Теперь, если DWM скругляет окно сам (Windows 11 с композицией), регион
-        // не применяется вовсе — скругление и его сглаживание целиком на DWM.
-        // В RDP (trustDwm=false) эту ветку пропускаем — DWM окно не скругляет.
-        if (trustDwm && inputs.CompositionEnabled && inputs.OsRoundsWindows && systemRadius > 0)
-            return new(systemRadius, FrameCornerPolicy.DwmRounded);
-
-        // DWM не сообщил состояние (RDP/Windows 10) либо композиция выключена, но
-        // приложение само рисует скруглённое содержимое — повторяем его радиус.
-        // Если своего скругления нет, ниже вернём прямые углы.
+        // Приложение рисует собственное скруглённое содержимое — радиус содержимого,
+        // форму окна обрезает регион HWND.
         if (contentRadius > 0)
             return new(contentRadius, FrameCornerPolicy.ContentRadius);
 
-        // Композиция есть/нет, но своего скругления нет — углы последовательно прямые.
+        // Своего скругления нет — углы прямые.
         return new(0, FrameCornerPolicy.CompositionOff);
     }
 

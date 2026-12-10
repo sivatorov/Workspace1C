@@ -177,11 +177,11 @@ public sealed class Issue195UnifiedChromeTests
             Assert.Contains("WindowContentRoundingPolicy.ShouldWindowBackgroundBeTransparent(",
                 code, StringComparison.Ordinal);
 
-        // Единая точка набора углов скругления слоя (внешний/шапка/содержимое) —
-        // ResolveLayerCorners (issue #195/#206, 1.0.2.3) — и самого внешнего
-        // непрозрачного слоя.
-        Assert.Contains("WindowContentRoundingPolicy.ResolveLayerCorners(", helperWpf, StringComparison.Ordinal);
-        Assert.Contains("WindowContentRoundingPolicy.ShouldClipOutermostOpaqueLayer(", helperWpf, StringComparison.Ordinal);
+        // Issue #195/#206 (1.0.2.4): форму окна задаёт регион HWND; WPF-клип по контуру
+        // убран. Обе платформы используют общую политику фона и радиуса.
+        Assert.Contains("WindowContentRoundingPolicy.ShouldWindowBackgroundBeTransparent(",
+            helperWpf, StringComparison.Ordinal);
+        Assert.Contains("ResolveWindowRegion(", helperWpf, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -194,22 +194,18 @@ public sealed class Issue195UnifiedChromeTests
         Assert.DoesNotContain("<Grid x:Name=\"RootContentHost\">", xaml, StringComparison.Ordinal);
 
         var helper = ReadProjectFile("Workspace1C", "Views", "WindowChromeHelper.cs");
-        // Issue #195/#206 (1.0.2.3): CornerRadius и Clip охватывающего слоя главного
-        // окна (ContentRoot) и контейнера содержимого диалогов задаются ВМЕСТЕ единым
-        // помощником ApplyLayerRounding — только нижние (внешние) углы.
-        Assert.Contains("ApplyLayerRounding(contentRoot, layerRadius,", helper, StringComparison.Ordinal);
-        Assert.Contains("ApplyLayerRounding(content, layerRadius,", helper, StringComparison.Ordinal);
-        Assert.Contains("WindowContentRoundingPolicy.WindowRoundingLayer.Content", helper, StringComparison.Ordinal);
+        // Issue #195/#206 (1.0.2.4): контейнеры прямоугольные (CornerRadius=0); форму
+        // окна задаёт регион HWND — WPF-клип по контуру убран.
+        Assert.Contains("CornerRadius = new CornerRadius(0)", helper, StringComparison.Ordinal);
+        Assert.DoesNotContain("ApplyLayerRounding(contentRoot, layerRadius,", helper, StringComparison.Ordinal);
+        Assert.DoesNotContain("ApplyLayerRounding(content, layerRadius,", helper, StringComparison.Ordinal);
     }
 
     [Fact]
-    public void HeaderLayer_ClipsTopOnly_Unconditionally()
+    public void HeaderLayer_NoContourClip()
     {
-        // H2: шапка клипуется ТОЛЬКО по верхним углам (ResolveLayerClipCorners → Header),
-        // а её CornerRadius (radius, radius, 0, 0) задаётся БЕЗУСЛОВНО — вне ветки
-        // `if (changed)`. Иначе при отложенном пересчёте/смене темы клип и радиус шапки
-        // рассинхронизировались, и низ шапки главного окна показывал скругление
-        // охватывающего слоя.
+        // Issue #195/#206 (1.0.2.4): шапка прямоугольная; WPF-клип по контуру окна убран
+        // — форму окна задаёт регион HWND (H2).
         var code = ReadProjectFile("Workspace1C", "Views", "WindowChromeHelper.cs");
         int methodIdx = code.IndexOf(
             "private static void ApplyFrameCornerRadius(Window window, string reason)",
@@ -219,18 +215,8 @@ public sealed class Issue195UnifiedChromeTests
         Assert.True(methodEnd > methodIdx, "Не найден конец ApplyFrameCornerRadius");
         string body = code[methodIdx..methodEnd];
 
-        // Клип и CornerRadius шапки — только верхние углы, через единый помощник
-        // ApplyLayerRounding (из одного набора углов ResolveLayerCorners → Header).
-        Assert.Contains("ApplyLayerRounding(bar, layerRadius,", body, StringComparison.Ordinal);
-        Assert.Contains("WindowRoundingLayer.Header", body, StringComparison.Ordinal);
-
-        // CornerRadius/Clip шапки — ВНЕ ветки `if (changed)`.
-        int changedIdx = body.IndexOf("if (changed)", StringComparison.Ordinal);
-        Assert.True(changedIdx >= 0, "Ветка if (changed) не найдена");
-        int openBrace = body.IndexOf('{', changedIdx);
-        Assert.True(openBrace > changedIdx, "Не найдено тело if (changed)");
-        string changedBlock = ExtractBlock(body, openBrace);
-        Assert.DoesNotContain("ApplyLayerRounding(bar,", changedBlock, StringComparison.Ordinal);
+        Assert.DoesNotContain("ApplyLayerRounding(bar, layerRadius,", body, StringComparison.Ordinal);
+        Assert.Contains("ResolveWindowRegion(", body, StringComparison.Ordinal);
     }
 
     [Fact]

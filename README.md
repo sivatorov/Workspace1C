@@ -1,6 +1,6 @@
 # Workspace 1C
 
-![Версия](https://img.shields.io/badge/Версия-1.0.2.3-1F6FEB) ![.NET](https://img.shields.io/badge/.NET-10-512BD4) ![Windows/WPF](https://img.shields.io/badge/Windows-WPF-4B8BBE) ![Linux/Avalonia](https://img.shields.io/badge/Linux-Avalonia%2011-8B5CF6) ![Лицензия](https://img.shields.io/badge/Лицензия-Open%20Source-success) [![Telegram](https://img.shields.io/badge/Telegram-@Workspace1C-26A5E4?logo=telegram&logoColor=white)](https://t.me/Workspace1C)
+![Версия](https://img.shields.io/badge/Версия-1.0.2.4-1F6FEB) ![.NET](https://img.shields.io/badge/.NET-10-512BD4) ![Windows/WPF](https://img.shields.io/badge/Windows-WPF-4B8BBE) ![Linux/Avalonia](https://img.shields.io/badge/Linux-Avalonia%2011-8B5CF6) ![Лицензия](https://img.shields.io/badge/Лицензия-Open%20Source-success) [![Telegram](https://img.shields.io/badge/Telegram-@Workspace1C-26A5E4?logo=telegram&logoColor=white)](https://t.me/Workspace1C)
 
 > **Кроссплатформенное десктопное приложение на .NET для управления информационными базами 1С:Предприятие 8.3**, заменяющее стандартный список баз 1С современным интерфейсом. Одна кодовая база собирается под обе ОС: **WPF** на Windows и **Avalonia 11** на Linux.
 
@@ -8,7 +8,7 @@
 
 **Workspace 1C** — новое название программы «Управление конфигурациями 1С». Возможности
 сохранены полностью, нумерация версий начата заново с **1.0.0.0** (последняя версия под
-прежним названием — 0.3.12.70); актуальная версия — **1.0.2.3**.
+прежним названием — 0.3.12.70); актуальная версия — **1.0.2.4**.
 
 Исполняемые файлы последнего опубликованного релиза (`v1.0.1.170`) собираются как
 self-contained single-file; исправляющий релиз **1.0.2.1** (автокоррекция нумерации,
@@ -29,6 +29,30 @@ self-contained single-file; исправляющий релиз **1.0.2.1** (а�
 >
 > Обе сборки — self-contained single-file, собраны с модулями ПРО (`PRO_MODULES`,
 > `HasProModules=true`); в каталоге `dist` каждой платформы остаётся ровно один файл.
+
+### Что нового в 1.0.2.4
+
+> Релиз **1.0.2.4** — подход **«Один регион, ноль конфликтов»** для Issues #195 и #206: форму окна
+> WPF теперь задаёт **только регион HWND**, DWM-скругление/backdrop/стеклянная рамка выключены.
+> Ассеты релиза `v1.0.2.4` будут зафиксированы локальной релизной сборкой на этапе публикации;
+> ассеты GitHub Release `v1.0.2.4` собирает CI по тегу и могут отличаться побайтово — ориентиром
+> служат локальные значения.
+
+- **#195 «Края окна 2» — устранены дефекты H1/H2/H3 (заливка в углах, лишнее скругление, заливка
+  у дочерних окон).** Форму окна теперь задаёт **единственный авторитет — регион HWND**
+  (`SetWindowRgn`), одинаково локально и в RDP: DWM-скругление (`DWMWCP_DONOTROUND`),
+  DWM-backdrop (`DWMSBT_NONE`, без acrylic/mica/blur) и расширенная стеклянная рамка
+  (`GlassFrameThickness = 0`) **полностью выключены**, фон окна **непрозрачный**, WPF-клипы и
+  `CornerRadius` по контуру окна **удалены**. Windows (WPF) и Linux (Avalonia).
+  ([issue #195](https://github.com/sivatorov/Workspace1C/issues/195))
+- **#206 «Заливка поплыла» — при изменении размера окна подложка за скруглением больше не
+  «скачет».** Регион применяется **до первого показа**, синхронно на `WM_SIZE` (`bRedraw = true`)
+  и финально на `WM_EXITSIZEMOVE` — **единый путь локально и в RDP**. Windows (WPF); в Avalonia
+  форму окна задаёт единственный managed-клип.
+  ([issue #206](https://github.com/sivatorov/Workspace1C/issues/206))
+- **⚠ Важное изменение для пользователей:** DWM-скругление и acrylic-размытие больше не
+  используются; кромка скругления региона может быть **слегка ступенчатой** (алиасинг `SetWindowRgn`),
+  системная тень DWM не рисуется. Осознанный размен ради детерминированных углов без «заливки».
 
 ### Что нового в 1.0.2.3
 
