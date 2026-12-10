@@ -96,13 +96,24 @@ public sealed class Issue195FrameFollowsRadiusTests
         Assert.Equal(WindowSizeMath.FrameCornerPolicy.DwmRounded, dwm.Policy);
         Assert.Equal(8, dwm.Radius);
 
-        // RDP: DWM окно не скругляет — авторитет формы регион, радиус содержимого.
+        // RDP: DWM фактически НЕ скругляет (DWMWCS_DO_NOT_ROUND) — авторитет формы
+        // регион, радиус содержимого (фолбэк).
         var rdp = WindowSizeMath.ResolveFrameCornerRadius(new WindowSizeMath.FrameRoundingInputs(
-            DwmStateKnown: false, DwmRounded: false, WindowShown: true, Maximized: false,
+            DwmStateKnown: true, DwmRounded: false, WindowShown: true, Maximized: false,
             CompositionEnabled: true, OsRoundsWindows: true,
             ContentCornerRadius: WindowSizeMath.DefaultContentCornerRadius, SystemRadius: 8,
             RemoteSession: true));
         Assert.Equal(WindowSizeMath.FrameCornerPolicy.ContentRadius, rdp.Policy);
         Assert.Equal(WindowSizeMath.DefaultContentCornerRadius, rdp.Radius);
+
+        // RDP: DWM фактически скругляет (DWMWCS_ROUNDED) — авторитет формы DWM,
+        // системный радиус (RDP-паритет, issue #195-A).
+        var rdpRounded = WindowSizeMath.ResolveFrameCornerRadius(new WindowSizeMath.FrameRoundingInputs(
+            DwmStateKnown: true, DwmRounded: true, WindowShown: true, Maximized: false,
+            CompositionEnabled: true, OsRoundsWindows: true,
+            ContentCornerRadius: WindowSizeMath.DefaultContentCornerRadius, SystemRadius: 8,
+            RemoteSession: true));
+        Assert.Equal(WindowSizeMath.FrameCornerPolicy.DwmRounded, rdpRounded.Policy);
+        Assert.Equal(8, rdpRounded.Radius);
     }
 }

@@ -1649,11 +1649,14 @@ namespace Workspace1C
         /// </summary>
         private static void ApplyContentHostRounding(Window window, FrameworkElement contentHost)
         {
-            // Issue #195/#206 (1.0.2.4): форму окна задаёт регион HWND; WPF-клип по
-            // контуру окна убран (не влияет на форму HWND — лишь проявлял подложку).
-            contentHost.Clip = null;
-            if (contentHost is Border border)
-                border.CornerRadius = new CornerRadius(0);
+            // Issue #195-B (1.0.2.7): самый внешний непрозрачный слой окна (contentHost
+            // диалога) обрезается СКРУГЛЁННЫМ клипом тем же радиусом, что авторитет формы
+            // (DWM — системный радиус; регион — радиус содержимого). Единый предикат
+            // WindowContentRoundingPolicy.ShouldClipOutermostOpaqueLayer гарантирует то же
+            // решение, что у Avalonia-слоя. В прямых углах (radius<=0) и в maximized клип
+            // снимается. Это страховка от «заливки за скруглением» на старте/перемещении
+            // (X1/X3): даже если регион ещё не применён, углы контента уже обрезаны.
+            ApplyOutermostOpaqueLayerClip(window, contentHost);
         }
 
         /// <summary>
@@ -2292,20 +2295,22 @@ namespace Workspace1C
         /// собственное скругление (регион HWND, backdrop off) не требуется. Истинно,
         /// когда окно не развёрнуто, ОС скругляет окна (Windows 11, build >= 22000),
         /// композиция включена и DWM не сообщил «не скруглять». Если состояние
-        /// <c>DWMWA_WINDOW_CORNER_STATE</c> недоступно (RDP/виртуализация), доверяем
+        /// <c>DWMWA_WINDOW_CORNER_STATE</c> недоступно (виртуализация), доверяем
         /// системному скруглению Windows 11 — именно этот путь на локальной машине
         /// рисует нормальные скругления с системной рамкой. Единый источник истины и
         /// для главного окна (<c>MainWindow.xaml.cs</c>).
+        /// <para>
+        /// Issue #195-A (цикл 1.0.2.7): безусловный запрет DWM-скругления в удалённом
+        /// сеансе (RDP) УБРАН — решение принимается по фактическому состоянию
+        /// <c>DWMWCS_ROUNDED</c> показанного окна (и в RDP тоже). Если хост RDP
+        /// фактически скругляет окно, мы не мешаем ему регионом: кромку с
+        /// антиалиасингом и системное ребро даёт DWM (лечит X4/X5/J).
+        /// </para>
         /// </summary>
         public static bool IsDwmRoundingExpected(Window window)
         {
             try
             {
-                // Issue #195 (уточнение 1.0.1.160): в удалённом сеансе (RDP) DWM окно
-                // фактически не клипует по системному скруглению — системному
-                // скруглению не доверяем, скругление рисуем сами (как на Windows 10).
-                if (RemoteSessionDetector.IsRemoteSession())
-                    return false;
                 if (window.WindowState == WindowState.Maximized)
                     return false;
                 if (Environment.OSVersion.Version.Build < 22000)
@@ -2576,11 +2581,20 @@ namespace Workspace1C
                 if (GetContentBorder(window) is not null)
                     ApplyGlassBackground(window);
 
-                // Issue #195/#206 (1.0.2.4): WPF-клипы/CornerRadius по контуру окна
-                // УБРАНЫ — форму окна задаёт ТОЛЬКО регион HWND. WPF-клип не влияет на
-                // форму HWND и лишь проявлял подложку в углах (первопричина H1/H2/H3).
-                // outerClipRadius сохранён для диагностики журнала frame-corner.
-                double outerClipRadius = 0;
+                // Issue #195-B (1.0.2.7): пересчёт скруглённого клипа самого внешнего
+                // непрозрачного слоя при смене радиуса авторитета (DWM/регион) — углы
+                // контента обрезаны тем же радиусом с первого кадра и при
+                // перемещении/ресайзе (страховка от заливки за скруглением, X1/X3).
+                if (GetContentBorder(window) is { } contentForClip)
+                    ApplyContentHostRounding(window, contentForClip);
+                if (GetContentRoot(window) is { } rootForClip)
+                    ApplyOutermostOpaqueLayerClip(window, rootForClip);
+
+                // outerClipRadius — фактический радиус клипа внешнего слоя (диагностика).
+                double outerClipRadius = WindowContentRoundingPolicy.ShouldClipOutermostOpaqueLayer(
+                    radius, maximized)
+                    ? radius
+                    : 0;
 
                 double? previous = tracking?.LastRadius;
                 bool changed = previous is null || Math.Abs(previous.Value - radius) > 0.01;
@@ -3109,7 +3123,16 @@ namespace Workspace1C
                     DwmRounded: dwmRounded,
                     Maximized: window.WindowState == WindowState.Maximized,
                     RemoteSession: IsRemoteSession(),
-                    DpiScale: GetWindowDpiScale(window).X);
+                    DpiScale: GetWindowDpiScale(window).X,
+                    // Issue #195-C (1.0.2.7): видимость/цвет рамки пришпилены к
+                    // авторитету формы. В DwmRounded ребро рисует DWM (StrengthenContrast
+                    // false, цвет из темы — не белый), в OwnRounded рамка видима внутри
+                    // формы. Для Square — прежняя логика по флагам среды (null).
+                    AuthorityDwmDrawsEdge: mode == WindowBackdropMode.DwmRounded
+                        ? true
+                        : mode == WindowBackdropMode.OwnRounded
+                            ? false
+                            : null);
                 var visual = WindowFramePolicy.Resolve(inputs);
 
                 var tracking = GetFrameTracking(window);
@@ -3300,52 +3323,38 @@ namespace Workspace1C
                     // по прежнему размеру окна.
                     if (msg == WmSize)
                     {
-                        // Issue #206-A «Заливка поплыла»: во время интерактивного
-                        // перетаскивания размера регион НЕ пересоздаётся (окно
-                        // прямоугольное, см. WM_ENTERSIZEMOVE) — иначе SetWindowRgn на
-                        // каждом кадре инициировал перерисовку и «колыхал» окно (в RDP
-                        // особенно). Вне ресайза регион подтверждается по готовому
-                        // размеру окна (первый кадр/смена DPI) с перерисовкой.
+                        // Issue #195-D/-206-A (1.0.2.7): форма окна НЕ переключается на
+                        // границах ресайза. Во время интерактивного перетаскивания
+                        // размера регион обновляется ТИХО (bRedraw=false, без записей
+                        // DWM-атрибутов) — окно остаётся скруглённым, нет «тряски».
+                        // Вне ресайза регион подтверждается по готовому размеру окна
+                        // (первый кадр/смена DPI) с перерисовкой.
                         var resizing = GetFrameTracking(window)?.Resizing == true;
-                        if (resizing)
-                        {
-                            // Во время перетаскивания размера гарантируем снятый backdrop
-                            // DWM (идемпотентно, без опроса DWM каждый кадр).
-                            EnsureDwmBackdropForbidden(window);
-                            return IntPtr.Zero;
-                        }
-
-                        ResizeWindowRegion(window, redraw: true);
+                        ResizeWindowRegion(window, redraw: !resizing);
                         return IntPtr.Zero;
                     }
 
-                    // Issue #206: начало интерактивного перетаскивания размера —
-                    // снимаем регион (окно прямоугольное на время перетаскивания).
+                    // Issue #195-D (1.0.2.7): начало интерактивного перетаскивания
+                    // размера — регион НЕ снимается (форма окна остаётся скруглённой при
+                    // перемещении/ресайзе, нет «прыжков» прямоугольник↔скругление). Записи
+                    // DWM-атрибутов не делаем (backdrop уже NONE всегда) — нет
+                    // рекомпозиции DWM (лечит J).
                     if (msg == WmEnterSizeMove)
                     {
                         if (GetFrameTracking(window) is { } enterTracking)
                             enterTracking.Resizing = true;
-                        // Issue #206 (1.0.2.2): снимаем backdrop DWM ДО начала
-                        // растягивания — иначе прямоугольная подложка «поплывёт» вместе
-                        // с окном (в RDP особенно заметно).
-                        EnsureDwmBackdropForbidden(window);
-                        // Issue #206-A: на время перетаскивания регион снимается — окно
-                        // прямоугольное (прямые углы), никакого SetWindowRgn в каждом
-                        // WM_SIZE. Финальное применение региона — WM_EXITSIZEMOVE.
-                        RemoveWindowRegion(window);
                         return IntPtr.Zero;
                     }
 
-                    // Issue #206: завершение перетаскивания размера — финальный
-                    // пересчёт радиуса/клипа/рамки по фактическому состоянию окна и
-                    // принудительное переприменение региона с перерисовкой (минуя
-                    // дедупликацию: размер с последнего WM_SIZE не менялся).
+                    // Issue #195-D/-206-A (1.0.2.7): завершение перетаскивания размера —
+                    // ОДНО финальное применение региона через полный пересчёт
+                    // (радиус/рамка/регион). Отдельного ResizeWindowRegion(force) больше
+                    // нет — не дублируем (лечит J).
                     if (msg == WmExitSizeMove)
                     {
                         if (GetFrameTracking(window) is { } exitTracking)
                             exitTracking.Resizing = false;
                         RefreshFrameCornerRadius(window, "resize-end");
-                        ResizeWindowRegion(window, redraw: true, force: true);
                         return IntPtr.Zero;
                     }
 
@@ -3539,11 +3548,32 @@ namespace Workspace1C
         /// </summary>
         private static void ApplyOutermostOpaqueLayerClip(Window window, FrameworkElement contentRoot)
         {
-            // Issue #195/#206 (1.0.2.4): форму окна задаёт регион HWND; WPF-клип по
-            // контуру окна убран (не влияет на форму HWND — лишь проявлял подложку).
-            contentRoot.Clip = null;
-            if (contentRoot is Border border)
-                border.CornerRadius = new CornerRadius(0);
+            // Issue #195-B (1.0.2.7): скруглённый клип самого внешнего непрозрачного
+            // слоя окна (RootContentHost главного окна / contentHost диалогов) — тем же
+            // радиусом, что авторитет формы (DWM — системный радиус 8; регион — радиус
+            // содержимого 10). Единый предикат WindowContentRoundingPolicy гарантирует то
+            // же решение, что у Avalonia-слоя. В прямых углах/maximized — клип снят.
+            try
+            {
+                double radius = GetFrameTracking(window)?.LastRadius ?? 0;
+                bool maximized = window.WindowState == WindowState.Maximized;
+                if (WindowContentRoundingPolicy.ShouldClipOutermostOpaqueLayer(radius, maximized))
+                {
+                    ApplyRoundedCornersClip(
+                        contentRoot, radius, WindowContentRoundingPolicy.RoundedCorners.All);
+                }
+                else
+                {
+                    contentRoot.Clip = null;
+                    if (contentRoot is Border border)
+                        border.CornerRadius = new CornerRadius(0);
+                }
+            }
+            catch
+            {
+                // Клип — косметика: при сбое содержимое просто останется прямоугольным.
+                contentRoot.Clip = null;
+            }
         }
 
         /// <summary>

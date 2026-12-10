@@ -53,14 +53,42 @@ public sealed class Issue195RdpRoundingTests
     // ===================== Чистая политика: RDP не доверяет DWM =====================
 
     [Fact]
-    public void RemoteSession_ResolvesOwnContentRadiusAndAppliesRegion()
+    public void RemoteSession_UnknownDwm_FallsBackToOsEstimate_DwmRounded()
     {
-        // RDP на Windows 11: композиция включена, ОС «скругляет окна», но состояние
-        // DWM недоступно (dwmState=unknown). Системному скруглению НЕ доверяем —
-        // рамка повторяет радиус собственного содержимого (10), регион HWND
-        // применяется (диаметр 20 при DPI 1.0), иначе в углах остаётся заливка.
+        // Issue #195-A (1.0.2.7): RDP-паритет. Состояние DWM неизвестно
+        // (dwmState=unknown), но ОС скругляет окна (Win11) и композиция включена —
+        // оценка по ОС даёт DwmRounded (системный радиус 8), регион HWND НЕ
+        // применяется: кромку с антиалиасингом и системное ребро даёт DWM.
         var frame = WindowSizeMath.ResolveFrameCornerRadius(new WindowSizeMath.FrameRoundingInputs(
             DwmStateKnown: false,
+            DwmRounded: false,
+            WindowShown: true,
+            Maximized: false,
+            CompositionEnabled: true,
+            OsRoundsWindows: true,
+            ContentCornerRadius: WindowSizeMath.DefaultContentCornerRadius,
+            SystemRadius: 8,
+            RemoteSession: true));
+
+        Assert.Equal(WindowSizeMath.FrameCornerPolicy.DwmRounded, frame.Policy);
+        Assert.Equal(8, frame.Radius);
+
+        var region = WindowSizeMath.ResolveWindowRegion(new WindowSizeMath.WindowRegionInputs(
+            Policy: frame.Policy,
+            RadiusDip: frame.Radius,
+            FrameOptOut: false,
+            DpiScale: 1.0));
+        Assert.False(region.Apply);
+    }
+
+    [Fact]
+    public void RemoteSession_DwmDoNotRound_OwnContentRadius_AppliesRegion()
+    {
+        // Issue #195-A (1.0.2.7): RDP, DWM фактически НЕ скругляет
+        // (DWMWCS_DO_NOT_ROUND) — фолбэк: рамка повторяет радиус содержимого (10),
+        // регион HWND применяется (диаметр 20 при DPI 1.0), иначе в углах заливка.
+        var frame = WindowSizeMath.ResolveFrameCornerRadius(new WindowSizeMath.FrameRoundingInputs(
+            DwmStateKnown: true,
             DwmRounded: false,
             WindowShown: true,
             Maximized: false,
@@ -74,10 +102,7 @@ public sealed class Issue195RdpRoundingTests
         Assert.Equal(WindowSizeMath.DefaultContentCornerRadius, frame.Radius);
 
         var region = WindowSizeMath.ResolveWindowRegion(new WindowSizeMath.WindowRegionInputs(
-            Policy: frame.Policy,
-            RadiusDip: frame.Radius,
-            FrameOptOut: false,
-            DpiScale: 1.0));
+            Policy: frame.Policy, RadiusDip: frame.Radius, FrameOptOut: false, DpiScale: 1.0));
         Assert.True(region.Apply);
         Assert.Equal(20, region.DiameterPixels);
     }
@@ -151,12 +176,11 @@ public sealed class Issue195RdpRoundingTests
     }
 
     [Fact]
-    public void RemoteSession_DwmClaimsRounded_StillOwnContentRadius()
+    public void RemoteSession_DwmRounded_DwmAuthority_NoRegion()
     {
-        // Issue #195 (уточнение 1.0.1.161): даже если DWM формально сообщил скругление
-        // (dwmState=rounded, osRounds=true), в RDP ему НЕ доверяем — политика уходит в
-        // ContentRadius (радиус 10) и регион HWND. Иначе DWM скруглял бы окно по
-        // системному радиусу 8 поверх нашей рамки 10 — «разные размеры скругления».
+        // Issue #195-A (1.0.2.7): в RDP на Windows 11 DWM ФАКТИЧЕСКИ скругляет окно
+        // (dwmState=rounded) — авторитет формы = DWM, рамка следует системному радиусу
+        // (8), регион HWND НЕ применяется (антиалиасинг + системное ребро, нет X5/X4).
         var frame = WindowSizeMath.ResolveFrameCornerRadius(new WindowSizeMath.FrameRoundingInputs(
             DwmStateKnown: true,
             DwmRounded: true,
@@ -168,13 +192,12 @@ public sealed class Issue195RdpRoundingTests
             SystemRadius: 8,
             RemoteSession: true));
 
-        Assert.Equal(WindowSizeMath.FrameCornerPolicy.ContentRadius, frame.Policy);
-        Assert.Equal(WindowSizeMath.DefaultContentCornerRadius, frame.Radius);
+        Assert.Equal(WindowSizeMath.FrameCornerPolicy.DwmRounded, frame.Policy);
+        Assert.Equal(8, frame.Radius);
 
         var region = WindowSizeMath.ResolveWindowRegion(new WindowSizeMath.WindowRegionInputs(
             Policy: frame.Policy, RadiusDip: frame.Radius, FrameOptOut: false, DpiScale: 1.0));
-        Assert.True(region.Apply);
-        Assert.Equal(20, region.DiameterPixels);
+        Assert.False(region.Apply);
     }
 
     [Theory]
@@ -225,10 +248,11 @@ public sealed class Issue195RdpRoundingTests
     // ===================== Source-гварды: единый детектор и передача RemoteSession =====================
 
     [Fact]
-    public void SourceGuard_IsDwmRoundingExpected_ConsultsRemoteSession()
+    public void SourceGuard_IsDwmRoundingExpected_NoRemoteSessionVeto()
     {
-        // Issue #195 (1.0.1.160): IsDwmRoundingExpected в RDP обязан вернуть false —
-        // тогда OwnRoundingActive=true (backdrop off, прозрачный фон, регион HWND).
+        // Issue #195-A (1.0.2.7): безусловный запрет DWM-скругления в RDP УБРАН —
+        // IsDwmRoundingExpected больше не возвращает false по RemoteSession, а решает
+        // по фактическому состоянию DWM (DWMWCS_ROUNDED) показанного окна.
         var helper = ReadProjectFile("Workspace1C", "Views", "WindowChromeHelper.cs");
 
         int idx = helper.IndexOf(
@@ -237,7 +261,9 @@ public sealed class Issue195RdpRoundingTests
 
         int next = helper.IndexOf("public static ", idx + 10, StringComparison.Ordinal);
         string body = next > idx ? helper[idx..next] : helper[idx..];
-        Assert.Contains("RemoteSessionDetector.IsRemoteSession()", body, StringComparison.Ordinal);
+        Assert.DoesNotContain("RemoteSessionDetector.IsRemoteSession()", body, StringComparison.Ordinal);
+        Assert.Contains("TryReadDwmCornerState(hwnd, out bool rounded, out _)", body, StringComparison.Ordinal);
+        Assert.Contains("return rounded;", body, StringComparison.Ordinal);
     }
 
     [Fact]

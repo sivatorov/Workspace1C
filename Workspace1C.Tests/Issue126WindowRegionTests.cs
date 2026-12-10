@@ -326,10 +326,10 @@ public sealed class Issue126WindowRegionTests
     {
         // Issue #206 «Заливка поплыла»: регион задаётся в координатах HWND и должен
         // следовать за размером в ТОМ ЖЕ кадре (синхронно в WndProc, без отложенного
-        // Dispatcher.BeginInvoke). Issue #206-A (1.0.2.6): во время интерактивного
-        // перетаскивания регион НЕ пересоздаётся — он снимается на WM_ENTERSIZEMOVE и
-        // применяется один раз на WM_EXITSIZEMOVE; в WM_SIZE вне ресайза — по готовому
-        // размеру. Это убирает «тряску» (в RDP особенно).
+        // Dispatcher.BeginInvoke). Issue #195-D/-206-A (1.0.2.7): во время интерактивного
+        // перетаскивания регион НЕ снимается и обновляется ТИХО (bRedraw=false); финальное
+        // применение — одно на WM_EXITSIZEMOVE (через полный пересчёт), без дубля. Это
+        // убирает «тряску» (в RDP особенно).
         var code = ReadProjectFile(Path.Combine("Workspace1C", "Views", "WindowChromeHelper.cs"));
 
         // Границы блока обработчика WM_SIZE (до WM_ENTERSIZEMOVE).
@@ -339,19 +339,21 @@ public sealed class Issue126WindowRegionTests
         Assert.True(enterIdx > sizeIdx, "Обработчик WM_ENTERSIZEMOVE не найден после WM_SIZE.");
         var sizeBlock = code.Substring(sizeIdx, enterIdx - sizeIdx);
 
-        // Синхронный лёгкий пересчёт региона в самом сообщении (вне ресайза).
+        // Синхронный лёгкий пересчёт региона в самом сообщении (тихо во время ресайза).
         Assert.Contains("ResizeWindowRegion(window,", sizeBlock, StringComparison.Ordinal);
         // Никакого отложенного пересчёта внутри WM_SIZE.
         Assert.DoesNotContain("Dispatcher.BeginInvoke", sizeBlock, StringComparison.Ordinal);
         Assert.DoesNotContain("RefreshFrameCornerRadius", sizeBlock, StringComparison.Ordinal);
 
-        // Начало/конец перетаскивания размера: снятие региона / финальное применение.
+        // Начало/конец перетаскивания размера: регион НЕ снимается (форма стабильна),
+        // финальное применение — одно (через полный пересчёт), без дубля.
         Assert.Contains("private const int WmEnterSizeMove = 0x0231;", code, StringComparison.Ordinal);
         Assert.Contains("private const int WmExitSizeMove = 0x0232;", code, StringComparison.Ordinal);
         Assert.Contains("if (msg == WmEnterSizeMove)", code, StringComparison.Ordinal);
         Assert.Contains("if (msg == WmExitSizeMove)", code, StringComparison.Ordinal);
-        Assert.Contains("RemoveWindowRegion(window)", code, StringComparison.Ordinal);
-        Assert.Contains("ResizeWindowRegion(window, redraw: true, force: true)", code, StringComparison.Ordinal);
+        Assert.Contains("RefreshFrameCornerRadius(window, \"resize-end\")", code, StringComparison.Ordinal);
+        Assert.DoesNotContain("RemoveWindowRegion(window)", code, StringComparison.Ordinal);
+        Assert.DoesNotContain("ResizeWindowRegion(window, redraw: true, force: true)", code, StringComparison.Ordinal);
     }
 
     [Fact]

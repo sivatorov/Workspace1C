@@ -196,18 +196,25 @@ public sealed class Issue126FrameVisibilityTests
     }
 
     [Fact]
-    public void Resolve_RemoteSessionOnWin11_EnablesFallback()
+    public void Resolve_RemoteSessionOnWin11Rounded_DwmDrawsEdge_NoStrengthen()
     {
-        // В удалённом сеансе (RDP) системному ребру/тени DWM не доверяем даже на
-        // Windows 11 с DWMWCS_ROUNDED: клиент RDP может их не нарисовать, и рамка
-        // снова «исчезает» — фолбэк включается независимо от состояния DWM.
+        // Issue #195-A/-C (1.0.2.7): RDP-паритет — если DWM фактически скругляет окно
+        // (DWMWCS_ROUNDED), ребро рисует DWM и в RDP: контраст НЕ усиливается (цвет из
+        // темы, не белый), тень не добавляется — нет «второй белой рамки» (W).
         var visual = WindowFramePolicy.Resolve(Inputs(
             compositionEnabled: true, osRoundsWindows: true,
             dwmStateKnown: true, dwmRounded: true, remoteSession: true));
 
-        Assert.True(visual.StrengthenContrast);
-        Assert.True(visual.AddOuterShadowLine);
-        Assert.True(visual.SnapToPixels);
+        Assert.False(visual.StrengthenContrast);
+        Assert.False(visual.AddOuterShadowLine);
+
+        // Явный авторитет (AuthorityDwmDrawsEdge) имеет приоритет и «пришпиливает»
+        // видимость/цвет рамки к режиму окна.
+        var pinned = WindowFramePolicy.Resolve(new WindowFrameInputs(
+            CompositionEnabled: false, OsRoundsWindows: false,
+            DwmStateKnown: false, DwmRounded: false, Maximized: false,
+            RemoteSession: true, DpiScale: 1.0, AuthorityDwmDrawsEdge: true));
+        Assert.False(pinned.StrengthenContrast);
     }
 
     // ===================== Контраст по WCAG 2.x =====================

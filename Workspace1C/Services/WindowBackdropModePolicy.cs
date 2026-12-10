@@ -51,7 +51,11 @@ public static class WindowBackdropModePolicy
     /// Входы политики режима окна — только логические флаги среды (issue #195/#206).
     /// </summary>
     /// <param name="CompositionEnabled">Композиция DWM включена (DwmIsCompositionEnabled).</param>
-    /// <param name="RemoteSession">Сеанс удалённого рабочего стола (RDP/ICA).</param>
+    /// <param name="RemoteSession">
+    /// Сеанс удалённого рабочего стола (RDP/ICA). Issue #195-A (1.0.2.7): больше НЕ
+    /// вето — авторитет формы определяется фактическим скруглением DWM (в RDP тоже),
+    /// флаг сохранён для диагностики и обратной совместимости вызовов.
+    /// </param>
     /// <param name="OsRoundsWindows">ОС скругляет углы обычных окон (Windows 11, build ≥ 22000).</param>
     /// <param name="Maximized">Окно развёрнуто (углы прямые).</param>
     /// <param name="SystemFrame">Окно использует системную рамку (своего скругления нет).</param>
@@ -106,18 +110,21 @@ public static class WindowBackdropModePolicy
         if (!inputs.HasOwnChrome)
             return WindowBackdropMode.Square;
 
-        // 3. DWM-скругление там, где оно фактически есть (локальная Windows 11 с
-        //    композицией, не RDP, DWM не сообщил «не скруглять»). Issue #195-A:
-        //    состояние DWM достоверно только у ПОКАЗАННОГО окна — до показа
-        //    DWMWCS_DO_NOT_ROUND (часто у невидимого окна) игнорируется, берётся оценка
-        //    по ОС (как в WindowSizeMath.ResolveFrameCornerRadius). Это устраняет
-        //    расхождение двух решателей и «прямые углы на первом кадре» (A).
+        // 3. Авторитет формы — ФАКТИЧЕСКОЕ скругление DWM (issue #195-A/-B, цикл
+        //    1.0.2.7): DWM-скругление там, где оно реально есть, — в том числе в RDP
+        //    на Windows 11. Безусловный запрет DWM-скругления в удалённом сеансе
+        //    (RemoteSession veto) УБРАН: решение принимается по фактическому
+        //    DWMWCS_ROUNDED показанного окна (неизвестно → оценка по ОС), поэтому RDP
+        //    с работающим DWM-скруглением получает антиалиасинг и системное ребро, а
+        //    не «рваный» регион SetWindowRgn (лечит X2–X5/J). Состояние DWM достоверно
+        //    только у ПОКАЗАННОГО окна — до показа DWMWCS_DO_NOT_ROUND (часто у
+        //    невидимого окна) игнорируется, берётся оценка по ОС (как в
+        //    WindowSizeMath.ResolveFrameCornerRadius).
         bool dwmDoNotRound = inputs.WindowShown && inputs.DwmDoNotRound;
-        if (inputs.CompositionEnabled && !inputs.RemoteSession
-            && inputs.OsRoundsWindows && !dwmDoNotRound)
+        if (inputs.CompositionEnabled && inputs.OsRoundsWindows && !dwmDoNotRound)
             return WindowBackdropMode.DwmRounded;
 
-        // 4. Иначе форму окна задаёт регион HWND (RDP/Win10/композиция off/DWM «не скруглять»).
+        // 4. Иначе форму окна задаёт регион HWND (Win10/композиция off/DWM «не скруглять»).
         return WindowBackdropMode.OwnRounded;
     }
 

@@ -169,18 +169,21 @@ public sealed class Issue195WindowCornerClipTests
     }
 
     [Fact]
-    public void WpfHelper_OwnContentRoot_NoContourClip()
+    public void WpfHelper_OwnContentRoot_ClipsRoundedContour()
     {
-        // Issue #195/#206 (1.0.2.4): корневой контейнер главного окна не клипуется по
-        // контуру — форму окна задаёт регион HWND (единый авторитет формы).
+        // Issue #195-B (1.0.2.7): корневой контейнер главного окна обрезается
+        // СКРУГЛЁННЫМ клипом тем же радиусом, что авторитет формы (DWM/регион) — через
+        // единый предикат WindowContentRoundingPolicy (страховка от заливки за
+        // скруглением, X1/X3). Регион остаётся единственным авторитетом ФОРМЫ окна.
         var code = ReadProjectFile("Workspace1C", "Views", "WindowChromeHelper.cs");
         Assert.Contains("ContentRootProperty", code, StringComparison.Ordinal);
         Assert.Contains("public static void AttachOwnContentRounding", code, StringComparison.Ordinal);
         Assert.Contains("HasOwnRoundedChrome(window) ? FrameContentCornerRadius : 0",
             code, StringComparison.Ordinal);
         Assert.Contains("ApplyOutermostOpaqueLayerClip(window, contentRoot)", code, StringComparison.Ordinal);
-        Assert.DoesNotContain("WindowContentRoundingPolicy.ShouldClipOutermostOpaqueLayer(",
+        Assert.Contains("WindowContentRoundingPolicy.ShouldClipOutermostOpaqueLayer(",
             code, StringComparison.Ordinal);
+        Assert.Contains("SetWindowRgn", code, StringComparison.Ordinal);
     }
 
     [Fact]

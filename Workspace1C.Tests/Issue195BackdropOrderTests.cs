@@ -178,11 +178,11 @@ public sealed class Issue195BackdropOrderTests
     }
 
     [Fact]
-    public void HookFrameCornerMessages_ResyncsBackdropOnEnterSizeMoveAndSize()
+    public void HookFrameCornerMessages_NoDwmWritesDuringMoveResize()
     {
-        // WM_ENTERSIZEMOVE — снять backdrop ДО растягивания и снять регион; WM_SIZE —
-        // гарантировать снятый backdrop во время ресайза (#206 «заливка поплыла»,
-        // 1.0.2.6 — регион не пересоздаётся на каждом кадре).
+        // Issue #195-D/-206-A (1.0.2.7): во время интерактивного move/resize НЕ
+        // делается записей DWM-атрибутов и регион не снимается — форма окна стабильна
+        // (нет рекомпозиции DWM → нет дребезга J). WM_SIZE обновляет регион тихо.
         var helper = ReadProjectFile("Workspace1C", "Views", "WindowChromeHelper.cs");
 
         int sizeIdx = helper.IndexOf("if (msg == WmSize)", StringComparison.Ordinal);
@@ -194,14 +194,11 @@ public sealed class Issue195BackdropOrderTests
         string sizeBlock = helper[sizeIdx..enterIdx];
         string enterBlock = helper[enterIdx..exitIdx];
 
-        Assert.Contains("EnsureDwmBackdropForbidden(window)", sizeBlock, StringComparison.Ordinal);
-        Assert.Contains("EnsureDwmBackdropForbidden(window)", enterBlock, StringComparison.Ordinal);
-
-        // В WM_ENTERSIZEMOVE backdrop снимается ДО снятия региона.
-        int ensure = enterBlock.IndexOf("EnsureDwmBackdropForbidden(window)", StringComparison.Ordinal);
-        int region = enterBlock.IndexOf("RemoveWindowRegion(window)", StringComparison.Ordinal);
-        Assert.True(ensure >= 0 && region > ensure,
-            "В WM_ENTERSIZEMOVE backdrop должен сниматься ДО RemoveWindowRegion");
+        // Никаких записей DWM-атрибутов и снятия региона при входе в ресайз/на WM_SIZE.
+        Assert.DoesNotContain("EnsureDwmBackdropForbidden(window)", sizeBlock, StringComparison.Ordinal);
+        Assert.DoesNotContain("ApplyCornerPreference(window)", sizeBlock, StringComparison.Ordinal);
+        Assert.DoesNotContain("EnsureDwmBackdropForbidden(window)", enterBlock, StringComparison.Ordinal);
+        Assert.DoesNotContain("RemoveWindowRegion(window)", enterBlock, StringComparison.Ordinal);
     }
 
     // ===================== D. CornerRadius и Clip слоя — вместе (H2) =====================

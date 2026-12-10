@@ -97,11 +97,27 @@ public sealed class Issue195BackdropModeTests
     }
 
     [Fact]
-    public void Resolve_RemoteSession_OwnRounded()
+    public void Resolve_RemoteSession_DwmRounded_NoRegion()
     {
-        // RDP/ICA: системному скруглению не доверяем — скругление рисуем сами
-        // (регион + клип), фон непрозрачный, backdrop снят.
+        // Issue #195-A (1.0.2.7): RDP-паритет — при фактическом скруглении DWM
+        // (DWMWCS_ROUNDED: DwmDoNotRound=false, ОС скругляет окна, композиция включена)
+        // режим = DwmRounded и в RDP тоже: форму даёт DWM, регион НЕ применяется
+        // (антиалиасинг + системное ребро, нет X5/X4).
         var mode = WindowBackdropModePolicy.Resolve(Inputs(remote: true));
+
+        Assert.Equal(WindowBackdropMode.DwmRounded, mode);
+        Assert.False(WindowBackdropModePolicy.RequiresWindowRegion(mode));
+        Assert.False(WindowBackdropModePolicy.AllowsSystemBackdrop(mode));
+        Assert.True(WindowBackdropModePolicy.RequiresOpaqueWindowBackground(mode));
+    }
+
+    [Fact]
+    public void Resolve_RemoteSession_DwmDoNotRound_OwnRounded()
+    {
+        // Issue #195-A (1.0.2.7): RDP, но DWM фактически НЕ скругляет
+        // (DWMWCS_DO_NOT_ROUND показанного окна) — режим OwnRounded: форму задаёт
+        // регион HWND (последний резерв), фон непрозрачен.
+        var mode = WindowBackdropModePolicy.Resolve(Inputs(remote: true, doNotRound: true));
 
         Assert.Equal(WindowBackdropMode.OwnRounded, mode);
         Assert.True(WindowBackdropModePolicy.RequiresWindowRegion(mode));
@@ -177,11 +193,17 @@ public sealed class Issue195BackdropModeTests
     }
 
     [Fact]
-    public void Resolve_Priority_RemoteBeatsDwm()
+    public void Resolve_Priority_ActualDwmStateBeatsRemote()
     {
-        // RDP перебивает «Windows 11 + композиция»: DWM окно не клипует.
+        // Issue #195-A (1.0.2.7): приоритет имеет ФАКТИЧЕСКОЕ состояние DWM. Даже в RDP
+        // на Windows 11 с композицией, если DWM сообщил DWMWCS_DO_NOT_ROUND, режим =
+        // OwnRounded (форму задаёт регион); при DwmRounded — DwmRounded.
         Assert.Equal(WindowBackdropMode.OwnRounded,
-            WindowBackdropModePolicy.Resolve(Inputs(remote: true, osRounds: true, composition: true)));
+            WindowBackdropModePolicy.Resolve(Inputs(
+                remote: true, osRounds: true, composition: true, doNotRound: true)));
+        Assert.Equal(WindowBackdropMode.DwmRounded,
+            WindowBackdropModePolicy.Resolve(Inputs(
+                remote: true, osRounds: true, composition: true, doNotRound: false)));
     }
 
     [Fact]
@@ -290,12 +312,12 @@ public sealed class Issue195BackdropModeTests
     // ===================== #206-A: регион не пересоздаётся при ресайзе =====================
 
     [Fact]
-    public void WmSize_DoesNotRecreateRegionDuringResize()
+    public void WmSize_RegionUpdatedSilentlyDuringResize()
     {
-        // Issue #206-A (1.0.2.6): во время интерактивного перетаскивания размера регион
-        // НЕ пересоздаётся (окно прямоугольное, регион снят на WM_ENTERSIZEMOVE) — иначе
-        // SetWindowRgn на каждом кадре «колыхал» окно (в RDP особенно). Вне ресайза
-        // регион подтверждается по готовому размеру окна.
+        // Issue #195-D/-206-A (1.0.2.7): во время интерактивного перетаскивания размера
+        // регион обновляется ТИХО (bRedraw=false) без записей DWM-атрибутов; вне ресайза —
+        // с перерисовкой по готовому размеру. Регион НЕ снимается на WM_ENTERSIZEMOVE
+        // (форма окна стабильна), нет «тряски» (J).
         var helper = Squash(ReadProjectFile("Workspace1C", "Views", "WindowChromeHelper.cs"));
 
         int sizeIdx = helper.IndexOf("if(msg==WmSize)", StringComparison.Ordinal);
@@ -303,12 +325,11 @@ public sealed class Issue195BackdropModeTests
         Assert.True(sizeIdx >= 0 && enterIdx > sizeIdx, "Не найден блок WM_SIZE");
         string sizeBlock = helper[sizeIdx..enterIdx];
 
-        // Во время ресайза — ранний выход без пересоздания региона; backdrop снимается.
-        Assert.Contains("EnsureDwmBackdropForbidden(window)", sizeBlock, StringComparison.Ordinal);
-        Assert.Contains("if(resizing)", sizeBlock, StringComparison.Ordinal);
-        // Вне ресайза регион применяется с перерисовкой (по готовому размеру).
-        Assert.Contains("ResizeWindowRegion(window,redraw:true);", sizeBlock, StringComparison.Ordinal);
-        // Нет «тихого» пересоздания региона на каждом кадре.
-        Assert.DoesNotContain("ResizeWindowRegion(window,redraw:!resizing);", sizeBlock, StringComparison.Ordinal);
+        Assert.Contains("varresizing=GetFrameTracking(window)?.Resizing==true;", sizeBlock, StringComparison.Ordinal);
+        // Регион обновляется тихо во время ресайза и с перерисовкой вне него.
+        Assert.Contains("ResizeWindowRegion(window,redraw:!resizing);", sizeBlock, StringComparison.Ordinal);
+        // Никаких записей DWM-атрибутов на WM_SIZE (лечит J).
+        Assert.DoesNotContain("EnsureDwmBackdropForbidden(window)", sizeBlock, StringComparison.Ordinal);
+        Assert.DoesNotContain("ApplyCornerPreference(window)", sizeBlock, StringComparison.Ordinal);
     }
 }

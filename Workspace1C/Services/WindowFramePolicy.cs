@@ -58,6 +58,13 @@ public readonly record struct WindowFrameColor(byte R, byte G, byte B)
 /// <param name="Maximized">Окно развёрнуто.</param>
 /// <param name="RemoteSession">Сеанс RDP/удалённого рабочего стола (<c>SM_REMOTESESSION</c>).</param>
 /// <param name="DpiScale">Масштаб DPI окна (1.0 = 96 DPI).</param>
+/// <param name="AuthorityDwmDrawsEdge">
+/// Issue #195-C (цикл 1.0.2.7): явный «авторитет» формы — рисует ли ребро/скругление
+/// DWM. Если задан (не <c>null</c>), имеет приоритет над выводом из флагов среды: рамка
+/// «пришпилена» к авторитету окна и не флипается на границе движения (лечит W). WPF
+/// передаёт <c>mode == DwmRounded</c>; Avalonia — <c>null</c> (системного ребра нет).
+/// Значение по умолчанию <c>null</c> — прежнее поведение для существующих вызовов.
+/// </param>
 public readonly record struct WindowFrameInputs(
     bool CompositionEnabled,
     bool OsRoundsWindows,
@@ -65,7 +72,8 @@ public readonly record struct WindowFrameInputs(
     bool DwmRounded,
     bool Maximized,
     bool RemoteSession,
-    double DpiScale);
+    double DpiScale,
+    bool? AuthorityDwmDrawsEdge = null);
 
 /// <summary>
 /// Решение политики видимости рамки: толщина, нужно ли усиливать контраст,
@@ -107,6 +115,13 @@ public static class WindowFramePolicy
     public const double FrameThicknessDip = 1.0;
 
     /// <summary>
+    /// Предел осветления рамки (issue #195-C, цикл 1.0.2.7): чуть ниже белого, чтобы
+    /// линия оставалась видимой, но не «уходила в белый» (в светлой теме рамка не
+    /// белая). Подбор минимального смещения всё равно держится далеко от предела.
+    /// </summary>
+    public static readonly WindowFrameColor LightenLimit = new(0xE6, 0xE6, 0xE6);
+
+    /// <summary>
     /// Решает, как рисовать видимую рамку окна.
     /// <list type="bullet">
     /// <item>DWM рисует ребро окна (композиция включена, сеанс локальный и окно
@@ -137,11 +152,17 @@ public static class WindowFramePolicy
                 SnapToPixels: false);
         }
 
-        bool dwmDrawsEdge = inputs.CompositionEnabled &&
-                            !inputs.RemoteSession &&
-                            (inputs.DwmStateKnown ? inputs.DwmRounded : inputs.OsRoundsWindows);
+        // Issue #195-C (1.0.2.7): видимость/цвет рамки пришпилены к АВТОРИТЕТУ формы.
+        // Если авторитет задан явно (AuthorityDwmDrawsEdge), он имеет приоритет; иначе
+        // ребро DWM считается рисуемым, когда композиция включена и окно фактически
+        // скруглено (в т.ч. в RDP — безусловный запрет по RemoteSession убран).
+        bool dwmDrawsEdge = inputs.AuthorityDwmDrawsEdge
+            ?? (inputs.CompositionEnabled
+                && (inputs.DwmStateKnown ? inputs.DwmRounded : inputs.OsRoundsWindows));
         if (dwmDrawsEdge)
         {
+            // Форму рисует DWM: своя рамка скрыта, контраст не усиливается (цвет из
+            // темы, не белый) — нет «второй белой рамки» (W).
             return new WindowFrameVisual(
                 ThicknessDip: FrameThicknessDip,
                 StrengthenContrast: false,
@@ -201,10 +222,12 @@ public static class WindowFramePolicy
         if (ContrastRatio(frame, background) >= minRatio)
             return frame;
 
-        // Направление: к чёрному или к белому — что контрастнее к фону.
+        // Направление: к чёрному или к светлому — что контрастнее к фону.
         var towardWhite = ContrastRatio(WindowFrameColor.White, background) >=
                           ContrastRatio(WindowFrameColor.Black, background);
-        var target = towardWhite ? WindowFrameColor.White : WindowFrameColor.Black;
+        // Issue #195-C (1.0.2.7): предел осветления чуть ниже белого — линия остаётся
+        // видимой, но не «уходит в белый» (в светлой теме рамка не должна быть белой).
+        var target = towardWhite ? LightenLimit : WindowFrameColor.Black;
 
         // Двоичный поиск минимального смещения к выбранному пределу: контраст к
         // неизменному фону монотонно растёт при удалении от него.

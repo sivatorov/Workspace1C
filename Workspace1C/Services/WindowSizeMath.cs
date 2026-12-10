@@ -197,9 +197,10 @@ public static class WindowSizeMath
     /// <param name="ContentCornerRadius">Радиус собственного скругления содержимого (DIP).</param>
     /// <param name="SystemRadius">Системный радиус скругления DWM (DIP, ~8).</param>
     /// <param name="RemoteSession">
-    /// Сеанс удалённого рабочего стола (RDP): DWM окно фактически не скругляет
-    /// (issue #195, уточнение 1.0.1.160), поэтому системному состоянию не доверяем.
-    /// Значение по умолчанию <c>false</c> — прежнее поведение для существующих вызовов.
+    /// Сеанс удалённого рабочего стола (RDP). Issue #195-A (цикл 1.0.2.7): больше НЕ
+    /// вето — авторитет формы определяется фактическим состоянием скругления DWM
+    /// (DWMWCS_ROUNDED учитывается и в RDP), флаг сохранён для обратной совместимости
+    /// вызовов и диагностики. Значение по умолчанию <c>false</c>.
     /// </param>
     public readonly record struct FrameRoundingInputs(
         bool DwmStateKnown,
@@ -236,12 +237,13 @@ public static class WindowSizeMath
     /// скруглено — рамка должна повторять его радиус.
     /// </para>
     /// <para>
-    /// Issue #195 (уточнение 1.0.1.160): при <see cref="FrameRoundingInputs.RemoteSession"/>
-    /// (<c>true</c> в RDP) системному состоянию DWM не доверяем даже на Windows 11 —
-    /// клиент RDP фактически не клипует окно по скруглению. Ветки <c>DwmRounded</c>/
-    /// <c>OsRoundsWindows</c> пропускаются, и политика ведёт себя как на Windows 10:
-    /// рамка повторяет радиус собственного содержимого (<see cref="ContentRadius"/>),
-    /// а скругление рисует регион HWND — заливки в углах нет.
+    /// Issue #195-A/-B (цикл 1.0.2.7): авторитет формы — <b>фактическое</b> скругление
+    /// DWM, в том числе в RDP. При <see cref="FrameRoundingInputs.RemoteSession"/>
+    /// (<c>true</c> в RDP) состояние DWM <b>учитывается</b>: если DWM фактически
+    /// скругляет окно (DWMWCS_ROUNDED), рамка следует системному радиусу (форму даёт
+    /// DWM — антиалиасинг и системное ребро, регион не применяется); если DWM сообщил
+    /// «не скруглять» — рамка повторяет радиус собственного содержимого
+    /// (<see cref="ContentRadius"/>), а скругление рисует регион HWND.
     /// </para>
     /// </summary>
     public static FrameCornerRadiusResult ResolveFrameCornerRadius(FrameRoundingInputs inputs)
@@ -262,9 +264,14 @@ public static class WindowSizeMath
         if (contentRadius <= 0)
             return new(0, FrameCornerPolicy.CompositionOff);
 
+        // Issue #195-A/-B (цикл 1.0.2.7): авторитет формы — ФАКТИЧЕСКОЕ скругление
+        // DWM, в том числе в RDP. Безусловный запрет DWM-скругления в удалённом
+        // сеансе (RemoteSession veto) УБРАН: при фактическом DWMWCS_ROUNDED (в т.ч. в
+        // RDP на Windows 11) рамка следует системному радиусу, а форму даёт DWM
+        // (антиалиасинг + системное ребро); при DWMWCS_DO_NOT_ROUND — регион.
         // Состояние DWM достоверно только у показанного окна (issue #126, 1.0.1.61):
         // до показа/при недоступном атрибуте используем оценку по версии ОС.
-        bool dwmRounds = inputs.CompositionEnabled && !inputs.RemoteSession
+        bool dwmRounds = inputs.CompositionEnabled
             && (inputs.WindowShown && inputs.DwmStateKnown
                 ? inputs.DwmRounded
                 : inputs.OsRoundsWindows);
