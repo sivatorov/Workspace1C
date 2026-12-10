@@ -324,11 +324,12 @@ public sealed class Issue126WindowRegionTests
     [Fact]
     public void WindowChromeHelper_Wpf_ResizeRegionIsSynchronous()
     {
-        // Issue #206 «Заливка поплыла»: пересчёт региона при WM_SIZE должен быть
-        // СИНХРОННЫМ, прямо в WndProc. Отложенный Dispatcher.BeginInvoke (даже на
-        // DispatcherPriority.Render) давал рассинхрон кадра в модальном цикле
-        // перетаскивания размера — регион «отставал» от фактического размера окна,
-        // и подложка за скруглением искажалась/растягивалась (в RDP особенно).
+        // Issue #206 «Заливка поплыла»: регион задаётся в координатах HWND и должен
+        // следовать за размером в ТОМ ЖЕ кадре (синхронно в WndProc, без отложенного
+        // Dispatcher.BeginInvoke). Issue #206-A (1.0.2.6): во время интерактивного
+        // перетаскивания регион НЕ пересоздаётся — он снимается на WM_ENTERSIZEMOVE и
+        // применяется один раз на WM_EXITSIZEMOVE; в WM_SIZE вне ресайза — по готовому
+        // размеру. Это убирает «тряску» (в RDP особенно).
         var code = ReadProjectFile(Path.Combine("Workspace1C", "Views", "WindowChromeHelper.cs"));
 
         // Границы блока обработчика WM_SIZE (до WM_ENTERSIZEMOVE).
@@ -338,18 +339,18 @@ public sealed class Issue126WindowRegionTests
         Assert.True(enterIdx > sizeIdx, "Обработчик WM_ENTERSIZEMOVE не найден после WM_SIZE.");
         var sizeBlock = code.Substring(sizeIdx, enterIdx - sizeIdx);
 
-        // Синхронный лёгкий пересчёт региона в самом сообщении.
+        // Синхронный лёгкий пересчёт региона в самом сообщении (вне ресайза).
         Assert.Contains("ResizeWindowRegion(window,", sizeBlock, StringComparison.Ordinal);
         // Никакого отложенного пересчёта внутри WM_SIZE.
         Assert.DoesNotContain("Dispatcher.BeginInvoke", sizeBlock, StringComparison.Ordinal);
         Assert.DoesNotContain("RefreshFrameCornerRadius", sizeBlock, StringComparison.Ordinal);
 
-        // Начало/конец перетаскивания размера: без перерисовки / с перерисовкой.
+        // Начало/конец перетаскивания размера: снятие региона / финальное применение.
         Assert.Contains("private const int WmEnterSizeMove = 0x0231;", code, StringComparison.Ordinal);
         Assert.Contains("private const int WmExitSizeMove = 0x0232;", code, StringComparison.Ordinal);
         Assert.Contains("if (msg == WmEnterSizeMove)", code, StringComparison.Ordinal);
         Assert.Contains("if (msg == WmExitSizeMove)", code, StringComparison.Ordinal);
-        Assert.Contains("ResizeWindowRegion(window, redraw: false)", code, StringComparison.Ordinal);
+        Assert.Contains("RemoveWindowRegion(window)", code, StringComparison.Ordinal);
         Assert.Contains("ResizeWindowRegion(window, redraw: true, force: true)", code, StringComparison.Ordinal);
     }
 

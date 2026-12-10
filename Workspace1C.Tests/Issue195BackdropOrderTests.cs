@@ -180,8 +180,9 @@ public sealed class Issue195BackdropOrderTests
     [Fact]
     public void HookFrameCornerMessages_ResyncsBackdropOnEnterSizeMoveAndSize()
     {
-        // WM_ENTERSIZEMOVE — снять backdrop ДО растягивания; WM_SIZE — гарантировать
-        // снятый backdrop во время ресайза (#206 «заливка поплыла»).
+        // WM_ENTERSIZEMOVE — снять backdrop ДО растягивания и снять регион; WM_SIZE —
+        // гарантировать снятый backdrop во время ресайза (#206 «заливка поплыла»,
+        // 1.0.2.6 — регион не пересоздаётся на каждом кадре).
         var helper = ReadProjectFile("Workspace1C", "Views", "WindowChromeHelper.cs");
 
         int sizeIdx = helper.IndexOf("if (msg == WmSize)", StringComparison.Ordinal);
@@ -196,11 +197,11 @@ public sealed class Issue195BackdropOrderTests
         Assert.Contains("EnsureDwmBackdropForbidden(window)", sizeBlock, StringComparison.Ordinal);
         Assert.Contains("EnsureDwmBackdropForbidden(window)", enterBlock, StringComparison.Ordinal);
 
-        // В WM_ENTERSIZEMOVE backdrop снимается ДО применения региона.
+        // В WM_ENTERSIZEMOVE backdrop снимается ДО снятия региона.
         int ensure = enterBlock.IndexOf("EnsureDwmBackdropForbidden(window)", StringComparison.Ordinal);
-        int region = enterBlock.IndexOf("ResizeWindowRegion(window, redraw: false)", StringComparison.Ordinal);
+        int region = enterBlock.IndexOf("RemoveWindowRegion(window)", StringComparison.Ordinal);
         Assert.True(ensure >= 0 && region > ensure,
-            "В WM_ENTERSIZEMOVE backdrop должен сниматься ДО ResizeWindowRegion(redraw: false)");
+            "В WM_ENTERSIZEMOVE backdrop должен сниматься ДО RemoveWindowRegion");
     }
 
     // ===================== D. CornerRadius и Clip слоя — вместе (H2) =====================

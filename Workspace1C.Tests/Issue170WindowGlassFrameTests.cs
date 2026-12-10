@@ -1,3 +1,5 @@
+using System;
+using System.IO;
 using Workspace1C;
 using Xunit;
 
@@ -209,5 +211,35 @@ public sealed class Issue170WindowGlassFrameTests
 
         Assert.Equal(0, negative);
         Assert.Equal(0, nan);
+    }
+
+    // ===================== Issue #195-C (1.0.2.6): стеклянная рамка выключена всегда =====================
+
+    [Fact]
+    public void WindowChromeHelper_AlwaysDisablesGlassFrameThickness()
+    {
+        // Issue #195-C (1.0.2.6): расширенная «стеклянная» рамка DWM (GlassFrameThickness=-1)
+        // выключена ВСЕГДА — форму окна задаёт авторитет (DWM/регион), «стекло» на всю
+        // клиентскую область давало артефакты у кромки и прямоугольную подложку за
+        // скруглением (H1/F/#206). Проверяется и через чистую политику (issue #170).
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "Workspace1C.slnx")))
+            dir = dir.Parent;
+        Assert.NotNull(dir);
+        var helper = File.ReadAllText(Path.Combine(
+            dir!.FullName, "Workspace1C", "Views", "WindowChromeHelper.cs"));
+
+        Assert.Contains(
+            "private static void ApplyGlassFrameThicknessForRounding(Window window, bool ownRounding)",
+            helper, StringComparison.Ordinal);
+        Assert.Contains("double desired = 0;", helper, StringComparison.Ordinal);
+        Assert.DoesNotContain("ownRounding ? 0 : -1", helper, StringComparison.Ordinal);
+
+        // Политика стеклянной рамки (issue #170) не меняется: прижатие к нижней границе
+        // рабочей области обнуляет рамку, прижатие только к верхней — сохраняет.
+        Assert.Equal(0, WindowGlassFramePolicy.Resolve(
+            maximized: false, window: (0, 0, 1920, 1040), workArea: Work));
+        Assert.Equal(-1, WindowGlassFramePolicy.Resolve(
+            maximized: false, window: (100, 0, 1200, 700), workArea: Work));
     }
 }

@@ -687,4 +687,34 @@ public sealed class Issue195RdpRoundingTests
                 precision: 6);
         }
     }
+
+    // ========== Issue #195-C/-D/-E (1.0.2.6): рамка/шапка — производные авторитета ==========
+
+    [Fact]
+    public void SourceGuard_TitleBarNotSoftwareRounded_FrameHiddenInSystem()
+    {
+        // Issue #195-C/-E (1.0.2.6): полоса заголовка не скругляется в software
+        // (CornerRadius=0) — нет двойного скругления внизу шапки (H2/D); в System-режиме
+        // (DwmRounded) собственная рамка скрыта — ребро/тень рисует DWM (лечит B/C/E
+        // локально). В OwnRegion рамка видима и следует радиусу региона (C/E в RDP).
+        var helper = ReadProjectFile("Workspace1C", "Views", "WindowChromeHelper.cs");
+
+        Assert.Contains("bar.CornerRadius = new CornerRadius(0);", helper, StringComparison.Ordinal);
+        Assert.Contains("? Visibility.Collapsed", helper, StringComparison.Ordinal);
+        Assert.Contains("mode == WindowBackdropMode.DwmRounded", helper, StringComparison.Ordinal);
+        Assert.Contains("ApplyLayerCornerRadius(window, mode, frameRadius);", helper, StringComparison.Ordinal);
+        // Инсет штриха убран — рамка строго внутри формы (не «меньше на пиксель»).
+        Assert.DoesNotContain("private const double FrameStrokeInset", helper, StringComparison.Ordinal);
+        Assert.DoesNotContain("new Thickness(FrameStrokeInset)", helper, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void SourceGuard_ResolveBackdropMode_PassesWindowShownGate()
+    {
+        // Issue #195-A (1.0.2.6): единый решатель режима получает гейт WindowShown —
+        // до показа окна DwmDoNotRound игнорируется (нет «прямых углов на первом кадре»).
+        var helper = ReadProjectFile("Workspace1C", "Views", "WindowChromeHelper.cs");
+        Assert.Contains("WindowShown: shown", helper, StringComparison.Ordinal);
+        Assert.Contains("DwmDoNotRound: stateKnown && !dwmRounded", helper, StringComparison.Ordinal);
+    }
 }

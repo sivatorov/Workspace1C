@@ -7,15 +7,16 @@ using Xunit;
 namespace Workspace1C.Tests;
 
 /// <summary>
-/// Issue #195-1 (цикл 1.0.2.5, лечит R2 «рамка на месте скругления отсутствует»):
-/// видимая рамка и верхние углы полосы заголовка следуют <b>ФАКТИЧЕСКОМУ</b> радиусу
-/// авторитета формы — DWM локально (системный радиус 8) либо регион HWND в RDP/Win10
-/// (радиус содержимого 10) — и рисуются <b>ВНУТРИ</b> формы (инсет штриха ~0.5 DIP),
-/// поэтому линия не «обрывается» на скруглении. Низ заголовка остаётся прямым (H2).
+/// Issue #195-1/-C/-D/-E (цикл 1.0.2.6): рамка и полоса заголовка — производные
+/// авторитета формы. В <c>System</c> (DwmRounded) собственная рамка <b>скрыта</b> —
+/// ребро/тень рисует DWM; в <c>OwnRegion</c> рамка рисуется строго <b>ВНУТРИ</b> формы
+/// (без инсета) радиусом фактического региона (диаметр/2/DPI), поэтому линия не
+/// «обрывается» на скруглении (C/E в RDP). Полоса заголовка <b>не скругляется в
+/// software</b> (<c>CornerRadius=0</c>) — нет двойного скругления внизу шапки (H2/D).
 /// <para>
-/// Единый помощник <c>ApplyLayerCornerRadius</c> задаёт <c>CornerRadius</c> рамки и
-/// верхних углов шапки одним и тем же радиусом; решение о самом радиусе принимает
-/// чистая политика <see cref="WindowSizeMath.ResolveFrameCornerRadius"/>.
+/// Единый помощник <c>ApplyLayerCornerRadius(window, mode, radius)</c> применяет всё
+/// это по одному режиму авторитета формы; решение о радиусе принимает чистая политика
+/// <see cref="WindowSizeMath.ResolveFrameCornerRadius"/>.
 /// </para>
 /// </summary>
 public sealed class Issue195FrameFollowsRadiusTests
@@ -42,39 +43,44 @@ public sealed class Issue195FrameFollowsRadiusTests
     // ===================== Source-гварды: рамка и шапка по радиусу, внутри формы =====================
 
     [Fact]
-    public void FrameAndTitleBar_FollowActiveRadius()
+    public void FrameAndTitleBar_FollowAuthority()
     {
-        // Единый помощник задаёт CornerRadius рамки (= активный радиус) и верхние углы
-        // шапки тем же радиусом; низ шапки прямой (0,0,radius,radius → radius,radius,0,0).
+        // Issue #195-C/-E: единый помощник задаёт CornerRadius рамки (= активный радиус)
+        // и НЕ скругляет шапку в software (CornerRadius=0) — верхние углы окна обрезает
+        // сам авторитет (DWM/регион), поэтому нет двойного скругления (H2).
         var helper = ReadProjectFile("Workspace1C", "Views", "WindowChromeHelper.cs");
         var code = Squash(helper);
 
         Assert.Contains("frame.CornerRadius=newCornerRadius(radius);", code, StringComparison.Ordinal);
-        Assert.Contains("bar.CornerRadius=newCornerRadius(radius,radius,0,0);", code, StringComparison.Ordinal);
-        // Низ заголовка прямой: нижние углы шапки НЕ скругляются (H2).
-        Assert.DoesNotContain("bar.CornerRadius=newCornerRadius(radius,radius,radius,radius);", code,
+        Assert.Contains("bar.CornerRadius=newCornerRadius(0);", code, StringComparison.Ordinal);
+        // Низ заголовка прямой: шапка вообще не скругляется в software (H2/D).
+        Assert.DoesNotContain("bar.CornerRadius=newCornerRadius(radius,radius,0,0);", code,
             StringComparison.Ordinal);
+        // В System-режиме своя рамка скрыта (ребро рисует DWM).
+        Assert.Contains("frame.Visibility=visibility;", code, StringComparison.Ordinal);
     }
 
     [Fact]
-    public void FrameStroke_IsInsetInsideShape()
+    public void FrameStroke_NoInsetInsideShape()
     {
-        // Инсет штриха внутрь формы — антиалиасинговый край рамки не обрезается
-        // регионом HWND/DWM-скруглением (лечит R2, смягчает R1).
+        // Issue #195-D (1.0.2.6): инсет FrameStrokeInset убран — он сдвигал внешний
+        // край рамки внутрь ~на 1 px («рамка на пиксель меньше» — E). Рамка рисуется
+        // строго внутри формы (Margin=0), её внешний край совпадает с кромкой окна.
         var helper = ReadProjectFile("Workspace1C", "Views", "WindowChromeHelper.cs");
         var code = Squash(helper);
 
-        Assert.Contains("private const double FrameStrokeInset", helper, StringComparison.Ordinal);
-        Assert.Contains("frame.Margin=radius>0?newThickness(FrameStrokeInset):newThickness(0);", code,
-            StringComparison.Ordinal);
+        Assert.DoesNotContain("private const double FrameStrokeInset", helper, StringComparison.Ordinal);
+        Assert.Contains("frame.Margin=newThickness(0);", code, StringComparison.Ordinal);
+        Assert.DoesNotContain("newThickness(FrameStrokeInset)", code, StringComparison.Ordinal);
     }
 
     [Fact]
-    public void ApplyFrameCornerRadius_AppliesLayerRadius()
+    public void ApplyFrameCornerRadius_AppliesLayerRadiusFromAuthority()
     {
-        // ApplyFrameCornerRadius вызывает ApplyLayerCornerRadius с вычисленным радиусом.
+        // ApplyFrameCornerRadius вызывает ApplyLayerCornerRadius с режимом авторитета
+        // формы и фактическим радиусом (в регион-режиме — радиус региона).
         var helper = Squash(ReadProjectFile("Workspace1C", "Views", "WindowChromeHelper.cs"));
-        Assert.Contains("ApplyLayerCornerRadius(window,radius);", helper, StringComparison.Ordinal);
+        Assert.Contains("ApplyLayerCornerRadius(window,mode,frameRadius);", helper, StringComparison.Ordinal);
     }
 
     // ===================== Чистая политика: радиус = авторитету среды =====================

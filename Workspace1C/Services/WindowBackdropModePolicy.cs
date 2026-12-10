@@ -58,6 +58,15 @@ public static class WindowBackdropModePolicy
     /// <param name="FrameOptOut">Окно отказалось от собственной видимой рамки/скругления.</param>
     /// <param name="DwmDoNotRound">DWM явно сообщил «не скруглять» (DWMWCS_DO_NOT_ROUND).</param>
     /// <param name="HasOwnChrome">У окна есть собственный каркас (рамка/контейнер содержимого).</param>
+    /// <param name="WindowShown">
+    /// Окно реально показано (есть HWND и <c>WS_VISIBLE</c>). Issue #195-A: состояние DWM
+    /// достоверно только у показанного окна — до показа часто приходит
+    /// <c>DWMWCS_DO_NOT_ROUND</c> (окно ещё не скомпоновано), и учитывать
+    /// <paramref name="DwmDoNotRound"/> нельзя: берётся оценка по ОС. Это устраняет
+    /// расхождение с <c>WindowSizeMath.ResolveFrameCornerRadius</c> и «прямые углы на
+    /// первом кадре» (A). Значение по умолчанию <c>true</c> — прежнее поведение для
+    /// существующих вызовов.
+    /// </param>
     public readonly record struct Inputs(
         bool CompositionEnabled,
         bool RemoteSession,
@@ -66,7 +75,8 @@ public static class WindowBackdropModePolicy
         bool SystemFrame,
         bool FrameOptOut,
         bool DwmDoNotRound,
-        bool HasOwnChrome);
+        bool HasOwnChrome,
+        bool WindowShown = true);
 
     /// <summary>
     /// Единое решение режима окна (issue #195/#206, цикл 1.0.2.5). Для каждой среды
@@ -97,9 +107,14 @@ public static class WindowBackdropModePolicy
             return WindowBackdropMode.Square;
 
         // 3. DWM-скругление там, где оно фактически есть (локальная Windows 11 с
-        //    композицией, не RDP, DWM не сообщил «не скруглять»).
+        //    композицией, не RDP, DWM не сообщил «не скруглять»). Issue #195-A:
+        //    состояние DWM достоверно только у ПОКАЗАННОГО окна — до показа
+        //    DWMWCS_DO_NOT_ROUND (часто у невидимого окна) игнорируется, берётся оценка
+        //    по ОС (как в WindowSizeMath.ResolveFrameCornerRadius). Это устраняет
+        //    расхождение двух решателей и «прямые углы на первом кадре» (A).
+        bool dwmDoNotRound = inputs.WindowShown && inputs.DwmDoNotRound;
         if (inputs.CompositionEnabled && !inputs.RemoteSession
-            && inputs.OsRoundsWindows && !inputs.DwmDoNotRound)
+            && inputs.OsRoundsWindows && !dwmDoNotRound)
             return WindowBackdropMode.DwmRounded;
 
         // 4. Иначе форму окна задаёт регион HWND (RDP/Win10/композиция off/DWM «не скруглять»).
@@ -116,14 +131,15 @@ public static class WindowBackdropModePolicy
         => mode == WindowBackdropMode.OwnRounded;
 
     /// <summary>
-    /// Разрешён ли системный backdrop (acrylic/mica) для режима (цикл 1.0.2.5). Истинно
-    /// только для <see cref="WindowBackdropMode.DwmRounded"/>: там окно фактически
-    /// скругляет DWM, и прямоугольная подложка обрезается по системному скруглению.
-    /// При собственном скруглении (регион HWND) backdrop запрещён — прямоугольный слой
-    /// DWM залил бы углы за регионом (H1/H3).
+    /// Разрешён ли системный backdrop (acrylic/mica) для режима (цикл 1.0.2.6, issue
+    /// #195-C). Теперь backdrop запрещён ВСЕГДА: фон окна WPF непрозрачен (= подложке
+    /// темы), а прямоугольный слой DWM за системным скруглением давал «закраску» в углах
+    /// и «растягивался» при ресайзе (H1/F/#206). Метод сохранён как единая точка решения
+    /// режима окна (вызывается <c>ApplySystemBackdrop</c>), поэтому всегда возвращает
+    /// <c>false</c> — DWM получает <c>DWMSBT_NONE</c> во всех режимах.
     /// </summary>
     public static bool AllowsSystemBackdrop(WindowBackdropMode mode)
-        => mode == WindowBackdropMode.DwmRounded;
+        => false;
 
     /// <summary>
     /// Обязан ли фон окна быть непрозрачным (= подложке темы) для режима. Цикл 1.0.2.4:

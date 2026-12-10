@@ -62,10 +62,11 @@ public sealed class Issue206ResizeRegionTests
     }
 
     [Fact]
-    public void WmEnterSizeMove_DropsBackdropBeforeResize()
+    public void WmEnterSizeMove_DropsRegionAndBackdropBeforeResize()
     {
-        // При входе в интерактивный ресайз backdrop снимается ДО растягивания, и регион
-        // применяется без перерисовки (без мерцания).
+        // Issue #206-A (1.0.2.6): при входе в интерактивный ресайз backdrop снимается ДО
+        // растягивания, и регион СНИМАЕТСЯ (окно прямоугольное на время перетаскивания —
+        // никакого SetWindowRgn на каждом WM_SIZE, нет «тряски» в RDP).
         var code = ReadProjectFile("Workspace1C", "Views", "WindowChromeHelper.cs");
 
         int enterIdx = code.IndexOf("if (msg == WmEnterSizeMove)", StringComparison.Ordinal);
@@ -75,10 +76,10 @@ public sealed class Issue206ResizeRegionTests
 
         Assert.Contains("enterTracking.Resizing = true;", enterBlock, StringComparison.Ordinal);
         int ensure = enterBlock.IndexOf("EnsureDwmBackdropForbidden(window)", StringComparison.Ordinal);
-        int region = enterBlock.IndexOf("ResizeWindowRegion(window, redraw: false)", StringComparison.Ordinal);
+        int remove = enterBlock.IndexOf("RemoveWindowRegion(window)", StringComparison.Ordinal);
         Assert.True(ensure >= 0, "Backdrop не снимается при входе в ресайз");
-        Assert.True(region > ensure,
-            "Backdrop должен сниматься ДО ResizeWindowRegion(redraw: false)");
+        Assert.True(remove > ensure,
+            "Backdrop должен сниматься ДО RemoveWindowRegion (снятия региона)");
     }
 
     [Fact]
@@ -160,15 +161,15 @@ public sealed class Issue206ResizeRegionTests
         Assert.Contains("tracking.RegionUpdateInProgress=false;", code, StringComparison.Ordinal);
     }
 
-    // ===================== #206-1: тихий регион при ресайзе (R5/jitter) =====================
+    // ===================== #206-A: регион не пересоздаётся при ресайзе (jitter) =====================
 
     [Fact]
-    public void WmSize_DuringResize_UsesQuietRegion()
+    public void WmSize_DuringResize_DoesNotRecreateRegion()
     {
-        // Issue #206-1 (лечит R5/jitter): во время интерактивного ресайза регион
-        // обновляется «тихо» (bRedraw=false) — без полной перерисовки на каждом кадре;
-        // единственная принудительная перерисовка — на WM_EXITSIZEMOVE. Безусловного
-        // bRedraw=true на каждом кадре нет (это и «колыхало» всё окно).
+        // Issue #206-A (1.0.2.6): во время интерактивного ресайза регион НЕ пересоздаётся
+        // (SetWindowRgn на каждом кадре «колыхал» окно, в RDP особенно). Единственное
+        // принудительное применение региона — на WM_EXITSIZEMOVE; снятие — на
+        // WM_ENTERSIZEMOVE.
         var helper = Squash(ReadProjectFile("Workspace1C", "Views", "WindowChromeHelper.cs"));
 
         int sizeIdx = helper.IndexOf("if(msg==WmSize)", StringComparison.Ordinal);
@@ -177,10 +178,14 @@ public sealed class Issue206ResizeRegionTests
         string sizeBlock = helper[sizeIdx..enterIdx];
 
         Assert.Contains("varresizing=GetFrameTracking(window)?.Resizing==true;", sizeBlock, StringComparison.Ordinal);
-        Assert.Contains("ResizeWindowRegion(window,redraw:!resizing);", sizeBlock, StringComparison.Ordinal);
-        Assert.DoesNotContain("ResizeWindowRegion(window,redraw:true);", sizeBlock, StringComparison.Ordinal);
+        Assert.Contains("if(resizing)", sizeBlock, StringComparison.Ordinal);
+        Assert.Contains("EnsureDwmBackdropForbidden(window)", sizeBlock, StringComparison.Ordinal);
+        // Регион пересоздаётся только ВНЕ ресайза (по готовому размеру окна).
+        Assert.Contains("ResizeWindowRegion(window,redraw:true);", sizeBlock, StringComparison.Ordinal);
+        Assert.DoesNotContain("ResizeWindowRegion(window,redraw:!resizing);", sizeBlock, StringComparison.Ordinal);
 
-        // Финальная перерисовка — ровно одна, на WM_EXITSIZEMOVE.
+        // Финальное применение региона — ровно одно, на WM_EXITSIZEMOVE; снятие — на входе.
         Assert.Contains("ResizeWindowRegion(window,redraw:true,force:true);", helper, StringComparison.Ordinal);
+        Assert.Contains("RemoveWindowRegion(window);", helper, StringComparison.Ordinal);
     }
 }
