@@ -328,6 +328,42 @@ XAML не перегенерировал `Views/*.g.cs` → `CS2001`); посл�
 
 Передача ЭТАП 12 (локальная релизная верификация/коммит) — новой задачей.
 
+### Локальная релизная верификация/коммит 1.0.2.5 (ЭТАП 12 — DONE)
+
+Статус: **DONE** (локальный коммит; публикация **НЕ** выполнялась — push/теги/релизы/комментарии
+Issues/Telegram в этом цикле не выполнялись).
+
+- **Верификация артефактов ЭТАПА 11 (повторная; совпадение подтверждено):**
+  - Windows `Workspace1C/Workspace1C/dist/win-x64/Workspace1C.exe` — **86 123 919 байт**;
+    `FileVersion` = **1.0.2.5**, `ProductVersion` = `1.0.2.5+1a835a2fbd0544c1bfdf1a3a0346fde9ae29c84a`;
+    в каталоге `dist/win-x64` ровно **один** файл. SHA-256
+    `4C0A9703A5C82D4C96D512AB19DC9A6E2B151D337B07E463E31D541D93793E19` — **совпадает**.
+  - Linux `Workspace1C/Workspace1C/dist/linux-x64/Workspace1C` — **54 389 161 байт**; магия
+    `7F 45 4C 46` (ELF 64-bit LSB x86-64); строка версии `1.0.2.5` присутствует, `1.0.2.4`
+    отсутствует. SHA-256 `AE8AA7303D87088D72718111990D45C804359B31C4A058B82F0237C4AC02CF32` —
+    **совпадает**.
+- **Версия `1.0.2.5` во всех четырёх носителях `Workspace1C/Workspace1C/Workspace1C.csproj`:**
+  `Version`, `AssemblyVersion`, `FileVersion`, `InformationalVersion` — все = `1.0.2.5`
+  (плановое поднятие `1.0.2.4 → 1.0.2.5` выполнено на ЭТАПЕ 10; повторно версия не менялась).
+- **Секретов и лишних файлов нет.** Сканирование диффов и untracked-документов
+  (`rel_notes_1.0.2.5.md`, `docs/_telegram_msg_v1.0.2.5.txt`,
+  `Workspace1C.Tests/Issue195FrameFollowsRadiusTests.cs`) на `password`/`secret`/`token`/`apikey`/
+  `Bearer`/`BEGIN PRIVATE` — совпадений нет. `bin/`, `obj/`, `dist/` и untracked `_*.log`
+  не коммитились.
+- **Локальный коммит** `fe3c6331` (`fe3c633104caad82d0aad6b743830f882ef6b44c`), ветка `main`,
+  родитель `1a835a2f`: **17 файлов, +880 / −135**. Коммичены только релизные пути **явным списком**
+  (без `git add -A`): код ЭТАПА 6 (`Services/WindowBackdropModePolicy.cs`, `Services/WindowSizeMath.cs`,
+  `Views/WindowChromeHelper.cs`, `Views/MainWindow.xaml.cs`), тесты (`Issue126*`, `Issue195*`,
+  `Issue206*`; добавлен `Workspace1C.Tests/Issue195FrameFollowsRadiusTests.cs`), `CHANGELOG.md`,
+  `README.md`, `rel_notes_1.0.2.5.md`, `docs/_telegram_msg_v1.0.2.5.txt`,
+  `Workspace1C/Workspace1C/Workspace1C.csproj` (1.0.2.5) и `RELEASE_PROGRESS.md`.
+  `git diff --cached --check` — чисто (пробельных ошибок нет).
+- **Публикации НЕ было:** push не выполнялся, теги/релизы не создавались, комментарии Issues не
+  добавлялись, в Telegram не отправлялось. Issues **#195/#206/#207** остаются **OPEN**.
+
+Передача ЭТАП 13 (публикация: push `main`, аннотированный тег `v1.0.2.5`, GitHub Release с ассетами
+`Workspace1C.exe` / `Workspace1C-linux-x64`) — новой задачей.
+
 ## Предыдущий цикл 1.0.2.4 — ЗАВЕРШЁН
 
 - Статус: **ЗАВЕРШЁН** (начат 2026-12-10). Версия **1.0.2.4** выпущена: релиз опубликован на GitHub
