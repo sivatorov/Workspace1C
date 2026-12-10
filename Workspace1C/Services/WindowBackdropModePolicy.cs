@@ -69,15 +69,21 @@ public static class WindowBackdropModePolicy
         bool HasOwnChrome);
 
     /// <summary>
-    /// Единое решение режима окна (issue #195/#206, цикл 1.0.2.4). Для каждой среды
-    /// возвращает ровно один режим — «авторитет» формы окна.
+    /// Единое решение режима окна (issue #195/#206, цикл 1.0.2.5). Для каждой среды
+    /// возвращает ровно один режим — «авторитет» формы окна:
+    /// <list type="bullet">
+    /// <item><see cref="WindowBackdropMode.DwmRounded"/> — локальная Windows 11 с
+    /// композицией, не RDP, DWM не сообщил «не скруглять»: форму (с антиалиасингом и
+    /// системной тенью) задаёт DWM, регион HWND выключен;</item>
+    /// <item><see cref="WindowBackdropMode.OwnRounded"/> — RDP/ICA, Windows 10,
+    /// выключенная композиция или DWM «не скруглять»: форму задаёт регион HWND;</item>
+    /// <item><see cref="WindowBackdropMode.Square"/> — прямые углы (maximized,
+    /// системная рамка, opt-out, нет своего каркаса).</item>
+    /// </list>
     /// <para>
-    /// Цикл 1.0.2.4: DWM-скругление больше НЕ используется ни в одной среде — форму
-    /// окна задаёт ТОЛЬКО регион HWND (<see cref="WindowBackdropMode.OwnRounded"/>),
-    /// одинаково локально и в RDP. Это убирает асинхронную гонку «DWM применяет маску
-    /// после первого кадра» — первопричину H1/H3/#206 (см. design-195-206-1.0.2.4 §1).
-    /// Значение <see cref="WindowBackdropMode.DwmRounded"/> сохранено для совместимости
-    /// API, но <see cref="Resolve"/> его не возвращает.
+    /// Это возврат гибрида «системное скругление там, где возможно; тихий регион как
+    /// фолбэк»: ровно один авторитет формы на окно, DWM и регион не действуют
+    /// одновременно (см. design-195-206-1.0.2.5 §3).
     /// </para>
     /// </summary>
     public static WindowBackdropMode Resolve(Inputs inputs)
@@ -86,9 +92,18 @@ public static class WindowBackdropModePolicy
         if (inputs.Maximized || inputs.SystemFrame || inputs.FrameOptOut)
             return WindowBackdropMode.Square;
 
-        // 2. Форму окна задаёт регион HWND (скругление рисуем сами). Если своего
-        //    каркаса нет — углы прямые. DWM-скругление/backdrop не используются.
-        return inputs.HasOwnChrome ? WindowBackdropMode.OwnRounded : WindowBackdropMode.Square;
+        // 2. Нет своего каркаса — не «угадываем» скругление.
+        if (!inputs.HasOwnChrome)
+            return WindowBackdropMode.Square;
+
+        // 3. DWM-скругление там, где оно фактически есть (локальная Windows 11 с
+        //    композицией, не RDP, DWM не сообщил «не скруглять»).
+        if (inputs.CompositionEnabled && !inputs.RemoteSession
+            && inputs.OsRoundsWindows && !inputs.DwmDoNotRound)
+            return WindowBackdropMode.DwmRounded;
+
+        // 4. Иначе форму окна задаёт регион HWND (RDP/Win10/композиция off/DWM «не скруглять»).
+        return WindowBackdropMode.OwnRounded;
     }
 
     /// <summary>
@@ -101,12 +116,14 @@ public static class WindowBackdropModePolicy
         => mode == WindowBackdropMode.OwnRounded;
 
     /// <summary>
-    /// Разрешён ли системный backdrop (acrylic/mica) для режима. Цикл 1.0.2.4: backdrop
-    /// запрещён ВСЕГДА — прямоугольная подложка DWM залила бы углы за регионом HWND
-    /// (H1/H3). Значение не зависит от режима.
+    /// Разрешён ли системный backdrop (acrylic/mica) для режима (цикл 1.0.2.5). Истинно
+    /// только для <see cref="WindowBackdropMode.DwmRounded"/>: там окно фактически
+    /// скругляет DWM, и прямоугольная подложка обрезается по системному скруглению.
+    /// При собственном скруглении (регион HWND) backdrop запрещён — прямоугольный слой
+    /// DWM залил бы углы за регионом (H1/H3).
     /// </summary>
     public static bool AllowsSystemBackdrop(WindowBackdropMode mode)
-        => false;
+        => mode == WindowBackdropMode.DwmRounded;
 
     /// <summary>
     /// Обязан ли фон окна быть непрозрачным (= подложке темы) для режима. Цикл 1.0.2.4:

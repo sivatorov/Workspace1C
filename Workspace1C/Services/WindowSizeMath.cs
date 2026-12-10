@@ -246,27 +246,35 @@ public static class WindowSizeMath
     /// </summary>
     public static FrameCornerRadiusResult ResolveFrameCornerRadius(FrameRoundingInputs inputs)
     {
-        // Issue #195/#206 (цикл 1.0.2.4): DWM-скруглению больше НЕ доверяем ни в одной
-        // среде (в т.ч. локальной Windows 11). Форму окна задаёт ТОЛЬКО регион HWND
-        // (policy=ContentRadius) — детерминированно локально и в RDP. Это устраняет
-        // первопричину H1/H3/#206: асинхронную гонку «DWM применяет маску после первого
-        // кадра» и расхождение радиусов DWM(8)/своего(10). Параметры DWM-состояния
-        // (<c>DwmStateKnown</c>/<c>DwmRounded</c>/<c>SystemRadius</c>/<c>OsRoundsWindows</c>/
-        // <c>RemoteSession</c>/<c>CompositionEnabled</c>/<c>WindowShown</c>) сохранены в
-        // <see cref="FrameRoundingInputs"/> для совместимости вызовов, но решение от них
-        // не зависит.
+        // Issue #195/#206 (цикл 1.0.2.5): гибрид «системное скругление там, где
+        // возможно; тихий регион как фолбэк». Ровно один авторитет формы:
+        //  * DWM-среда (локальная Windows 11 + композиция, не RDP, DWM не сообщил
+        //    «не скруглять») — рамка следует СИСТЕМНОМУ радиусу DWM (8): кромку с
+        //    антиалиасингом и системное ребро даёт DWM (лечит R1/R3 локально);
+        //  * иначе (RDP/Win10/композиция off/DWM «не скруглять») — форму задаёт регион
+        //    HWND, рамка повторяет радиус собственного скруглённого содержимого (10).
         if (inputs.Maximized)
             return new(0, FrameCornerPolicy.Maximized);
 
+        // Своего каркаса/скруглённого содержимого нет — видимой рамке радиус не нужен
+        // (прямые углы; регион тоже не применяется).
         double contentRadius = inputs.ContentCornerRadius > 0 ? inputs.ContentCornerRadius : 0;
+        if (contentRadius <= 0)
+            return new(0, FrameCornerPolicy.CompositionOff);
 
-        // Приложение рисует собственное скруглённое содержимое — радиус содержимого,
-        // форму окна обрезает регион HWND.
-        if (contentRadius > 0)
-            return new(contentRadius, FrameCornerPolicy.ContentRadius);
+        // Состояние DWM достоверно только у показанного окна (issue #126, 1.0.1.61):
+        // до показа/при недоступном атрибуте используем оценку по версии ОС.
+        bool dwmRounds = inputs.CompositionEnabled && !inputs.RemoteSession
+            && (inputs.WindowShown && inputs.DwmStateKnown
+                ? inputs.DwmRounded
+                : inputs.OsRoundsWindows);
 
-        // Своего скругления нет — углы прямые.
-        return new(0, FrameCornerPolicy.CompositionOff);
+        // DWM-среда: рамка и верхние углы шапки — по системному радиусу (антиалиасинг).
+        if (dwmRounds && inputs.SystemRadius > 0)
+            return new(inputs.SystemRadius, FrameCornerPolicy.DwmRounded);
+
+        // Иначе форму окна задаёт регион HWND: рамка повторяет радиус своего содержимого.
+        return new(contentRadius, FrameCornerPolicy.ContentRadius);
     }
 
     /// <summary>

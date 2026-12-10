@@ -47,6 +47,14 @@ namespace Workspace1C
         /// </summary>
         private const double FrameContentCornerRadius = WindowSizeMath.DefaultContentCornerRadius;
 
+        /// <summary>
+        /// Issue #195-1: инсет штриха видимой рамки внутрь формы (DIP). Антиалиасинговый
+        /// край рамки, нарисованный вплотную к кромке региона HWND/DWM-скругления,
+        /// обрезался бы — сдвиг внутрь на пол-пикселя оставляет штрих целиком внутри
+        /// формы и не даёт «обрыва» рамки на скруглении (R2).
+        /// </summary>
+        private const double FrameStrokeInset = 0.5;
+
         // DWMWA_SYSTEMBACKDROP_TYPE (38): 1 = None, 2 = Mica, 3 = Acrylic.
         private const int DwmSystemBackdropType = 38;
         private const int DwmBackdropNone = 1;
@@ -2334,10 +2342,12 @@ namespace Workspace1C
         /// </summary>
         private static void ApplySystemBackdrop(Window window)
         {
-            // Issue #195/#206 (1.0.2.4): системный backdrop (acrylic/mica/blur-behind)
-            // выключен ВСЕГДА — прямоугольная подложка DWM заливала углы за регионом
-            // HWND (H1/H3) и «растягивалась» при ресайзе (#206). Явно ставим
-            // DWMSBT_NONE, чтобы снять ранее включённый backdrop.
+            // Issue #195/#206 (цикл 1.0.2.5): системный backdrop (acrylic/mica) разрешён
+            // только в DWM-среде (локальная Windows 11 с композицией) — там окно
+            // фактически скругляет DWM, и прямоугольная подложка обрезается по
+            // системному скруглению. При собственном скруглении (регион HWND) backdrop
+            // запрещён: прямоугольный слой DWM залил бы углы за регионом (H1/H3) и
+            // «растягивался» бы при ресайзе (#206) — явно ставим DWMSBT_NONE.
             try
             {
                 var hwnd = new System.Windows.Interop.WindowInteropHelper(window).Handle;
@@ -2346,6 +2356,21 @@ namespace Workspace1C
 
                 if (Environment.OSVersion.Version.Build >= 22000)
                 {
+                    var mode = ResolveBackdropMode(window);
+                    if (WindowBackdropModePolicy.AllowsSystemBackdrop(mode))
+                    {
+                        // DWM-среда: acrylic, при недоступности — mica (в пределах
+                        // системного скругления; окно непрозрачно — backdrop у кромки).
+                        int backdrop = DwmBackdropAcrylic;
+                        if (DwmSetWindowAttribute(hwnd, DwmSystemBackdropType, ref backdrop, sizeof(int)) == 0)
+                            return;
+                        backdrop = DwmBackdropMica;
+                        if (DwmSetWindowAttribute(hwnd, DwmSystemBackdropType, ref backdrop, sizeof(int)) == 0)
+                            return;
+                    }
+
+                    // Собственное скругление/maximized/opt-out: явно снимаем backdrop,
+                    // чтобы ранее включённый слой не «растягивался» с окном (#206).
                     int none = DwmBackdropNone;
                     DwmSetWindowAttribute(hwnd, DwmSystemBackdropType, ref none, sizeof(int));
                 }
@@ -2492,6 +2517,12 @@ namespace Workspace1C
                     RemoteSession: RemoteSessionDetector.IsRemoteSession()));
                 var radius = policy.Radius;
 
+                // Issue #195-1 (лечит R2): видимая рамка и верхние углы шапки следуют
+                // ФАКТИЧЕСКОМУ радиусу авторитета формы (DWM локально — 8; регион в
+                // RDP — 10) и рисуются ВНУТРИ формы (инсет штриха), поэтому линия не
+                // «обрывается» на скруглении.
+                ApplyLayerCornerRadius(window, radius);
+
                 // Issue #195: синхронизируем системную «стеклянную» рамку DWM с режимом
                 // скругления. При собственном скруглении (policy=ContentRadius) расширенную
                 // рамку (GlassFrameThickness=-1) убираем — DWM не должен рисовать свою
@@ -2579,6 +2610,42 @@ namespace Workspace1C
             catch
             {
                 // Скругление — некритичное улучшение: не ломаем показ окна.
+            }
+        }
+
+        /// <summary>
+        /// Issue #195-1 (лечит R2): задаёт видимой рамке и верхним углам полосы
+        /// заголовка радиус, равный ФАКТИЧЕСКОМУ радиусу авторитета формы (DWM локально
+        /// — системный радиус; регион в RDP — радиус содержимого), и инсетит штрих
+        /// внутрь формы (~0.5 DIP), чтобы антиалиасинговый край рамки не обрезался
+        /// регионом HWND или скруглением DWM. Низ шапки остаётся прямым (H2).
+        /// </summary>
+        private static void ApplyLayerCornerRadius(Window window, double radius)
+        {
+            try
+            {
+                if (GetFrameBorder(window) is { } frame)
+                {
+                    frame.CornerRadius = new CornerRadius(radius);
+                    // Инсет штриха внутрь: внешний край рамки остаётся внутри формы.
+                    frame.Margin = radius > 0
+                        ? new Thickness(FrameStrokeInset)
+                        : new Thickness(0);
+                    frame.SnapsToDevicePixels = true;
+                }
+
+                // Верхние углы шапки повторяют радиус рамки; низ шапки прямой (H2).
+                if (GetTitleBarBorder(window) is { } bar)
+                    bar.CornerRadius = new CornerRadius(radius, radius, 0, 0);
+
+                // Линия тени (issue #126) следует тому же контуру.
+                if (GetFrameBorder(window) is { } frameForShadow)
+                    UpdateOuterShadowLine(window, frameForShadow,
+                        GetFrameTracking(window)?.LastFrameVisual?.AddOuterShadowLine ?? false);
+            }
+            catch
+            {
+                // Рамка — косметика: при сбое останется прежний радиус.
             }
         }
 
@@ -2909,6 +2976,10 @@ namespace Workspace1C
                     $"remoteReason={remoteReason} " +
                     $"frameThickness={frameVisual.ThicknessDip:0.#} " +
                     $"frameContrast={frameContrast:0.00} " +
+                    // Issue #195/206-0 (1.0.2.5): фактический цвет видимой рамки — по нему
+                    // видно, что в светлой теме рамка берётся из темы (BorderBrushColor),
+                    // а не «усиленный белый» (R3).
+                    $"frameBrush={DescribeBrush(GetFrameBorder(window)?.BorderBrush)} " +
                     $"frameStrengthened={frameVisual.StrengthenContrast} " +
                     $"frameShadowLine={frameVisual.AddOuterShadowLine} " +
                     $"ownRounding={contentRadius > 0} " +
@@ -3179,24 +3250,23 @@ namespace Workspace1C
                     {
                         // Issue #206 «Заливка поплыла»: пересчёт региона СИНХРОННЫЙ —
                         // прямо в этом сообщении, а не через отложенный вызов диспетчера.
-                        // Даже DispatcherPriority.Render откладывал пересчёт до
-                        // следующего прохода диспетчера: в модальном цикле
-                        // перетаскивания размера регион «отставал» от нового размера
-                        // окна — подложка за скруглением то искажалась, то
-                        // растягивалась до края (в RDP особенно заметно).
                         // ResizeWindowRegion перестраивает регион по последнему
                         // диаметру (единый расчёт WindowSizeMath) без повторного
                         // опроса DWM.
-                        // Issue #206 (1.0.2.2): во время перетаскивания размера
-                        // гарантируем снятый backdrop DWM (идемпотентно, без опроса DWM
-                        // каждый кадр) — прямоугольный слой не «растягивается» с окном.
-                        if (GetFrameTracking(window)?.Resizing == true)
+                        var resizing = GetFrameTracking(window)?.Resizing == true;
+                        if (resizing)
+                        {
+                            // Во время перетаскивания размера гарантируем снятый backdrop
+                            // DWM (идемпотентно, без опроса DWM каждый кадр).
                             EnsureDwmBackdropForbidden(window);
-                        // Issue #206 (1.0.2.3): регион пересоздаётся С ПЕРЕРИСОВКОЙ
-                        // (bRedraw=true). Смена формы без перерисовки оставляла
-                        // устаревшие пиксели у кромки скругления — «заливка поплыла»
-                        // (особенно в RDP). Единый путь для локальной машины и RDP.
-                        ResizeWindowRegion(window, redraw: true);
+                        }
+
+                        // Issue #206-1 (лечит R5/jitter): во время интерактивного ресайза
+                        // регион обновляем «тихо» — SetWindowRgn(bRedraw:false) без полной
+                        // перерисовки на каждом кадре. Одна принудительная перерисовка —
+                        // на WM_EXITSIZEMOVE. Вне ресайза регион подтверждается по
+                        // итоговому размеру окна с перерисовкой (issue #195-4, лечит R4).
+                        ResizeWindowRegion(window, redraw: !resizing);
                         return IntPtr.Zero;
                     }
 
@@ -3446,9 +3516,12 @@ namespace Workspace1C
                 if (hwnd == IntPtr.Zero)
                     return;
 
-                // Issue #195/#206 (1.0.2.4): DWM-скругление выключено ВСЕГДА — форму
-                // окна задаёт регион HWND (единый авторитет локально и в RDP).
-                int pref = DwmCornerDoNotRound;
+                // Issue #195/#206 (цикл 1.0.2.5): DWM-скругление включается там, где оно
+                // фактически есть (локальная Windows 11 + композиция) — кромку с
+                // антиалиасингом и системное ребро даёт DWM (лечит R1/R3 локально). В
+                // RDP/Win10/при выключенной композиции форму задаёт регион HWND.
+                var mode = ResolveBackdropMode(window);
+                int pref = mode == WindowBackdropMode.DwmRounded ? DwmCornerRound : DwmCornerDoNotRound;
                 // Код возврата DwmSetWindowAttribute не глушим (issue #126): он пишется
                 // в журнал, чтобы по диагностике было видно, применилось ли скругление.
                 int hresult = DwmSetWindowAttribute(hwnd, DwmWindowCornerPreference, ref pref, sizeof(int));

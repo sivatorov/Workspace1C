@@ -225,10 +225,10 @@ public sealed class Issue195WindowCornerClipTests
     // ============ Уточнение 1.0.1.153: нет белой заливки при неподтверждённом DWM ============
 
     [Fact]
-    public void FrameCorner_OwnRounding_AppliesRegion()
+    public void FrameCorner_LocalWin11_DwmRounded()
     {
-        // Issue #195/#206 (1.0.2.4): при собственном скруглённом содержимом рамка берёт
-        // радиус содержимого (10) и применяет регион HWND — единый путь локально и в RDP.
+        // Issue #195/#206 (1.0.2.5): локально (Win11 + композиция, не RDP) форму даёт
+        // DWM — рамка следует системному радиусу (8), регион HWND не применяется.
         var frame = WindowSizeMath.ResolveFrameCornerRadius(new WindowSizeMath.FrameRoundingInputs(
             DwmStateKnown: false,
             DwmRounded: false,
@@ -239,16 +239,15 @@ public sealed class Issue195WindowCornerClipTests
             ContentCornerRadius: WindowSizeMath.DefaultContentCornerRadius,
             SystemRadius: 8));
 
-        Assert.Equal(WindowSizeMath.FrameCornerPolicy.ContentRadius, frame.Policy);
-        Assert.Equal(WindowSizeMath.DefaultContentCornerRadius, frame.Radius);
+        Assert.Equal(WindowSizeMath.FrameCornerPolicy.DwmRounded, frame.Policy);
+        Assert.Equal(8, frame.Radius);
 
         var region = WindowSizeMath.ResolveWindowRegion(new WindowSizeMath.WindowRegionInputs(
             Policy: frame.Policy,
             RadiusDip: frame.Radius,
             FrameOptOut: false,
             DpiScale: 1.0));
-        Assert.True(region.Apply);
-        Assert.Equal(20, region.DiameterPixels);
+        Assert.False(region.Apply);
     }
 
     [Fact]
@@ -266,10 +265,10 @@ public sealed class Issue195WindowCornerClipTests
     }
 
     [Fact]
-    public void FrameCorner_Win11ConfirmedRounding_OwnRoundingAppliesRegion()
+    public void FrameCorner_Win11ConfirmedRounding_DwmRounded()
     {
-        // Issue #195/#206 (1.0.2.4): на Windows 11 с подтверждённым DWM-скруглением
-        // скругление всё равно рисуем сами (ContentRadius) и применяем регион HWND.
+        // Issue #195/#206 (1.0.2.5): на Windows 11 с подтверждённым DWM-скруглением
+        // рамка следует системному радиусу (8), регион HWND не применяется.
         var frame = WindowSizeMath.ResolveFrameCornerRadius(new WindowSizeMath.FrameRoundingInputs(
             DwmStateKnown: true,
             DwmRounded: true,
@@ -280,16 +279,15 @@ public sealed class Issue195WindowCornerClipTests
             ContentCornerRadius: WindowSizeMath.DefaultContentCornerRadius,
             SystemRadius: 8));
 
-        Assert.Equal(WindowSizeMath.FrameCornerPolicy.ContentRadius, frame.Policy);
-        Assert.Equal(WindowSizeMath.DefaultContentCornerRadius, frame.Radius);
+        Assert.Equal(WindowSizeMath.FrameCornerPolicy.DwmRounded, frame.Policy);
+        Assert.Equal(8, frame.Radius);
 
         var region = WindowSizeMath.ResolveWindowRegion(new WindowSizeMath.WindowRegionInputs(
             Policy: frame.Policy,
             RadiusDip: frame.Radius,
             FrameOptOut: false,
             DpiScale: 1.0));
-        Assert.True(region.Apply);
-        Assert.Equal(20, region.DiameterPixels);
+        Assert.False(region.Apply);
     }
 
     [Fact]
@@ -523,23 +521,23 @@ public sealed class Issue195WindowCornerClipTests
     [Fact]
     public void SourceGuard_WpfOwnRounding_DisablesBackdropAndDwmRounding()
     {
-        // Source-гвард: и главное окно, и общий помощник дочерних окон в собственном
-        // режиме выставляют DWMSBT_NONE (backdrop выключен) и DWMWCP_DONOTROUND
-        // (скругление даёт регион HWND), фон окна прозрачный (issue #195, 1.0.1.156).
+        // Source-гвард (1.0.2.5): режим окна — единый авторитет формы из чистой
+        // политики WindowBackdropModePolicy. Главное окно применяет режим из ЕДИНОЙ
+        // точки (ApplyBackdropMode) и не дублирует DWM-логику; backdrop выключен при
+        // собственном скруглении (DWMSBT_NONE), фон окна непрозрачен.
         var main = ReadProjectFile("Workspace1C", "Views", "MainWindow.xaml.cs");
+        Assert.Contains("WindowChromeHelper.ApplyBackdropMode(this)", main, StringComparison.Ordinal);
         Assert.Contains("DwmBackdropNone", main, StringComparison.Ordinal);
-        Assert.Contains("IsBackdropForbiddenForOwnRounding(OwnContentRoundingActive)",
-            main, StringComparison.Ordinal);
-        Assert.Contains("ShouldRoundViaDwm(", main, StringComparison.Ordinal);
-        Assert.Contains("DwmCornerDoNotRound", main, StringComparison.Ordinal);
         // Issue #195/#206 (1.0.2.3): фон окна WPF непрозрачен — безусловного
         // `Background = Brushes.Transparent;` больше нет.
         Assert.DoesNotContain("Background = Brushes.Transparent;", main, StringComparison.Ordinal);
 
         var helper = ReadProjectFile("Workspace1C", "Views", "WindowChromeHelper.cs");
         Assert.Contains("DwmBackdropNone", helper, StringComparison.Ordinal);
-        // Issue #195/#206 (1.0.2.4): DWM-скругление выключено всегда.
+        // Issue #195/#206 (1.0.2.5): режим DWM-скругления выбирается по среде —
+        // DwmRounded локально (ROUND), иначе DONOTROUND (форму задаёт регион).
         Assert.Contains("DwmCornerDoNotRound", helper, StringComparison.Ordinal);
+        Assert.Contains("DwmCornerRound", helper, StringComparison.Ordinal);
         Assert.Contains("private static bool OwnRoundingActive(Window window)",
             helper, StringComparison.Ordinal);
     }

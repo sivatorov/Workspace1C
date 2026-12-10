@@ -458,10 +458,11 @@ public sealed class Issue126FrameCornerRadiusTests
     }
 
     [Fact]
-    public void ResolveFrameCornerRadius_Win11Rounded_UsesContentRadius()
+    public void ResolveFrameCornerRadius_Win11Rounded_UsesSystemRadius()
     {
-        // Issue #195/#206 (1.0.2.4): на Windows 11 со скруглением DWM рамка тоже берёт
-        // радиус собственного содержимого (10), а не системный (8) — единый авторитет.
+        // Issue #195/#206 (1.0.2.5): на Windows 11 с фактическим скруглением DWM
+        // (локальная машина + композиция) рамка следует СИСТЕМНОМУ радиусу (8) —
+        // кромку с антиалиасингом даёт DWM (лечит R1/R3 локально).
         var result = WindowSizeMath.ResolveFrameCornerRadius(new WindowSizeMath.FrameRoundingInputs(
             DwmStateKnown: true,
             DwmRounded: true,
@@ -472,15 +473,16 @@ public sealed class Issue126FrameCornerRadiusTests
             ContentCornerRadius: WindowSizeMath.DefaultContentCornerRadius,
             SystemRadius: SystemRadius));
 
-        Assert.Equal(WindowSizeMath.DefaultContentCornerRadius, result.Radius);
-        Assert.Equal(WindowSizeMath.FrameCornerPolicy.ContentRadius, result.Policy);
+        Assert.Equal(SystemRadius, result.Radius);
+        Assert.Equal(WindowSizeMath.FrameCornerPolicy.DwmRounded, result.Policy);
     }
 
     [Fact]
-    public void ResolveFrameCornerRadius_Win11BeforeShow_UsesContentRadius()
+    public void ResolveFrameCornerRadius_Win11BeforeShow_UsesSystemRadius()
     {
-        // Issue #195/#206 (1.0.2.4): до показа окна решение тоже берётся из собственного
-        // содержимого (10) — нет «прыжка» радиуса после ContentRendered.
+        // Issue #195/#206 (1.0.2.5): до показа окна на Windows 11 (композиция включена,
+        // ОС скругляет окна) состояние DWM недостоверно — политика берёт оценку по ОС,
+        // т.е. системный радиус (8). Нет «прыжка» радиуса после ContentRendered.
         var result = WindowSizeMath.ResolveFrameCornerRadius(new WindowSizeMath.FrameRoundingInputs(
             DwmStateKnown: true,
             DwmRounded: false,
@@ -491,8 +493,8 @@ public sealed class Issue126FrameCornerRadiusTests
             ContentCornerRadius: WindowSizeMath.DefaultContentCornerRadius,
             SystemRadius: SystemRadius));
 
-        Assert.Equal(WindowSizeMath.DefaultContentCornerRadius, result.Radius);
-        Assert.Equal(WindowSizeMath.FrameCornerPolicy.ContentRadius, result.Policy);
+        Assert.Equal(SystemRadius, result.Radius);
+        Assert.Equal(WindowSizeMath.FrameCornerPolicy.DwmRounded, result.Policy);
     }
 
     [Fact]

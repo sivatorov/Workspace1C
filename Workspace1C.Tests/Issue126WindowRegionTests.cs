@@ -135,18 +135,18 @@ public sealed class Issue126WindowRegionTests
     }
 
     [Fact]
-    public void ResolveWindowRegion_Win11_OwnRounding_AppliesRegion()
+    public void ResolveWindowRegion_Win11_DwmRounded_NoRegion()
     {
-        // Issue #195/#206 (1.0.2.4): на Windows 11 скругление тоже рисуем сами
-        // (policy=ContentRadius) — форму окна задаёт регион HWND одинаково локально
-        // и в RDP; DWM-скруглению не доверяем (гонка первого кадра, H1/H3).
+        // Issue #195/#206 (1.0.2.5): на Windows 11 с фактическим скруглением DWM форму
+        // окна даёт DWM — регион HWND НЕ применяется (жёсткий SetWindowRgn резал бы
+        // сглаженную кромку и ломал системную тень).
         var frame = Win11Frame();
-        Assert.Equal(WindowSizeMath.FrameCornerPolicy.ContentRadius, frame.Policy);
+        Assert.Equal(WindowSizeMath.FrameCornerPolicy.DwmRounded, frame.Policy);
 
         var region = Region(frame);
 
-        Assert.True(region.Apply);
-        Assert.Equal(20, region.DiameterPixels);
+        Assert.False(region.Apply);
+        Assert.Equal(0, region.DiameterPixels);
     }
 
     [Fact]

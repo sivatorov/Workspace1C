@@ -159,4 +159,28 @@ public sealed class Issue206ResizeRegionTests
         Assert.Contains("tracking.RegionUpdateInProgress=true;", code, StringComparison.Ordinal);
         Assert.Contains("tracking.RegionUpdateInProgress=false;", code, StringComparison.Ordinal);
     }
+
+    // ===================== #206-1: тихий регион при ресайзе (R5/jitter) =====================
+
+    [Fact]
+    public void WmSize_DuringResize_UsesQuietRegion()
+    {
+        // Issue #206-1 (лечит R5/jitter): во время интерактивного ресайза регион
+        // обновляется «тихо» (bRedraw=false) — без полной перерисовки на каждом кадре;
+        // единственная принудительная перерисовка — на WM_EXITSIZEMOVE. Безусловного
+        // bRedraw=true на каждом кадре нет (это и «колыхало» всё окно).
+        var helper = Squash(ReadProjectFile("Workspace1C", "Views", "WindowChromeHelper.cs"));
+
+        int sizeIdx = helper.IndexOf("if(msg==WmSize)", StringComparison.Ordinal);
+        int enterIdx = helper.IndexOf("if(msg==WmEnterSizeMove)", sizeIdx, StringComparison.Ordinal);
+        Assert.True(sizeIdx >= 0 && enterIdx > sizeIdx, "Не найден блок WM_SIZE");
+        string sizeBlock = helper[sizeIdx..enterIdx];
+
+        Assert.Contains("varresizing=GetFrameTracking(window)?.Resizing==true;", sizeBlock, StringComparison.Ordinal);
+        Assert.Contains("ResizeWindowRegion(window,redraw:!resizing);", sizeBlock, StringComparison.Ordinal);
+        Assert.DoesNotContain("ResizeWindowRegion(window,redraw:true);", sizeBlock, StringComparison.Ordinal);
+
+        // Финальная перерисовка — ровно одна, на WM_EXITSIZEMOVE.
+        Assert.Contains("ResizeWindowRegion(window,redraw:true,force:true);", helper, StringComparison.Ordinal);
+    }
 }

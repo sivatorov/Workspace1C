@@ -83,11 +83,11 @@ public sealed class Issue195RdpRoundingTests
     }
 
     [Fact]
-    public void LocalSession_OwnRounded_AppliesRegion()
+    public void LocalSession_DwmRounded_NoRegion()
     {
-        // Issue #195/#206 (1.0.2.4): локально и в RDP работает ОДИН путь — скругление
-        // рисуем сами (policy=ContentRadius, радиус содержимого 10), регион HWND
-        // применяется. DWM-скруглению не доверяем (гонка первого кадра, H1/H3).
+        // Issue #195/#206 (1.0.2.5): локально (Win11 + композиция, не RDP) форму окна
+        // даёт DWM — рамка следует системному радиусу (8), регион HWND НЕ применяется
+        // (жёсткий SetWindowRgn резал бы сглаженную кромку и ломал системную тень).
         var frame = WindowSizeMath.ResolveFrameCornerRadius(new WindowSizeMath.FrameRoundingInputs(
             DwmStateKnown: false,
             DwmRounded: false,
@@ -99,23 +99,22 @@ public sealed class Issue195RdpRoundingTests
             SystemRadius: 8,
             RemoteSession: false));
 
-        Assert.Equal(WindowSizeMath.FrameCornerPolicy.ContentRadius, frame.Policy);
-        Assert.Equal(WindowSizeMath.DefaultContentCornerRadius, frame.Radius);
+        Assert.Equal(WindowSizeMath.FrameCornerPolicy.DwmRounded, frame.Policy);
+        Assert.Equal(8, frame.Radius);
 
         var region = WindowSizeMath.ResolveWindowRegion(new WindowSizeMath.WindowRegionInputs(
             Policy: frame.Policy,
             RadiusDip: frame.Radius,
             FrameOptOut: false,
             DpiScale: 1.0));
-        Assert.True(region.Apply);
-        Assert.Equal(20, region.DiameterPixels);
+        Assert.False(region.Apply);
     }
 
     [Fact]
-    public void RemoteSession_DefaultFalse_UsesContentRadius()
+    public void LocalSession_DefaultFalse_UsesDwmRadius()
     {
-        // Issue #195/#206 (1.0.2.4): решение не зависит от RemoteSession — при
-        // собственном каркасе всегда policy=ContentRadius (радиус содержимого 10).
+        // Issue #195/#206 (1.0.2.5): при RemoteSession=false (локально) и ОС Windows 11
+        // с композицией политика доверяет DWM — системный радиус 8, policy=DwmRounded.
         var frame = WindowSizeMath.ResolveFrameCornerRadius(new WindowSizeMath.FrameRoundingInputs(
             DwmStateKnown: false,
             DwmRounded: false,
@@ -126,8 +125,8 @@ public sealed class Issue195RdpRoundingTests
             ContentCornerRadius: WindowSizeMath.DefaultContentCornerRadius,
             SystemRadius: 8));
 
-        Assert.Equal(WindowSizeMath.FrameCornerPolicy.ContentRadius, frame.Policy);
-        Assert.Equal(WindowSizeMath.DefaultContentCornerRadius, frame.Radius);
+        Assert.Equal(WindowSizeMath.FrameCornerPolicy.DwmRounded, frame.Policy);
+        Assert.Equal(8, frame.Radius);
     }
 
     [Fact]

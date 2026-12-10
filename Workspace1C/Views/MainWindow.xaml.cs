@@ -1652,19 +1652,11 @@ namespace Workspace1C
         {
             try
             {
-                if (Environment.OSVersion.Version.Build < 22000)
-                    return;
-
-                var hwnd = new System.Windows.Interop.WindowInteropHelper(this).Handle;
-                if (hwnd == IntPtr.Zero)
-                    return;
-
-                int pref = SystemTitleBarCompositionPolicy.ShouldRoundViaDwm(
-                        ownRounding: OwnContentRoundingActive,
-                        maximized: WindowState == WindowState.Maximized)
-                    ? DwmCornerRound
-                    : DwmCornerDoNotRound;
-                DwmSetWindowAttribute(hwnd, DwmWindowCornerPreference, ref pref, sizeof(int));
+                // Issue #195/#206 (цикл 1.0.2.5): единый авторитет формы — DWM там, где
+                // он фактически скругляет (локальная Windows 11 + композиция), иначе
+                // регион HWND. Решение принимает общий помощник (та же политика
+                // WindowBackdropModePolicy, что и у диалогов) — без дублирования логики.
+                WindowChromeHelper.ApplyBackdropMode(this);
             }
             catch
             {

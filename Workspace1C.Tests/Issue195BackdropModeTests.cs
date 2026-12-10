@@ -59,16 +59,16 @@ public sealed class Issue195BackdropModeTests
     // ===================== Матрица сред (§3): ровно один режим =====================
 
     [Fact]
-    public void Resolve_LocalWindows11_OwnRounded_RegionIsAuthority()
+    public void Resolve_LocalWindows11_DwmRounded_RegionNotNeeded()
     {
-        // Issue #195/#206 (1.0.2.4): и на локальной Windows 11 форму окна задаёт
-        // регион HWND (DWM-скруглению не доверяем — гонка первого кадра). Backdrop
-        // запрещён, фон непрозрачен.
+        // Issue #195/#206 (1.0.2.5): на локальной Windows 11 с композицией форму даёт
+        // DWM (антиалиасинг + системное ребро) — регион HWND не нужен, backdrop разрешён,
+        // фон непрозрачен.
         var mode = WindowBackdropModePolicy.Resolve(Inputs());
 
-        Assert.Equal(WindowBackdropMode.OwnRounded, mode);
-        Assert.False(WindowBackdropModePolicy.AllowsSystemBackdrop(mode));
-        Assert.True(WindowBackdropModePolicy.RequiresWindowRegion(mode));
+        Assert.Equal(WindowBackdropMode.DwmRounded, mode);
+        Assert.True(WindowBackdropModePolicy.AllowsSystemBackdrop(mode));
+        Assert.False(WindowBackdropModePolicy.RequiresWindowRegion(mode));
         Assert.True(WindowBackdropModePolicy.RequiresOpaqueWindowBackground(mode));
     }
 
@@ -263,10 +263,10 @@ public sealed class Issue195BackdropModeTests
         Assert.Contains("RoundedCorners.BottomLeft", body, StringComparison.Ordinal);
     }
 
-    // ===================== #206: регион с перерисовкой на ресайзе =====================
+    // ===================== #206-1: тихий регион на ресайзе =====================
 
     [Fact]
-    public void WmSize_ResizesRegionWithRedraw()
+    public void WmSize_ResizesRegionQuietlyDuringResize()
     {
         var helper = Squash(ReadProjectFile("Workspace1C", "Views", "WindowChromeHelper.cs"));
 
@@ -275,9 +275,10 @@ public sealed class Issue195BackdropModeTests
         Assert.True(sizeIdx >= 0 && enterIdx > sizeIdx, "Не найден блок WM_SIZE");
         string sizeBlock = helper[sizeIdx..enterIdx];
 
-        // Регион пересоздаётся С ПЕРЕРИСОВКОЙ (bRedraw=true) — иначе устаревшие пиксели
-        // у кромки («заливка поплыла»).
-        Assert.Contains("ResizeWindowRegion(window,redraw:true);", sizeBlock, StringComparison.Ordinal);
+        // Issue #206-1 (лечит R5): во время интерактивного ресайза регион обновляется
+        // «тихо» (bRedraw=false) — без полной перерисовки на каждом кадре; backdrop
+        // снимается. Одна перерисовка — на WM_EXITSIZEMOVE.
+        Assert.Contains("ResizeWindowRegion(window,redraw:!resizing);", sizeBlock, StringComparison.Ordinal);
         Assert.Contains("EnsureDwmBackdropForbidden(window)", sizeBlock, StringComparison.Ordinal);
     }
 }
