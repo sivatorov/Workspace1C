@@ -300,11 +300,21 @@ public static class WindowSizeMath
     /// <param name="RadiusDip">Радиус скругления рамки/содержимого в DIP.</param>
     /// <param name="FrameOptOut">Окно отключило видимую рамку/скругление (<c>ShowWindowFrame=false</c>).</param>
     /// <param name="DpiScale">Масштаб DPI окна (1.0 = 96 DPI).</param>
+    /// <param name="InsetPixels">
+    /// Issue #195-X5 (цикл 1.0.2.10): на сколько <b>физических</b> пикселей уменьшить
+    /// диаметр региона относительно арки AA-рамки. GDI-регион <c>CreateRoundRectRgn</c>
+    /// не имеет антиалиасинга и, совпадая с аркой WPF-рамки, «съедает» ~1 физический
+    /// пиксель кромки — тонкая 1-DIP линия у угла пропадает/«рвётся» (X5). Чтобы
+    /// регион <b>не обрезал больше</b>, чем рисует AA-рамка, его диаметр уменьшается на
+    /// 1–2 px (регион «вписывается» внутрь дуги рамки). Значение по умолчанию <c>0</c>
+    /// (прежнее поведение — чистая политика не меняет результат без явного инсета).
+    /// </param>
     public readonly record struct WindowRegionInputs(
         FrameCornerPolicy Policy,
         double RadiusDip,
         bool FrameOptOut,
-        double DpiScale);
+        double DpiScale,
+        int InsetPixels = 0);
 
     /// <summary>
     /// Решение о регионе окна: применять ли <c>SetWindowRgn</c> и каким диаметром
@@ -354,7 +364,16 @@ public static class WindowSizeMath
         var scale = inputs.DpiScale > 0 && !double.IsNaN(inputs.DpiScale)
             ? inputs.DpiScale
             : 1.0;
-        var diameter = (int)Math.Ceiling(inputs.RadiusDip * scale * 2);
-        return diameter >= 2 ? new(true, diameter) : new(false, 0);
+        var baseDiameter = (int)Math.Ceiling(inputs.RadiusDip * scale * 2);
+        if (baseDiameter < 2)
+            return new(false, 0);
+
+        // Issue #195-X5 (1.0.2.10): «регион не обрезает больше арки рамки». GDI-регион
+        // без AA, совпадая с аркой рамки, «съедал» ~1 физический пиксель кромки — линия
+        // у угла пропадала/«рвалась». Уменьшаем диаметр на InsetPixels (1–2 px), чтобы
+        // регион «вписался» внутрь AA-дуги рамки; но не ниже 2 (иначе нет скругления).
+        var inset = inputs.InsetPixels > 0 ? inputs.InsetPixels : 0;
+        var diameter = Math.Max(2, baseDiameter - inset);
+        return new(true, diameter);
     }
 }

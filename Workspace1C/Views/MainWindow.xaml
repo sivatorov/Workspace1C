@@ -194,6 +194,11 @@
          самого окна прозрачный, поэтому за круглой рамкой в четырёх углах ничего не
          рисуется. CornerRadius задаёт helper (как у диалогов), внутренний Grid сохраняет
          три строки разметки. -->
+    <!-- Issue #195-X4 (1.0.2.10): корневой контейнер содержимого и видимая рамка —
+         СИБЛИНГИ в общем внешнем Grid (как contentHost и frame у диалогов). Клип
+         охватывающего слоя НЕ обрезает рамку, поэтому её AA-дуга цела (нет X5), а
+         скругление каждого угла окна имеет ровно один видимый источник. -->
+    <Grid>
     <Border x:Name="RootContentHost">
         <Grid>
         <Grid.RowDefinitions>
@@ -4105,17 +4110,20 @@
             </Border>
         </Grid>
 
-        <!-- Видимая рамка окна (issue #273): даже при отключённых системных эффектах/тенях
-             (терминал, виртуализация) окно остаётся различимым, а не сливается с фоном.
-             Перекрывает всё окно (RowSpan/высокий ZIndex), но не перехватывает мышь.
-             CornerRadius синхронизируется с фактическим скруглением DWM (issue #126):
-             стартовое значение 0, актуальный радиус выставляет
-             WindowChromeHelper.AttachFrameCornerTracking после показа окна. -->
-        <Border x:Name="WindowFrameBorder" Grid.RowSpan="100" Panel.ZIndex="2000"
-                IsHitTestVisible="False" Focusable="False"
-                BorderBrush="{DynamicResource BorderBrushColor}"
-                BorderThickness="1" CornerRadius="0"/>
-
         </Grid>
     </Border>
+
+    <!-- Видимая рамка окна (issue #273): даже при отключённых системных эффектах/тенях
+         (терминал, виртуализация) окно остаётся различимым, а не сливается с фоном.
+         Перекрывает всё окно (высокий ZIndex), но не перехватывает мышь.
+         CornerRadius синхронизируется с фактическим скруглением DWM (issue #126):
+         стартовое значение 0, актуальный радиус выставляет
+         WindowChromeHelper.AttachFrameCornerTracking после показа окна.
+         Issue #195-X4 (1.0.2.10): рамка — СИБЛИНГ клипуемого RootContentHost (как frame
+         у диалогов), а не его ребёнок: клип охватывающего слоя её не обрезает. -->
+    <Border x:Name="WindowFrameBorder" Panel.ZIndex="2000"
+            IsHitTestVisible="False" Focusable="False"
+            BorderBrush="{DynamicResource BorderBrushColor}"
+            BorderThickness="1" CornerRadius="0"/>
+    </Grid>
 </Window>

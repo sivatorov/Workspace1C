@@ -47,6 +47,16 @@ namespace Workspace1C
         /// </summary>
         private const double FrameContentCornerRadius = WindowSizeMath.DefaultContentCornerRadius;
 
+        /// <summary>
+        /// Issue #195-X5 (цикл 1.0.2.10): на сколько <b>физических</b> пикселей
+        /// уменьшается диаметр региона HWND относительно арки AA-рамки. GDI-регион
+        /// (<c>CreateRoundRectRgn</c>) без антиалиасинга, совпадая с аркой рамки,
+        /// «съедал» ~1 физический пиксель кромки — тонкая 1-DIP линия у угла
+        /// пропадала/«рвалась» (X5). Инсет 1–2 px «вписывает» регион внутрь дуги
+        /// рамки, чтобы регион <b>не обрезал больше</b>, чем рисует рамка.
+        /// </summary>
+        private const int RegionArcInsetPixels = 2;
+
         // Issue #195-D (1.0.2.6): инсет штриха FrameStrokeInset убран — он сдвигал
         // внешний край рамки внутрь ~на 1 px («рамка на пиксель меньше» — E). Рамка
         // рисуется строго внутри формы без Margin (см. ApplyLayerCornerRadius).
@@ -1690,6 +1700,26 @@ namespace Workspace1C
         }
 
         /// <summary>
+        /// Issue #195-U (цикл 1.0.2.10): <b>ЕДИНЫЙ</b> помощник скругления слоя окна —
+        /// один путь отрисовки для главного окна (<c>RootContentHost</c>) и диалогов
+        /// (<c>contentHost</c>). Набор углов берётся из единой политики
+        /// <see cref="WindowContentRoundingPolicy.ResolveLayerClipCorners"/> (а не жёстко
+        /// <c>RoundedCorners.All</c>), а <see cref="Border.CornerRadius"/> и
+        /// <see cref="UIElement.Clip"/> задаются ВМЕСТЕ через
+        /// <see cref="ApplyLayerRounding"/> — поэтому расхождение «только главное окно»
+        /// (X4) становится невозможным по построению.
+        /// </summary>
+        private static void ApplyWindowLayerRounding(
+            Window window, FrameworkElement element,
+            WindowContentRoundingPolicy.WindowRoundingLayer layer)
+        {
+            double radius = GetFrameTracking(window)?.LastRadius ?? 0;
+            bool maximized = window.WindowState == WindowState.Maximized;
+            var corners = WindowContentRoundingPolicy.ResolveLayerClipCorners(layer, radius, maximized);
+            ApplyLayerRounding(element, radius, corners);
+        }
+
+        /// <summary>
         /// Строит скруглённый прямоугольник с РАЗНЫМ радиусом по углам (issue #195):
         /// скругляются только углы из <paramref name="corners"/> (остальные прямые).
         /// Используется, чтобы шапка скругляла только верхние углы, а низ заголовка
@@ -2571,11 +2601,15 @@ namespace Workspace1C
                 // WindowSizeMath (общий источник радиуса с рамкой/клипом). На Windows 11,
                 // где DWM скругляет окно сам, регион НЕ применяется — жёсткий SetWindowRgn
                 // резал сглаженную кромку и ломал системную тень.
+                // Issue #195-X5 (1.0.2.10): регион «не обрезает больше арки рамки» —
+                // диаметр уменьшается на 2 физических пикселя (InsetPixels), чтобы AA-дуга
+                // рамки оказалась ВНУТРИ региона и не «рвалась» жёсткой GDI-кромкой.
                 var region = WindowSizeMath.ResolveWindowRegion(new WindowSizeMath.WindowRegionInputs(
                     Policy: policy.Policy,
                     RadiusDip: radius,
                     FrameOptOut: !GetShowWindowFrame(window),
-                    DpiScale: GetWindowDpiScale(window).X));
+                    DpiScale: GetWindowDpiScale(window).X,
+                    InsetPixels: RegionArcInsetPixels));
 
                 // Issue #195-C/-D/-E: рамка и шапка — производные авторитета формы.
                 // В System (DwmRounded) свою рамку скрывает (ребро/тень рисует DWM),
@@ -3603,8 +3637,14 @@ namespace Workspace1C
                 bool maximized = window.WindowState == WindowState.Maximized;
                 if (WindowContentRoundingPolicy.ShouldClipOutermostOpaqueLayer(radius, maximized))
                 {
-                    ApplyRoundedCornersClip(
-                        contentRoot, radius, WindowContentRoundingPolicy.RoundedCorners.All);
+                    // Issue #195-X4 (1.0.2.10): охватывающий непрозрачный слой скругляет
+                    // ТОЛЬКО внешние (нижние) углы окна — набор углов берётся из единой
+                    // политики (Content → Bottom), а не жёстко все четыре угла. Верхние
+                    // углы окна/шапки даёт авторитет формы (регион/DWM) + видимая рамка,
+                    // поэтому низ заголовка не получает второго арка (нет X4).
+                    ApplyWindowLayerRounding(
+                        window, contentRoot,
+                        WindowContentRoundingPolicy.WindowRoundingLayer.Content);
                 }
                 else
                 {

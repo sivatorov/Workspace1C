@@ -199,6 +199,16 @@ public sealed class Issue195UnifiedChromeTests
         Assert.Contains("CornerRadius = new CornerRadius(0)", helper, StringComparison.Ordinal);
         Assert.DoesNotContain("ApplyLayerRounding(contentRoot, layerRadius,", helper, StringComparison.Ordinal);
         Assert.DoesNotContain("ApplyLayerRounding(content, layerRadius,", helper, StringComparison.Ordinal);
+
+        // Issue #195-X4 (1.0.2.10): охватывающий слой скругляет ТОЛЬКО нижние (внешние)
+        // углы — набор углов берётся из единой политики (Content → Bottom), а не жёстко
+        // все четыре угла. Верхние углы окна/шапки даёт авторитет формы + видимая рамка,
+        // поэтому низ заголовка не получает второго арка.
+        Assert.Equal(
+            WindowContentRoundingPolicy.RoundedCorners.Bottom,
+            WindowContentRoundingPolicy.ResolveLayerClipCorners(
+                WindowContentRoundingPolicy.WindowRoundingLayer.Content,
+                WindowSizeMath.DefaultContentCornerRadius, maximized: false));
     }
 
     [Fact]
