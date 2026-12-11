@@ -50,8 +50,10 @@
 - BLOCKED: 0
 - NEEDS_CLARIFICATION: 0
 - Комментарии: 0/1
-- Релиз: сборки Windows/Linux версии **1.0.2.11** собраны и протестированы (ЭТАПЫ 11–12 — DONE);
-  публикация (тег/GitHub Release/Telegram) — ожидает (ЭТАПЫ 13–17 — отдельные задачи)
+- Релиз: **`v1.0.2.11` опубликован (Latest) 2026-12-11T12:42:57Z**; сборки Windows/Linux версии
+  **1.0.2.11** собраны и протестированы (ЭТАПЫ 11–12 — DONE); публикация (коммит/push/тег/GitHub
+  Release) — **DONE** (ЭТАПЫ 13–14); Telegram — отправлена релизным CI ровно один раз, **ожидает
+  проверки** (ЭТАП 16); комментарий в #195 и итоговый отчёт — ожидают (ЭТАПЫ 15, 17)
 
 ### ЭТАПЫ 1–4 — Изучение проекта, Issues, отбор, реестр — DONE — 2026-12-11
 
@@ -242,6 +244,51 @@
 - Артефакты ЭТАПА 11 подтверждены: один файл в `dist/` каждой платформы; версия `1.0.2.11` в
   `FileVersion`/метаданных. Публикация (тег/GitHub Release/Telegram) — **не выполнялась**
   (ЭТАПЫ 13–17 — отдельные задачи); Issues не тронуты; коммитов/push/тегов нет.
+
+### ЭТАП 13 — Публикация изменений — DONE — 2026-12-11
+
+- Статус: **DONE**. Подготовлена новость Telegram
+  [`docs/_telegram_msg_v1.0.2.11.txt`](docs/_telegram_msg_v1.0.2.11.txt:1) (UTF-8 **без BOM**, **1242**
+  символа ≤ 4096, обязательная ссылка на релиз присутствует; по образцу
+  [`docs/_telegram_msg_v1.0.2.10.txt`](docs/_telegram_msg_v1.0.2.10.txt:1); не дублирует прошлые версии).
+- Проверка отсутствия повторной публикации: тег `v1.0.2.11` локально **отсутствовал** (пусто);
+  GitHub Release `v1.0.2.11` — **not found** (`gh release view`). Повтор не выполнялся.
+- Коммит: **`3cb4502e`** (`3cb4502eb78ab2f7f9b2127a131d23478c87b59a`), 15 файлов, +801/−48.
+  Сообщение: `1.0.2.11: #195 - видимая линия/ребро скругления окон (X5, RDP)`.
+- Файлы коммита: `CHANGELOG.md`, `README.md`, `RELEASE_PROGRESS.md`,
+  `Workspace1C/Workspace1C.csproj`, `Workspace1C/Services/WindowSizeMath.cs`,
+  `Workspace1C/Views/WindowChromeHelper.cs`, `Workspace1C.Tests/Issue126WindowRegionTests.cs`,
+  `Workspace1C.Tests/Issue195BackdropOrderTests.cs`, `Workspace1C.Tests/Issue195RdpRoundingTests.cs`,
+  `Workspace1C.Tests/Issue195Stage6Tests.cs`, `Workspace1C.Tests/Issue195UnifiedChromeTests.cs`,
+  `Workspace1C.Tests/Issue195WindowCornerClipTests.cs`,
+  `Workspace1C.Tests/Issue195OwnRoundedGeometryTests.cs` (новый),
+  `rel_notes_1.0.2.11.md` (новый), `docs/_telegram_msg_v1.0.2.11.txt` (новый).
+- `git diff --cached --check` — **без пробельных ошибок**; временные `_*.log`/`dist/`/`plans/` в индекс
+  **не попали**.
+- Push `main`: `5fd6fbcf..3cb4502e` — успешно; `main...origin/main` **без «ahead»**; локальный и
+  удалённый `HEAD` совпадают (`3cb4502e`).
+
+### ЭТАП 14 — Git tag и GitHub Release — DONE — 2026-12-11
+
+- Статус: **DONE**. Аннотированный тег **`v1.0.2.11`** (сообщение `Workspace 1C 1.0.2.11`) создан и
+  запушен: `* [new tag] v1.0.2.11 -> v1.0.2.11`; удалённый ref `refs/tags/v1.0.2.11`
+  (`2b1c44fc2d8c2f98c2ffea8d68f53930f1de6b60`).
+- Релизный CI (push тега `v1.0.2.11`): прогон **`48784475199`** —
+  [actions/runs/48784475199](https://github.com/sivatorov/Workspace1C/actions/runs/48784475199) —
+  **conclusion = success** (2026-12-11T12:43:00Z). Job'ы: «Проверка входных параметров сборки» ✓,
+  «Windows (WPF, single-file)» ✓, «Linux (Avalonia, single-file)» ✓, «GitHub Release» ✓ (шаги «Текст
+  релиза», «Публикация релиза», «Новость в Telegram» — все ✓).
+- GitHub Release **`v1.0.2.11`** (Latest): name `Workspace 1C 1.0.2.11`, `isDraft=false`,
+  `isPrerelease=false`, published `2026-12-11T12:42:57Z`, `targetCommitish = 3cb4502e` (совпадает с
+  коммитом), URL <https://github.com/sivatorov/Workspace1C/releases/tag/v1.0.2.11>.
+- Ассеты (оба прикреплены):
+  - `Workspace1C.exe` — **85 857 743** байт (≈81.9 MB); sha256
+    `825ea8d428a7c5cde3e9ab066dd387e834ce44452b006a7847bf792cb576f072`.
+  - `Workspace1C-linux-x64` — **54 144 549** байт (≈51.6 MB); sha256
+    `9ad019eb43349a90d506114052ffe65bc7b27cd812ab5fcd5143a5e19d413ea8`.
+- **Статус Telegram:** новость отправлена релизным CI **ровно один раз** (шаг «Новость в Telegram» —
+  success); **ожидает проверки** — ЭТАП 16.
+- Issues **не комментировались**; итоговый отчёт **не формировался** (ЭТАПЫ 15–17 — отдельные задачи).
 
 ## Текущий цикл 1.0.2.10 — реестр и статус — 2026-12-11
 
