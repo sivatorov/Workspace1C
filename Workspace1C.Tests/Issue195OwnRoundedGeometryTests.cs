@@ -7,17 +7,24 @@ using Xunit;
 namespace Workspace1C.Tests;
 
 /// <summary>
-/// Issue #195-X5 (цикл 1.0.2.11): видимая линия скругления в RDP. Радиус ВИДИМОЙ рамки
-/// и диаметр региона HWND <b>развязаны</b> единым чистым помощником
+/// Issue #195-X5 (1.0.2.11) / X7a (1.0.2.13): видимая линия скругления в RDP. Радиус
+/// ВИДИМОЙ рамки и диаметр региона HWND <b>развязаны</b> единым чистым помощником
 /// <see cref="WindowSizeMath.ResolveOwnRoundedGeometry"/>: радиус рамки = радиус политики
-/// (НЕ производный от диаметра региона), диаметр региона уменьшен на зазор так, что
-/// регион лежит <b>строго внутри</b> AA-дуги рамки (<c>R_региона < R_рамки</c>).
+/// (НЕ производный от диаметра региона), диаметр региона уменьшен на <b>малый</b> зазор
+/// так, что арка региона почти совпадает с аркой рамки (<c>R_региона ≈ R_рамки</c>,
+/// инвариант <c>R_региона ≤ R_рамки</c>).
 /// <para>
 /// Причина X5: GDI-регион <c>CreateRoundRectRgn</c> без антиалиасинга, совпадая с аркой
-/// WPF-рамки, срезал внешнюю половину 1-DIP AA-штриха — линия невидима. Раньше
+/// WPF-рамки, мог срезать внешнюю часть AA-штриха — линия невидима. Раньше
 /// <c>frameRadius</c> выводился из <c>region.DiameterPixels</c>, поэтому зазор двигал и
-/// регион, и рамку вместе (дуги совпадали). Теперь рамка следует политике, а регион
-/// вписан внутрь дуги с запасом.
+/// регион, и рамку вместе (дуги совпадали).
+/// </para>
+/// <para>
+/// Причина X7 (1.0.2.13): большой зазор (5 px) делал радиус региона заметно меньше
+/// радиуса рамки; из-за геометрии скруглённого угла (меньший радиус сохраняет больше
+/// площади у угла) кромка региона оказывалась СНАРУЖИ дуги рамки — за рамкой выглядывала
+/// непрозрачная подложка окна. Зазор снижен до <c>1</c>: регион не выступает за рамку,
+/// а утолщённая рамка (X7b) перекрывает остаточную субпиксельную полосу.
 /// </para>
 /// </summary>
 public sealed class Issue195OwnRoundedGeometryTests
@@ -44,16 +51,18 @@ public sealed class Issue195OwnRoundedGeometryTests
     // ===================== Юнит: развязка радиуса рамки и диаметра региона =====================
 
     [Theory]
-    [InlineData(1.0, 15)]
-    [InlineData(1.25, 20)]
-    [InlineData(1.5, 25)]
-    [InlineData(2.0, 35)]
-    public void OwnRoundedGeometry_RegionStrictlyInsideFrameArc_OnDpiMatrix(double scale, int expectedDiameter)
+    [InlineData(1.0, 19)]
+    [InlineData(1.25, 24)]
+    [InlineData(1.5, 29)]
+    [InlineData(2.0, 39)]
+    public void OwnRoundedGeometry_RegionArcNotOutsideFrame_OnDpiMatrix(double scale, int expectedDiameter)
     {
-        // Матрица DPI: регион строго внутри дуги рамки (R_региона < R_рамки), зазор
-        // в физических пикселях ≥ 2.4 (ориентир §2.3 дизайна) — AA-штрих рамки целиком
-        // лежит внутри региона и не срезается жёстким GDI-клипом.
-        const int inset = 5;
+        // Issue #195-X7a (1.0.2.13): зазор региона снижен (0..1) — арка региона почти
+        // совпадает с аркой видимой рамки (R_региона ≈ R_рамки). Инвариант: кромка региона
+        // НЕ выходит за дугу рамки (R_региона ≤ R_рамки), поэтому за рамкой не остаётся
+        // полосы непрозрачного фона окна (X7). Жёсткая GDI-кромка не «резче» рамки — AA-штрих
+        // не срезается (X5 не возвращается), а остаток перекрывает утолщённая рамка (X7b).
+        const int inset = 1;
         var geometry = WindowSizeMath.ResolveOwnRoundedGeometry(
             WindowSizeMath.FrameCornerPolicy.ContentRadius,
             WindowSizeMath.DefaultContentCornerRadius,
@@ -64,32 +73,34 @@ public sealed class Issue195OwnRoundedGeometryTests
         // Радиус рамки = радиус политики (НЕ производный от региона).
         Assert.Equal(WindowSizeMath.DefaultContentCornerRadius, geometry.FrameRadiusDip, precision: 6);
 
-        // R_региона (DIP) строго меньше R_рамки (DIP).
+        // Инвариант X7a: кромка региона не снаружи арки рамки (R_региона ≤ R_рамки).
         double regionRadiusDip = geometry.RegionDiameterPixels / 2.0 / scale;
-        Assert.True(regionRadiusDip < geometry.FrameRadiusDip,
-            $"R_региона={regionRadiusDip} должен быть < R_рамки={geometry.FrameRadiusDip} (scale={scale})");
+        Assert.True(regionRadiusDip <= geometry.FrameRadiusDip + 1e-9,
+            $"R_региона={regionRadiusDip} должен быть ≤ R_рамки={geometry.FrameRadiusDip} (scale={scale})");
 
-        // Зазор в физических пикселях ≈ inset/2 ≥ 2.4 px.
+        // Арка региона ≈ арка рамки: зазор ≤ 1 физического пикселя.
         double gapPixels = geometry.FrameRadiusDip * scale - geometry.RegionDiameterPixels / 2.0;
-        Assert.True(gapPixels >= 2.4,
-            $"Зазор R_рамки−R_региона={gapPixels}px должен быть ≥ 2.4px (scale={scale})");
-        // Запас (пиксели) ≈ 0.4142·зазора — больше нуля (рамка видна).
-        Assert.True(0.4142 * gapPixels > 0);
+        Assert.InRange(gapPixels, 0.0, 1.0);
+
+        // Диаметр не больше базового ceil(radius·scale·2) и не ниже 2.
+        int baseDiameter = (int)Math.Ceiling(WindowSizeMath.DefaultContentCornerRadius * scale * 2);
+        Assert.True(geometry.RegionDiameterPixels <= baseDiameter);
+        Assert.True(geometry.RegionDiameterPixels >= 2);
     }
 
     [Fact]
-    public void OwnRoundedGeometry_RdpWin11_SystemRadius8_RegionInside()
+    public void OwnRoundedGeometry_RdpWin11_SystemRadius8_RegionNearFrameArc()
     {
-        // RDP + Win11 + композиция: радиус политики — системный (8). Регион вписан
-        // внутрь дуги (R_региона = 5.5 < 8), зазор 2.5px.
+        // RDP + Win11 + композиция: радиус политики — системный (8). Регион почти совпадает
+        // с аркой рамки (R_региона = 7.5 ≤ 8, зазор 0.5px) — полосы фона за рамкой нет (X7).
         var geometry = WindowSizeMath.ResolveOwnRoundedGeometry(
             WindowSizeMath.FrameCornerPolicy.ContentRadius, 8,
-            frameOptOut: false, dpiScale: 1.0, regionInsetPixels: 5);
+            frameOptOut: false, dpiScale: 1.0, regionInsetPixels: 1);
 
         Assert.True(geometry.RegionApply);
         Assert.Equal(8, geometry.FrameRadiusDip, precision: 6);
-        Assert.Equal(11, geometry.RegionDiameterPixels); // ceil(8·1·2) − 5 = 11
-        Assert.True(geometry.RegionDiameterPixels / 2.0 / 1.0 < geometry.FrameRadiusDip);
+        Assert.Equal(15, geometry.RegionDiameterPixels); // ceil(8·1·2) − 1 = 15
+        Assert.True(geometry.RegionDiameterPixels / 2.0 / 1.0 <= geometry.FrameRadiusDip);
     }
 
     [Fact]
@@ -111,7 +122,7 @@ public sealed class Issue195OwnRoundedGeometryTests
         // регион не применяется; диаметр 0.
         var optOut = WindowSizeMath.ResolveOwnRoundedGeometry(
             WindowSizeMath.FrameCornerPolicy.ContentRadius, 10,
-            frameOptOut: true, dpiScale: 1.0, regionInsetPixels: 5);
+            frameOptOut: true, dpiScale: 1.0, regionInsetPixels: 1);
         Assert.False(optOut.RegionApply);
         Assert.Equal(0, optOut.RegionDiameterPixels);
 
@@ -124,14 +135,14 @@ public sealed class Issue195OwnRoundedGeometryTests
                  })
         {
             var straight = WindowSizeMath.ResolveOwnRoundedGeometry(
-                policy, 10, frameOptOut: false, dpiScale: 1.0, regionInsetPixels: 5);
+                policy, 10, frameOptOut: false, dpiScale: 1.0, regionInsetPixels: 1);
             Assert.False(straight.RegionApply);
             Assert.Equal(0, straight.RegionDiameterPixels);
         }
 
         var zeroRadius = WindowSizeMath.ResolveOwnRoundedGeometry(
             WindowSizeMath.FrameCornerPolicy.ContentRadius, 0,
-            frameOptOut: false, dpiScale: 1.0, regionInsetPixels: 5);
+            frameOptOut: false, dpiScale: 1.0, regionInsetPixels: 1);
         Assert.False(zeroRadius.RegionApply);
         Assert.Equal(0, zeroRadius.RegionDiameterPixels);
     }
@@ -141,15 +152,15 @@ public sealed class Issue195OwnRoundedGeometryTests
     {
         var nan = WindowSizeMath.ResolveOwnRoundedGeometry(
             WindowSizeMath.FrameCornerPolicy.ContentRadius, 10,
-            frameOptOut: false, dpiScale: double.NaN, regionInsetPixels: 5);
+            frameOptOut: false, dpiScale: double.NaN, regionInsetPixels: 1);
         Assert.True(nan.RegionApply);
-        Assert.Equal(15, nan.RegionDiameterPixels);
+        Assert.Equal(19, nan.RegionDiameterPixels);
 
         var zero = WindowSizeMath.ResolveOwnRoundedGeometry(
             WindowSizeMath.FrameCornerPolicy.ContentRadius, 10,
-            frameOptOut: false, dpiScale: 0, regionInsetPixels: 5);
+            frameOptOut: false, dpiScale: 0, regionInsetPixels: 1);
         Assert.True(zero.RegionApply);
-        Assert.Equal(15, zero.RegionDiameterPixels);
+        Assert.Equal(19, zero.RegionDiameterPixels);
     }
 
     [Fact]
@@ -164,15 +175,17 @@ public sealed class Issue195OwnRoundedGeometryTests
         Assert.True(noInset.Apply);
         Assert.Equal(20, noInset.DiameterPixels);
 
+        // Тот же расчёт с боевым зазором X7a (1 px): результаты помощников совпадают.
         var withInset = WindowSizeMath.ResolveWindowRegion(new WindowSizeMath.WindowRegionInputs(
             Policy: WindowSizeMath.FrameCornerPolicy.ContentRadius,
             RadiusDip: WindowSizeMath.DefaultContentCornerRadius,
-            FrameOptOut: false, DpiScale: 1.0, InsetPixels: 5));
+            FrameOptOut: false, DpiScale: 1.0, InsetPixels: 1));
         var geometry = WindowSizeMath.ResolveOwnRoundedGeometry(
             WindowSizeMath.FrameCornerPolicy.ContentRadius,
             WindowSizeMath.DefaultContentCornerRadius,
-            frameOptOut: false, dpiScale: 1.0, regionInsetPixels: 5);
+            frameOptOut: false, dpiScale: 1.0, regionInsetPixels: 1);
         Assert.Equal(geometry.RegionDiameterPixels, withInset.DiameterPixels);
+        Assert.Equal(19, withInset.DiameterPixels);
     }
 
     // ===================== Source-guard: боевой путь =====================
@@ -215,12 +228,13 @@ public sealed class Issue195OwnRoundedGeometryTests
     [Fact]
     public void SourceGuard_RegionArcInsetWired()
     {
-        // Зазор региона (RegionArcInsetPixels) подключён к единому помощнику.
+        // Issue #195-X7a (1.0.2.13): зазор региона (RegionArcInsetPixels) снижен до 1 и
+        // подключён к единому помощнику — регион почти совпадает с аркой видимой рамки.
         var helper = ReadProjectFile("Workspace1C", "Views", "WindowChromeHelper.cs");
         var code = Squash(helper);
 
         Assert.Contains("regionInsetPixels:RegionArcInsetPixels", code, StringComparison.Ordinal);
-        Assert.Contains("privateconstintRegionArcInsetPixels=5;", code, StringComparison.Ordinal);
+        Assert.Contains("privateconstintRegionArcInsetPixels=1;", code, StringComparison.Ordinal);
     }
 
     [Fact]

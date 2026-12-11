@@ -169,6 +169,28 @@ public sealed class Issue206ResizeRegionTests
     }
 
     [Fact]
+    public void RegionDiameter_WithX7aInset_MatchesOwnRoundedGeometry()
+    {
+        // Issue #195-X7a (1.0.2.13): при ресайзе диаметр региона берётся тем же расчётом,
+        // что и на первом кадре, с боевым зазором (1 px) — регион не «плывёт» и не выходит
+        // за арку видимой рамки (R_региона ≤ R_рамки).
+        const int inset = 1;
+        var region = WindowSizeMath.ResolveWindowRegion(new WindowSizeMath.WindowRegionInputs(
+            Policy: WindowSizeMath.FrameCornerPolicy.ContentRadius,
+            RadiusDip: WindowSizeMath.DefaultContentCornerRadius,
+            FrameOptOut: false, DpiScale: 1.25, InsetPixels: inset));
+        var geometry = WindowSizeMath.ResolveOwnRoundedGeometry(
+            WindowSizeMath.FrameCornerPolicy.ContentRadius,
+            WindowSizeMath.DefaultContentCornerRadius,
+            frameOptOut: false, dpiScale: 1.25, regionInsetPixels: inset);
+
+        Assert.True(region.Apply);
+        Assert.Equal(geometry.RegionDiameterPixels, region.DiameterPixels);
+        Assert.Equal(24, region.DiameterPixels);
+        Assert.True(region.DiameterPixels / 2.0 / 1.25 <= WindowSizeMath.DefaultContentCornerRadius);
+    }
+
+    [Fact]
     public void ResizeWindowRegion_SkipsWhenRegionNotApplied()
     {
         // Регион не нужен (Windows 11 с системным скруглением/maximized/opt-out): пересчёт

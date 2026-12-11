@@ -55,7 +55,7 @@ namespace Workspace1C.Services
                 runMode ??= OneCRunMode.Managed;
             }
 
-            var exePath = FindExecutable(ResolveLaunchVersion(infobase, architecture), architecture, clientType, mode);
+            var exePath = FindExecutableWithArchFallback(infobase, architecture, clientType, mode);
             if (string.IsNullOrEmpty(exePath))
             {
                 var archLabel = architecture == OneCArchitecture.x64
@@ -232,6 +232,45 @@ namespace Workspace1C.Services
                     if (File.Exists(path))
                         return path;
                 }
+            }
+
+            return null;
+        }
+
+        /// <summary>
+        /// Ищет исполняемый файл для интерактивного запуска базы (Предприятие и Конфигуратор)
+        /// с фолбэком по разрядности (issue #208, паритет с Windows). Сначала пробуется
+        /// выбранная разрядность <paramref name="preferred"/>; если платформа этой разрядности
+        /// не установлена — берётся противоположная установленная. Версия для фолбэка
+        /// пересчитывается <see cref="ResolveLaunchVersion"/> для целевой разрядности
+        /// (она зависит от разрядности). Произвольный «стартер» как фолбэк не годится
+        /// (issues #150, #28). Факт фолбэка пишется в лог.
+        /// </summary>
+        /// <param name="infobase">Информационная база.</param>
+        /// <param name="preferred">Выбранная (предпочтительная) разрядность.</param>
+        /// <param name="clientType">Тип клиента (тонкий/толстый) или null — авто.</param>
+        /// <param name="mode">Режим запуска (Предприятие или Конфигуратор).</param>
+        /// <returns>Путь к бинарнику или null, если ни одна разрядность не найдена.</returns>
+        internal static string? FindExecutableWithArchFallback(
+            Infobase infobase, OneCArchitecture preferred,
+            OneCClientType? clientType, OneCLaunchMode mode)
+        {
+            var exe = FindExecutable(ResolveLaunchVersion(infobase, preferred), preferred, clientType, mode);
+            if (!string.IsNullOrEmpty(exe))
+                return exe;
+
+            var other = preferred == OneCArchitecture.x64 ? OneCArchitecture.x86 : OneCArchitecture.x64;
+            var fallback = FindExecutable(ResolveLaunchVersion(infobase, other), other, clientType, mode);
+
+            // Произвольный «стартер» как фолбэк по разрядности не годится (issues #150, #28).
+            if (!string.IsNullOrEmpty(fallback) &&
+                !fallback.EndsWith("1CEStart.exe", StringComparison.OrdinalIgnoreCase))
+            {
+                var preferredLabel = preferred == OneCArchitecture.x64 ? "x64" : "x86";
+                var otherLabel = other == OneCArchitecture.x64 ? "x64" : "x86";
+                GetLogger()?.Info(
+                    $"Запуск «{infobase.Name}»: платформа разрядности {preferredLabel} не найдена — используется установленная {otherLabel} (issue #208).");
+                return fallback;
             }
 
             return null;

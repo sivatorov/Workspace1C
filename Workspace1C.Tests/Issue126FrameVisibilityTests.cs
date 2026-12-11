@@ -135,6 +135,29 @@ public sealed class Issue126FrameVisibilityTests
     }
 
     [Fact]
+    public void Resolve_OwnRoundedAuthority_ThickensFrame()
+    {
+        // Issue #195-X7b (1.0.2.13): в режиме собственного скругления (OwnRounded, WPF
+        // передаёт AuthorityDwmDrawsEdge=false) рамка утолщена — сплошная линия
+        // перекрывает жёсткую кромку GDI-региона и субпиксельную полосу фона за дугой.
+        var ownRounded = WindowFramePolicy.Resolve(new WindowFrameInputs(
+            CompositionEnabled: true, OsRoundsWindows: false, DwmStateKnown: false,
+            DwmRounded: false, Maximized: false, RemoteSession: true, DpiScale: 1.0,
+            AuthorityDwmDrawsEdge: false));
+
+        Assert.True(ownRounded.StrengthenContrast);
+        Assert.Equal(WindowFramePolicy.OwnRoundedFrameThicknessDip, ownRounded.ThicknessDip);
+        Assert.True(ownRounded.ThicknessDip > WindowFramePolicy.FrameThicknessDip);
+
+        // Явный авторитет DwmRounded — толщина прежняя (поведение Windows 11 не меняется).
+        var dwm = WindowFramePolicy.Resolve(new WindowFrameInputs(
+            CompositionEnabled: true, OsRoundsWindows: true, DwmStateKnown: true,
+            DwmRounded: true, Maximized: false, RemoteSession: false, DpiScale: 1.0,
+            AuthorityDwmDrawsEdge: true));
+        Assert.Equal(WindowFramePolicy.FrameThicknessDip, dwm.ThicknessDip);
+    }
+
+    [Fact]
     public void Resolve_CompositionDisabled_EnablesFallback()
     {
         // Композиция DWM выключена — даже если остальные признаки «как на Windows 11»,

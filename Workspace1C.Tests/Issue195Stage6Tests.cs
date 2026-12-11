@@ -218,12 +218,12 @@ public sealed class Issue195Stage6Tests
     [Fact]
     public void SourceGuard_FrameFollowsRegionArc_AndRegionInsetWired()
     {
-        // Issue #195-X5 (цикл 1.0.2.11): рамка и регион РАЗВЯЗАНЫ — боевой путь
-        // БОЛЬШЕ НЕ выводит радиус рамки из region.DiameterPixels (старая связка
+        // Issue #195-X5 (1.0.2.11) / X7a (1.0.2.13): рамка и регион РАЗВЯЗАНЫ — боевой
+        // путь БОЛЬШЕ НЕ выводит радиус рамки из region.DiameterPixels (старая связка
         // устраняемая: инсет двигал и регион, и рамку вместе). Обе величины приходят
         // из единого чистого помощника ResolveOwnRoundedGeometry: радиус рамки = радиус
-        // политики, диаметр региона = base − зазор (R_региона < R_рамки). Регион
-        // остаётся авторитетом формы (SetWindowRgn).
+        // политики, диаметр региона = base − зазор (R_региона ≈ R_рамки, инвариант
+        // R_региона ≤ R_рамки). Регион остаётся авторитетом формы (SetWindowRgn).
         var helper = ReadProjectFile("Workspace1C", "Views", "WindowChromeHelper.cs");
         var code = Squash(helper);
 
@@ -240,9 +240,9 @@ public sealed class Issue195Stage6Tests
             "newWindowSizeMath.WindowRegionResult(geometry.RegionApply,geometry.RegionDiameterPixels)",
             code, StringComparison.Ordinal);
         Assert.Contains("ApplyWindowRegion(window,hwnd,region)", code, StringComparison.Ordinal);
-        // Зазор региона подключён к помощнику (RegionArcInsetPixels).
+        // Зазор региона подключён к помощнику (RegionArcInsetPixels); X7a снизил его до 1.
         Assert.Contains("regionInsetPixels:RegionArcInsetPixels", code, StringComparison.Ordinal);
-        Assert.Contains("privateconstintRegionArcInsetPixels=5;", code, StringComparison.Ordinal);
+        Assert.Contains("privateconstintRegionArcInsetPixels=1;", code, StringComparison.Ordinal);
         // Единый радиус региона/рамки/клипа: ApplyLayerCornerRadius(window, mode, frameRadius).
         Assert.Contains("ApplyLayerCornerRadius(window,mode,frameRadius);", code, StringComparison.Ordinal);
     }

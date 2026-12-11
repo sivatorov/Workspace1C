@@ -115,6 +115,17 @@ public static class WindowFramePolicy
     public const double FrameThicknessDip = 1.0;
 
     /// <summary>
+    /// Issue #195-X7b (цикл 1.0.2.13): толщина видимой рамки в режиме <b>собственного</b>
+    /// скругления (<c>OwnRounded</c>: RDP/Windows 10/композиция off). Тонкая 1-DIP линия
+    /// у угла могла «эродироваться» жёсткой GDI-кромкой региона (риск X5) и не
+    /// перекрывала субпиксельную полосу фона за дугой рамки (X7). Утолщение (прямая
+    /// подсказка репортёра «рамка по скруглению должна быть толще») делает линию
+    /// сплошной и закрывает кромку региона. В <c>DwmRounded</c> (системное ребро/тень
+    /// рисует DWM) толщина остаётся <see cref="FrameThicknessDip"/>.
+    /// </summary>
+    public const double OwnRoundedFrameThicknessDip = 2.0;
+
+    /// <summary>
     /// Предел осветления рамки (issue #195-C, цикл 1.0.2.7): чуть ниже белого, чтобы
     /// линия оставалась видимой, но не «уходила в белый» (в светлой теме рамка не
     /// белая). Подбор минимального смещения всё равно держится далеко от предела.
@@ -129,7 +140,11 @@ public static class WindowFramePolicy
     /// версии ОС): рамка обычная 1 DIP без усиления контраста и без линии тени —
     /// поведение Windows 11 не меняется;</item>
     /// <item>иначе (Windows 10/RDP, композиция выключена, DWM сообщил «не скруглять») —
-    /// контраст усиливается, добавляется линия тени, рамка привязывается к пикселям;</item>
+    /// контраст усиливается, добавляется линия тени, рамка привязывается к пикселям;
+    /// в режиме собственного скругления (<c>OwnRounded</c>, явный авторитет
+    /// <c>AuthorityDwmDrawsEdge == false</c>) рамка дополнительно утолщается до
+    /// <see cref="OwnRoundedFrameThicknessDip"/> — сплошная линия перекрывает жёсткую
+    /// кромку региона и субпиксельную полосу фона за дугой рамки (issue #195-X7b);</item>
     /// <item>в развёрнутом окне линия тени не нужна: окно прижато к краям рабочей
     /// области, и дополнительная линия только «утолщала» бы рамку.</item>
     /// </list>
@@ -172,8 +187,15 @@ public static class WindowFramePolicy
                 SnapToPixels: false);
         }
 
+        // Issue #195-X7b (1.0.2.13): в режиме собственного скругления (WPF передаёт
+        // AuthorityDwmDrawsEdge=false для OwnRounded) рамка утолщена, чтобы сплошная
+        // линия перекрыла жёсткую кромку региона и субпиксельную полосу фона за дугой.
+        // Для Square (AuthorityDwmDrawsEdge=null) и прочих вызовов толщина прежняя.
+        double thickness = inputs.AuthorityDwmDrawsEdge == false
+            ? OwnRoundedFrameThicknessDip
+            : FrameThicknessDip;
         return new WindowFrameVisual(
-            ThicknessDip: FrameThicknessDip,
+            ThicknessDip: thickness,
             StrengthenContrast: true,
             AddOuterShadowLine: !inputs.Maximized,
             SnapToPixels: true);
