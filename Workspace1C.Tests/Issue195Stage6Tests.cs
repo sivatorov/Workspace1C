@@ -205,16 +205,31 @@ public sealed class Issue195Stage6Tests
     [Fact]
     public void SourceGuard_FrameFollowsRegionArc_AndRegionInsetWired()
     {
-        // Рамка следует дуге региона (region.DiameterPixels / 2 / DPI), а регион
-        // уменьшается на инсет — единый радиус региона/рамки/клипа сохранён.
+        // Issue #195-X5 (цикл 1.0.2.11): рамка и регион РАЗВЯЗАНЫ — боевой путь
+        // БОЛЬШЕ НЕ выводит радиус рамки из region.DiameterPixels (старая связка
+        // устраняемая: инсет двигал и регион, и рамку вместе). Обе величины приходят
+        // из единого чистого помощника ResolveOwnRoundedGeometry: радиус рамки = радиус
+        // политики, диаметр региона = base − зазор (R_региона < R_рамки). Регион
+        // остаётся авторитетом формы (SetWindowRgn).
         var helper = ReadProjectFile("Workspace1C", "Views", "WindowChromeHelper.cs");
         var code = Squash(helper);
 
-        Assert.Contains(
+        // Старая связка (радиус рамки из диаметра региона) УСТРАНЕНА.
+        Assert.DoesNotContain(
             "region.DiameterPixels/2.0/Math.Max(0.0001,GetWindowDpiScale(window).X)",
             code, StringComparison.Ordinal);
-        Assert.Contains("InsetPixels:RegionArcInsetPixels", code, StringComparison.Ordinal);
-        Assert.Contains("privateconstintRegionArcInsetPixels=2;", code, StringComparison.Ordinal);
+        Assert.DoesNotContain("region.DiameterPixels/2.0/", code, StringComparison.Ordinal);
+        // Единый помощник используется; радиус ВИДИМОЙ рамки — радиус политики.
+        Assert.Contains("ResolveOwnRoundedGeometry(", code, StringComparison.Ordinal);
+        Assert.Contains("doubleframeRadius=geometry.FrameRadiusDip;", code, StringComparison.Ordinal);
+        // Регион строится из геометрии помощника и остаётся авторитетом формы.
+        Assert.Contains(
+            "newWindowSizeMath.WindowRegionResult(geometry.RegionApply,geometry.RegionDiameterPixels)",
+            code, StringComparison.Ordinal);
+        Assert.Contains("ApplyWindowRegion(window,hwnd,region)", code, StringComparison.Ordinal);
+        // Зазор региона подключён к помощнику (RegionArcInsetPixels).
+        Assert.Contains("regionInsetPixels:RegionArcInsetPixels", code, StringComparison.Ordinal);
+        Assert.Contains("privateconstintRegionArcInsetPixels=5;", code, StringComparison.Ordinal);
         // Единый радиус региона/рамки/клипа: ApplyLayerCornerRadius(window, mode, frameRadius).
         Assert.Contains("ApplyLayerCornerRadius(window,mode,frameRadius);", code, StringComparison.Ordinal);
     }

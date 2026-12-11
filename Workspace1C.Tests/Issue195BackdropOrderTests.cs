@@ -215,7 +215,8 @@ public sealed class Issue195BackdropOrderTests
         Assert.DoesNotContain("ApplyLayerRounding(content, layerRadius,", body, StringComparison.Ordinal);
         Assert.DoesNotContain("ApplyLayerRounding(contentRoot, layerRadius,", body, StringComparison.Ordinal);
         Assert.DoesNotContain("ApplyLayerRounding(bar, layerRadius,", body, StringComparison.Ordinal);
-        Assert.Contains("ResolveWindowRegion(", body, StringComparison.Ordinal);
+        // Issue #195-X5 (1.0.2.11): регион — из единого помощника развязки рамки/региона.
+        Assert.Contains("ResolveOwnRoundedGeometry(", body, StringComparison.Ordinal);
         Assert.Contains("ApplyWindowRegion(window, hwnd, region)", body, StringComparison.Ordinal);
     }
 }

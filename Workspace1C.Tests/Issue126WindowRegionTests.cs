@@ -286,10 +286,11 @@ public sealed class Issue126WindowRegionTests
 
         Assert.Contains("CreateRoundRectRgn", code, StringComparison.Ordinal);
         Assert.Contains("SetWindowRgn", code, StringComparison.Ordinal);
-        Assert.Contains("WindowSizeMath.ResolveWindowRegion(new WindowSizeMath.WindowRegionInputs(", code,
-            StringComparison.Ordinal);
-        Assert.Contains("Policy: policy.Policy", code, StringComparison.Ordinal);
-        Assert.Contains("RadiusDip: radius", code, StringComparison.Ordinal);
+        // Issue #195-X5 (1.0.2.11): решение о регионе — производная единого помощника
+        // развязки рамки/региона (ResolveWindowRegion делегирует в него).
+        Assert.Contains("WindowSizeMath.ResolveOwnRoundedGeometry(", code, StringComparison.Ordinal);
+        Assert.Contains("policy.Policy", code, StringComparison.Ordinal);
+        Assert.Contains("regionInsetPixels: RegionArcInsetPixels", code, StringComparison.Ordinal);
         Assert.Contains("bool regionApplied = ApplyWindowRegion(window, hwnd, region);", code,
             StringComparison.Ordinal);
     }

@@ -326,7 +326,8 @@ public sealed class Issue195RdpRoundingTests
         Assert.DoesNotContain("ApplyLayerRounding(frame, layerRadius,", helper, StringComparison.Ordinal);
         Assert.DoesNotContain("ApplyLayerRounding(content, layerRadius,", helper, StringComparison.Ordinal);
         Assert.DoesNotContain("ApplyLayerRounding(bar, layerRadius,", helper, StringComparison.Ordinal);
-        Assert.Contains("ResolveWindowRegion(", helper, StringComparison.Ordinal);
+        // Issue #195-X5 (1.0.2.11): регион — из единого помощника развязки рамки/региона.
+        Assert.Contains("ResolveOwnRoundedGeometry(", helper, StringComparison.Ordinal);
     }
 
     [Theory]

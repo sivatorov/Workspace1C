@@ -48,14 +48,17 @@ namespace Workspace1C
         private const double FrameContentCornerRadius = WindowSizeMath.DefaultContentCornerRadius;
 
         /// <summary>
-        /// Issue #195-X5 (цикл 1.0.2.10): на сколько <b>физических</b> пикселей
-        /// уменьшается диаметр региона HWND относительно арки AA-рамки. GDI-регион
+        /// Issue #195-X5 (цикл 1.0.2.11): зазор (<b>физические</b> пиксели), на который
+        /// диаметр региона HWND МЕНЬШЕ дуги AA-рамки. GDI-регион
         /// (<c>CreateRoundRectRgn</c>) без антиалиасинга, совпадая с аркой рамки,
-        /// «съедал» ~1 физический пиксель кромки — тонкая 1-DIP линия у угла
-        /// пропадала/«рвалась» (X5). Инсет 1–2 px «вписывает» регион внутрь дуги
-        /// рамки, чтобы регион <b>не обрезал больше</b>, чем рисует рамка.
+        /// «съедал» внешнюю половину 1-DIP штриха — линия скругления пропадала (X5).
+        /// Рамка и регион РАЗВЯЗАНЫ (радиус рамки = радиус политики, а не производный
+        /// от диаметра региона), поэтому зазор двигает ТОЛЬКО регион — он оказывается
+        /// строго внутри дуги рамки. Зазор <c>R_рамки − R_региона ≈ Inset/2</c> в
+        /// физических пикселях; при <c>Inset = 5</c> это <c>2.5 px ≥ 2.4 px</c> (ориентир
+        /// §2.3 дизайна) — запас <c>≈ 0.4142·2.5 ≈ 1.04 px ≥</c> ширины 1-DIP штриха.
         /// </summary>
-        private const int RegionArcInsetPixels = 2;
+        private const int RegionArcInsetPixels = 5;
 
         // Issue #195-D (1.0.2.6): инсет штриха FrameStrokeInset убран — он сдвигал
         // внешний край рамки внутрь ~на 1 px («рамка на пиксель меньше» — E). Рамка
@@ -2597,27 +2600,33 @@ namespace Workspace1C
 
                 // Issue #195-A/-D: решение о регионе — производная того же авторитета
                 // формы. Регион применяется только в OwnRegion-режиме (policy=ContentRadius:
-                // RDP/Win10/композиция off/DWM «не скруглять»); диаметр — из единого расчёта
-                // WindowSizeMath (общий источник радиуса с рамкой/клипом). На Windows 11,
-                // где DWM скругляет окно сам, регион НЕ применяется — жёсткий SetWindowRgn
-                // резал сглаженную кромку и ломал системную тень.
-                // Issue #195-X5 (1.0.2.10): регион «не обрезает больше арки рамки» —
-                // диаметр уменьшается на 2 физических пикселя (InsetPixels), чтобы AA-дуга
-                // рамки оказалась ВНУТРИ региона и не «рвалась» жёсткой GDI-кромкой.
-                var region = WindowSizeMath.ResolveWindowRegion(new WindowSizeMath.WindowRegionInputs(
-                    Policy: policy.Policy,
-                    RadiusDip: radius,
-                    FrameOptOut: !GetShowWindowFrame(window),
-                    DpiScale: GetWindowDpiScale(window).X,
-                    InsetPixels: RegionArcInsetPixels));
+                // RDP/Win10/композиция off/DWM «не скруглять»). На Windows 11, где DWM
+                // скругляет окно сам, регион НЕ применяется — жёсткий SetWindowRgn резал
+                // сглаженную кромку и ломал системную тень.
+                // Issue #195-X5 (цикл 1.0.2.11): ЕДИНЫЙ чистый расчёт геометрии
+                // скругления — диаметр региона HWND и радиус ВИДИМОЙ рамки РАЗВЯЗАНЫ.
+                // Радиус рамки = радиус политики (НЕ выводится из region.DiameterPixels);
+                // диаметр региона уменьшен на зазор (RegionArcInsetPixels), поэтому регион
+                // строго ВНУТРИ AA-дуги рамки — жёсткий GDI-клип без антиалиасинга не срезает
+                // внешнюю половину 1-DIP штриха, и линия скругления видна в RDP.
+                var geometry = WindowSizeMath.ResolveOwnRoundedGeometry(
+                    policy.Policy,
+                    radius,
+                    frameOptOut: !GetShowWindowFrame(window),
+                    dpiScale: GetWindowDpiScale(window).X,
+                    regionInsetPixels: RegionArcInsetPixels);
+
+                // Регион остаётся авторитетом ФОРМЫ окна (SetWindowRgn), но его диаметр
+                // строго меньше дуги рамки (R_региона < R_рамки).
+                var region = new WindowSizeMath.WindowRegionResult(
+                    geometry.RegionApply, geometry.RegionDiameterPixels);
 
                 // Issue #195-C/-D/-E: рамка и шапка — производные авторитета формы.
                 // В System (DwmRounded) свою рамку скрывает (ребро/тень рисует DWM),
-                // в OwnRegion рисует строго ВНУТРИ формы радиусом фактического региона
-                // (арка рамки совпадает с аркой региона), шапка не скругляется в software.
-                double frameRadius = mode == WindowBackdropMode.OwnRounded && region.Apply
-                    ? region.DiameterPixels / 2.0 / Math.Max(0.0001, GetWindowDpiScale(window).X)
-                    : radius;
+                // в OwnRounded рисует строго ВНУТРИ формы радиусом ПОЛИТИКИ (не производным
+                // от региона) — арка рамки лежит ВНЕ дуги региона, AA-штрих не срезается
+                // (C/E в RDP), шапка не скругляется в software.
+                double frameRadius = geometry.FrameRadiusDip;
                 ApplyLayerCornerRadius(window, mode, frameRadius);
 
                 // Issue #195-C: расширенную «стеклянную» рамку (GlassFrameThickness=-1)

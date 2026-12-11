@@ -181,7 +181,8 @@ public sealed class Issue195UnifiedChromeTests
         // убран. Обе платформы используют общую политику фона и радиуса.
         Assert.Contains("WindowContentRoundingPolicy.ShouldWindowBackgroundBeTransparent(",
             helperWpf, StringComparison.Ordinal);
-        Assert.Contains("ResolveWindowRegion(", helperWpf, StringComparison.Ordinal);
+        // Issue #195-X5 (1.0.2.11): регион — из единого помощника развязки рамки/региона.
+        Assert.Contains("ResolveOwnRoundedGeometry(", helperWpf, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -226,7 +227,8 @@ public sealed class Issue195UnifiedChromeTests
         string body = code[methodIdx..methodEnd];
 
         Assert.DoesNotContain("ApplyLayerRounding(bar, layerRadius,", body, StringComparison.Ordinal);
-        Assert.Contains("ResolveWindowRegion(", body, StringComparison.Ordinal);
+        // Issue #195-X5 (1.0.2.11): регион — из единого помощника развязки рамки/региона.
+        Assert.Contains("ResolveOwnRoundedGeometry(", body, StringComparison.Ordinal);
     }
 
     [Fact]

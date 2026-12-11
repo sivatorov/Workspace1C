@@ -324,6 +324,67 @@ public static class WindowSizeMath
     public readonly record struct WindowRegionResult(bool Apply, int DiameterPixels);
 
     /// <summary>
+    /// Issue #195-X5 (цикл 1.0.2.11): результат единого расчёта геометрии собственного
+    /// скругления окна — диаметр региона HWND (физические пиксели) и радиус ВИДИМОЙ
+    /// рамки (DIP) <b>развязаны</b>.
+    /// <list type="bullet">
+    /// <item><see cref="RegionApply"/> — применять ли <c>SetWindowRgn</c>;</item>
+    /// <item><see cref="RegionDiameterPixels"/> — диаметр скругления региона
+    /// (физические пиксели; <c>0</c>, если регион не нужен);</item>
+    /// <item><see cref="FrameRadiusDip"/> — радиус ВИДИМОЙ рамки (DIP), равный радиусу
+    /// политики (системный/содержимое) и НЕ производный от диаметра региона.</item>
+    /// </list>
+    /// </summary>
+    public readonly record struct OwnRoundedGeometry(
+        bool RegionApply, int RegionDiameterPixels, double FrameRadiusDip);
+
+    /// <summary>
+    /// Issue #195-X5 (цикл 1.0.2.11): единый чистый расчёт геометрии собственного
+    /// скругления окна — диаметр региона HWND (физические пиксели) и радиус ВИДИМОЙ
+    /// рамки (DIP) <b>развязаны</b>. Радиус рамки равен радиусу политики
+    /// (системный/содержимое) и НЕ выводится из диаметра региона; диаметр региона
+    /// уменьшен на зазор <paramref name="regionInsetPixels"/>, чтобы регион был
+    /// <b>строго внутри</b> AA-дуги рамки (жёсткий GDI-клип без антиалиасинга не
+    /// срезает внешнюю половину 1-DIP штриха рамки — линия скругления видна в RDP).
+    /// <para>
+    /// Инвариант зазора: <c>R_региона < R_рамки</c>, где
+    /// <c>R_региона = RegionDiameterPixels / 2 / scale</c> (DIP), а
+    /// <c>R_рамки = radiusDip</c>. В физических пикселях зазор
+    /// <c>R_рамки·scale − RegionDiameterPixels/2 ≈ regionInsetPixels/2</c>
+    /// (по формуле §2.3 дизайна запас ≈ <c>0.4142·</c>зазора).
+    /// </para>
+    /// </summary>
+    /// <param name="policy">
+    /// Причина выбранного радиуса рамки. Регион применяется только при
+    /// <see cref="FrameCornerPolicy.ContentRadius"/>.
+    /// </param>
+    /// <param name="radiusDip">Радиус скругления политики (DIP) — он же радиус ВИДИМОЙ рамки.</param>
+    /// <param name="frameOptOut">Окно отказалось от видимой рамки/скругления (<c>ShowWindowFrame=false</c>).</param>
+    /// <param name="dpiScale">Масштаб DPI окна (1.0 = 96 DPI).</param>
+    /// <param name="regionInsetPixels">
+    /// Зазор (физические пиксели), на который диаметр региона меньше дуги рамки
+    /// (<c>R_рамки − R_региона ≈ regionInsetPixels/2</c>).
+    /// </param>
+    /// <returns>Развязанные <see cref="OwnRoundedGeometry.RegionDiameterPixels"/> и <see cref="OwnRoundedGeometry.FrameRadiusDip"/>.</returns>
+    public static OwnRoundedGeometry ResolveOwnRoundedGeometry(
+        FrameCornerPolicy policy, double radiusDip, bool frameOptOut, double dpiScale,
+        int regionInsetPixels)
+    {
+        if (frameOptOut || policy != FrameCornerPolicy.ContentRadius || !(radiusDip > 0))
+            return new(false, 0, radiusDip > 0 ? radiusDip : 0);
+
+        var scale = dpiScale > 0 && !double.IsNaN(dpiScale) ? dpiScale : 1.0;
+        var baseDiameter = (int)Math.Ceiling(radiusDip * scale * 2);
+        if (baseDiameter < 2)
+            return new(false, 0, radiusDip);
+
+        var inset = regionInsetPixels > 0 ? regionInsetPixels : 0;
+        var regionDiameter = Math.Max(2, baseDiameter - inset);
+        // Радиус рамки — радиус политики (НЕ regionDiameter/2/scale).
+        return new(true, regionDiameter, radiusDip);
+    }
+
+    /// <summary>
     /// Решает, нужно ли обрезать HWND по скруглённому прямоугольнику (issue #126).
     /// <para>
     /// Клип содержимого (<c>contentHost</c>/<c>glass</c>) обрезает только содержимое,
@@ -368,10 +429,9 @@ public static class WindowSizeMath
         if (baseDiameter < 2)
             return new(false, 0);
 
-        // Issue #195-X5 (1.0.2.10): «регион не обрезает больше арки рамки». GDI-регион
-        // без AA, совпадая с аркой рамки, «съедал» ~1 физический пиксель кромки — линия
-        // у угла пропадала/«рвалась». Уменьшаем диаметр на InsetPixels (1–2 px), чтобы
-        // регион «вписался» внутрь AA-дуги рамки; но не ниже 2 (иначе нет скругления).
+        // Issue #195-X5 (цикл 1.0.2.11): совместимость сохранена — диаметр региона =
+        // max(2, base − зазор). Тот же расчёт, что и в ResolveOwnRoundedGeometry (единый
+        // источник геометрии собственного скругления).
         var inset = inputs.InsetPixels > 0 ? inputs.InsetPixels : 0;
         var diameter = Math.Max(2, baseDiameter - inset);
         return new(true, diameter);

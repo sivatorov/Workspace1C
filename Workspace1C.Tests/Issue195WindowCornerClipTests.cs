@@ -588,7 +588,8 @@ public sealed class Issue195WindowCornerClipTests
         Assert.DoesNotContain("ApplyLayerRounding(content, layerRadius,", code, StringComparison.Ordinal);
         Assert.DoesNotContain("ApplyLayerRounding(contentRoot, layerRadius,", code, StringComparison.Ordinal);
         Assert.DoesNotContain("ApplyLayerRounding(frame, layerRadius,", code, StringComparison.Ordinal);
-        Assert.Contains("ResolveWindowRegion(", code, StringComparison.Ordinal);
+        // Issue #195-X5 (1.0.2.11): регион — из единого помощника развязки рамки/региона.
+        Assert.Contains("ResolveOwnRoundedGeometry(", code, StringComparison.Ordinal);
         Assert.Contains("SetWindowRgn", code, StringComparison.Ordinal);
     }
 
