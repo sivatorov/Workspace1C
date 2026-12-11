@@ -7,18 +7,27 @@ using Xunit;
 namespace Workspace1C.Tests;
 
 /// <summary>
-/// Issue #195 «Края окна 2» (цикл 1.0.2.10, ЭТАП 6): стражи остаточных артефактов
-/// <b>X4</b> (скругление/«угол» в нижней части заголовка — только у главного окна) и
-/// <b>X5</b> («рваная»/«пропадающая» линия скругления).
+/// Issue #195 «Края окна 2»: стражи остаточных артефактов <b>X4</b> (скругление/«угол»
+/// в нижней части заголовка — только у главного окна), <b>X5</b> («рваная»/«пропадающая»
+/// линия скругления) и <b>X6</b> (акцентная шапка выходит за дугу рамки).
 /// <para>
 /// X4: единственный клип, который вообще может задеть шапку, — клип охватывающего
 /// непрозрачного слоя (<c>RootContentHost</c> главного окна / <c>contentHost</c>
-/// диалогов). Он скруглял <b>все четыре</b> угла (жёстко <c>RoundedCorners.All</c>), а у
-/// главного окна рамка <c>WindowFrameBorder</c> была его <b>ребёнком</b> (внутри клипа).
-/// Исправление: охватывающий слой скругляет <b>только внешние (нижние)</b> углы (набор
-/// из единой политики <see cref="WindowContentRoundingPolicy.ResolveLayerClipCorners"/>),
-/// рамка вынесена <b>сиблингом</b> (как <c>frame</c> у диалогов), главное и дочерние окна
-/// используют <b>один</b> помощник <c>ApplyWindowLayerRounding</c>.
+/// диалогов). Раньше рамка <c>WindowFrameBorder</c> была его <b>ребёнком</b> (внутри
+/// клипа) и скруглялась вместе с ним. Исправление (1.0.2.10): рамка вынесена
+/// <b>сиблингом</b> (как <c>frame</c> у диалогов) — клип охватывающего слоя её больше не
+/// задевает; главное и дочерние окна используют <b>один</b> помощник
+/// <c>ApplyWindowLayerRounding</c>.
+/// </para>
+/// <para>
+/// X6 (1.0.2.12): после X4-исправления клип охватывающего слоя был ограничен только
+/// нижними углами, и ВЕРХНИЕ углы оставались на единственном авторитете — жёстком
+/// GDI-регионе (радиус региона = радиус политики − зазор, то есть РЕЗЧЕ дуги рамки).
+/// Акцентная шапка (<c>AccentBrush</c>) доходила до края региона и на ~1 px выходила
+/// наружу видимой рамки. Исправление: клип снова скругляет <b>все четыре</b> угла
+/// (слой <see cref="WindowContentRoundingPolicy.WindowRoundingLayer.Outermost"/> →
+/// <see cref="WindowContentRoundingPolicy.RoundedCorners.All"/>), что теперь безопасно
+/// (рамка — сиблинг) и останавливает заливку точно на дуге рамки.
 /// </para>
 /// <para>
 /// X5: GDI-регион <c>CreateRoundRectRgn</c> без AA «обрезал больше», чем рисует AA-рамка
@@ -56,36 +65,40 @@ public sealed class Issue195Stage6Tests
         return next > idx ? source[idx..next] : source[idx..];
     }
 
-    // ===================== X4: клип охватывающего слоя — только нижние углы =====================
+    // ============= X6: клип охватывающего слоя — все четыре угла (контур рамки) =============
 
     [Fact]
-    public void OutermostOpaqueLayer_ClipsExternalBottomCornersOnly()
+    public void OutermostOpaqueLayer_ClipsAllFourCorners()
     {
-        // Issue #195-X4: охватывающий непрозрачный слой скругляет ТОЛЬКО внешние
-        // (нижние) углы окна; верхние углы окна/шапки даёт авторитет формы (регион/DWM)
-        // + видимая рамка — низ заголовка не получает второго арка.
+        // Issue #195-X6 (1.0.2.12): охватывающий непрозрачный слой окна скругляет ВСЕ
+        // ЧЕТЫРЕ угла контура рамки. Верхние углы раньше оставлялись на единственном
+        // авторитете — жёстком GDI-регионе (радиус региона = радиус политики − зазор,
+        // то есть РЕЗЧЕ дуги рамки), из-за чего акцентная шапка выходила наружу видимой
+        // рамки (X6). Причина X4 (1.0.2.10) устранена выносом рамки СИБЛИНГОМ — клип
+        // охватывающего слоя рамку не задевает, поэтому возврат на все четыре угла
+        // безопасен и убирает заливку за дугой рамки.
         var corners = WindowContentRoundingPolicy.ResolveLayerClipCorners(
-            WindowContentRoundingPolicy.WindowRoundingLayer.Content,
+            WindowContentRoundingPolicy.WindowRoundingLayer.Outermost,
             WindowSizeMath.DefaultContentCornerRadius, maximized: false);
 
-        Assert.Equal(WindowContentRoundingPolicy.RoundedCorners.Bottom, corners);
+        Assert.Equal(WindowContentRoundingPolicy.RoundedCorners.All, corners);
+        Assert.True(corners.HasFlag(WindowContentRoundingPolicy.RoundedCorners.TopLeft));
+        Assert.True(corners.HasFlag(WindowContentRoundingPolicy.RoundedCorners.TopRight));
         Assert.True(corners.HasFlag(WindowContentRoundingPolicy.RoundedCorners.BottomLeft));
         Assert.True(corners.HasFlag(WindowContentRoundingPolicy.RoundedCorners.BottomRight));
-        Assert.False(corners.HasFlag(WindowContentRoundingPolicy.RoundedCorners.TopLeft));
-        Assert.False(corners.HasFlag(WindowContentRoundingPolicy.RoundedCorners.TopRight));
     }
 
     [Fact]
-    public void SourceGuard_OutermostClip_NoHardcodedAllCorners()
+    public void SourceGuard_OutermostClip_UsesOutermostLayer()
     {
-        // Боевой путь клипа охватывающего слоя больше НЕ ставит жёстко все четыре угла —
-        // набор приходит из единой политики (Content → Bottom).
+        // Боевой путь клипа охватывающего слоя берёт набор углов из единой политики слоя
+        // Outermost (→ все четыре угла контура рамки), а не жёстко RoundedCorners.All.
         var helper = ReadProjectFile("Workspace1C", "Views", "WindowChromeHelper.cs");
         string body = MethodBody(helper, "private static void ApplyOutermostOpaqueLayerClip(");
 
         Assert.DoesNotContain("RoundedCorners.All", body, StringComparison.Ordinal);
         Assert.Contains("ApplyWindowLayerRounding(", body, StringComparison.Ordinal);
-        Assert.Contains("WindowRoundingLayer.Content", body, StringComparison.Ordinal);
+        Assert.Contains("WindowRoundingLayer.Outermost", body, StringComparison.Ordinal);
         // Предикат включения/снятия клипа сохранён.
         Assert.Contains("WindowContentRoundingPolicy.ShouldClipOutermostOpaqueLayer(",
             body, StringComparison.Ordinal);
