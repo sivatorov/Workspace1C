@@ -98,20 +98,16 @@ public sealed class Issue206ResizeRegionTests
     [Fact]
     public void SizeChanged_ClipRegisteredForDialogAndMainWindow()
     {
-        // Issue #206-A (1.0.2.8): подписки SizeChanged у диалогов (contentHost) и у
-        // главного окна (ContentRoot) КОАЛЕСЦИРУЮТСЯ до одного обновления на проход
-        // рендера (RequestOwnedClipUpdate) — клип не пересоздаётся на каждый кадр
-        // ресайза (нет jitter), при этом клип следует за размером.
+        // Очередь Render оставляла клип предыдущего размера после компоновки.
+        // SizeChanged обновляет геометрию того же слоя в текущем проходе.
         var helper = Squash(ReadProjectFile("Workspace1C", "Views", "WindowChromeHelper.cs"));
 
         Assert.Contains(
-            "contentHost.SizeChanged+=(_,_)=>RequestOwnedClipUpdate(window);",
+            "contentHost.SizeChanged+=(_,_)=>ApplyContentHostRounding(window,contentHost);",
             helper, StringComparison.Ordinal);
         Assert.Contains(
-            "contentRoot.SizeChanged+=(_,_)=>RequestOwnedClipUpdate(window);",
+            "contentRoot.SizeChanged+=(_,_)=>ApplyOutermostOpaqueLayerClip(window,contentRoot);",
             helper, StringComparison.Ordinal);
-        Assert.Contains("privatestaticvoidRequestOwnedClipUpdate(Windowwindow)", helper,
-            StringComparison.Ordinal);
     }
 
     // ===================== #206-A: мутация Clip вместо переприсваивания =====================
@@ -131,23 +127,6 @@ public sealed class Issue206ResizeRegionTests
         Assert.Contains("if(existing.Rect!=rect)existing.Rect=rect;", helper, StringComparison.Ordinal);
         // Клип «все четыре угла» идёт через мутацию.
         Assert.Contains("ApplyRoundedRectClip(element,radius,radius);", helper, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public void RequestOwnedClipUpdate_CoalescesViaRenderPriority()
-    {
-        // Issue #206-A (1.0.2.8): коалесценция по окну (паттерн GlassFrameUpdateQueue) —
-        // повторные SizeChanged в пределах одного прохода схлопываются в одно
-        // обновление с приоритетом Render.
-        var helper = ReadProjectFile("Workspace1C", "Views", "WindowChromeHelper.cs");
-
-        int idx = helper.IndexOf("private static void RequestOwnedClipUpdate(Window window)", StringComparison.Ordinal);
-        Assert.True(idx >= 0, "RequestOwnedClipUpdate не найден");
-        int next = helper.IndexOf("private static ", idx + 10, StringComparison.Ordinal);
-        string body = next > idx ? helper[idx..next] : helper[idx..];
-        Assert.Contains("TryBeginUpdate()", body, StringComparison.Ordinal);
-        Assert.Contains("DispatcherPriority.Render", body, StringComparison.Ordinal);
-        Assert.Contains("CompleteUpdate()", body, StringComparison.Ordinal);
     }
 
     // ===================== Avalonia: клип следует за размером =====================

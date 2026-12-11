@@ -424,61 +424,6 @@ namespace Workspace1C
             => GlassFrameQueues.GetValue(window, _ => new GlassFrameUpdateQueue());
 
         /// <summary>
-        /// Issue #206-A (1.0.2.8): коалесценция обновлений скруглённого клипа слоя окна —
-        /// по одной очереди на окно (ключ — само окно, утечек нет). Повторные
-        /// <c>SizeChanged</c> в пределах одного прохода диспетчера схлопываются в одно
-        /// обновление (паттерн <see cref="GlassFrameUpdateQueue"/>): клип не пересоздаётся
-        /// на каждый кадр ресайза — нет jitter (J).
-        /// </summary>
-        private sealed class ClipUpdateQueue
-        {
-            private bool _pending;
-
-            public bool TryBeginUpdate()
-            {
-                if (_pending)
-                    return false;
-                _pending = true;
-                return true;
-            }
-
-            public void CompleteUpdate() => _pending = false;
-        }
-
-        private static readonly ConditionalWeakTable<Window, ClipUpdateQueue> ClipUpdateQueues = new();
-
-        /// <summary>
-        /// Issue #206-A (1.0.2.8): ставит обновление скруглённого клипа слоя окна
-        /// (contentHost/RootContentHost) в очередь окна. Повторные вызовы в пределах
-        /// одного прохода диспетчера (Render) схлопываются в одно обновление, поэтому
-        /// при быстром ресайзе окно пере-клипуется не чаще одного раза на кадр.
-        /// </summary>
-        private static void RequestOwnedClipUpdate(Window window)
-        {
-            try
-            {
-                var queue = ClipUpdateQueues.GetValue(window, _ => new ClipUpdateQueue());
-                if (!queue.TryBeginUpdate())
-                    return;
-
-                window.Dispatcher.BeginInvoke(new Action(() =>
-                {
-                    queue.CompleteUpdate();
-                    if (GetFrameTracking(window) is { Closed: true })
-                        return;
-                    if (GetContentBorder(window) is { } content)
-                        ApplyContentHostRounding(window, content);
-                    if (GetContentRoot(window) is { } root)
-                        ApplyOutermostOpaqueLayerClip(window, root);
-                }), DispatcherPriority.Render);
-            }
-            catch
-            {
-                // Коалесценция — оптимизация: при сбое клип обновится на следующем событии.
-            }
-        }
-
-        /// <summary>
         /// Issue #185: ставит обновление геометрии рамки в очередь окна. Повторные
         /// вызовы в пределах одного прохода диспетчера схлопываются; во время
         /// перехода состояния толщина стеклянной рамки не меняется.
@@ -878,6 +823,11 @@ namespace Workspace1C
 
         [DllImport("user32.dll", SetLastError = true)]
         private static extern int SetWindowRgn(IntPtr hWnd, IntPtr hRgn, bool bRedraw);
+
+        private const int ComplexRegion = 3;
+
+        [DllImport("user32.dll")]
+        private static extern int GetWindowRgnBox(IntPtr hWnd, out RectLt lpRect);
 
         [DllImport("user32.dll", SetLastError = true)]
         private static extern bool GetWindowRect(IntPtr hWnd, out RectLt lpRect);
@@ -1566,9 +1516,8 @@ namespace Workspace1C
             contentHost.Child = grid;
             // Issue #195/#206 (H2, 1.0.2.3): CornerRadius и Clip контейнера задаются
             // ВМЕСТЕ единым помощником (только нижние углы) — верхние даёт шапка.
-            // Issue #206-A (1.0.2.8): обновление клипа коалесцируется до одного на
-            // проход рендера (RequestOwnedClipUpdate) — нет пере-клипования каждый кадр.
-            contentHost.SizeChanged += (_, _) => RequestOwnedClipUpdate(window);
+            // #206: новый размер и клип должны попасть в один проход компоновки.
+            contentHost.SizeChanged += (_, _) => ApplyContentHostRounding(window, contentHost);
             SetContentBorder(window, contentHost);
             ApplyContentHostRounding(window, contentHost);
             root.Children.Add(contentHost);
@@ -2826,12 +2775,13 @@ namespace Workspace1C
                 if (width <= 0 || height <= 0)
                     return false;
 
-                // Регион уже построен для этого размера и диаметра — не пересоздаём
-                // (кроме force: финальная перерисовка по WM_EXITSIZEMOVE).
+                // WindowChrome может заменить регион при первой компоновке.
+                // Проверяем HWND даже при совпадении размеров с кэшем.
                 if (!force && tracking is { RegionApplied: true } &&
                     tracking.RegionDiameter == region.DiameterPixels &&
                     tracking.RegionWidth == width &&
-                    tracking.RegionHeight == height)
+                    tracking.RegionHeight == height &&
+                    (region.DiameterPixels < 4 || GetWindowRgnBox(hwnd, out _) == ComplexRegion))
                 {
                     return true;
                 }
@@ -3370,6 +3320,7 @@ namespace Workspace1C
 
             try
             {
+                window.Loaded += (_, _) => RefreshFrameCornerRadius(window, "loaded");
                 window.ContentRendered += (_, _) => ScheduleFrameCornerRadiusRefresh(window);
                 window.Activated += (_, _) => RefreshFrameCornerRadius(window, "activated");
                 window.DpiChanged += (_, _) => RefreshFrameCornerRadius(window, "dpi-changed");
@@ -3384,7 +3335,10 @@ namespace Workspace1C
                 // Подписки — диагностическое улучшение: сбой не ломает окно.
             }
 
-            HookFrameCornerMessages(window);
+            if (new System.Windows.Interop.WindowInteropHelper(window).Handle == IntPtr.Zero)
+                window.SourceInitialized += (_, _) => HookFrameCornerMessages(window);
+            else
+                HookFrameCornerMessages(window);
 
             // Окно могло быть показано до применения стиля (например, главное окно,
             // оформленное собственными средствами): планируем повтор сразу.
@@ -3610,7 +3564,7 @@ namespace Workspace1C
                     // Клип зависит от фактического размера контейнера: пересчитываем
                     // при изменении размера тем же радиусом, что и видимая рамка
                     // (issue #195 — скруглённый клип на самом внешнем слое окна).
-                    contentRoot.SizeChanged += (_, _) => RequestOwnedClipUpdate(window);
+                    contentRoot.SizeChanged += (_, _) => ApplyOutermostOpaqueLayerClip(window, contentRoot);
                 }
                 catch
                 {
