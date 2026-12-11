@@ -6,9 +6,13 @@
 
 ## Текущий цикл 1.0.2.12 — реестр и статус — 2026-12-11
 
-- Статус: **В РАБОТЕ**. Исходная версия: **1.0.2.11** (предыдущий релиз — `v1.0.2.11`,
-  published 2026-12-11T12:42:57Z). Планируемая версия: **1.0.2.12** (плановое увеличение BUILD
-  `11 → 12`; PATCH не меняется; `BUILD = 12 ∈ [1..99]` — автокоррекция по п.9.2 не требуется).
+- Статус: **ЗАВЕРШЁН** (начат 2026-12-11; завершён 2026-12-11). Исходная версия: **1.0.2.11**
+  (предыдущий релиз — `v1.0.2.11`, published 2026-12-11T12:42:57Z). Выпущенная версия:
+  **1.0.2.12** (плановое увеличение BUILD `11 → 12`; PATCH не меняется; `BUILD = 12 ∈ [1..99]` —
+  автокоррекция по п.9.2 не требуется). Релиз **`v1.0.2.12`** опубликован 2026-12-11 (Latest);
+  комментарий в #195 добавлен (Issue остаётся OPEN до визуального подтверждения); новость в Telegram
+  отправлена релизным CI ровно один раз и проверена (ЭТАП 16); итоговый отчёт —
+  [`docs/final-report-1.0.2.12.md`](docs/final-report-1.0.2.12.md).
 - Дата начала цикла: 2026-12-11.
 - Причина нового цикла: после публикации `v1.0.2.11` репортёр `7OH` оставил в **#195** новый
   комментарий **2026-12-11T13:03:21Z** (issuecomment-7621343584; приоритетный) → Issue снова
@@ -39,9 +43,14 @@
 ### Общий прогресс (1.0.2.12)
 
 - Найдено открытых Issues: 1
-- READY: 1 (#195); IN_PROGRESS: 0; DONE: 0; SKIPPED: 0; BLOCKED: 0; NEEDS_CLARIFICATION: 0
-- Комментарии: 0/1
-- Релиз: не опубликован (в подготовке).
+- READY: 0; IN_PROGRESS: 0; DONE: 1 (#195 — реализован в ЭТАПАХ 6–10); SKIPPED: 0; BLOCKED: 0;
+  NEEDS_CLARIFICATION: 0
+- Комментарии: 1/1 (#195)
+- Релиз: **`v1.0.2.12` опубликован (Latest) 2026-12-11T13:51:11Z**; сборки Windows/Linux версии
+  **1.0.2.12** собраны и протестированы (ЭТАПЫ 11–12 — DONE); публикация (коммит/push/тег/GitHub
+  Release) — DONE (ЭТАПЫ 13–14); комментарий в #195 добавлен (ЭТАП 15 — DONE); Telegram — проверено:
+  ровно одна новость отправлена релизным CI (ЭТАП 16 — DONE); итоговый отчёт — DONE (ЭТАП 17).
+  Цикл **ЗАВЕРШЁН**.
 
 ### ЭТАПЫ 1–4 — Изучение, Issues, отбор, реестр — DONE — 2026-12-11
 
@@ -84,6 +93,59 @@
 
 - `Workspace1C/Workspace1C/Workspace1C.csproj` (`Version`/`AssemblyVersion`/`FileVersion`/
   `InformationalVersion`): `1.0.2.11 → 1.0.2.12` (ровно один раз). `BUILD = 12 ∈ [1..99]`.
+
+### ЭТАП 9 — Финальная проверка — DONE — 2026-12-11
+
+- `git status --short` / `git diff --stat`: изменены только ожидаемые файлы — `CHANGELOG.md`,
+  `README.md`, `RELEASE_PROGRESS.md`, `Workspace1C.Tests/Issue195Stage6Tests.cs`,
+  `Workspace1C/Views/WindowChromeHelper.cs`, `Workspace1C/Workspace1C.csproj`; новые —
+  `rel_notes_1.0.2.12.md`, `docs/_telegram_msg_v1.0.2.12.txt`. Посторонних изменений нет.
+- В изменённых исходниках отсутствуют `TODO`/`FIXME`/`HACK` и заглушки
+  (`NotImplementedException`/`NotSupportedException`) — проверено `findstr`.
+- Временные артефакты (`_c10212_*.log`, `_shot195_*.png`, `dist/`) остаются untracked — в коммит не
+  попали.
+
+### ЭТАПЫ 11–12 — Сборки Windows/Linux и финальное тестирование сборок — DONE — 2026-12-11
+
+- **Windows** (WPF, `win-x64`): `dist/win-x64/Workspace1C.exe` — 82.1 MB; `FileVersion = 1.0.2.12`;
+  `--license-info --json` → `ok=true`, `edition=pro`, `proModules=true`; 0 ошибок.
+- **Linux** (`linux-x64`, Avalonia, `-p:ForceLinux=true`): `dist/linux-x64/Workspace1C` — 51.9 MB;
+  магия ELF `7F 45 4C 46`; строка версии `1.0.2.12` в метаданных; 0 ошибок.
+- Полный прогон `Workspace1C.Tests` (Release) — **9645/9645**, 0 падений, 0 пропущено
+  (лог `_c10212_test_full.log`).
+
+### ЭТАП 13 — Публикация изменений — DONE — 2026-12-11
+
+- Коммит **`fc9727a8`** (`fc9727a84cd457c108a743e29d8a54a8bc6f46af`), 8 файлов, +289/−34.
+- Push `main`: `1cab4489..fc9727a8` — успешно; `main...origin/main` без «ahead».
+
+### ЭТАП 14 — Git tag и GitHub Release — DONE — 2026-12-11
+
+- Аннотированный тег **`v1.0.2.12`** создан и запушен (remote ref `3a6bdb56…`).
+- Релизный CI (push тега): прогон **`48795699541`** —
+  [actions/runs/48795699541](https://github.com/sivatorov/Workspace1C/actions/runs/48795699541) —
+  **conclusion = success** (validate ✓, Windows ✓, Linux ✓, GitHub Release ✓).
+- GitHub Release **`v1.0.2.12`** (Latest): name `Workspace 1C 1.0.2.12`, `isDraft=false`,
+  `isPrerelease=false`, published `2026-12-11T13:51:11Z`, target `fc9727a8`. Ассеты:
+  `Workspace1C.exe` — 85 857 710 Б; `Workspace1C-linux-x64` — 54 144 549 Б.
+
+### ЭТАП 15 — Комментарий в #195 — DONE — 2026-12-11
+
+- Добавлен один комментарий от `sivatorov`
+  [issuecomment-7622607898](https://github.com/sivatorov/Workspace1C/issues/195#issuecomment-7622607898)
+  («Исправлено в версии 1.0.2.12» + что сделано, компоненты, проверки, ссылка на релиз).
+- Дубликатов нет (совпадений с «1.0.2.12» в комментариях #195 — 1). Issue #195 остаётся **OPEN**.
+
+### ЭТАП 16 — Проверка Telegram — DONE — 2026-12-11
+
+- В канале `-1004425443528` опубликована **ровно одна** новость по 1.0.2.12 (шаг CI «Новость в
+  Telegram» — success; `Telegram HTTP 200`, `"ok":true`; источник `docs/_telegram_msg_v1.0.2.12.txt`,
+  payload 2209 байт / 1318 символов). Повторной отправки не было.
+
+### ЭТАП 17 — Итоговый отчёт — DONE — 2026-12-11
+
+- Сформирован [`docs/final-report-1.0.2.12.md`](docs/final-report-1.0.2.12.md) (9 разделов).
+- **Цикл 1.0.2.12 — ЗАВЕРШЁН.** Следующий номер при готовности выпуска — **1.0.2.13**.
 
 ### История версионирования (цикл 1.0.2.12)
 
