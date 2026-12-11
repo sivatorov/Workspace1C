@@ -424,6 +424,61 @@ namespace Workspace1C
             => GlassFrameQueues.GetValue(window, _ => new GlassFrameUpdateQueue());
 
         /// <summary>
+        /// Issue #206-A (1.0.2.8): коалесценция обновлений скруглённого клипа слоя окна —
+        /// по одной очереди на окно (ключ — само окно, утечек нет). Повторные
+        /// <c>SizeChanged</c> в пределах одного прохода диспетчера схлопываются в одно
+        /// обновление (паттерн <see cref="GlassFrameUpdateQueue"/>): клип не пересоздаётся
+        /// на каждый кадр ресайза — нет jitter (J).
+        /// </summary>
+        private sealed class ClipUpdateQueue
+        {
+            private bool _pending;
+
+            public bool TryBeginUpdate()
+            {
+                if (_pending)
+                    return false;
+                _pending = true;
+                return true;
+            }
+
+            public void CompleteUpdate() => _pending = false;
+        }
+
+        private static readonly ConditionalWeakTable<Window, ClipUpdateQueue> ClipUpdateQueues = new();
+
+        /// <summary>
+        /// Issue #206-A (1.0.2.8): ставит обновление скруглённого клипа слоя окна
+        /// (contentHost/RootContentHost) в очередь окна. Повторные вызовы в пределах
+        /// одного прохода диспетчера (Render) схлопываются в одно обновление, поэтому
+        /// при быстром ресайзе окно пере-клипуется не чаще одного раза на кадр.
+        /// </summary>
+        private static void RequestOwnedClipUpdate(Window window)
+        {
+            try
+            {
+                var queue = ClipUpdateQueues.GetValue(window, _ => new ClipUpdateQueue());
+                if (!queue.TryBeginUpdate())
+                    return;
+
+                window.Dispatcher.BeginInvoke(new Action(() =>
+                {
+                    queue.CompleteUpdate();
+                    if (GetFrameTracking(window) is { Closed: true })
+                        return;
+                    if (GetContentBorder(window) is { } content)
+                        ApplyContentHostRounding(window, content);
+                    if (GetContentRoot(window) is { } root)
+                        ApplyOutermostOpaqueLayerClip(window, root);
+                }), DispatcherPriority.Render);
+            }
+            catch
+            {
+                // Коалесценция — оптимизация: при сбое клип обновится на следующем событии.
+            }
+        }
+
+        /// <summary>
         /// Issue #185: ставит обновление геометрии рамки в очередь окна. Повторные
         /// вызовы в пределах одного прохода диспетчера схлопываются; во время
         /// перехода состояния толщина стеклянной рамки не меняется.
@@ -1511,7 +1566,9 @@ namespace Workspace1C
             contentHost.Child = grid;
             // Issue #195/#206 (H2, 1.0.2.3): CornerRadius и Clip контейнера задаются
             // ВМЕСТЕ единым помощником (только нижние углы) — верхние даёт шапка.
-            contentHost.SizeChanged += (_, _) => ApplyContentHostRounding(window, contentHost);
+            // Issue #206-A (1.0.2.8): обновление клипа коалесцируется до одного на
+            // проход рендера (RequestOwnedClipUpdate) — нет пере-клипования каждый кадр.
+            contentHost.SizeChanged += (_, _) => RequestOwnedClipUpdate(window);
             SetContentBorder(window, contentHost);
             ApplyContentHostRounding(window, contentHost);
             root.Children.Add(contentHost);
@@ -1554,14 +1611,36 @@ namespace Workspace1C
                     return;
                 }
 
-                element.Clip = new RectangleGeometry(
-                    new Rect(0, 0, element.ActualWidth, element.ActualHeight), radius, radius);
+                ApplyRoundedRectClip(element, radius, radius);
             }
             catch
             {
                 // Клип — косметика: при сбое содержимое просто останется прямоугольным.
                 element.Clip = null;
             }
+        }
+
+        /// <summary>
+        /// Issue #206-A (1.0.2.8): задаёт прямоугольный скруглённый клип, <b>мутируя</b>
+        /// существующий <see cref="RectangleGeometry"/> (<see cref="RectangleGeometry.Rect"/>)
+        /// вместо присваивания нового <see cref="UIElement.Clip"/>. Переприсваивание клипа
+        /// на каждом <c>SizeChanged</c> заставляло композитор пере-клиповать окно каждый
+        /// кадр — остаточный jitter при ресайзе (J). Если радиус тот же, меняется только
+        /// прямоугольник; при несовпадении радиуса/типа геометрии клип пересоздаётся.
+        /// </summary>
+        private static void ApplyRoundedRectClip(FrameworkElement element, double radiusX, double radiusY)
+        {
+            var rect = new Rect(0, 0, element.ActualWidth, element.ActualHeight);
+            if (element.Clip is RectangleGeometry existing && !existing.IsFrozen &&
+                Math.Abs(existing.RadiusX - radiusX) < 0.01 &&
+                Math.Abs(existing.RadiusY - radiusY) < 0.01)
+            {
+                if (existing.Rect != rect)
+                    existing.Rect = rect;
+                return;
+            }
+
+            element.Clip = new RectangleGeometry(rect, radiusX, radiusY);
         }
 
         /// <summary>
@@ -1586,12 +1665,14 @@ namespace Workspace1C
                     return;
                 }
 
-                // Все четыре угла — прежний прямоугольный клип (сохраняет форму
+                // Все четыре угла — прямоугольный клип (сохраняет форму
                 // RectangleGeometry, которую читает диагностика GetClipCornerRadius).
+                // Issue #206-A (1.0.2.8): мутируем существующий RectangleGeometry.Rect
+                // вместо присваивания нового Clip (нет пере-клипования окна каждый
+                // кадр — нет jitter при ресайзе).
                 if (corners == WindowContentRoundingPolicy.RoundedCorners.All)
                 {
-                    element.Clip = new RectangleGeometry(
-                        new Rect(0, 0, element.ActualWidth, element.ActualHeight), radius, radius);
+                    ApplyRoundedRectClip(element, radius, radius);
                     return;
                 }
 
@@ -2416,11 +2497,20 @@ namespace Workspace1C
         /// единственный «авторитет» скругления и фона на окно.
         /// </summary>
         private static WindowBackdropMode ResolveBackdropMode(Window window)
+            => WindowBackdropModePolicy.Resolve(ResolveBackdropInputs(window));
+
+        /// <summary>
+        /// Считывает логические флаги среды окна в единый набор входов политики режима
+        /// (issue #195-A, цикл 1.0.2.8): используется и решателем режима
+        /// (<see cref="ResolveBackdropMode"/>), и решением о системном скруглении DWM
+        /// (<see cref="ApplyCornerPreference"/>) — оба всегда согласованы.
+        /// </summary>
+        private static WindowBackdropModePolicy.Inputs ResolveBackdropInputs(Window window)
         {
             bool maximized = window.WindowState == WindowState.Maximized;
             bool shown = IsWindowShown(window, out var hwnd);
             bool stateKnown = TryReadDwmCornerState(hwnd, out bool dwmRounded, out _);
-            return WindowBackdropModePolicy.Resolve(new WindowBackdropModePolicy.Inputs(
+            return new WindowBackdropModePolicy.Inputs(
                 CompositionEnabled: TryGetDwmCompositionEnabled(),
                 RemoteSession: RemoteSessionDetector.IsRemoteSession(),
                 OsRoundsWindows: Environment.OSVersion.Version.Build >= 22000,
@@ -2431,7 +2521,7 @@ namespace Workspace1C
                 // показа DwmDoNotRound игнорируется политикой (гейт WindowShown).
                 DwmDoNotRound: stateKnown && !dwmRounded,
                 HasOwnChrome: HasOwnRoundedChrome(window),
-                WindowShown: shown));
+                WindowShown: shown);
         }
 
         /// <summary>
@@ -3520,7 +3610,7 @@ namespace Workspace1C
                     // Клип зависит от фактического размера контейнера: пересчитываем
                     // при изменении размера тем же радиусом, что и видимая рамка
                     // (issue #195 — скруглённый клип на самом внешнем слое окна).
-                    contentRoot.SizeChanged += (_, _) => ApplyOutermostOpaqueLayerClip(window, contentRoot);
+                    contentRoot.SizeChanged += (_, _) => RequestOwnedClipUpdate(window);
                 }
                 catch
                 {
@@ -3597,12 +3687,16 @@ namespace Workspace1C
                 if (hwnd == IntPtr.Zero)
                     return;
 
-                // Issue #195/#206 (цикл 1.0.2.5): DWM-скругление включается там, где оно
-                // фактически есть (локальная Windows 11 + композиция) — кромку с
-                // антиалиасингом и системное ребро даёт DWM (лечит R1/R3 локально). В
-                // RDP/Win10/при выключенной композиции форму задаёт регион HWND.
-                var mode = ResolveBackdropMode(window);
-                int pref = mode == WindowBackdropMode.DwmRounded ? DwmCornerRound : DwmCornerDoNotRound;
+                // Issue #195-C/-D (цикл 1.0.2.8): системное скругление DWM включается
+                // ровно там, где оно помогает: локально в DwmRounded (форму даёт DWM) и
+                // best-effort в удалённом сеансе на Windows 11 (AA кромки региона). В
+                // остальных случаях — DWMWCP_DONOTROUND: DWM не дорисовывает второй арк
+                // поверх региона (нет «лишнего скругления в заголовке» — X4). Решение
+                // берётся из единой политики по тем же входам, что и режим окна.
+                var inputs = ResolveBackdropInputs(window);
+                int pref = WindowBackdropModePolicy.RequiresDwmCornerRounding(inputs)
+                    ? DwmCornerRound
+                    : DwmCornerDoNotRound;
                 // Код возврата DwmSetWindowAttribute не глушим (issue #126): он пишется
                 // в журнал, чтобы по диагностике было видно, применилось ли скругление.
                 int hresult = DwmSetWindowAttribute(hwnd, DwmWindowCornerPreference, ref pref, sizeof(int));

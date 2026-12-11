@@ -97,16 +97,17 @@ public sealed class Issue195BackdropModeTests
     }
 
     [Fact]
-    public void Resolve_RemoteSession_DwmRounded_NoRegion()
+    public void Resolve_RemoteSession_OwnRounded_RegionRequired()
     {
-        // Issue #195-A (1.0.2.7): RDP-паритет — при фактическом скруглении DWM
-        // (DWMWCS_ROUNDED: DwmDoNotRound=false, ОС скругляет окна, композиция включена)
-        // режим = DwmRounded и в RDP тоже: форму даёт DWM, регион НЕ применяется
-        // (антиалиасинг + системное ребро, нет X5/X4).
+        // Issue #195-A (1.0.2.8): правило физического клипа — в удалённом сеансе (RDP/ICA)
+        // DWM не гарантирует обрезку окна по системному скруглению, поэтому авторитет
+        // формы — регион HWND (OwnRounded), даже если среда «обещает» скругление
+        // (композиция включена, Windows 11). Прямоугольный непрозрачный фон окна
+        // физически обрезается регионом — нет «заливки» в углах (X1/X2/X3).
         var mode = WindowBackdropModePolicy.Resolve(Inputs(remote: true));
 
-        Assert.Equal(WindowBackdropMode.DwmRounded, mode);
-        Assert.False(WindowBackdropModePolicy.RequiresWindowRegion(mode));
+        Assert.Equal(WindowBackdropMode.OwnRounded, mode);
+        Assert.True(WindowBackdropModePolicy.RequiresWindowRegion(mode));
         Assert.False(WindowBackdropModePolicy.AllowsSystemBackdrop(mode));
         Assert.True(WindowBackdropModePolicy.RequiresOpaqueWindowBackground(mode));
     }
@@ -193,17 +194,48 @@ public sealed class Issue195BackdropModeTests
     }
 
     [Fact]
-    public void Resolve_Priority_ActualDwmStateBeatsRemote()
+    public void Resolve_Priority_RemoteSessionForcesOwnRounded()
     {
-        // Issue #195-A (1.0.2.7): приоритет имеет ФАКТИЧЕСКОЕ состояние DWM. Даже в RDP
-        // на Windows 11 с композицией, если DWM сообщил DWMWCS_DO_NOT_ROUND, режим =
-        // OwnRounded (форму задаёт регион); при DwmRounded — DwmRounded.
+        // Issue #195-A (1.0.2.8): в удалённом сеансе решение НЕ зависит от фактического
+        // состояния DWM (оно недостоверно) — авторитет формы всегда регион (OwnRounded):
+        // и при «не скруглять», и при «скруглять». Решение детерминировано (нет флипов
+        // на ресайзе — X3).
         Assert.Equal(WindowBackdropMode.OwnRounded,
             WindowBackdropModePolicy.Resolve(Inputs(
                 remote: true, osRounds: true, composition: true, doNotRound: true)));
-        Assert.Equal(WindowBackdropMode.DwmRounded,
+        Assert.Equal(WindowBackdropMode.OwnRounded,
             WindowBackdropModePolicy.Resolve(Inputs(
                 remote: true, osRounds: true, composition: true, doNotRound: false)));
+    }
+
+    [Fact]
+    public void Resolve_StableAcrossGeometry_NotFlippingWithShowState()
+    {
+        // Issue #195-A (1.0.2.8): решение о режиме не зависит от геометрии/показа окна —
+        // одинаковые значимые входы дают одинаковый режим (нет флипов на WM_SIZE).
+        var a = WindowBackdropModePolicy.Resolve(Inputs(shown: true));
+        var b = WindowBackdropModePolicy.Resolve(Inputs(shown: true));
+        Assert.Equal(a, b);
+        // В удалённом сеансе — стабильно OwnRounded независимо от «показано/нет».
+        Assert.Equal(WindowBackdropModePolicy.Resolve(Inputs(remote: true, shown: false)),
+            WindowBackdropModePolicy.Resolve(Inputs(remote: true, shown: true)));
+    }
+
+    [Fact]
+    public void RequiresDwmCornerRounding_LocalDwm_RemoteBestEffort_ElseDoNotRound()
+    {
+        // Issue #195-D (1.0.2.8): системное скругление DWM включается локально в
+        // DwmRounded и best-effort в удалённом сеансе на Windows 11 с композицией; на
+        // Win10/композиции off/прямых углах — DWMWCP_DONOTROUND (нет второго арка, X4).
+        Assert.True(WindowBackdropModePolicy.RequiresDwmCornerRounding(Inputs()));                 // локально Win11
+        Assert.True(WindowBackdropModePolicy.RequiresDwmCornerRounding(Inputs(remote: true)));    // RDP → Win11 (AA)
+        Assert.False(WindowBackdropModePolicy.RequiresDwmCornerRounding(Inputs(osRounds: false))); // Win10
+        Assert.False(WindowBackdropModePolicy.RequiresDwmCornerRounding(Inputs(composition: false)));
+        Assert.False(WindowBackdropModePolicy.RequiresDwmCornerRounding(Inputs(maximized: true)));
+        Assert.False(WindowBackdropModePolicy.RequiresDwmCornerRounding(Inputs(optOut: true)));
+        Assert.False(WindowBackdropModePolicy.RequiresDwmCornerRounding(Inputs(ownChrome: false)));
+        // Локально DWM «не скруглять» показанного окна → не просим ROUND.
+        Assert.False(WindowBackdropModePolicy.RequiresDwmCornerRounding(Inputs(doNotRound: true)));
     }
 
     [Fact]
@@ -231,11 +263,19 @@ public sealed class Issue195BackdropModeTests
         Assert.Contains("ApplySystemBackdrop(window)", body, StringComparison.Ordinal);
         Assert.Contains("ApplyGlassFrameThicknessForRounding(", body, StringComparison.Ordinal);
 
+        // Issue #195-A (1.0.2.8): решатель режима делегирует в единую политику, а входы
+        // собираются отдельным помощником ResolveBackdropInputs (тот же набор флагов
+        // используется решением о системном скруглении DWM — согласованность).
         var resolve = ExtractBetween(helper,
             "private static WindowBackdropMode ResolveBackdropMode(Window window)",
             "/// <summary>");
-        Assert.Contains("WindowBackdropModePolicy.Resolve(", resolve, StringComparison.Ordinal);
-        Assert.Contains("new WindowBackdropModePolicy.Inputs(", resolve, StringComparison.Ordinal);
+        Assert.Contains("WindowBackdropModePolicy.Resolve(ResolveBackdropInputs(window))",
+            resolve, StringComparison.Ordinal);
+
+        var inputs = ExtractBetween(helper,
+            "private static WindowBackdropModePolicy.Inputs ResolveBackdropInputs(Window window)",
+            "/// <summary>");
+        Assert.Contains("new WindowBackdropModePolicy.Inputs(", inputs, StringComparison.Ordinal);
     }
 
     [Fact]

@@ -196,20 +196,20 @@ public sealed class Issue126FrameVisibilityTests
     }
 
     [Fact]
-    public void Resolve_RemoteSessionOnWin11Rounded_DwmDrawsEdge_NoStrengthen()
+    public void Resolve_RemoteSessionOnWin11Rounded_StrengthensContrast()
     {
-        // Issue #195-A/-C (1.0.2.7): RDP-паритет — если DWM фактически скругляет окно
-        // (DWMWCS_ROUNDED), ребро рисует DWM и в RDP: контраст НЕ усиливается (цвет из
-        // темы, не белый), тень не добавляется — нет «второй белой рамки» (W).
+        // Issue #195-A (1.0.2.8): в удалённом сеансе системному ребру/тени DWM не
+        // доверяем даже на Windows 11 со скруглением (клиент RDP может их не рисовать) —
+        // контраст усиливается, линия тени добавляется (тот же фолбэк, что на Windows 10).
         var visual = WindowFramePolicy.Resolve(Inputs(
             compositionEnabled: true, osRoundsWindows: true,
             dwmStateKnown: true, dwmRounded: true, remoteSession: true));
 
-        Assert.False(visual.StrengthenContrast);
-        Assert.False(visual.AddOuterShadowLine);
+        Assert.True(visual.StrengthenContrast);
+        Assert.True(visual.AddOuterShadowLine);
 
         // Явный авторитет (AuthorityDwmDrawsEdge) имеет приоритет и «пришпиливает»
-        // видимость/цвет рамки к режиму окна.
+        // видимость/цвет рамки к режиму окна (DwmRounded локально → без усиления).
         var pinned = WindowFramePolicy.Resolve(new WindowFrameInputs(
             CompositionEnabled: false, OsRoundsWindows: false,
             DwmStateKnown: false, DwmRounded: false, Maximized: false,

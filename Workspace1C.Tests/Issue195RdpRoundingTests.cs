@@ -53,12 +53,13 @@ public sealed class Issue195RdpRoundingTests
     // ===================== Чистая политика: RDP не доверяет DWM =====================
 
     [Fact]
-    public void RemoteSession_UnknownDwm_FallsBackToOsEstimate_DwmRounded()
+    public void RemoteSession_UnknownDwm_OwnRounded_UnifiedSystemRadius_AppliesRegion()
     {
-        // Issue #195-A (1.0.2.7): RDP-паритет. Состояние DWM неизвестно
-        // (dwmState=unknown), но ОС скругляет окна (Win11) и композиция включена —
-        // оценка по ОС даёт DwmRounded (системный радиус 8), регион HWND НЕ
-        // применяется: кромку с антиалиасингом и системное ребро даёт DWM.
+        // Issue #195-A/-D (1.0.2.8): правило физического клипа. В удалённом сеансе
+        // состояние DWM недостоверно — форму задаёт регион HWND (policy=ContentRadius),
+        // даже если ОС «обещает» скругление (Win11, композиция включена). Радиус
+        // унифицирован с системным (8), чтобы best-effort DWMWCP_ROUND совпал с аркой
+        // региона (нет «белой полосы»/рассинхрона).
         var frame = WindowSizeMath.ResolveFrameCornerRadius(new WindowSizeMath.FrameRoundingInputs(
             DwmStateKnown: false,
             DwmRounded: false,
@@ -70,7 +71,7 @@ public sealed class Issue195RdpRoundingTests
             SystemRadius: 8,
             RemoteSession: true));
 
-        Assert.Equal(WindowSizeMath.FrameCornerPolicy.DwmRounded, frame.Policy);
+        Assert.Equal(WindowSizeMath.FrameCornerPolicy.ContentRadius, frame.Policy);
         Assert.Equal(8, frame.Radius);
 
         var region = WindowSizeMath.ResolveWindowRegion(new WindowSizeMath.WindowRegionInputs(
@@ -78,15 +79,17 @@ public sealed class Issue195RdpRoundingTests
             RadiusDip: frame.Radius,
             FrameOptOut: false,
             DpiScale: 1.0));
-        Assert.False(region.Apply);
+        Assert.True(region.Apply);
+        Assert.Equal(16, region.DiameterPixels);
     }
 
     [Fact]
-    public void RemoteSession_DwmDoNotRound_OwnContentRadius_AppliesRegion()
+    public void RemoteSession_DwmDoNotRound_OwnRounded_AppliesRegion()
     {
-        // Issue #195-A (1.0.2.7): RDP, DWM фактически НЕ скругляет
-        // (DWMWCS_DO_NOT_ROUND) — фолбэк: рамка повторяет радиус содержимого (10),
-        // регион HWND применяется (диаметр 20 при DPI 1.0), иначе в углах заливка.
+        // Issue #195-A/-D (1.0.2.8): RDP, DWM фактически НЕ скругляет — форму задаёт
+        // регион HWND (policy=ContentRadius). На Windows 11 с композицией радиус
+        // унифицирован с системным (8): диаметр региона 16 при DPI 1.0, арка региона
+        // совпадает с best-effort DWMWCP_ROUND (нет «белой полосы»), в углах нет заливки.
         var frame = WindowSizeMath.ResolveFrameCornerRadius(new WindowSizeMath.FrameRoundingInputs(
             DwmStateKnown: true,
             DwmRounded: false,
@@ -94,6 +97,32 @@ public sealed class Issue195RdpRoundingTests
             Maximized: false,
             CompositionEnabled: true,
             OsRoundsWindows: true,
+            ContentCornerRadius: WindowSizeMath.DefaultContentCornerRadius,
+            SystemRadius: 8,
+            RemoteSession: true));
+
+        Assert.Equal(WindowSizeMath.FrameCornerPolicy.ContentRadius, frame.Policy);
+        Assert.Equal(8, frame.Radius);
+
+        var region = WindowSizeMath.ResolveWindowRegion(new WindowSizeMath.WindowRegionInputs(
+            Policy: frame.Policy, RadiusDip: frame.Radius, FrameOptOut: false, DpiScale: 1.0));
+        Assert.True(region.Apply);
+        Assert.Equal(16, region.DiameterPixels);
+    }
+
+    [Fact]
+    public void RemoteSession_Win10_OwnRounded_ContentRadius_AppliesRegion()
+    {
+        // Issue #195-A (1.0.2.8): RDP на Windows 10 (ОС окна не скругляет) — радиус
+        // региона берётся из содержимого (10), регион применяется (диаметр 20), DWM
+        // получает DWMWCP_DONOTROUND (нет второго арка). Кромка физически обрезана.
+        var frame = WindowSizeMath.ResolveFrameCornerRadius(new WindowSizeMath.FrameRoundingInputs(
+            DwmStateKnown: false,
+            DwmRounded: false,
+            WindowShown: true,
+            Maximized: false,
+            CompositionEnabled: true,
+            OsRoundsWindows: false,
             ContentCornerRadius: WindowSizeMath.DefaultContentCornerRadius,
             SystemRadius: 8,
             RemoteSession: true));
@@ -176,11 +205,12 @@ public sealed class Issue195RdpRoundingTests
     }
 
     [Fact]
-    public void RemoteSession_DwmRounded_DwmAuthority_NoRegion()
+    public void RemoteSession_DwmRounded_StillOwnRounded_AppliesRegion()
     {
-        // Issue #195-A (1.0.2.7): в RDP на Windows 11 DWM ФАКТИЧЕСКИ скругляет окно
-        // (dwmState=rounded) — авторитет формы = DWM, рамка следует системному радиусу
-        // (8), регион HWND НЕ применяется (антиалиасинг + системное ребро, нет X5/X4).
+        // Issue #195-A (1.0.2.8): в удалённом сеансе фактическое DWMWCS_ROUNDED НЕ делает
+        // DWM авторитетом формы — клиент RDP не клипует окно по системному скруглению,
+        // поэтому форму задаёт регион HWND (policy=ContentRadius). Радиус унифицирован с
+        // системным (8), регион применяется (диаметр 16) — нет «заливки» (X1/X2/X3).
         var frame = WindowSizeMath.ResolveFrameCornerRadius(new WindowSizeMath.FrameRoundingInputs(
             DwmStateKnown: true,
             DwmRounded: true,
@@ -192,12 +222,13 @@ public sealed class Issue195RdpRoundingTests
             SystemRadius: 8,
             RemoteSession: true));
 
-        Assert.Equal(WindowSizeMath.FrameCornerPolicy.DwmRounded, frame.Policy);
+        Assert.Equal(WindowSizeMath.FrameCornerPolicy.ContentRadius, frame.Policy);
         Assert.Equal(8, frame.Radius);
 
         var region = WindowSizeMath.ResolveWindowRegion(new WindowSizeMath.WindowRegionInputs(
             Policy: frame.Policy, RadiusDip: frame.Radius, FrameOptOut: false, DpiScale: 1.0));
-        Assert.False(region.Apply);
+        Assert.True(region.Apply);
+        Assert.Equal(16, region.DiameterPixels);
     }
 
     [Theory]

@@ -152,12 +152,14 @@ public static class WindowFramePolicy
                 SnapToPixels: false);
         }
 
-        // Issue #195-C (1.0.2.7): видимость/цвет рамки пришпилены к АВТОРИТЕТУ формы.
+        // Issue #195-C (1.0.2.8): видимость/цвет рамки пришпилены к АВТОРИТЕТУ формы.
         // Если авторитет задан явно (AuthorityDwmDrawsEdge), он имеет приоритет; иначе
-        // ребро DWM считается рисуемым, когда композиция включена и окно фактически
-        // скруглено (в т.ч. в RDP — безусловный запрет по RemoteSession убран).
+        // ребро DWM считается рисуемым только ЛОКАЛЬНО (не RDP/ICA) на Windows 11 с
+        // композицией — в удалённом сеансе клиент RDP ребро/тень может не рисовать,
+        // поэтому включается тот же фолбэк усиления контраста, что на Windows 10
+        // (правило физического клипа, issue #195-A).
         bool dwmDrawsEdge = inputs.AuthorityDwmDrawsEdge
-            ?? (inputs.CompositionEnabled
+            ?? (inputs.CompositionEnabled && !inputs.RemoteSession
                 && (inputs.DwmStateKnown ? inputs.DwmRounded : inputs.OsRoundsWindows));
         if (dwmDrawsEdge)
         {

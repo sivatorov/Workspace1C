@@ -96,24 +96,25 @@ public sealed class Issue195FrameFollowsRadiusTests
         Assert.Equal(WindowSizeMath.FrameCornerPolicy.DwmRounded, dwm.Policy);
         Assert.Equal(8, dwm.Radius);
 
-        // RDP: DWM фактически НЕ скругляет (DWMWCS_DO_NOT_ROUND) — авторитет формы
-        // регион, радиус содержимого (фолбэк).
+        // RDP: DWM фактически НЕ скругляет — авторитет формы регион (ContentRadius).
+        // На Windows 11 с композицией радиус унифицирован с системным (8) под
+        // best-effort DWMWCP_ROUND (issue #195-D).
         var rdp = WindowSizeMath.ResolveFrameCornerRadius(new WindowSizeMath.FrameRoundingInputs(
             DwmStateKnown: true, DwmRounded: false, WindowShown: true, Maximized: false,
             CompositionEnabled: true, OsRoundsWindows: true,
             ContentCornerRadius: WindowSizeMath.DefaultContentCornerRadius, SystemRadius: 8,
             RemoteSession: true));
         Assert.Equal(WindowSizeMath.FrameCornerPolicy.ContentRadius, rdp.Policy);
-        Assert.Equal(WindowSizeMath.DefaultContentCornerRadius, rdp.Radius);
+        Assert.Equal(8, rdp.Radius);
 
-        // RDP: DWM фактически скругляет (DWMWCS_ROUNDED) — авторитет формы DWM,
-        // системный радиус (RDP-паритет, issue #195-A).
+        // RDP: DWM фактически скругляет (DWMWCS_ROUNDED), но клиент RDP окно не клипует —
+        // авторитет формы всё равно регион (ContentRadius), радиус системный (8).
         var rdpRounded = WindowSizeMath.ResolveFrameCornerRadius(new WindowSizeMath.FrameRoundingInputs(
             DwmStateKnown: true, DwmRounded: true, WindowShown: true, Maximized: false,
             CompositionEnabled: true, OsRoundsWindows: true,
             ContentCornerRadius: WindowSizeMath.DefaultContentCornerRadius, SystemRadius: 8,
             RemoteSession: true));
-        Assert.Equal(WindowSizeMath.FrameCornerPolicy.DwmRounded, rdpRounded.Policy);
+        Assert.Equal(WindowSizeMath.FrameCornerPolicy.ContentRadius, rdpRounded.Policy);
         Assert.Equal(8, rdpRounded.Radius);
     }
 }
