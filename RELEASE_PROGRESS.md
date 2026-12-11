@@ -391,6 +391,52 @@ PATCH не меняется; `BUILD = 8 ∈ [1..99]` — автокоррекц�
 `_c1028_rel_verify.log`, каталоги `dist/`) **не коммитятся**: `_c*` покрыты `.git/info/exclude`
 (`/_c*`), `dist/` — в [`.gitignore`](.gitignore:9).
 
+### Публикация на GitHub (ЭТАП 13 — DONE)
+
+Статус: **DONE**. Изменения ЭТАПОВ 6–12 опубликованы в `origin/main` **одним** коммитом; временные
+`_*.log` и `dist/` не коммитились; Issues не закрывались; в Telegram вручную не публиковалось.
+
+- **Коммит:** `915fb930` (`915fb9307b3db7a4e4a64bb6e58de17971564723`) — «1.0.2.8: #195/#206 —
+  физический клип как авторитет формы в удалённом сеансе; устранение дребезга (ЭТАПЫ 6–12)»;
+  **15 файлов, +1003/−126** (подтверждено `git show --stat HEAD`).
+- Состав коммита (ровно ожидаемый список, без временных файлов): `Workspace1C/Workspace1C.csproj`
+  (версия **1.0.2.8**), `Workspace1C/Services/WindowBackdropModePolicy.cs`, `WindowSizeMath.cs`,
+  `WindowFramePolicy.cs`, `Workspace1C/Views/WindowChromeHelper.cs`, тесты
+  `Issue195BackdropModeTests.cs`, `Issue195RdpRoundingTests.cs`, `Issue195FrameFollowsRadiusTests.cs`,
+  `Issue126FrameVisibilityTests.cs`, `Issue206ResizeRegionTests.cs`, `CHANGELOG.md`, `README.md`,
+  `RELEASE_PROGRESS.md`, `rel_notes_1.0.2.8.md`, `docs/_telegram_msg_v1.0.2.8.txt`. Временные
+  `_*.log` и `dist/` остались untracked и **не коммитились**.
+- **Push `main`:** `457152cb..915fb930  main -> main` — **успешно**; ветка `main` синхронна с
+  `origin/main` (`## main...origin/main`, без ahead/behind).
+
+### Тег и релиз (ЭТАП 14 — DONE)
+
+- **Тег `v1.0.2.8`** — **аннотированный** (сообщение «Workspace 1C 1.0.2.8»); объект тега
+  `ec1372bee443f37df4ba763a9163f66799d1ea36`, указывает на коммит `915fb930`. Push тега:
+  `* [new tag]  v1.0.2.8 -> v1.0.2.8` — **успешно** (дубликат тега не создавался; до создания
+  тег отсутствовал локально и на remote).
+- **Релизный CI run `48713064158`** («Публикация релиза», событие `push` по тегу `v1.0.2.8`,
+  2026-12-11T04:25:04Z → 2026-12-11T04:28:31Z) — **`completed` / `success`**:
+  https://github.com/sivatorov/Workspace1C/actions/runs/48713064158
+  - Джобы: «Проверка входных параметров сборки» (success), «Linux (Avalonia, single-file)» (success,
+    1m37s), «Windows (WPF, single-file)» (success, 2m58s), «GitHub Release» (success, 20s; шаги
+    «Публикация релиза» и «Новость в Telegram»).
+- **GitHub Release `v1.0.2.8`** — «Workspace 1C 1.0.2.8»: `isDraft=false`, `isPrerelease=false`,
+  **Latest** (проверено через API `releases/latest`), опубликован 2026-12-11T04:28:28Z, target commit
+  `915fb930`.
+  - URL: https://github.com/sivatorov/Workspace1C/releases/tag/v1.0.2.8
+  - Ассеты (оба в статусе `uploaded`):
+    - `Workspace1C.exe` — **85 857 103 Б** (~81.9 МБ), SHA-256
+      `78ccf709c1b095fc4abd132f3d30f2936b8866a95c8004a4cedf7a9be2ce00fa`;
+    - `Workspace1C-linux-x64` — **54 143 203 Б** (~51.6 МБ), SHA-256
+      `65d72a2c9e7465fc26118ea43a3b9570073ec35737ffd6799254cfb2a3dd8989`.
+- **Telegram (ЭТАП 16, выполняет CI):** шаг «Новость в Telegram» релизного CI — **success**. Источник
+  `docs/_telegram_msg_v1.0.2.8.txt` (2269 байт, 1406 символов ≤ 4096), канал `-1004425443528`,
+  **`Telegram HTTP 200`, `"ok":true`**. Новость опубликована CI ровно один раз; вручную в Telegram
+  не публиковалось.
+- **Issues не закрывались:** #195, #206, #207 — состояние **OPEN** (проверено после релиза).
+  Дубликаты релиза/тега не создавались.
+
 ## Предыдущий цикл 1.0.2.7 — ЗАВЕРШЁН
 
 - Статус: **ЗАВЕРШЁН** (начат 2026-12-10). Исходная версия: **1.0.2.6**. Выпущенная версия:
