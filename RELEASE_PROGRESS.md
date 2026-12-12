@@ -39,16 +39,23 @@
 - Найдено открытых Issues: 2
 - READY: 0; IN_PROGRESS: 0; DONE: 1 (#209 — код+тесты); SKIPPED: 1 (#195); BLOCKED: 0; NEEDS_CLARIFICATION: 0
 - ЭТАПЫ 5–10 — DONE (планирование/дизайн, реализация, тесты, документация, финальная проверка,
-  плановое увеличение версии). Публикация релиза (ЭТАПЫ 11+) — PENDING.
+  плановое увеличение версии). **ЭТАПЫ 11–12 — DONE** (релизные self-contained single-file сборки
+  Windows/Linux и финальное тестирование). Публикация релиза (ЭТАПЫ 13+) — PENDING.
 - Комментарии: 0/1 (добавляются после публикации релиза).
 
 ### Релиз (1.0.2.14)
 
 - Версия: **1.0.2.14** поднята (ЭТАП 10) во всех четырёх носителях `Workspace1C.csproj`; коммит
   документации и версии на `main` — DONE (без push/тегов/релизов/комментариев/Telegram).
-- Сборка Windows: DONE (ЭТАП 7, Release, `win-x64`) — **0 ошибок**.
-- Сборка Linux: DONE (ЭТАП 7, Release, `-p:ForceLinux=true`) — **0 ошибок**.
+- Сборка Windows: DONE (ЭТАП 7 — проверка, ЭТАП 11 — релизная сборка, Release, `win-x64`) — **0 ошибок**.
+  Артефакт `dist/win-x64/Workspace1C.exe`: `FileVersion`/`ProductVersion` = **1.0.2.14** (ProductVersion
+  `1.0.2.14+f30c87e1c4a781244c21c5b3217cd874dbea9be8`), размер **82.1 MB** (86 127 249 байт),
+  SHA-256 `2E65B1A18294789E65D5A502C5EA54BC1F15A66C2C3ECE479F822E80B7E87C90`, `proModules=true`.
+- Сборка Linux: DONE (ЭТАП 7 — проверка, ЭТАП 11 — релизная кросс-сборка, Release, `-p:ForceLinux=true`)
+  — **0 ошибок**. Артефакт `dist/linux-x64/Workspace1C`: размер **51.9 MB** (54 392 235 байт),
+  SHA-256 `861942F7DCD417B3C993048147E6747B313706AA52F0010E1875FF4892CFE6D7`, ELF-магия `7F 45 4C 46`.
 - Тесты: DONE — целевые 9/9, регрессионные 125/125, полный набор 9679/9679 (0 падений).
+  ЭТАП 12 (финальный полный прогон) — **9679/9679, 0 падений** (`_c10214_etap12_test_full.log`).
 - Публикация GitHub: — (не начата).
 - Комментарии в Issues: — (не начаты).
 - Telegram: — (не отправлено).
@@ -158,6 +165,45 @@
   поднята версия `1.0.2.13 → 1.0.2.14` во всех четырёх носителях: `<Version>`, `<AssemblyVersion>`,
   `<FileVersion>`, `<InformationalVersion>`. `BUILD 13 → 14`; PATCH не менялся; `BUILD = 14 ∈ [1..99]`.
 - Коммит документации и версии на `main` (без push/тегов/релизов/комментариев/Telegram).
+
+### ЭТАП 11 — Сборки Windows/Linux (self-contained single-file, Release) — DONE — 2026-12-12
+
+- **Windows/WPF (win-x64):** `pwsh ./build-windows-single-file.ps1 -Configuration Release`
+  (рабочий каталог `Workspace1C/Workspace1C/`) — **успех, 0 ошибок** (`_c10214_etap11_build_win.log`).
+  Артефакт: `Workspace1C/dist/win-x64/Workspace1C.exe` — единственный файл в каталоге
+  (82.1 MB, 86 127 249 байт). `FileVersion = 1.0.2.14`;
+  `ProductVersion = 1.0.2.14+f30c87e1c4a781244c21c5b3217cd874dbea9be8`.
+  SHA-256: `2E65B1A18294789E65D5A502C5EA54BC1F15A66C2C3ECE479F822E80B7E87C90`.
+- **Linux/Avalonia (linux-x64, кросс-сборка из Windows):**
+  `pwsh ./build-linux-single-file.ps1 -Configuration Release` (`-p:ForceLinux=true`) —
+  **успех, 0 ошибок** (`_c10214_etap11_build_linux.log`). Артефакт:
+  `Workspace1C/dist/linux-x64/Workspace1C` — единственный файл в каталоге
+  (51.9 MB, 54 392 235 байт), ELF-магия `7F 45 4C 46`. SHA-256:
+  `861942F7DCD417B3C993048147E6747B313706AA52F0010E1875FF4892CFE6D7`.
+- **ПРО-модули:** клон `Workspace1C.Pro/src/` найден локально (свойство `HasProModules=true`,
+  путь `g:/h/Workspace1C/Workspace1C.Pro/src/`), обе сборки выполнены **с PRO_MODULES**
+  (`proModules=true` в Windows-бинарнике). Ограничения окружения по ПРО нет.
+- Артефакты `dist/` — под `.gitignore` (`.gitignore:9`), не коммитятся. Реальный Linux-смок и
+  проверка ПРО-модулей выполняются релизным CI на push тега.
+
+### ЭТАП 12 — Финальное тестирование сборок — DONE — 2026-12-12
+
+- **Смок-тест Windows-бинаря** (`dist/win-x64/Workspace1C.exe`): запуск без аргументов —
+  процесс завершился **корректным выходом (exit code 0)** за ~1 c. Это ожидаемое поведение гейта
+  одиночного экземпляра ([`App.xaml.cs`](Workspace1C/Workspace1C/App.xaml.cs:147), мьютекс
+  `Local\Workspace1C_SingleInstance`): на машине уже работает первичный экземпляр
+  (`C:\Users\sivat\OneDrive\Desktop\Workspace1C.exe`, PID 28224, окно «★ Workspace 1C v1.0.2.12»),
+  поэтому повторный запуск сигналит ему показать окно и штатно завершается. Функциональная
+  проверка бинарника `Workspace1C.exe --license-info --json` — успех: `edition=pro`, `status=Valid`,
+  `proModules=true`, `programMajor=1` (`_c10214_etap12_smoke_win.log`). Открытие отдельного GUI-окна
+  нового экземпляра невозможно из-за работающего первичного экземпляра (ограничение окружения,
+  а не дефект сборки).
+- **Полный прогон `Workspace1C.Tests` (Release, net10.0-windows):** `dotnet test` —
+  **9679/9679 пройдено, 0 падений, 0 пропущено** (4 m 15 s), exit code 0
+  (`_c10214_etap12_test_full.log`). Совпадает с результатом ЭТАПА 7.
+- **Git-гигиена:** среди коммитируемых файлов временных/посторонних нет; untracked `_*.log`/`_*.png`
+  и служебные файлы не коммитятся; `dist/` игнорируется (`.gitignore:9`). Ветка `wip/macos-prototype`
+  не трогалась. Версия **не менялась** (1.0.2.14); push/теги/релизы/комментарии/Telegram не выполнялись.
 
 ## Текущий цикл 1.0.2.13 — реестр и статус — 2026-12-11
 
