@@ -179,6 +179,13 @@ public static class OneCCacheCleaner
     private static DateTime _pflCachedMtimeUtc;
     private static IReadOnlyList<IdConnStrEntry>? _pflCachedEntries;
 
+    // Подмена карты IdConnStrMap в тестах (issue #209): реальный файл 1cv8u.pfl на машине
+    // тестов может отсутствовать или быть недоступным. s_mapOverrideActive = true —
+    // использовать подмену; s_mapOverrideEntries = null моделирует нечитаемую карту.
+    // В проде подмена не устанавливается — поведение не меняется.
+    private static bool s_mapOverrideActive;
+    private static IReadOnlyList<IdConnStrEntry>? s_mapOverrideEntries;
+
     /// <summary>
     /// Возвращает путь к файлу карты IdConnStrMap (1cv8u.pfl) в корне пользовательского кеша,
     /// если файл существует, иначе null.
@@ -220,6 +227,10 @@ public static class OneCCacheCleaner
 
         lock (PflLock)
         {
+            // Тестовая подмена карты (issue #209): в проде флаг не устанавливается.
+            if (s_mapOverrideActive)
+                return s_mapOverrideEntries;
+
             try
             {
                 var mtime = File.GetLastWriteTimeUtc(path);
@@ -270,6 +281,47 @@ public static class OneCCacheCleaner
                 _pflCachedEntries = entries;
             }
             return entries;
+        }
+    }
+
+    /// <summary>
+    /// Подменяет карту IdConnStrMap в тестах (issue #209). Задаёт разобранные пары
+    /// «строка соединения → GUID каталога кэша»; <c>null</c> моделирует нечитаемую карту
+    /// (как если бы файл 1cv8u.pfl отсутствовал). Строки, которые не разбираются, и пары
+    /// с пустым GUID отбрасываются. Вызывать только из тестов; в проде поведение не меняется.
+    /// </summary>
+    internal static void SetIdConnStrMapForTests(
+        IEnumerable<(string ConnectionString, string CacheGuid)>? entries)
+    {
+        List<IdConnStrEntry>? parsed = null;
+        if (entries is not null)
+        {
+            parsed = new List<IdConnStrEntry>();
+            foreach (var (connStr, guid) in entries)
+            {
+                if (string.IsNullOrWhiteSpace(guid))
+                    continue;
+                var settings = ConnectionSettings.ParseConnectionString(connStr);
+                if (settings is null)
+                    continue;
+                parsed.Add(new IdConnStrEntry { Settings = settings, CacheGuid = guid });
+            }
+        }
+
+        lock (PflLock)
+        {
+            s_mapOverrideActive = true;
+            s_mapOverrideEntries = parsed;
+        }
+    }
+
+    /// <summary>Сбрасывает тестовую подмену карты IdConnStrMap (issue #209).</summary>
+    internal static void ResetIdConnStrMapForTests()
+    {
+        lock (PflLock)
+        {
+            s_mapOverrideActive = false;
+            s_mapOverrideEntries = null;
         }
     }
 
@@ -503,15 +555,37 @@ public static class OneCCacheCleaner
     }
 
     /// <summary>
-    /// Определяет, является ли имя каталога именем кеша информационной базы: платформа
-    /// называет такой каталог собственным GUID. Служебные каталоги платформы (conf, logs,
-    /// ExtCompT, STT, tmplts, distr) названы словами, под правило не подходят и остатками
-    /// не считаются. Имена вида Srvr__<сервер>__Ref__<база>__ здесь намеренно не
-    /// распознаются: как имя каталога, создаваемого платформой, они не подтверждены,
-    /// а такой каталог может принадлежать стороннему инструменту.
+    /// Определяет, является ли имя каталога именем кеша информационной базы, названного
+    /// собственным GUID платформы. Служебные каталоги платформы (conf, logs, ExtCompT, STT,
+    /// tmplts, distr) названы словами, под правило не подходят и остатками не считаются.
+    /// Клиент-серверные каталоги <c>Srvr__…__Ref__…__</c> распознаёт
+    /// <see cref="IsClientServerCacheDirName"/> (issue #209).
     /// </summary>
     private static bool IsBaseCacheDirName(string name)
         => !string.IsNullOrWhiteSpace(name) && Guid.TryParseExact(name, "D", out _);
+
+    // Строгий шаблон клиент-серверного каталога кэша платформы: Srvr__<сервер>__Ref__<база>__.
+    // Повторяет выход GetClientServerDirNames (регистронезависимо); «сырой» StartsWith("Srvr__")
+    // намеренно не используется, чтобы случайные каталоги не попадали в остатки.
+    private static readonly Regex s_clientServerCacheDirRegex =
+        new(@"^Srvr__.+__Ref__.*__$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+    /// <summary>
+    /// Определяет, является ли имя каталога именем клиент-серверного каталога кэша платформы
+    /// <c>Srvr__<сервер>__Ref__<база>__</c>. Шаблон повторяет выход
+    /// <see cref="GetClientServerDirNames"/>, поэтому защита живых баз по именам
+    /// <see cref="BuildProtectedNames"/> продолжает работать.
+    /// </summary>
+    private static bool IsClientServerCacheDirName(string name)
+        => !string.IsNullOrWhiteSpace(name) && s_clientServerCacheDirRegex.IsMatch(name);
+
+    /// <summary>
+    /// Единый предикат «имя похоже на каталог кэша платформы» (issue #209): «голый» GUID
+    /// формата <c>D</c> либо клиент-серверный каталог <c>Srvr__…__Ref__…__</c>. Используется
+    /// детектором остатков вместо GUID-only, чтобы устранить асимметрию с поиском живых баз.
+    /// </summary>
+    private static bool IsPlatformCacheDirName(string name)
+        => IsBaseCacheDirName(name) || IsClientServerCacheDirName(name);
 
     /// <summary>
     /// Определяет, является ли имя каталога временным именем удаления (<c><имя>.deleting_<guid></c>).
@@ -524,33 +598,42 @@ public static class OneCCacheCleaner
     /// <summary>
     /// Перечисляет каталоги кеша, не принадлежащие ни одной текущей информационной базе.
     /// Это «остатки» от удалённых из списка или созданных вне приложения баз: каталоги,
-    /// имя которых не совпадает ни с одним «защищённым» именем (см. <see cref="BuildProtectedNames"/>),
-    /// а в корне профиля (~/.1cv8/1C/1cv8) — каталоги из карты IdConnStrMap без совпадения
-    /// по строке соединения (см. <see cref="EnumerateProfileRootOrphans"/>). Каталоги версий
-    /// платформы (например, «8.3.24.1234») не удаляются — они анализируются, и удаляются
-    /// только их вложенные каталоги-кеши. Временные каталоги *.deleting_* чистятся как
-    /// следы оборванного удаления (issue #178).
+    /// имя которых не совпадает ни с одним «защищённым» именем (см. <see cref="BuildProtectedNames"/>)
+    /// и которые при этом похожи на каталог кэша платформы (см. <see cref="IsPlatformCacheDirName"/>):
+    /// «голый» GUID или клиент-серверное имя <c>Srvr__…__Ref__…__</c> (issue #209). Каталоги
+    /// версий платформы (например, «8.3.24.1234») не удаляются — они анализируются, и удаляются
+    /// только их вложенные каталоги-кеши (рекурсивно, с ограничением глубины). Временные
+    /// каталоги *.deleting_* чистятся как следы оборванного удаления (issue #178).
+    /// <para>
+    /// При нечитаемой карте IdConnStrMap поиск не отключается: <c>Srvr__…__Ref__…__</c> и
+    /// *.deleting_* распознаются по имени, а «голые» GUID учитываются только при доступной
+    /// карте (без неё нельзя отличить кэш живой базы от остатка). В корне профиля
+    /// (~/.1cv8/1C/1cv8) остатки ищутся отдельно (см. <see cref="EnumerateProfileRootOrphans"/>).
+    /// </para>
     /// </summary>
     private static IEnumerable<string> EnumerateOrphanDirectories(OneCCacheKind kind, IEnumerable<Infobase> allBases)
     {
         var protectedNames = BuildProtectedNames(allBases);
         var mapGuids = GetMapCacheGuids();
 
-        // Без карты IdConnStrMap защита баз неполна: каталог кеша живой базы называется
-        // GUID, который взять больше неоткуда, и остатками стали бы каталоги всех баз
-        // сразу. В этом случае остатки не ищутся вовсе.
+        // Issue #209: карта IdConnStrMap больше не отключает поиск остатков целиком.
+        // Без неё нельзя защитить GUID-имена живых баз, поэтому «голые» GUID считаются
+        // остатками только при mapAvailable; имена Srvr__…__Ref__…__ и *.deleting_*
+        // распознаются по имени (их защита — protectedNames, карта не нужна).
         var map = LoadIdConnStrMap();
-        if (map is null)
-            yield break;
+        var mapAvailable = map is not null;
 
         // Каталоги, которые карта сопоставила базам из списка: они не остатки, даже если
         // написание хоста в карте и в списке разное.
         var bases = (allBases ?? Enumerable.Empty<Infobase>()).Where(b => b is not null).ToList();
         var mappedToBase = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var entry in map)
+        if (mapAvailable)
         {
-            if (BelongsToAnyBase(entry, bases))
-                mappedToBase.Add(entry.CacheGuid);
+            foreach (var entry in map!)
+            {
+                if (BelongsToAnyBase(entry, bases))
+                    mappedToBase.Add(entry.CacheGuid);
+            }
         }
 
         foreach (var root in GetCacheRoots(kind, forOrphanScan: true))
@@ -571,50 +654,61 @@ public static class OneCCacheCleaner
                 continue;
             }
 
-            string[] versionDirs;
-            try { versionDirs = Directory.GetDirectories(root); }
-            catch { continue; }
+            foreach (var dir in EnumerateOrphanCacheDirsUnder(
+                         root, CacheDirScanDepth, protectedNames, mappedToBase, mapAvailable))
+                yield return dir;
+        }
+    }
 
-            foreach (var versionDir in versionDirs)
+    /// <summary>
+    /// Обход поддерева кэша под <paramref name="dir"/> в поиске «остатков» (issue #209):
+    /// каталоги версий платформы обходятся рекурсивно (с ограничением <paramref name="depth"/>),
+    /// остатком считается каталог с именем <c>Srvr__…__Ref__…__</c> либо «голым» GUID
+    /// (GUID — только при доступной карте IdConnStrMap, <paramref name="mapAvailable"/>), не
+    /// совпавший с «защищёнными» именами живых баз. Каталоги *.deleting_* чистятся как следы
+    /// оборванного удаления (issue #178).
+    /// </summary>
+    private static IEnumerable<string> EnumerateOrphanCacheDirsUnder(
+        string dir,
+        int depth,
+        HashSet<string> protectedNames,
+        HashSet<string> mappedToBase,
+        bool mapAvailable)
+    {
+        string[] subDirs;
+        try { subDirs = Directory.GetDirectories(dir); }
+        catch { yield break; }
+
+        foreach (var sub in subDirs)
+        {
+            var name = Path.GetFileName(sub);
+
+            if (IsDeletingName(name))
             {
-                var versionName = Path.GetFileName(versionDir);
+                // След оборванного удаления — находим и чистим (issue #178).
+                yield return sub;
+                continue;
+            }
 
-                if (IsDeletingName(versionName))
-                {
-                    // След оборванного удаления — находим и чистим (issue #178).
-                    yield return versionDir;
-                    continue;
-                }
+            // Каталог-«кандидат» в остатки: клиент-серверное имя Srvr__…__Ref__…__ либо
+            // «голый» GUID (GUID — только при доступной карте). Проверка кандидата идёт
+            // РАНЬШЕ проверки каталога версии: GUID-имена, состоящие только из цифр и
+            // дефисов, формально подходят под правило версии (issue #209).
+            var isCandidate = IsClientServerCacheDirName(name) || (mapAvailable && IsBaseCacheDirName(name));
+            if (isCandidate)
+            {
+                // Живой каталог базы (совпал с защищённым именем) остатком не считается.
+                if (!protectedNames.Contains(name) && !mappedToBase.Contains(name))
+                    yield return sub;
+                continue;
+            }
 
-                if (IsVersionDirName(versionName))
-                {
-                    // Внутри каталога версии находятся каталоги кеша отдельных баз.
-                    string[] cacheDirs;
-                    try { cacheDirs = Directory.GetDirectories(versionDir); }
-                    catch { continue; }
-
-                    foreach (var cd in cacheDirs)
-                    {
-                        var n = Path.GetFileName(cd);
-                        if (IsDeletingName(n))
-                        {
-                            // След оборванного удаления — находим и чистим (issue #178).
-                            yield return cd;
-                            continue;
-                        }
-                        if (protectedNames.Contains(n) || mappedToBase.Contains(n)
-                            || !IsBaseCacheDirName(n))
-                            continue;
-                        yield return cd;
-                    }
-                }
-                else if (!protectedNames.Contains(versionName)
-                    && !mappedToBase.Contains(versionName)
-                    && IsBaseCacheDirName(versionName))
-                {
-                    // Прямой каталог кеша в корне (без версии).
-                    yield return versionDir;
-                }
+            if (IsVersionDirName(name) && depth > 0)
+            {
+                // Каталог версии: внутри лежат кеши баз и, возможно, вложенные версии.
+                foreach (var nested in EnumerateOrphanCacheDirsUnder(
+                             sub, depth - 1, protectedNames, mappedToBase, mapAvailable))
+                    yield return nested;
             }
         }
     }
@@ -689,8 +783,10 @@ public static class OneCCacheCleaner
                 continue;
             }
 
-            var orphan = (mapGuids.Contains(name) && !protectedNames.Contains(name))
-                         || (name.StartsWith("Srvr__", StringComparison.OrdinalIgnoreCase) && !protectedNames.Contains(name));
+            // Issue #209: клиент-серверное имя распознаётся строгим предикатом
+            // (Srvr__…__Ref__…__), а не «сырым» StartsWith — единая семантика с Windows-веткой.
+            var orphan = !protectedNames.Contains(name)
+                         && (mapGuids.Contains(name) || IsClientServerCacheDirName(name));
             if (orphan)
                 yield return dir;
         }
