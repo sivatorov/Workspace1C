@@ -5052,6 +5052,8 @@
     "Pro.Feature.Roles": "Roles and access control",
     "Pro.Feature.Approval": "Dangerous operation approval (4-eyes)",
     "Pro.Feature.AiAssistant": "Administrator AI assistant",
+    "Pro.Feature.IbasesDiagnostics": "ibases.v8i check and diagnostics",
+    "Pro.Feature.BspReports": "Additional BSP reports and processings",
     "Pro.HowToBuy.Title": "How to buy the PRO edition",
     "Pro.HowToBuy.MenuItem": "How to buy PRO…",
     "Pro.HowToBuy.PriceHeader": "Price: 2,000 ₽ — a perpetual license within the major version (for 1.x — major=1), bound to one computer.",

@@ -123,6 +123,18 @@ public static class AuditActions
 
     /// <summary>Вызов инструмента диспетчером AI-ассистента (AiAssistant, J1).</summary>
     public const string AiToolCall = "ai.toolcall";
+
+    /// <summary>Диагностика и применение исправлений файла ibases.v8i (IbasesDiagnostics).</summary>
+    public const string IbasesDiag = "ibases.diag";
+
+    /// <summary>Загрузка элемента в справочник доп. отчётов и обработок БСП (BspReports).</summary>
+    public const string BspLoad = "bsp.load";
+
+    /// <summary>Выгрузка элемента из справочника доп. отчётов и обработок БСП (BspReports).</summary>
+    public const string BspUnload = "bsp.unload";
+
+    /// <summary>Открытие окна модуля доп. отчётов и обработок БСП (BspReports).</summary>
+    public const string BspOpened = "bsp.opened";
 }
 
 /// <summary>Событие журнала аудита.</summary>

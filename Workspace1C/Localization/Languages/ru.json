@@ -5051,6 +5051,8 @@
     "Pro.Feature.Roles": "Роли и разграничение прав",
     "Pro.Feature.Approval": "Согласование опасных операций (4-eyes)",
     "Pro.Feature.AiAssistant": "AI-ассистент администратора",
+    "Pro.Feature.IbasesDiagnostics": "Проверка и диагностика ibases.v8i",
+    "Pro.Feature.BspReports": "Дополнительные отчёты и обработки БСП",
     "Pro.HowToBuy.Title": "Как купить ПРО-версию",
     "Pro.HowToBuy.MenuItem": "Как купить ПРО…",
     "Pro.HowToBuy.PriceHeader": "Цена: 2000 ₽ — бессрочная лицензия в рамках major-версии (для 1.x — major=1), привязана к одному компьютеру.",

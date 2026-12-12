@@ -8,6 +8,11 @@ using System.Windows;
 // (RacClient.BuildArguments и SensitiveDataMasker).
 [assembly: InternalsVisibleTo("Workspace1C.Tests")]
 
+// Тестам ПРО-модулей (Workspace1C.Pro.Tests) нужны internal-члены ядра (IbaseEntry,
+// IbasesV8iExporter.SaveEntries) и модуля IbasesDiagnostics (ApplyFixes/Save/
+// MayLoseComments) — T5 релиза 1.0.2.15.
+[assembly: InternalsVisibleTo("Workspace1C.Pro.Tests")]
+
 #if WINDOWS
 [assembly: ThemeInfo(
     ResourceDictionaryLocation.None,            //where theme specific resource dictionaries are located

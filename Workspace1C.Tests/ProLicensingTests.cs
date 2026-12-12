@@ -231,7 +231,11 @@ public sealed class ProLicensingTests : IDisposable
         var tools = UtilitiesMenuLayouts.ExtractSection(activeMenu, UtilitiesMenuCatalog.GroupTools);
         var pro = Assert.Single(tools!.Root.Where(node => node.GroupId == UtilitiesMenuCatalog.GroupPro));
         var features = pro.Children.Select(node => UtilitiesMenuCatalog.Find(node.ItemId)!.RequiredFeature!.Value);
-        var expected = ProFeatures.All.Where(feature => !ProFeatures.IsInPublicCore(feature));
+        // В группе «ПРО» — реализованные 2.x-функции: их модуль зарегистрировал пункт меню и
+        // отметил функцию через MarkImplemented. Функции перечня без модуля («в разработке»)
+        // в меню пока не показываются — они появятся по мере реализации (T4/T7).
+        var expected = ProFeatures.All.Where(feature =>
+            !ProFeatures.IsInPublicCore(feature) && ProFeatures.IsImplemented(feature));
         Assert.Equal(expected.OrderBy(feature => feature), features.OrderBy(feature => feature));
 
         EditionService.Deactivate();
@@ -391,7 +395,8 @@ public sealed class ProLicensingTests : IDisposable
                 ProFeature.AutoTests, ProFeature.PerformanceTrends, ProFeature.CloudBackup,
                 ProFeature.UpdateWizard, ProFeature.EventAutomation,
                 ProFeature.ParkDashboard, ProFeature.ScheduledReports,
-                ProFeature.Roles, ProFeature.Approval, ProFeature.AiAssistant
+                ProFeature.Roles, ProFeature.Approval, ProFeature.AiAssistant,
+                ProFeature.IbasesDiagnostics, ProFeature.BspReports
             };
 
             foreach (var f in implemented)

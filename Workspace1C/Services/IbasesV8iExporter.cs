@@ -731,4 +731,31 @@ public static class IbasesV8iExporter
         sb.Append('[').Append(entry.Name).AppendLine("]");
         entry.WriteBodyTo(sb);
     }
+
+    /// <summary>
+    /// Перезаписывает файл ibases.v8i переданным списком записей в исходном формате:
+    /// порядок секций и строк берётся из <see cref="IbaseEntry.Lines"/> (через
+    /// <see cref="WriteEntry"/>), кодировка и BOM — из исходного файла
+    /// (<see cref="IbaseEntry.DetectEncoding"/>, issue #277). Используется модулями ПРО
+    /// (например, диагностикой ibases.v8i) для безопасного применения исправлений
+    /// произвольного набора секций. Резервную копию файла создаёт вызывающая сторона.
+    /// </summary>
+    /// <param name="filePath">Путь к файлу ibases.v8i.</param>
+    /// <param name="entries">Записи в порядке следования секций.</param>
+    internal static void SaveEntries(string filePath, IReadOnlyList<IbaseEntry> entries)
+    {
+        var sb = new StringBuilder();
+        foreach (var entry in entries)
+        {
+            WriteEntry(sb, entry);
+        }
+
+        var dir = Path.GetDirectoryName(filePath);
+        if (!string.IsNullOrEmpty(dir))
+        {
+            Directory.CreateDirectory(dir);
+        }
+
+        File.WriteAllText(filePath, sb.ToString(), IbaseEntry.DetectEncoding(filePath));
+    }
 }
