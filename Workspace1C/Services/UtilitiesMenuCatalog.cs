@@ -41,7 +41,7 @@ public enum UtilitiesMenuCommandKind
     /// <summary>Внешняя консоль администрирования серверов.</summary>
     OpenServerConsole,
 
-    /// <summary>Регистрация компонентов внешней консоли (radmin.dll, comctrl.dll), issue #135.</summary>
+    /// <summary>Регистрация компонентов внешней консоли (radmin.dll, comcntr.dll), issue #135.</summary>
     RegisterServerConsoleComponents,
 
     /// <summary>Временная блокировка приложения паролем.</summary>
@@ -907,7 +907,7 @@ public static class UtilitiesMenuCatalog
                 "Cog", "IconSettings", "#06B6D4", UtilitiesMenuCommandKind.Services, "HotkeyServices", isNew: true),
             new("ServerConsoleExternal", "Admin.ServerConsoleExternal", GroupServers,
                 "Server", "IconServer", "#64748B", UtilitiesMenuCommandKind.OpenServerConsole),
-            // Регистрация компонентов консоли (issue #135): radmin.dll и comctrl.dll нужны,
+            // Регистрация компонентов консоли (issue #135): radmin.dll и comcntr.dll нужны,
             // если оснастка не запускается. Windows-only — в Avalonia/Linux пункт недоступен.
             new("ServerConsoleRegister", "Admin.ServerConsoleRegister", GroupServers,
                 "Cog", "IconSettings", "#64748B",

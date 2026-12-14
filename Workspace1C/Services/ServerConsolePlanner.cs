@@ -146,7 +146,7 @@ public sealed record ServerConsoleResult(
         => new(false, errorKey, details, diagnostics);
 
     /// <summary>
-    /// Стоит ли предложить регистрацию компонентов консоли (radmin.dll, comctrl.dll):
+    /// Стоит ли предложить регистрацию компонентов консоли (radmin.dll, comcntr.dll):
     /// оснастка не найдена или запуск не удался (issue #135, просьба автора issue).
     /// </summary>
     public bool CanOfferRegistration => !Success
@@ -210,13 +210,13 @@ public sealed record ServerConsoleCandidate(
     }
 }
 
-/// <summary>Компонент консоли (radmin.dll / comctrl.dll) и признак наличия файла.</summary>
+/// <summary>Компонент консоли (radmin.dll / comcntr.dll) и признак наличия файла.</summary>
 public sealed record ServerConsoleDll(string DllPath, bool Exists);
 
 /// <summary>Результат регистрации одного компонента консоли.</summary>
 public sealed record ServerConsoleRegistrationItem(string DllPath, bool FileExists, bool Success, string? Error);
 
-/// <summary>Результат регистрации компонентов консоли (radmin.dll, comctrl.dll).</summary>
+/// <summary>Результат регистрации компонентов консоли (radmin.dll, comcntr.dll).</summary>
 public sealed record ServerConsoleRegistrationResult(
     bool Success,
     string? BinDir,
@@ -262,7 +262,7 @@ public static class ServerConsolePlanner
     public const int MaxSnapIns = 8;
 
     /// <summary>Компоненты консоли, регистрируемые через regsvr32 (порядок сообщений).</summary>
-    public static readonly string[] RegistrationDllNames = { "radmin.dll", "comctrl.dll" };
+    public static readonly string[] RegistrationDllNames = { "radmin.dll", "comcntr.dll" };
 
     /// <summary>Платформа не установлена (не найден ни один каталог версии).</summary>
     public const string ErrorPlatformNotFound = "Admin.ServerConsolePlatformNotFound";
@@ -279,7 +279,7 @@ public static class ServerConsolePlanner
     /// <summary>Нет платформы — регистрировать компоненты не для чего.</summary>
     public const string ErrorRegisterNoPlatform = "Admin.ServerConsoleRegisterNoPlatform";
 
-    /// <summary>В каталоге платформы нет ни radmin.dll, ни comctrl.dll.</summary>
+    /// <summary>В каталоге платформы нет ни radmin.dll, ни comcntr.dll.</summary>
     public const string ErrorRegisterNoFiles = "Admin.ServerConsoleRegisterNoFiles";
 
     /// <summary>

@@ -330,7 +330,7 @@ public sealed class InfobaseAdminService : IInfobaseAdminService
     {
 #if WINDOWS
         // Регистрация компонентов не требует самой оснастки (issue #135): автор issue
-        // просил зарегистрировать radmin.dll и comctrl.dll в каталоге платформы.
+        // просил зарегистрировать radmin.dll и comcntr.dll в каталоге платформы.
         var (binDir, is64Bit) = ResolveRegistrationTarget(platformVersion);
         if (string.IsNullOrWhiteSpace(binDir))
         {
@@ -364,7 +364,7 @@ public sealed class InfobaseAdminService : IInfobaseAdminService
         if (items.All(item => !item.FileExists))
         {
             _logger.Warn(
-                $"Регистрация компонентов консоли: в каталоге {binDir} нет radmin.dll и comctrl.dll.");
+                $"Регистрация компонентов консоли: в каталоге {binDir} нет radmin.dll и comcntr.dll.");
             return new ServerConsoleRegistrationResult(
                 false, binDir, ServerConsolePlanner.ErrorRegisterNoFiles, items);
         }
@@ -386,7 +386,7 @@ public sealed class InfobaseAdminService : IInfobaseAdminService
     /// Каталог <c>bin</c> и разрядность для регистрации компонентов консоли (issue #135):
     /// платформа выбирается по варианту версии, а при его отсутствии — новейшая
     /// установленная. Оснастка <c>.msc</c> для регистрации не требуется — radmin.dll
-    /// и comctrl.dll лежат в том же каталоге платформы.
+    /// и comcntr.dll лежат в том же каталоге платформы.
     /// </summary>
     private (string? BinDir, bool Is64Bit) ResolveRegistrationTarget(string? platformVersion)
     {

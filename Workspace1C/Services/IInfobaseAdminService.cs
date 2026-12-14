@@ -54,7 +54,7 @@ public interface IInfobaseAdminService
     IReadOnlyList<ServerConsolePlatformOption> GetServerConsolePlatformOptions();
 
     /// <summary>
-    /// Регистрирует компоненты внешней консоли (<c>radmin.dll</c>, <c>comctrl.dll</c>)
+    /// Регистрирует компоненты внешней консоли (<c>radmin.dll</c>, <c>comcntr.dll</c>)
     /// для указанной версии платформы через regsvr32 с повышением прав (только Windows).
     /// Отсутствующий файл и отмена UAC попадают в отчёт, исключение не бросается.
     /// </summary>

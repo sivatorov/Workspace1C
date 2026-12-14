@@ -16,7 +16,7 @@ namespace Workspace1C.Tests;
 /// либо показывает точную причину отказа.
 /// <list type="bullet">
 /// <item>чистый <see cref="ServerConsolePlanner"/>: отбор версий с 1CV8Servers.msc,
-/// выбор версии, команды mmc/regsvr32, список radmin.dll/comctrl.dll, причины отказа;</item>
+/// выбор версии, команды mmc/regsvr32, список radmin.dll/comcntr.dll, причины отказа;</item>
 /// <item>сервис сообщает причину (ключ + подробности) вместо bool, пишет её в журнал;</item>
 /// <item>WPF/Avalonia: команда привязана к пункту меню, есть действие регистрации
 /// компонентов, на Linux пункт недоступен с подсказкой;</item>
@@ -350,9 +350,9 @@ public sealed class Issue135ServerConsoleTests
         var bin = Bin("8.3.27.1688");
         var dlls = ServerConsolePlanner.ListRegistrationDlls(
             bin,
-            Files(Path.Combine(bin, "radmin.dll"), Path.Combine(bin, "comctrl.dll")));
+            Files(Path.Combine(bin, "radmin.dll"), Path.Combine(bin, "comcntr.dll")));
 
-        Assert.Equal(new[] { "radmin.dll", "comctrl.dll" },
+        Assert.Equal(new[] { "radmin.dll", "comcntr.dll" },
             dlls.Select(d => Path.GetFileName(d.DllPath)).ToArray());
         Assert.All(dlls, d => Assert.True(d.Exists));
     }

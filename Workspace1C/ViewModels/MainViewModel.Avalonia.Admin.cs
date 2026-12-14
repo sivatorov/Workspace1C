@@ -63,7 +63,7 @@ public partial class MainViewModel
         _openServerConsoleCommand ??= new RelayCommand(ExecuteOpenServerConsole);
 
     /// <summary>
-    /// Команда регистрации компонентов консоли (radmin.dll, comctrl.dll) для выбранной
+    /// Команда регистрации компонентов консоли (radmin.dll, comcntr.dll) для выбранной
     /// версии платформы (issue #135). На Linux недоступна — сообщает причину.
     /// </summary>
     public ICommand RegisterServerConsoleComponentsCommand =>
@@ -111,7 +111,7 @@ public partial class MainViewModel
             _dialog.ShowError(message, title);
 
         // Оснастка не найдена или запуск не удался — предлагаем зарегистрировать
-        // компоненты консоли (radmin.dll, comctrl.dll), как просил автор issue #135.
+        // компоненты консоли (radmin.dll, comcntr.dll), как просил автор issue #135.
         if (result.CanOfferRegistration &&
             _dialog.Confirm(LocalizationManager.T("Admin.ServerConsoleOfferRegister"), title))
         {
