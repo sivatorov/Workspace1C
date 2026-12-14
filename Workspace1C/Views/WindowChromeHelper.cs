@@ -2730,6 +2730,46 @@ namespace Workspace1C
         /// Полоса заголовка НЕ скругляется в software (<c>CornerRadius = 0</c>): верхние углы
         /// окна обрезает сам авторитет, поэтому нет двойного скругления внизу шапки (H2/D).
         /// </summary>
+        // В режиме HWND-региона видимый край снаружи дуги должен иметь цвет
+        // рамки. GDI обрезает внешний контур, WPF сглаживает внутреннюю дугу.
+        private static readonly ConditionalWeakTable<Border, Path> CornerFills = new();
+
+        private static void SyncCornerFill(Border frame, bool enabled)
+        {
+            if (!enabled)
+            {
+                if (CornerFills.TryGetValue(frame, out var existing))
+                    existing.Visibility = Visibility.Collapsed;
+                return;
+            }
+            if (frame.Parent is not Grid parent)
+                return;
+
+            var fill = CornerFills.GetValue(frame, border =>
+            {
+                var path = new Path { IsHitTestVisible = false, Focusable = false };
+                path.SetBinding(Shape.FillProperty, new Binding(nameof(Border.BorderBrush)) { Source = border });
+                Panel.SetZIndex(path, Panel.GetZIndex(border));
+                parent.Children.Add(path);
+                border.SizeChanged += (_, _) => UpdateCornerFill(border, path);
+                return path;
+            });
+            fill.Visibility = frame.Visibility;
+            UpdateCornerFill(frame, fill);
+        }
+
+        private static void UpdateCornerFill(Border frame, Path fill)
+        {
+            if (fill.Visibility != Visibility.Visible || frame.ActualWidth <= 0 || frame.ActualHeight <= 0)
+                return;
+            var bounds = new Rect(frame.RenderSize);
+            var radius = frame.CornerRadius.TopLeft;
+            var corners = new CombinedGeometry(GeometryCombineMode.Exclude,
+                new RectangleGeometry(bounds), new RectangleGeometry(bounds, radius, radius));
+            corners.Freeze();
+            fill.Data = corners;
+        }
+
         private static void ApplyLayerCornerRadius(
             Window window, WindowBackdropMode mode, double radius)
         {
@@ -2745,6 +2785,7 @@ namespace Workspace1C
                         frame.Visibility = visibility;
 
                     frame.CornerRadius = new CornerRadius(radius);
+                    SyncCornerFill(frame, mode == WindowBackdropMode.OwnRounded && radius > 0);
                     // Issue #195-D: рамка строго внутри формы — без инсета FrameStrokeInset
                     // (он сдвигал внешний край штриха внутрь ~на 1 px: «рамка на пиксель
                     // меньше» — E).
