@@ -37,6 +37,7 @@ internal static class InfobaseSearch
         return item.ConnectionStringDisplay?.Contains(query, StringComparison.OrdinalIgnoreCase) == true
             || note(item)?.Contains(query, StringComparison.OrdinalIgnoreCase) == true;
     }
+
     private static readonly Regex Token = new(@"(?:[^\s""]+|""[^""]*""?)+", RegexOptions.Compiled);
     private static readonly List<Field> Recent = new();
 
@@ -92,7 +93,7 @@ internal static class InfobaseSearch
             foreach (var value in values)
             {
                 var result = head + (value!.Any(char.IsWhiteSpace) ? "\"" + value + "\"" : value);
-                yield return new(value, result + text[end..], result.Length, null);
+                yield return new(value!, result + text[end..], result.Length, null);
             }
             yield break;
         }
