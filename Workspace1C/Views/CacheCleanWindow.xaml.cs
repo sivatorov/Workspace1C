@@ -633,7 +633,7 @@ public partial class CacheCleanWindow : Window
         // показывало размеры». Теперь каждая строка обновляется по готовности своего расчёта.
         var programTask = Task.Run(() => OneCCacheCleaner.GetRootTotalSize(OneCCacheKind.Program));
         var userTask = Task.Run(() => OneCCacheCleaner.GetRootTotalSize(OneCCacheKind.User));
-        var orphanTask = Task.Run(() => OneCCacheCleaner.GetOrphanSize(kind, _infobases));
+        var orphanTask = Task.Run(() => OneCCacheCleaner.GetOrphanSummary(kind, _infobases));
 
         // Issue #157: ограниченный параллелизм. Воркеры разбирают приоритетную очередь
         // по одному, поэтому одновременно выполняется не более MaxConcurrency расчётов,
@@ -676,7 +676,8 @@ public partial class CacheCleanWindow : Window
             try
             {
                 var orphans = await orphanTask;
-                OrphanCacheSizeText.Text = FormatSize(orphans);
+                OrphanCacheSizeText.Text = FormatSize(orphans.Confirmed) + (orphans.Unknown == 0 ? "" : Environment.NewLine +
+                    string.Format(LocalizationManager.T("CacheClean.Unverified"), FormatSize(orphans.Unknown)));
             }
             catch (Exception ex)
             {
@@ -891,8 +892,9 @@ public partial class CacheCleanWindow : Window
         OrphanCacheSizeText.Text = LocalizationManager.T("CacheClean.NotCalculated");
         try
         {
-            var orphans = await Task.Run(() => OneCCacheCleaner.GetOrphanSize(kind, _infobases));
-            OrphanCacheSizeText.Text = FormatSize(orphans);
+            var orphans = await Task.Run(() => OneCCacheCleaner.GetOrphanSummary(kind, _infobases));
+            OrphanCacheSizeText.Text = FormatSize(orphans.Confirmed) + (orphans.Unknown == 0 ? "" : Environment.NewLine +
+                    string.Format(LocalizationManager.T("CacheClean.Unverified"), FormatSize(orphans.Unknown)));
         }
         catch (Exception ex)
         {

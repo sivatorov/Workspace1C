@@ -1,4 +1,4 @@
-﻿#if LINUX
+#if LINUX
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -348,7 +348,7 @@ namespace Workspace1C
             // «вообще не показывало размеры». Каждая строка обновляется по готовности.
             var programTask = Task.Run(() => OneCCacheCleaner.GetRootTotalSize(OneCCacheKind.Program));
             var userTask = Task.Run(() => OneCCacheCleaner.GetRootTotalSize(OneCCacheKind.User));
-            var orphanTask = Task.Run(() => OneCCacheCleaner.GetOrphanSize(kind, _infobases));
+            var orphanTask = Task.Run(() => OneCCacheCleaner.GetOrphanSummary(kind, _infobases));
 
             // Issue #157: ограниченный параллелизм. Воркеры разбирают приоритетную очередь
             // по одному, поэтому одновременно выполняется не более MaxConcurrency расчётов,
@@ -393,7 +393,8 @@ namespace Workspace1C
                 try
                 {
                     var orphans = await orphanTask;
-                    _orphanCacheSizeText.Text = FormatSize(orphans);
+                    _orphanCacheSizeText.Text = FormatSize(orphans.Confirmed) + (orphans.Unknown == 0 ? "" : Environment.NewLine +
+                    string.Format(LocalizationManager.T("CacheClean.Unverified"), FormatSize(orphans.Unknown)));
                 }
                 catch (Exception ex)
                 {
@@ -611,8 +612,9 @@ namespace Workspace1C
             _orphanCacheSizeText.Text = LocalizationManager.T("CacheClean.NotCalculated");
             try
             {
-                var orphans = await Task.Run(() => OneCCacheCleaner.GetOrphanSize(kind, _infobases));
-                _orphanCacheSizeText.Text = FormatSize(orphans);
+                var orphans = await Task.Run(() => OneCCacheCleaner.GetOrphanSummary(kind, _infobases));
+                _orphanCacheSizeText.Text = FormatSize(orphans.Confirmed) + (orphans.Unknown == 0 ? "" : Environment.NewLine +
+                    string.Format(LocalizationManager.T("CacheClean.Unverified"), FormatSize(orphans.Unknown)));
             }
             catch (Exception ex)
             {

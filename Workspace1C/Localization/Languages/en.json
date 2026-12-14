@@ -1418,6 +1418,7 @@
     "CacheClean.ColumnUserSize": "User",
     "CacheClean.ResizeColumnTooltip": "Resize column",
     "CacheClean.OrphanCache": "Leftovers from removed infobases",
+    "CacheClean.Unverified": "No 1C mapping, excluded from cleanup: {0}",
     "CacheClean.OrphanCacheTooltip": "Cache directories that do not match any current infobase. They remain after removing infobases from the list or moving them to another application.",
     "CacheClean.SizeError": "Could not calculate the cache size. See the application log for details.\nThe window remains open - clearing is still available.",
     "CacheClean.Calculating": "Cache sizes are being updated",

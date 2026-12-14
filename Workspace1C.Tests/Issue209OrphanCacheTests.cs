@@ -196,9 +196,12 @@ public sealed class Issue209OrphanCacheTests
             SetUnavailableMap();
             try
             {
+                var before = OneCCacheCleaner.GetOrphanSummary(OneCCacheKind.User, Array.Empty<Infobase>());
                 var s1 = OrphanSize(OneCCacheKind.User);
 
                 Directory.Delete(guid, true);
+                var after = OneCCacheCleaner.GetOrphanSummary(OneCCacheKind.User, Array.Empty<Infobase>());
+                Assert.Equal(256, before.Unknown - after.Unknown);
                 var s2 = OrphanSize(OneCCacheKind.User);
                 // «Голый» GUID при нечитаемой карте не считается остатком (консервативно:
                 // нельзя отличить кэш живой базы от остатка).

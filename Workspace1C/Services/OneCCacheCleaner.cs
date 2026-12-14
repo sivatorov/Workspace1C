@@ -611,7 +611,7 @@ public static class OneCCacheCleaner
     /// (~/.1cv8/1C/1cv8) остатки ищутся отдельно (см. <see cref="EnumerateProfileRootOrphans"/>).
     /// </para>
     /// </summary>
-    private static IEnumerable<string> EnumerateOrphanDirectories(OneCCacheKind kind, IEnumerable<Infobase> allBases)
+    private static IEnumerable<string> EnumerateOrphanDirectories(OneCCacheKind kind, IEnumerable<Infobase> allBases, Action<string>? unverified = null)
     {
         var protectedNames = BuildProtectedNames(allBases);
         var mapGuids = GetMapCacheGuids();
@@ -655,7 +655,7 @@ public static class OneCCacheCleaner
             }
 
             foreach (var dir in EnumerateOrphanCacheDirsUnder(
-                         root, CacheDirScanDepth, protectedNames, mappedToBase, mapAvailable))
+                         root, CacheDirScanDepth, protectedNames, mappedToBase, mapAvailable, unverified))
                 yield return dir;
         }
     }
@@ -673,7 +673,7 @@ public static class OneCCacheCleaner
         int depth,
         HashSet<string> protectedNames,
         HashSet<string> mappedToBase,
-        bool mapAvailable)
+        bool mapAvailable, Action<string>? unverified)
     {
         string[] subDirs;
         try { subDirs = Directory.GetDirectories(dir); }
@@ -694,7 +694,14 @@ public static class OneCCacheCleaner
             // «голый» GUID (GUID — только при доступной карте). Проверка кандидата идёт
             // РАНЬШЕ проверки каталога версии: GUID-имена, состоящие только из цифр и
             // дефисов, формально подходят под правило версии (issue #209).
-            var isCandidate = IsClientServerCacheDirName(name) || (mapAvailable && IsBaseCacheDirName(name));
+            if (!mapAvailable && IsBaseCacheDirName(name))
+            {
+                if (!protectedNames.Contains(name))
+                    unverified?.Invoke(sub);
+                continue;
+            }
+
+            var isCandidate = IsClientServerCacheDirName(name) || IsBaseCacheDirName(name);
             if (isCandidate)
             {
                 // Живой каталог базы (совпал с защищённым именем) остатком не считается.
@@ -707,7 +714,7 @@ public static class OneCCacheCleaner
             {
                 // Каталог версии: внутри лежат кеши баз и, возможно, вложенные версии.
                 foreach (var nested in EnumerateOrphanCacheDirsUnder(
-                             sub, depth - 1, protectedNames, mappedToBase, mapAvailable))
+                             sub, depth - 1, protectedNames, mappedToBase, mapAvailable, unverified))
                     yield return nested;
             }
         }
@@ -807,6 +814,14 @@ public static class OneCCacheCleaner
         return total;
     }
 
+    // Неизвестные GUID показываем отдельно. В ClearOrphans попадают только подтверждённые остатки.
+    internal static (long Confirmed, long Unknown) GetOrphanSummary(OneCCacheKind kind, IEnumerable<Infobase> bases)
+    {
+        long unknown = 0;
+        var confirmed = EnumerateOrphanDirectories(kind, bases, path => unknown += GetDirectorySize(path))
+            .Sum(path => GetDirectorySize(path));
+        return (confirmed, unknown);
+    }
     /// <summary>
     /// Удаляет «остатки» кеша от удалённых баз — каталоги кеша, не принадлежащие ни одной
     /// текущей информационной базе.
