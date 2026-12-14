@@ -221,15 +221,15 @@ public static class OneCCacheCleaner
     /// </summary>
     private static IReadOnlyList<IdConnStrEntry>? LoadIdConnStrMap()
     {
-        var path = GetPflPath();
-        if (path is null)
-            return null;
-
         lock (PflLock)
         {
             // Тестовая подмена карты (issue #209): в проде флаг не устанавливается.
             if (s_mapOverrideActive)
                 return s_mapOverrideEntries;
+
+            var path = GetPflPath();
+            if (path is null)
+                return null;
 
             try
             {
