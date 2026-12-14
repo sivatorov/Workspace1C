@@ -1,4 +1,4 @@
-﻿#if WINDOWS
+#if WINDOWS
 using System;
 using System.Collections.Generic;
 using System.Collections.Specialized;
@@ -204,6 +204,30 @@ namespace Workspace1C
         public MainWindow(ViewModels.MainViewModel? viewModel = null)
         {
             InitializeComponent();
+            SearchTextBox.PreviewKeyDown += (_, args) =>
+            {
+                if (args.SystemKey != System.Windows.Input.Key.Down ||
+                    System.Windows.Input.Keyboard.Modifiers != System.Windows.Input.ModifierKeys.Alt)
+                    return;
+                args.Handled = true;
+                var menu = new System.Windows.Controls.ContextMenu
+                {
+                    PlacementTarget = SearchTextBox,
+                    Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom
+                };
+                foreach (var choice in ViewModels.InfobaseSearch.Suggest(SearchTextBox.Text, SearchTextBox.CaretIndex, _viewModel.Infobases))
+                {
+                    var item = new System.Windows.Controls.MenuItem { Header = choice.Label };
+                    item.Click += (_, _) =>
+                    {
+                        choice.Remember();
+                        SearchTextBox.SetCurrentValue(System.Windows.Controls.TextBox.TextProperty, choice.Text);
+                        SearchTextBox.CaretIndex = choice.Caret;
+                    };
+                    menu.Items.Add(item);
+                }
+                if (menu.HasItems) menu.IsOpen = true;
+            };
 
             // Issue #194 (1.0.1.147): полоса заголовка главного окна сама переключает
             // метрики кнопок на компактные (из WindowButtonMetricsPolicy). Общий обход

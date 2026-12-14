@@ -393,6 +393,7 @@
     <!-- ViewModels: подключаем Avalonia-версии (*.Avalonia.cs) и чистые .NET (без WPF-зависимостей).
          WPF-зависимые ViewModel (MainViewModel.cs, GroupNodeViewModel.cs, RelayCommand.cs и др.) исключаются. -->
     <Compile Remove="ViewModels\**\*.cs" />
+    <Compile Include="ViewModels\InfobaseSearch.cs" />
     <Compile Include="ViewModels\*.Avalonia.cs" />
     <!-- RevealPlanner (issue #31): чистая логика планирования «перехода к строке» (leaf/
          достижимость); используется и Windows (WPF), и Linux (Avalonia) — подключается

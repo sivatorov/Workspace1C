@@ -1,4 +1,4 @@
-﻿#if LINUX
+#if LINUX
 using System;
 using System.Collections.Generic;
 using System.Collections.Specialized;
@@ -1938,6 +1938,25 @@ namespace Workspace1C
             // Строка-подсказка в разметке служит только всплывающей подсказкой,
             // внутри пустого поля текста нет (MainWindow.xaml:202-225).
             ToolTip.SetTip(_searchBox, LocalizationManager.T("Main.SearchPlaceholder"));
+            _searchBox.KeyDown += (_, args) =>
+            {
+                if (args.Key != Key.Down || args.KeyModifiers != KeyModifiers.Alt || _vm == null)
+                    return;
+                args.Handled = true;
+                var menu = new ContextMenu();
+                foreach (var choice in Workspace1C.ViewModels.InfobaseSearch.Suggest(_searchBox.Text ?? "", _searchBox.CaretIndex, _vm.Infobases))
+                {
+                    var item = new MenuItem { Header = choice.Label };
+                    item.Click += (_, _) =>
+                    {
+                        choice.Remember();
+                        _searchBox.SetCurrentValue(TextBox.TextProperty, choice.Text);
+                        _searchBox.CaretIndex = choice.Caret;
+                    };
+                    menu.Items.Add(item);
+                }
+                if (menu.Items.Count > 0) menu.Open(_searchBox);
+            };
             _searchBox.Bind(TextBox.TextProperty, new Binding("SearchText") { Mode = BindingMode.TwoWay });
             grid.Children.Add(_searchBox);
             Grid.SetColumn(_searchBox, 1);
