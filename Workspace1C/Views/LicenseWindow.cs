@@ -85,6 +85,17 @@ namespace Workspace1C
                 Height = 70,
                 Margin = new Thickness(0, 4, 0, 6)
             };
+            var editMenu = new ContextMenu();
+            editMenu.SetResourceReference(StyleProperty, "ModernContextMenu");
+            foreach (var command in new[] { System.Windows.Input.ApplicationCommands.Cut,
+                         System.Windows.Input.ApplicationCommands.Copy, System.Windows.Input.ApplicationCommands.Paste,
+                         System.Windows.Input.ApplicationCommands.SelectAll })
+            {
+                var item = new MenuItem { Header = command.Text, Command = command, CommandTarget = keyBox };
+                item.SetResourceReference(StyleProperty, "ModernMenuItem");
+                editMenu.Items.Add(item);
+            }
+            keyBox.ContextMenu = editMenu;
             keyBox.SetBinding(TextBox.TextProperty, new System.Windows.Data.Binding(nameof(LicenseViewModel.KeyText))
             {
                 Mode = System.Windows.Data.BindingMode.TwoWay,
@@ -126,7 +137,15 @@ namespace Workspace1C
             buttons.Margin = new Thickness(0, 12, 0, 0);
             WpfUi.Place(root, buttons, 5);
 
-            Content = root;
+            features.MinHeight = 90;
+            features.MaxHeight = 300;
+            root.MinWidth = 540;
+            Content = new ScrollViewer
+            {
+                Content = root,
+                HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
+                VerticalScrollBarVisibility = ScrollBarVisibility.Auto
+            };
         }
 
         /// <summary>

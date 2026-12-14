@@ -135,7 +135,15 @@ namespace Workspace1C
             buttons.Margin = new Thickness(0, 12, 0, 0);
             AvaloniaUi.Place(root, buttons, 5);
 
-            Content = root;
+            features.MinHeight = 90;
+            features.MaxHeight = 300;
+            root.MinWidth = 540;
+            Content = new ScrollViewer
+            {
+                Content = root,
+                HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto,
+                VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto
+            };
         }
 
         /// <summary>
