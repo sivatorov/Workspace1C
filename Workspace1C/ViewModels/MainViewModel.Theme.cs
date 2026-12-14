@@ -851,13 +851,7 @@ public partial class MainViewModel : ViewModelBase
             // Поиск по имени/описанию/пути/серверу работает вместе с тегами (AND).
             if (hasSearch)
             {
-                if (!(infobase.Name.Contains(search, StringComparison.OrdinalIgnoreCase)
-                      || (infobase.Description?.Contains(search, StringComparison.OrdinalIgnoreCase) ?? false)
-                      || (infobase.Group?.Contains(search, StringComparison.OrdinalIgnoreCase) ?? false)
-                      || (infobase.PlatformVersion?.Contains(search, StringComparison.OrdinalIgnoreCase) ?? false)
-                      || (infobase.ServerDatabaseDisplay?.Contains(search, StringComparison.OrdinalIgnoreCase) ?? false)
-                      || (infobase.ConnectionStringDisplay?.Contains(search, StringComparison.OrdinalIgnoreCase) ?? false)
-                      || infobase.Tags.Any(t => t.Contains(search, StringComparison.OrdinalIgnoreCase))))
+                if (!InfobaseSearch.Matches(infobase, search, NoteSearchText))
                     continue;
             }
 

@@ -1765,12 +1765,7 @@ public partial class MainViewModel : ViewModelBase
         if (!string.IsNullOrWhiteSpace(SearchText))
         {
             var q = SearchText.Trim();
-            if (!ContainsIgnoreCase(ib.Name, q)
-                && !ContainsIgnoreCase(ib.ServerDatabaseDisplay, q)
-                && !ContainsIgnoreCase(ib.ConfigurationName, q)
-                && !ContainsIgnoreCase(ib.PlatformVersion, q)
-                // Заметка базы (п.8, 1.0.0.90): текст карточки участвует в поиске дерева.
-                && !ContainsIgnoreCase(NoteSearchText(ib), q))
+            if (!InfobaseSearch.Matches(ib, q, NoteSearchText))
                 return false;
         }
 

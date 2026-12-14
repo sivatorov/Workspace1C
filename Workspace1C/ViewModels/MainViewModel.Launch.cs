@@ -499,13 +499,7 @@ public partial class MainViewModel : ViewModelBase
         if (string.IsNullOrEmpty(filter))
             return true;
 
-        return infobase.Name.Contains(filter, StringComparison.OrdinalIgnoreCase)
-               || (infobase.Description?.Contains(filter, StringComparison.OrdinalIgnoreCase) ?? false)
-               || (infobase.Group?.Contains(filter, StringComparison.OrdinalIgnoreCase) ?? false)
-               || (infobase.PlatformVersion?.Contains(filter, StringComparison.OrdinalIgnoreCase) ?? false)
-               || (infobase.ServerDatabaseDisplay?.Contains(filter, StringComparison.OrdinalIgnoreCase) ?? false)
-               || (infobase.ConnectionStringDisplay?.Contains(filter, StringComparison.OrdinalIgnoreCase) ?? false)
-               || infobase.Tags.Any(t => t.Contains(filter, StringComparison.OrdinalIgnoreCase));
+        return InfobaseSearch.Matches(infobase, filter, NoteSearchText);
     }
 
     /// <summary>Сохранение списка баз после точечного изменения (версия платформы и т.п.).</summary>
