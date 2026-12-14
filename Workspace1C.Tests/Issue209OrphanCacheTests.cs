@@ -381,9 +381,9 @@ public sealed class Issue209OrphanCacheTests
     // ===================== Страж паритета оболочек (WPF/Avalonia) =====================
 
     [Fact]
-    public void CacheCleanWindows_UseGetOrphanSize()
+    public void CacheCleanWindows_UseGetOrphanSummary()
     {
-        // Обе оболочки обязаны считать объём «остатков» через общий сервис GetOrphanSize —
+        // Обе оболочки обязаны считать объём «остатков» через общий сервис GetOrphanSummary —
         // тогда паритет Windows/WPF и Linux/Avalonia обеспечивается единой логикой (issue #209).
         foreach (var file in new[]
                  {
@@ -393,8 +393,8 @@ public sealed class Issue209OrphanCacheTests
         {
             var source = ReadProjectFile(file);
             Assert.True(
-                source.Contains("OneCCacheCleaner.GetOrphanSize", StringComparison.Ordinal),
-                $"Объём «остатков» должен считаться через GetOrphanSize в {file}.");
+                source.Contains("OneCCacheCleaner.GetOrphanSummary", StringComparison.Ordinal),
+                $"Объём «остатков» должен считаться через GetOrphanSummary в {file}.");
         }
     }
 
