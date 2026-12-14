@@ -1,6 +1,6 @@
 # Workspace 1C
 
-![Версия](https://img.shields.io/badge/Версия-1.0.2.15-1F6FEB) ![.NET](https://img.shields.io/badge/.NET-10-512BD4) ![Windows/WPF](https://img.shields.io/badge/Windows-WPF-4B8BBE) ![Linux/Avalonia](https://img.shields.io/badge/Linux-Avalonia%2011-8B5CF6) ![Лицензия](https://img.shields.io/badge/Лицензия-Open%20Source-success) [![Telegram](https://img.shields.io/badge/Telegram-@Workspace1C-26A5E4?logo=telegram&logoColor=white)](https://t.me/Workspace1C)
+![Версия](https://img.shields.io/badge/Версия-1.0.2.16-1F6FEB) ![.NET](https://img.shields.io/badge/.NET-10-512BD4) ![Windows/WPF](https://img.shields.io/badge/Windows-WPF-4B8BBE) ![Linux/Avalonia](https://img.shields.io/badge/Linux-Avalonia%2011-8B5CF6) ![Лицензия](https://img.shields.io/badge/Лицензия-Open%20Source-success) [![Telegram](https://img.shields.io/badge/Telegram-@Workspace1C-26A5E4?logo=telegram&logoColor=white)](https://t.me/Workspace1C)
 
 > **Кроссплатформенное десктопное приложение на .NET для управления информационными базами 1С:Предприятие 8.3**, заменяющее стандартный список баз 1С современным интерфейсом. Одна кодовая база собирается под обе ОС: **WPF** на Windows и **Avalonia 11** на Linux.
 
@@ -8,27 +8,18 @@
 
 **Workspace 1C** — новое название программы «Управление конфигурациями 1С». Возможности
 сохранены полностью, нумерация версий начата заново с **1.0.0.0** (последняя версия под
-прежним названием — 0.3.12.70); актуальная версия — **1.0.2.15**.
+прежним названием — 0.3.12.70); актуальная версия — **1.0.2.16**.
 
-Исполняемые файлы последнего опубликованного релиза (`v1.0.1.170`) собираются как
-self-contained single-file; исправляющий релиз **1.0.2.1** (автокоррекция нумерации,
-состав изменений тот же, что в `1.0.1.170`) публикуется отдельным релизным этапом:
+### Что нового в 1.0.2.16
 
-| Платформа | Файл сборки | Размер ассета релиза | SHA-256 | Версия |
-|---|---|---|---|---|
-| Windows 10/11 x64 | `Workspace1C.exe` | 86 197 871 байт | `B3F8DB878DB715FF25F689BF1DF22B2B2CD3F6DFAFBAB879D9FDA4B8A6218DD9` | `FileVersion` = `1.0.2.15` |
-| Linux x64 | `Workspace1C-linux-x64` | 54 454 827 байт | `D71EF407CB75038F2A48BE5B2AE9B07CEBAB8B13AD6872B0B1B7F85724489680` | `1.0.2.15` |
+- #210 — Поиск в списке баз учитывает GUID, имя конфигурации, номер релиза и другие свойства базы.
+- #211 — В строке поиска можно сочетать условия по И, например `ConfigurationName=торг ConfigurationVersion=11.5 склад`. Alt+↓ предлагает поля, после знака равенства — уникальные значения. Значения с пробелами заключаются в кавычки.
+- #209 — В окне очистки отдельно виден объём GUID-каталогов без доступной карты 1С. Эти каталоги исключены из удаления.
+- #213 — Регистрация консоли использует `comcntr.dll` вместе с `radmin.dll`. Исправлены подписи и диагностика.
+- #214 — Меню поля лицензионного ключа в Windows использует цвета темы. При уменьшении окна лицензии доступна прокрутка.
+- #195 — Для главного окна и диалогов Windows с программным скруглением зазор между областью окна и дугой рамки заполняется цветом границы.
 
-> Размеры и SHA-256 ассетов релиза **`v1.0.2.15`** зафиксированы локальной релизной
-> сборкой; ассеты GitHub Release `v1.0.2.15` собирает CI по тегу, и они могут
-> отличаться побайтово — ориентиром служат локальные значения.
-> Windows: `FileVersion` = `1.0.2.15`, `--license-info --json` → `proModules=true`.
-> Linux: ELF 64-bit LSB x86-64 (магия `7F 45 4C 46`), строка версии `1.0.2.15` в метаданных
-> сборки, `HasProModules=true`. Обе платформы собирает CI по тегу `v1.0.2.15`; побайтовое
-> совпадение single-file сборок между запусками не гарантируется.
->
-> Обе сборки — self-contained single-file, собраны с модулями ПРО (`PRO_MODULES`,
-> `HasProModules=true`); в каталоге `dist` каждой платформы остаётся ровно один файл.
+[Скачать для Windows и Linux](https://github.com/sivatorov/Workspace1C/releases/tag/v1.0.2.16) — Workspace1C.exe и Workspace1C-linux-x64.
 
 ### Что нового в 1.0.2.15
 
