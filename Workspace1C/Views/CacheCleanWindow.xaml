@@ -198,6 +198,10 @@
                 <TextBlock x:Name="OrphanCacheSizeText" FontSize="12" Margin="24,2,0,0"
                            TextWrapping="Wrap" TextTrimming="CharacterEllipsis"
                            Foreground="{DynamicResource TextSecondaryBrush}" Text="…"/>
+                <CheckBox x:Name="LostBasesCheck" Content="{loc:Loc CacheClean.LostBases}"
+                          Style="{StaticResource ModernMaterialCheckBox}" Checked="OnCacheKindChanged" Unchecked="OnCacheKindChanged"/>
+                <TextBlock x:Name="LostBasesSizeText" FontSize="12" Margin="24,2,0,0"
+                           Foreground="{DynamicResource TextSecondaryBrush}" Text="…"/>
             </StackPanel>
 
             <!-- Единый контракт кнопок (issue #26): «Очистить» — акцентная ModernButton,

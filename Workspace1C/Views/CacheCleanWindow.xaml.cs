@@ -187,6 +187,7 @@ public partial class CacheCleanWindow : Window
     public IReadOnlyList<Infobase> SelectedInfobases { get; private set; } = Array.Empty<Infobase>();
 
     /// <summary>Признак того, что нужно дополнительно очистить «остатки» кеша от удалённых баз.</summary>
+    public bool CleanLostBases => LostBasesCheck.IsChecked == true;
     public bool CleanOrphans => OrphanCacheCheck.IsChecked == true;
 
     /// <summary>
@@ -676,8 +677,8 @@ public partial class CacheCleanWindow : Window
             try
             {
                 var orphans = await orphanTask;
-                OrphanCacheSizeText.Text = FormatSize(orphans.Confirmed) + (orphans.Unknown == 0 ? "" : Environment.NewLine +
-                    string.Format(LocalizationManager.T("CacheClean.Unverified"), FormatSize(orphans.Unknown)));
+                OrphanCacheSizeText.Text = FormatSize(orphans.Confirmed);
+                LostBasesSizeText.Text = FormatSize(orphans.Unknown);
             }
             catch (Exception ex)
             {
@@ -893,8 +894,8 @@ public partial class CacheCleanWindow : Window
         try
         {
             var orphans = await Task.Run(() => OneCCacheCleaner.GetOrphanSummary(kind, _infobases));
-            OrphanCacheSizeText.Text = FormatSize(orphans.Confirmed) + (orphans.Unknown == 0 ? "" : Environment.NewLine +
-                    string.Format(LocalizationManager.T("CacheClean.Unverified"), FormatSize(orphans.Unknown)));
+            OrphanCacheSizeText.Text = FormatSize(orphans.Confirmed);
+                LostBasesSizeText.Text = FormatSize(orphans.Unknown);
         }
         catch (Exception ex)
         {
@@ -938,7 +939,7 @@ public partial class CacheCleanWindow : Window
     {
         var hasType = ProgramCacheCheck.IsChecked == true || UserCacheCheck.IsChecked == true;
         var hasBases = _baseChecks.Any(kv => kv.Key.IsChecked == true);
-        var hasOrphans = OrphanCacheCheck.IsChecked == true;
+        var hasOrphans = CleanOrphans || CleanLostBases;
         // Issue #157: до окончания расчёта размеров «Очистить» недоступна, иначе
         // очистку можно запустить по нулям/прочеркам. «Отмена» и отметки баз остаются
         // доступными — смена отметок поднимает приоритет ещё не посчитанных баз.

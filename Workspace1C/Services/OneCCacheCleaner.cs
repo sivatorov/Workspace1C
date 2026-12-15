@@ -696,7 +696,7 @@ public static class OneCCacheCleaner
             // дефисов, формально подходят под правило версии (issue #209).
             if (!mapAvailable && IsBaseCacheDirName(name))
             {
-                if (!protectedNames.Contains(name))
+                if (!protectedNames.Contains(name) && !IsReparsePoint(sub))
                     unverified?.Invoke(sub);
                 continue;
             }
@@ -814,7 +814,15 @@ public static class OneCCacheCleaner
         return total;
     }
 
-    // Неизвестные GUID показываем отдельно. В ClearOrphans попадают только подтверждённые остатки.
+    // Каталоги без карты удаляются только при отдельном выборе пользователя.
+    internal static int ClearLostBases(OneCCacheKind kind, IEnumerable<Infobase> bases)
+    {
+        if (kind == OneCCacheKind.None) return 0;
+        var candidates = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var _ in EnumerateOrphanDirectories(kind, bases, path => candidates.Add(path))) { }
+        return candidates.Count(path => !IsReparsePoint(path) && TryDeleteDirectory(path));
+    }
+
     internal static (long Confirmed, long Unknown) GetOrphanSummary(OneCCacheKind kind, IEnumerable<Infobase> bases)
     {
         long unknown = 0;

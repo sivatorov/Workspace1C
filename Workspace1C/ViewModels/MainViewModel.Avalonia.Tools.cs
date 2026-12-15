@@ -1515,9 +1515,10 @@ public partial class MainViewModel : ViewModelBase
         var infobases = dialog.SelectedInfobases;
         var selectedKind = dialog.SelectedCacheKind;
         var cleanOrphans = dialog.CleanOrphans;
+        var cleanLostBases = dialog.CleanLostBases;
         if (selectedKind == OneCCacheKind.None)
             return;
-        if (infobases.Count == 0 && !cleanOrphans)
+        if (infobases.Count == 0 && !cleanOrphans && !cleanLostBases)
             return;
 
         var kindLabel = CacheKindLabel(selectedKind);
@@ -1528,6 +1529,8 @@ public partial class MainViewModel : ViewModelBase
             confirmParts.Add(string.Join(", ", infobases.Select(ib => ib.Name)));
         if (cleanOrphans)
             confirmParts.Add(LocalizationManager.T("Main.CacheOrphanNote"));
+        if (cleanLostBases)
+            confirmParts.Add(LocalizationManager.T("CacheClean.LostBasesConfirm"));
 
         if (!_dialog.Confirm(
             string.Format(LocalizationManager.T("Main.CacheConfirm"), kindLabel, string.Join("\n", confirmParts)),
@@ -1554,6 +1557,12 @@ public partial class MainViewModel : ViewModelBase
                     resultParts.Add(string.Format(LocalizationManager.T("Main.CacheCleaned"), kindLabel, baseLabel, removedBases, Infobase.FormatSize(basesSize)));
                 else
                     resultParts.Add(string.Format(LocalizationManager.T("Main.CacheNotFound"), kindLabel, baseLabel));
+            }
+
+            if (cleanLostBases)
+            {
+                var removedLost = OneCCacheCleaner.ClearLostBases(selectedKind, Infobases);
+                resultParts.Add(string.Format(LocalizationManager.T("CacheClean.LostBasesResult"), removedLost));
             }
 
             if (cleanOrphans)

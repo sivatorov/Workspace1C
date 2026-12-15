@@ -48,6 +48,8 @@ namespace Workspace1C
         };
         private readonly CheckBox _programCacheCheck = new();
         private readonly CheckBox _userCacheCheck = new();
+        private readonly CheckBox _lostBasesCheck = new();
+        private readonly TextBlock _lostBasesSizeText = new() { Margin = new Thickness(24, 2, 0, 0), FontSize = 12 };
         private readonly CheckBox _orphanCacheCheck = new();
         private readonly TextBox _searchBox = new() { Padding = new Thickness(12, 8), Watermark = LocalizationManager.T("CacheClean.SearchBase") };
         // Отступ панели строк как в разметке (CacheCleanWindow.xaml:183).
@@ -140,7 +142,9 @@ namespace Workspace1C
             _programCacheCheck.Content = LocalizationManager.T("CacheClean.ProgramCache");
             _userCacheCheck.Content = LocalizationManager.T("CacheClean.UserCache");
             _orphanCacheCheck.Content = LocalizationManager.T("CacheClean.OrphanCache");
-            foreach (var check in new[] { _programCacheCheck, _userCacheCheck, _orphanCacheCheck })
+            _lostBasesCheck.Content = LocalizationManager.T("CacheClean.LostBases");
+            _lostBasesCheck.IsCheckedChanged += (_, _) => UpdateCleanEnabled();
+            foreach (var check in new[] { _programCacheCheck, _userCacheCheck, _orphanCacheCheck, _lostBasesCheck })
                 check.Styled(ControlThemes.CacheCleanCheckBox);
             foreach (var size in new[] { _programCacheSizeText, _userCacheSizeText, _orphanCacheSizeText })
                 PrepareSizeText(size);
@@ -247,6 +251,7 @@ namespace Workspace1C
 
         /// <summary>Признак того, что нужно дополнительно очистить «остатки» кеша от удалённых баз.</summary>
         public bool CleanOrphans { get; private set; }
+        public bool CleanLostBases => _lostBasesCheck.IsChecked == true;
 
         /// <summary>
         /// Показывает окно модально (синхронно) и возвращает результат диалога.
@@ -393,8 +398,8 @@ namespace Workspace1C
                 try
                 {
                     var orphans = await orphanTask;
-                    _orphanCacheSizeText.Text = FormatSize(orphans.Confirmed) + (orphans.Unknown == 0 ? "" : Environment.NewLine +
-                    string.Format(LocalizationManager.T("CacheClean.Unverified"), FormatSize(orphans.Unknown)));
+                    _orphanCacheSizeText.Text = FormatSize(orphans.Confirmed);
+                _lostBasesSizeText.Text = FormatSize(orphans.Unknown);
                 }
                 catch (Exception ex)
                 {
@@ -613,8 +618,8 @@ namespace Workspace1C
             try
             {
                 var orphans = await Task.Run(() => OneCCacheCleaner.GetOrphanSummary(kind, _infobases));
-                _orphanCacheSizeText.Text = FormatSize(orphans.Confirmed) + (orphans.Unknown == 0 ? "" : Environment.NewLine +
-                    string.Format(LocalizationManager.T("CacheClean.Unverified"), FormatSize(orphans.Unknown)));
+                _orphanCacheSizeText.Text = FormatSize(orphans.Confirmed);
+                _lostBasesSizeText.Text = FormatSize(orphans.Unknown);
             }
             catch (Exception ex)
             {
@@ -849,6 +854,8 @@ namespace Workspace1C
             _orphanCacheSizeText.TextTrimming = TextTrimming.CharacterEllipsis;
             leftPanel.Children.Add(_orphanCacheCheck);
             leftPanel.Children.Add(_orphanCacheSizeText);
+            leftPanel.Children.Add(_lostBasesCheck);
+            leftPanel.Children.Add(_lostBasesSizeText);
             Grid.SetColumn(leftPanel, 0);
             bottom.Children.Add(leftPanel);
 
@@ -1265,7 +1272,7 @@ namespace Workspace1C
         {
             var hasType = _programCacheCheck.IsChecked == true || _userCacheCheck.IsChecked == true;
             var hasBases = _baseChecks.Any(kv => kv.Key.IsChecked == true);
-            var hasOrphans = _orphanCacheCheck.IsChecked == true;
+            var hasOrphans = _orphanCacheCheck.IsChecked == true || CleanLostBases;
             // Issue #157: до окончания расчёта размеров «Очистить» недоступна, иначе
             // очистку можно запустить по нулям/прочеркам. «Отмена» и отметки баз остаются
             // доступными — смена отметок поднимает приоритет ещё не посчитанных баз.
