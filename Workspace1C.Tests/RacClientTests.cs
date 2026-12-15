@@ -346,9 +346,9 @@ public sealed class RacClientTests
             "job",
             expectedSubcommand,
             "--cluster=" + clusterId,
+            "--job=" + jobId,
             "--cluster-user=Admin",
-            "--cluster-pwd=secret",
-            "--job=" + jobId
+            "--cluster-pwd=secret"
         }, args);
     }
 
