@@ -23,6 +23,13 @@ internal static class SensitiveDataMasker
         @"(--(?:password|db-pwd|infobase-pwd|cluster-pwd)=)[^\s]*",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Compiled);
 
+    internal static string MaskRacArgument(string argument)
+    {
+        int separator = argument.IndexOf('=');
+        if (separator < 0) return argument;
+        return RacPasswordRegex.IsMatch(argument) ? argument[..(separator + 1)] + "***" : argument;
+    }
+
     /// <summary>
     /// Пароль хранилища конфигурации в командной строке пакетных операций DESIGNER:
     /// ключ /ConfigurationRepositoryP "значение". Значение скрывается полностью при

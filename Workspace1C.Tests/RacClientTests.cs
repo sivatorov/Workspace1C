@@ -36,8 +36,6 @@ public sealed class RacClientTests
         Assert.Equal(new[]
         {
             "localhost:1540",
-            "--user=Admin",
-            "--password=secret",
             "cluster",
             "list"
         }, args);
@@ -72,7 +70,7 @@ public sealed class RacClientTests
             new RacConnectionParams { Address = "   ", Port = 1540, User = "Admin" },
             "cluster", "list");
 
-        Assert.Equal(new[] { "--user=Admin", "cluster", "list" }, args);
+        Assert.Equal(new[] { "cluster", "list" }, args);
     }
 
     [Fact]
@@ -102,7 +100,7 @@ public sealed class RacClientTests
         var args = RacClient.BuildArguments(Params(), "process", "list", $"--cluster={clusterId}");
 
         Assert.Contains($"--cluster={clusterId}", args);
-        Assert.Equal("--cluster=" + clusterId, args[^1]);
+        Assert.Equal("--cluster-pwd=secret", args[^1]);
     }
 
     [Fact]
@@ -265,11 +263,11 @@ public sealed class RacClientTests
         Assert.Equal(new[]
         {
             "srv1:1540",
-            "--user=Admin",
-            "--password=secret",
             "cluster",
             "info",
-            "--cluster=" + clusterId
+            "--cluster=" + clusterId,
+            "--cluster-user=Admin",
+            "--cluster-pwd=secret"
         }, args);
         Assert.DoesNotContain(args, a => a.StartsWith("--host="));
         Assert.DoesNotContain(args, a => a.StartsWith("--port="));
@@ -287,11 +285,11 @@ public sealed class RacClientTests
                 User = "Иванов",
                 Password = "пароль с пробелами"
             },
-            "session", "list");
+            "session", "list", "--cluster=11111111-1111-1111-1111-111111111111");
 
         Assert.Contains("srv 1:1540", args);
-        Assert.Contains("--user=Иванов", args);
-        Assert.Contains("--password=пароль с пробелами", args);
+        Assert.Contains("--cluster-user=Иванов", args);
+        Assert.Contains("--cluster-pwd=пароль с пробелами", args);
         Assert.DoesNotContain(args, a => a.StartsWith("--host="));
     }
 
@@ -327,7 +325,7 @@ public sealed class RacClientTests
 
         Assert.Contains($"--cluster={clusterId}", args);
         Assert.Equal("localhost:1540", args[0]);
-        Assert.Equal("--cluster=" + clusterId, args[^1]);
+        Assert.Equal("--cluster-pwd=secret", args[^1]);
     }
 
     [Theory]
@@ -345,11 +343,11 @@ public sealed class RacClientTests
         Assert.Equal(new[]
         {
             "localhost:1540",
-            "--user=Admin",
-            "--password=secret",
             "job",
             expectedSubcommand,
             "--cluster=" + clusterId,
+            "--cluster-user=Admin",
+            "--cluster-pwd=secret",
             "--job=" + jobId
         }, args);
     }

@@ -938,7 +938,7 @@ public sealed class RacClient : IRacClient
         // Issue #92 (v1.0.1.30, репорт 7OH): rac 8.5.4 отвергает «session terminate»
         // с «Ошибка разбора параметра: --infobase-user=…» — эта версия rac НЕ знает
         // параметр «--infobase-user» в «session terminate» (в отличие от «infobase info»).
-        // Ретрай без кредов ИБ (кластерные креды --user/--password остаются — их rac
+        // Ретрай без кредов ИБ (кластерные креды --cluster-user/--cluster-pwd остаются — их rac
         // принимает на точке подключения); «Недостаточно прав» — не ошибка разбора,
         // ретрай по ней бессмыслен и не выполняется.
         if (!string.IsNullOrEmpty(infobaseUser) && LooksLikeArgumentParseError(LastActionError))
@@ -1284,11 +1284,11 @@ public sealed class RacClient : IRacClient
 
     /// <summary>
     /// Собирает аргументы командной строки rac:
-    /// <c>[адрес[:порт] --user=U --password=P] <команда> [--cluster=uuid ...]</c>.
+    /// <c>[адрес[:порт]] команда [--cluster=uuid --cluster-user=U --cluster-pwd=P ...]</c>.
     /// Точка подключения передаётся ЕДИНЫМ токеном в формате <c>host:port</c> первым аргументом
     /// (rac.exe host:port cluster list) — раздельные <c>--host=</c>/<c>--port=</c> не разбираются
     /// новыми версиями платформы (issue #324). Если порт ≤ 0 — только <c>host</c>; если адрес
-    /// пуст — токен подключения опускается. Логин/пароль передаются как <c>--user=</c>/<c>--password=</c>.
+    /// пуст — токен подключения опускается. Учётные данные добавляются к командам с идентификатором кластера.
     /// Значение с пробелами (адрес, пароль) остаётся одним токеном — аргументы передаются через
     /// ArgumentList без shell. Internal — для юнит-тестов сборки аргументов (без запуска процесса).
     /// </summary>
@@ -1300,11 +1300,16 @@ public sealed class RacClient : IRacClient
             args.Add(parameters.Port > 0
                 ? $"{parameters.Address}:{parameters.Port}"
                 : parameters.Address);
-        if (!string.IsNullOrEmpty(parameters.User))
-            args.Add($"--user={parameters.User}");
-        if (!string.IsNullOrEmpty(parameters.Password))
-            args.Add($"--password={parameters.Password}");
         args.AddRange(commandAndArgs);
+        if (commandAndArgs.Any(argument => argument.Equals("--cluster", StringComparison.OrdinalIgnoreCase)
+            || argument.StartsWith("--cluster=", StringComparison.OrdinalIgnoreCase))
+            || commandAndArgs.Skip(2).Any(argument => Guid.TryParse(argument, out _)))
+        {
+            if (!string.IsNullOrEmpty(parameters.User))
+                args.Add($"--cluster-user={parameters.User}");
+            if (!string.IsNullOrEmpty(parameters.Password))
+                args.Add($"--cluster-pwd={parameters.Password}");
+        }
         return args;
     }
 
@@ -1374,7 +1379,7 @@ public sealed class RacClient : IRacClient
         // Метка команды для журнала: строка «выполнено» должна указывать, КАКАЯ именно
         // list-команда завершилась (issue #324: шесть параллельных команд — по строкам
         // «выполнено, exit=0, stdout=N» их невозможно сопоставить с вкладками).
-        var commandLabel = SensitiveDataMasker.MaskRacPassword(string.Join(" ", commandAndArgs));
+        var commandLabel = string.Join(" ", commandAndArgs.Select(SensitiveDataMasker.MaskRacArgument));
         // Диагностика «подключение стало дольше» (issue #324): время выполнения одной
         // rac-команды видно в журнале — где остаются секунды (старт rac или сервер).
         var stopwatch = System.Diagnostics.Stopwatch.StartNew();
@@ -1405,7 +1410,7 @@ public sealed class RacClient : IRacClient
         // «в терминале rac работает, а монитор данные кластера не видит» (issue #324).
         // issue #80: события RAC — направление CM_RAC (INFO при включённых категории и CM_ON).
         Log.Info(LogCategory.Rac,
-            $"RAC{SourcePrefix}: rac={rac}, команда: {SensitiveDataMasker.MaskRacPassword(string.Join(" ", args))}");
+            $"RAC{SourcePrefix}: rac={rac}, команда: {string.Join(" ", args.Select(SensitiveDataMasker.MaskRacArgument))}");
 
         try
         {
