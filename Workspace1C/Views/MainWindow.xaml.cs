@@ -357,6 +357,16 @@ namespace Workspace1C
             Closed += (_, _) => Services.Licensing.EditionService.Changed -= OnEditionServiceChanged;
 
             _viewModel = viewModel ?? new ViewModels.MainViewModel();
+            var searchEditMenu = new System.Windows.Controls.ContextMenu();
+            searchEditMenu.SetResourceReference(System.Windows.Controls.Control.StyleProperty, "ModernContextMenu");
+            foreach (var command in new[] { System.Windows.Input.ApplicationCommands.Cut, System.Windows.Input.ApplicationCommands.Copy,
+                         System.Windows.Input.ApplicationCommands.Paste, System.Windows.Input.ApplicationCommands.SelectAll })
+            {
+                var item = new System.Windows.Controls.MenuItem { Header = command.Text, Command = command, CommandTarget = SearchTextBox };
+                item.SetResourceReference(System.Windows.Controls.Control.StyleProperty, "ModernMenuItem");
+                searchEditMenu.Items.Add(item);
+            }
+            SearchTextBox.ContextMenu = searchEditMenu;
             SearchTextBox.PreviewKeyDown += (_, args) =>
             {
                 if (args.SystemKey != System.Windows.Input.Key.Down ||
@@ -368,9 +378,23 @@ namespace Workspace1C
                     PlacementTarget = SearchTextBox,
                     Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom
                 };
+                menu.SetResourceReference(System.Windows.Controls.Control.StyleProperty, "ModernContextMenu");
+                var typed = string.Empty;
+                var lastTyped = DateTime.MinValue;
+                menu.PreviewTextInput += (_, input) =>
+                {
+                    if (DateTime.UtcNow - lastTyped > TimeSpan.FromSeconds(1)) typed = string.Empty;
+                    typed += input.Text;
+                    lastTyped = DateTime.UtcNow;
+                    var match = menu.Items.OfType<System.Windows.Controls.MenuItem>().FirstOrDefault(
+                        item => item.Header is string label && label.Contains(typed, StringComparison.CurrentCultureIgnoreCase));
+                    if (match != null) match.Focus();
+                    input.Handled = true;
+                };
                 foreach (var choice in ViewModels.InfobaseSearch.Suggest(SearchTextBox.Text, SearchTextBox.CaretIndex, _viewModel.Infobases))
                 {
                     var item = new System.Windows.Controls.MenuItem { Header = choice.Label };
+                    item.SetResourceReference(System.Windows.Controls.Control.StyleProperty, "ModernMenuItem");
                     item.Click += (_, _) =>
                     {
                         choice.Remember();

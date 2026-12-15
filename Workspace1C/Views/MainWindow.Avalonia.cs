@@ -1944,6 +1944,18 @@ namespace Workspace1C
                     return;
                 args.Handled = true;
                 var menu = new ContextMenu();
+                var typed = string.Empty;
+                var lastTyped = DateTime.MinValue;
+                menu.AddHandler(InputElement.TextInputEvent, (_, input) =>
+                {
+                    if (DateTime.UtcNow - lastTyped > TimeSpan.FromSeconds(1)) typed = string.Empty;
+                    typed += input.Text;
+                    lastTyped = DateTime.UtcNow;
+                    var match = menu.Items.OfType<MenuItem>().FirstOrDefault(
+                        item => item.Header is string label && label.Contains(typed, StringComparison.CurrentCultureIgnoreCase));
+                    if (match != null) match.Focus();
+                    input.Handled = true;
+                }, RoutingStrategies.Tunnel);
                 foreach (var choice in Workspace1C.ViewModels.InfobaseSearch.Suggest(_searchBox.Text ?? "", _searchBox.CaretIndex, _vm.Infobases))
                 {
                     var item = new MenuItem { Header = choice.Label };
