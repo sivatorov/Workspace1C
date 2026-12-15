@@ -139,11 +139,11 @@ namespace Workspace1C
 
             features.MinHeight = 90;
             features.MaxHeight = 300;
-            root.MinWidth = 540;
+
             Content = new ScrollViewer
             {
                 Content = root,
-                HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
+                HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
                 VerticalScrollBarVisibility = ScrollBarVisibility.Auto
             };
         }
