@@ -1,6 +1,6 @@
 # Workspace 1C
 
-![Версия](https://img.shields.io/badge/Версия-1.0.2.20-1F6FEB) ![.NET](https://img.shields.io/badge/.NET-10-512BD4) ![Windows/WPF](https://img.shields.io/badge/Windows-WPF-4B8BBE) ![Linux/Avalonia](https://img.shields.io/badge/Linux-Avalonia%2011-8B5CF6) ![Лицензия](https://img.shields.io/badge/Лицензия-Open%20Source-success) [![Telegram](https://img.shields.io/badge/Telegram-@Workspace1C-26A5E4?logo=telegram&logoColor=white)](https://t.me/Workspace1C)
+![Версия](https://img.shields.io/badge/Версия-1.0.2.21-1F6FEB) ![.NET](https://img.shields.io/badge/.NET-10-512BD4) ![Windows/WPF](https://img.shields.io/badge/Windows-WPF-4B8BBE) ![Linux/Avalonia](https://img.shields.io/badge/Linux-Avalonia%2011-8B5CF6) ![Лицензия](https://img.shields.io/badge/Лицензия-Open%20Source-success) [![Telegram](https://img.shields.io/badge/Telegram-@Workspace1C-26A5E4?logo=telegram&logoColor=white)](https://t.me/Workspace1C)
 
 > **Кроссплатформенное десктопное приложение на .NET для управления информационными базами 1С:Предприятие 8.3**, заменяющее стандартный список баз 1С современным интерфейсом. Одна кодовая база собирается под обе ОС: **WPF** на Windows и **Avalonia 11** на Linux.
 
@@ -8,7 +8,13 @@
 
 **Workspace 1C** — новое название программы «Управление конфигурациями 1С». Возможности
 сохранены полностью, нумерация версий начата заново с **1.0.0.0** (последняя версия под
-прежним названием — 0.3.12.70); актуальная версия — **1.0.2.20**.
+прежним названием — 0.3.12.70); актуальная версия — **1.0.2.21**.
+
+### Что нового в 1.0.2.21
+
+- #217 — Окно «Серверы 1С», вкладка **«Сеансы»**: таблица теперь заполняет область вкладки, и при изменении размера окна **все столбцы масштабируются пропорционально** — так же, как на вкладках «Соединения», «Блокировки», «Рабочие процессы». 11 из 12 колонок переведены в звёздные `*` (фиксированной осталась только колонка-индикатор «Блок.»), суммарный `Σ MinWidth` снижен с ≈1450 до 990 px, для узких колонок заголовок обрезается многоточием. Обе оболочки (Windows WPF и Linux Avalonia) синхронны; требования issue #75 («колонки не схлопываются») и поведение #324 (состав колонок и высота строки) сохранены. Изменение локально для вкладки «Сеансы».
+
+[Скачать для Windows и Linux](https://github.com/sivatorov/Workspace1C/releases/tag/v1.0.2.21) — Workspace1C.exe и Workspace1C-linux-x64.
 
 ### Что нового в 1.0.2.20
 

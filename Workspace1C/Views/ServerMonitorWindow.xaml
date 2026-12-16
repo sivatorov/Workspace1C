@@ -80,7 +80,18 @@
                                         <ColumnDefinition Width="Auto"/>
                                     </Grid.ColumnDefinitions>
                                     <ContentPresenter Grid.Column="0" VerticalAlignment="Center"
-                                                      Margin="{TemplateBinding Padding}"/>
+                                                      Margin="{TemplateBinding Padding}">
+                                        <!-- issue #217: при узкой колонке длинный заголовок
+                                             сокращается многоточием (при типовых ширинах
+                                             звёздные колонки шире минимума — заголовок виден
+                                             целиком). -->
+                                        <ContentPresenter.ContentTemplate>
+                                            <DataTemplate>
+                                                <TextBlock Text="{Binding}" VerticalAlignment="Center"
+                                                           TextTrimming="CharacterEllipsis"/>
+                                            </DataTemplate>
+                                        </ContentPresenter.ContentTemplate>
+                                    </ContentPresenter>
                                     <Path Grid.Column="1" x:Name="SortArrow" Data="{DynamicResource IconArrowUp}" Width="10" Height="10" Stretch="Uniform" Margin="4,0,6,0" VerticalAlignment="Center" Fill="{DynamicResource TextPrimaryBrush}" Visibility="Collapsed"/>
                                 </Grid>
                             </Border>
@@ -566,25 +577,28 @@
                         </Style>
                     </DataGrid.CellStyle>
                     <DataGrid.Columns>
-                        <!-- issue #75: MinWidth колонок — по длине локализованного заголовка
-                             (худший случай ru/en, см. ServerMonitorColumnWidthsStore.HeaderMinWidth)
-                             плюс запас на стрелку сортировки: заголовок не «схлопывается», при
-                             узком окне колонки уходят за границу области по горизонтали. -->
-                        <DataGridTextColumn Width="1.2*" MinWidth="130" Header="{loc:Loc ServerMonitor.Columns.Session.User}"
+                        <!-- issue #217: колонки вкладки «Сеансы» — звёздные (кроме
+                             колонки-индикатора «Блок.») с компактными MinWidth: суммарный
+                             минимум Σ MinWidth ≈ 990 px меньше области вкладки, поэтому
+                             свободная ширина распределяется по столбцам и таблица
+                             масштабируется при изменении размера окна (паритет с вкладками
+                             «Соединения»/«Блокировки»). Длинные заголовки при узкой колонке
+                             обрезаются многоточием (см. стиль CenteredColumnHeader). -->
+                        <DataGridTextColumn Width="1.6*" MinWidth="90" Header="{loc:Loc ServerMonitor.Columns.Session.User}"
                                             Binding="{Binding User}" ElementStyle="{StaticResource CellTextAccent}"/>
                         <!-- issue #324, C2: колонка «Информационная база» (имя из
                              «infobase summary list» по infobase-id сеанса). -->
-                        <DataGridTextColumn Width="1.1*" MinWidth="183" Header="{loc:Loc ServerMonitor.Columns.Session.Infobase}"
+                        <DataGridTextColumn Width="1.7*" MinWidth="115" Header="{loc:Loc ServerMonitor.Columns.Session.Infobase}"
                                             Binding="{Binding InfobaseName}" ElementStyle="{StaticResource CenteredCellText}"/>
-                        <DataGridTextColumn Width="1.1*" MinWidth="70" Header="{loc:Loc ServerMonitor.Columns.Session.Host}"
+                        <DataGridTextColumn Width="1.2*" MinWidth="60" Header="{loc:Loc ServerMonitor.Columns.Session.Host}"
                                             Binding="{Binding Host}" ElementStyle="{StaticResource CenteredCellText}"/>
-                        <DataGridTextColumn Width="123" MinWidth="123" Header="{loc:Loc ServerMonitor.Columns.Session.App}"
+                        <DataGridTextColumn Width="1.0*" MinWidth="80" Header="{loc:Loc ServerMonitor.Columns.Session.App}"
                                             Binding="{Binding AppId}" ElementStyle="{StaticResource CenteredCellText}"/>
-                        <DataGridTextColumn Width="150" MinWidth="130" Header="{loc:Loc ServerMonitor.Columns.Session.StartedAt}"
+                        <DataGridTextColumn Width="1.1*" MinWidth="90" Header="{loc:Loc ServerMonitor.Columns.Session.StartedAt}"
                                             Binding="{Binding StartedAtText}" ElementStyle="{StaticResource CenteredCellText}"/>
-                        <DataGridTextColumn Width="160" MinWidth="160" Header="{loc:Loc ServerMonitor.Columns.Session.LastActive}"
+                        <DataGridTextColumn Width="1.2*" MinWidth="95" Header="{loc:Loc ServerMonitor.Columns.Session.LastActive}"
                                             Binding="{Binding LastActiveAtText}" ElementStyle="{StaticResource CenteredCellText}"/>
-                        <DataGridTextColumn Width="120" MinWidth="108" Header="{loc:Loc ServerMonitor.Columns.Session.State}"
+                        <DataGridTextColumn Width="0.9*" MinWidth="80" Header="{loc:Loc ServerMonitor.Columns.Session.State}"
                                             Binding="{Binding StateText}">
                             <DataGridTextColumn.ElementStyle>
                                 <Style TargetType="TextBlock" BasedOn="{StaticResource CenteredCellText}">
@@ -609,7 +623,7 @@
                                 </Style>
                             </DataGridTextColumn.ElementStyle>
                         </DataGridTextColumn>
-                        <DataGridTemplateColumn Width="100" MinWidth="93" Header="{loc:Loc ServerMonitor.Columns.Session.Blocked}">
+                        <DataGridTemplateColumn Width="60" MinWidth="60" Header="{loc:Loc ServerMonitor.Columns.Session.Blocked}">
                             <DataGridTemplateColumn.CellTemplate>
                                 <DataTemplate>
                                     <!-- P1b: блокировка — векторный кружок, не текстовый «●». -->
@@ -630,13 +644,13 @@
                                 </DataTemplate>
                             </DataGridTemplateColumn.CellTemplate>
                         </DataGridTemplateColumn>
-                        <DataGridTextColumn Width="110" MinWidth="85" Header="{loc:Loc ServerMonitor.Columns.Session.Memory}"
+                        <DataGridTextColumn Width="0.9*" MinWidth="70" Header="{loc:Loc ServerMonitor.Columns.Session.Memory}"
                                             Binding="{Binding MemoryText}" ElementStyle="{StaticResource CenteredCellText}"/>
-                        <DataGridTextColumn Width="130" MinWidth="130" Header="{loc:Loc ServerMonitor.Columns.Session.Duration}"
+                        <DataGridTextColumn Width="1.0*" MinWidth="85" Header="{loc:Loc ServerMonitor.Columns.Session.Duration}"
                                             Binding="{Binding DurationAllText}" ElementStyle="{StaticResource CenteredCellText}"/>
-                        <DataGridTextColumn Width="130" MinWidth="130" Header="{loc:Loc ServerMonitor.Columns.Session.DurationCurrent}"
+                        <DataGridTextColumn Width="1.0*" MinWidth="85" Header="{loc:Loc ServerMonitor.Columns.Session.DurationCurrent}"
                                             Binding="{Binding DurationCurrentText}" ElementStyle="{StaticResource CenteredCellText}"/>
-                        <DataGridTextColumn Width="108" MinWidth="108" Header="{loc:Loc ServerMonitor.Columns.Session.Hibernate}"
+                        <DataGridTextColumn Width="0.9*" MinWidth="80" Header="{loc:Loc ServerMonitor.Columns.Session.Hibernate}"
                                             Binding="{Binding HibernateText}" ElementStyle="{StaticResource CenteredCellText}"/>
                     </DataGrid.Columns>
                 </DataGrid>

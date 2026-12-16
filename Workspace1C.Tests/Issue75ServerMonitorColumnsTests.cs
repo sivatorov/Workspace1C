@@ -139,7 +139,10 @@ public sealed class Issue75ServerMonitorColumnsTests
         var ru = LoadStrings(Path.Combine("Workspace1C", "Localization", "Languages", "ru.json"));
         var en = LoadStrings(Path.Combine("Workspace1C", "Localization", "Languages", "en.json"));
 
-        AssertColumnsMinWidth(xaml, "SessionsGrid", SessionsKeys, ru, en);
+        // issue #217: для колонок «Сеансов» — компактная политика MinWidth (Σ ≤ 1000 px,
+        // звёздные ширины); для остальных вкладок — прежняя политика «заголовок + стрелка» (#75).
+        AssertColumnsMinWidth(xaml, "SessionsGrid", SessionsKeys, ru, en,
+            Issue217SessionsColumnsTests.SessionCompactMinWidths);
         AssertColumnsMinWidth(xaml, "ConnectionsGrid", ConnectionsKeys, ru, en);
         AssertColumnsMinWidth(xaml, "LocksGrid", LocksKeys, ru, en);
         AssertColumnsMinWidth(xaml, "ProcessesGrid", ProcessesKeys, ru, en);
@@ -175,7 +178,8 @@ public sealed class Issue75ServerMonitorColumnsTests
 
     private static void AssertColumnsMinWidth(
         string xaml, string gridName, IEnumerable<string?> keys,
-        IReadOnlyDictionary<string, string> ru, IReadOnlyDictionary<string, string> en)
+        IReadOnlyDictionary<string, string> ru, IReadOnlyDictionary<string, string> en,
+        IReadOnlyDictionary<string, double>? minWidthOverrides = null)
     {
         var region = GridRegion(xaml, gridName);
         foreach (var key in keys)
@@ -186,7 +190,9 @@ public sealed class Issue75ServerMonitorColumnsTests
 
             var expected = key is null
                 ? ServerMonitorColumnWidthsStore.AbsoluteMinWidth
-                : ExpectedMinWidth(ru, en, key);
+                : minWidthOverrides is not null && minWidthOverrides.TryGetValue(key, out var overridden)
+                    ? overridden
+                    : ExpectedMinWidth(ru, en, key);
             var expectedAttribute = $"MinWidth=\"{FormatWidth(expected)}\"";
             var before = region.Substring(0, region.IndexOf(marker, StringComparison.Ordinal));
             var tail = before.Length <= 140 ? before : before.Substring(before.Length - 140);
@@ -426,7 +432,7 @@ public sealed class Issue75ServerMonitorColumnsTests
         var ru = LoadStrings(Path.Combine("Workspace1C", "Localization", "Languages", "ru.json"));
         var en = LoadStrings(Path.Combine("Workspace1C", "Localization", "Languages", "en.json"));
 
-        AssertColumnSpecs(source, SessionsKeys, ru, en);
+        AssertColumnSpecs(source, SessionsKeys, ru, en, Issue217SessionsColumnsTests.SessionCompactMinWidths);
         AssertColumnSpecs(source, ConnectionsKeys, ru, en);
         AssertColumnSpecs(source, LocksKeys, ru, en);
         AssertColumnSpecs(source, ProcessesKeys, ru, en);
@@ -434,13 +440,16 @@ public sealed class Issue75ServerMonitorColumnsTests
 
     private static void AssertColumnSpecs(
         string source, IEnumerable<string?> keys,
-        IReadOnlyDictionary<string, string> ru, IReadOnlyDictionary<string, string> en)
+        IReadOnlyDictionary<string, string> ru, IReadOnlyDictionary<string, string> en,
+        IReadOnlyDictionary<string, double>? minWidthOverrides = null)
     {
         foreach (var key in keys)
         {
             var expected = key is null
                 ? ServerMonitorColumnWidthsStore.AbsoluteMinWidth
-                : ExpectedMinWidth(ru, en, key);
+                : minWidthOverrides is not null && minWidthOverrides.TryGetValue(key, out var overridden)
+                    ? overridden
+                    : ExpectedMinWidth(ru, en, key);
 
             // Ключ локализации в исходнике колонки.
             var marker = key is null ? "\"Pid\", \"Pid\", Px(90), 60)" : $"LocalizationManager.T(\"{key}\")";

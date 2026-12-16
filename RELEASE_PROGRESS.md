@@ -4,7 +4,262 @@
 > не записываются. При расхождении журнала с фактическим состоянием GitHub/Git
 > доверяем сервисам и правим журнал.
 
-## Текущий цикл 1.0.2.20 — реестр и статус — 2026-12-16
+## Текущий цикл 1.0.2.21 — реестр и статус — 2026-12-16
+
+- Статус: **IN_PROGRESS** (начат 2026-12-16). Исходная версия: **1.0.2.20** (последний релиз —
+  `v1.0.2.20`, published 2026-12-16T11:58:24Z). Планируемая версия: **1.0.2.21** (плановое
+  увеличение BUILD `20 → 21`; PATCH не меняется; `BUILD = 21 ∈ [1..99]` — автокоррекция п.9.2
+  не требуется).
+- Дата начала цикла: 2026-12-16.
+- Причина нового цикла: Issue **#217** — новый содержательный комментарий от RafaIS
+  (2026-12-16T12:19:48Z), новее релиза 1.0.2.20 → Вариант Б, **READY**. Issue **#216** —
+  последний комментарий от `sivatorov` (я) → **SKIPPED**.
+
+### Реестр Issues (цикл 1.0.2.21)
+
+| # | Название | Автор | Комм. | Последний автор | Последний комм. | Статус | Вариант |
+|---|----------|-------|-------|-----------------|-----------------|--------|---------|
+| 217 | окно Серверы 1С - ошибки интерфейса | RafaIS | 5 | RafaIS | 2026-12-16T12:19:48Z | READY | Б |
+| 216 | Запуск и перезапуск | 7OH | 2 | sivatorov | 2026-12-16T07:28:26Z | SKIPPED | — |
+
+- Отбор: **#217** — последний комментарий от RafaIS (не я), новее релиза 1.0.2.20 → Вариант Б,
+  **READY**. **#216** — последний комментарий от `sivatorov` (я) → **SKIPPED**.
+- Закрытых Issues среди открытых нет. Дубликаты не создаются; статусы на GitHub автоматически
+  не меняются.
+
+### Актуальные требования
+
+- **#217** (Вариант Б, автор RafaIS, follow-up после 1.0.2.20, последний комментарий
+  2026-12-16T12:19:48Z). Репортёр уточнил ранее неясный пункт (217.A цикла 1.0.2.20):
+  на вкладке **«Сеансы»** таблица не растягивается при изменении размеров окна и столбцы не
+  масштабируются по ширине, тогда как вкладки «Соединения», «Блокировки» и др. ведут себя
+  корректно (столбцы пропорционально растягиваются). Остальные замечания (сохранение размера
+  окна/интервала, контраст рамки в тёмной теме, сохранение параметров кластера) уже закрыты в
+  1.0.2.20. Репортёр: «в остальном проблем пока не вижу, тестирую».
+
+### Общий прогресс (1.0.2.21)
+
+- Найдено открытых Issues: 2
+- READY: 1 (#217); SKIPPED: 1 (#216); BLOCKED: 0; NEEDS_CLARIFICATION: 0; DONE: 0
+- ЭТАПЫ 1–12 — DONE (ЭТАП 11 — релизные сборки Windows/Linux; ЭТАП 12 — финальное тестирование
+  сборок). Далее: ЭТАПЫ 13–17 (публикация, комментарий в Issue #217, Telegram, итоговый отчёт).
+
+### ЭТАП 1–4 — Изучение проекта, Issues, реестр — DONE — 2026-12-16
+
+- Проект: `Workspace1C/` (git-репозиторий), .NET 10 (WPF `net10.0-windows` для Windows;
+  Avalonia `net10.0` для Linux, кросс-сборка `-p:ForceLinux=true`). Текущая версия **1.0.2.20**
+  (`Workspace1C/Workspace1C/Workspace1C.csproj`), последний тег `v1.0.2.20`.
+- GitHub: `gh` аутентифицирован как `sivatorov` (scopes `repo`,`workflow`). Открытых Issues — 2
+  (#217, #216). Закрытых среди открытых нет.
+- Источник проблемы #217 (вкладка «Сеансы»): в `Views/ServerMonitorWindow.xaml` у `SessionsGrid`
+  сумма `MinWidth` колонок ≈ 1450 px (только 3 колонки `*`), у `ConnectionsGrid` ≈ 915 px
+  (2 колонки `*`). При типовой ширине окна таблица «Сеансы» уходит в горизонтальный скролл и
+  столбцы не масштабируются. Корень — конфигурация ширин колонок, а не обвязка `DockPanel`.
+- Код, версия, коммиты не изменялись.
+
+### ЭТАП 5 — Планирование и декомпозиция — DONE — 2026-12-16
+
+- Единственная задача цикла — пункт Issue **#217** про вкладку **«Сеансы»** (таблица не
+  растягивается по размерам окна; столбцы не масштабируются). Остальные пункты #217 закрыты в
+  1.0.2.20.
+- **Первопричина подтверждена по коду (обе оболочки).** Порог начала масштабирования колонок
+  равен суммарному минимуму колонок: WPF — `Σ(фикс. ширин) + Σ(MinWidth звёздных)`, Avalonia —
+  `contentMinWidth` в [`ServerMonitorWindow.Avalonia.cs:1348`](Workspace1C/Workspace1C/Views/ServerMonitorWindow.Avalonia.cs:1348).
+  У вкладки «Сеансы» 12 колонок (9 фиксированных), `Σ MinWidth ≈ 1450 px` (с фикс. ширинами
+  ≈ 1514 px); у «Соединений» ≈ 974, «Блокировок» ≈ 636, «Рабочих процессов» ≈ 1020. Область
+  вкладок ≈ `ширина окна − 572 px` ([`ServerMonitorWindow.xaml:187-193`](Workspace1C/Workspace1C/Views/ServerMonitorWindow.xaml:187)).
+  При окне 1920 px область ≈ 1348 px: «Сеансы» (1514) не растягиваются, остальные (974/636/1020)
+  растягиваются — совпадает с отчётом RafaIS.
+- **Принятое решение (Вариант A):** перевести колонки «Сеансов» в звёздные `*` (кроме
+  колонки-индикатора «Блок.») и снизить суммарный минимум до `Σ MinWidth ≤ 1000 px` через
+  компактные `MinWidth`; включить обрезку заголовка многоточием при узкой колонке. Требование
+  #75 («заголовки не схлопываются») и поведение #324 сохранены. Изменение локально для вкладки
+  «Сеансы».
+- **Декомпозиция #217 (вкладка «Сеансы»):** `217.S1` первопричина — CONFIRMED; `217.S2` WPF
+  `SessionsGrid` — CONFIRMED; `217.S3` Avalonia `SessionColumns`/`BuildSessionRow` — CONFIRMED;
+  `217.S4` деградация заголовка (обрезка) — CONFIRMED; `217.S5` тесты-регресс и локальность —
+  CONFIRMED. Зависимости: `S1 → {S2, S3} → S4 → S5 → ЭТАП 7`.
+- **Перечень изменяемых файлов:** `Views/ServerMonitorWindow.xaml` (колонки `SessionsGrid` + стиль
+  `CenteredColumnHeader`), `Views/ServerMonitorWindow.Avalonia.cs` (`SessionColumns`,
+  `BuildSessionRow`), при необходимости `Services/ServerMonitorColumnWidthsStore.cs` (компактный
+  минимум); тесты — обновление `Issue75ServerMonitorColumnsTests` и новый
+  `Issue217SessionsColumnsTests`.
+- **План тестов:** инвариант `Σ MinWidth ≤ 1000` и ≥ 10 звёздных колонок (обе оболочки); порог
+  «Сеансов» не выше «Соединений»; неизменность сумм `MinWidth` других вкладок; сохранение #75/#324;
+  сборки Windows/Linux — 0 ошибок; полный прогон тестов — 0 падений.
+- **Артефакты (каталог `plans/`):** [`plans/plan-1.0.2.21.md`](plans/plan-1.0.2.21.md) (общий план
+  цикла) и [`plans/design-217-sessions-1.0.2.21.md`](plans/design-217-sessions-1.0.2.21.md)
+  (дизайн-документ с обоснованием, точным списком файлов и тестами).
+- Код приложения, версия, коммиты, теги и публикации в ЭТАПЕ 5 **не затрагивались**; Issues не
+  комментировались и не закрывались.
+
+### ЭТАП 6 — Реализация (вкладка «Сеансы», #217) — DONE — 2026-12-16
+
+- Реализован **Вариант A** для вкладки **«Сеансы»** окна «Серверы 1С» в обеих оболочках:
+  колонки переведены в **звёздные `*`** (11 из 12; фиксированной оставлена только
+  колонка-индикатор «Блок.»), суммарный `Σ MinWidth` снижен до **990 px ≤ 1000 px**, включена
+  обрезка заголовка многоточием при узкой колонке.
+- **Изменённые файлы (продакшн):**
+  - [`Views/ServerMonitorWindow.xaml`](Workspace1C/Workspace1C/Views/ServerMonitorWindow.xaml:579) —
+    блок `<DataGrid.Columns>` грида `SessionsGrid`: 11 колонок `*` + компактные `MinWidth`
+    (колонка-индикатор «Блок.» — `Width=60`, `MinWidth=60`); стиль `CenteredColumnHeader`
+    ([`ServerMonitorWindow.xaml:62`](Workspace1C/Workspace1C/Views/ServerMonitorWindow.xaml:62)) —
+    `ContentPresenter.ContentTemplate` → `TextBlock` c `TextTrimming="CharacterEllipsis"`.
+  - [`Views/ServerMonitorWindow.Avalonia.cs`](Workspace1C/Workspace1C/Views/ServerMonitorWindow.Avalonia.cs:1531) —
+    массив `SessionColumns` приведён к той же спецификации (`Star(...)`/`Px(...)` + компактные
+    `MinWidth`); [`BuildSessionRow`](Workspace1C/Workspace1C/Views/ServerMonitorWindow.Avalonia.cs:2344) —
+    `ColumnDefinitions` синхронизированы (11 звёздных + 1 пиксельная колонка).
+  - [`Services/ServerMonitorColumnWidthsStore.cs`](Workspace1C/Workspace1C/Services/ServerMonitorColumnWidthsStore.cs:66) —
+    **не изменялся**: значения заданы литералами в обеих оболочках, глобальная политика
+    `HeaderMinWidth`/`AbsoluteMinWidth` не тронута (изменение локально для вкладки «Сеансы»).
+- **Спецификация колонок «Сеансов»** (Width / MinWidth, обе оболочки): User `1.6*`/90;
+  Infobase `1.7*`/115; Host `1.2*`/60; App `1.0*`/80; StartedAt `1.1*`/90; LastActive `1.2*`/95;
+  State `0.9*`/80; Blocked `60`/60 (фиксированная); Memory `0.9*`/70; Duration `1.0*`/85;
+  DurationCurrent `1.0*`/85; Hibernate `0.9*`/80. Итог: `Σ MinWidth = 990 px`, звёздных — **11**.
+- **Сохранение требований:** #75 — ни одна колонка не «схлопывается» (`MinWidth ≥ 60`),
+  сохранение/восстановление ширин и перетаскивание границ не менялись; #324 — состав колонок
+  (в т.ч. «Информационная база») и высота строки (`RowHeight="34"` WPF / `MinHeight` 36 Avalonia)
+  без изменений.
+- **Изменённые/новые тесты:** [`Workspace1C.Tests/Issue75ServerMonitorColumnsTests.cs`](Workspace1C/Workspace1C.Tests/Issue75ServerMonitorColumnsTests.cs:136)
+  — ожидания `MinWidth` для колонок «Сеансов» переведены на компактную политику (через параметр
+  `minWidthOverrides`); для «Соединений/Блокировок/Рабочих процессов» ожидания не менялись;
+  новый [`Workspace1C.Tests/Issue217SessionsColumnsTests.cs`](Workspace1C/Workspace1C.Tests/Issue217SessionsColumnsTests.cs:1)
+  — 11 тестов-инвариантов #217 (звёздные колонки, `Σ MinWidth ≤ 1000`, паритет спецификаций
+  WPF/Avalonia, порог «Сеансов» ≤ порога «Соединений», локальность других вкладок, обрезка
+  заголовка, сохранение #324/#75).
+- **Версия** `Workspace1C/Workspace1C/Workspace1C.csproj` **не менялась** (остаётся `1.0.2.20` —
+  плановое повышение на ЭТАПЕ 10). Коммиты/теги/релизы/комментарии Issues не выполнялись.
+
+### ЭТАП 7 — Тестирование (сборки Windows/Linux + тесты) — DONE — 2026-12-16
+
+- **Сборка Windows (WPF, Release, `net10.0-windows`)** —
+  `dotnet build Workspace1C.csproj -c Release -p:RuntimeIdentifier= -p:SelfContained=false -p:PublishSingleFile=false`
+  → **Ошибок: 0** (50 предупреждений). Лог:
+  [`Workspace1C/_c10221_etap7_build_win.log`](Workspace1C/_c10221_etap7_build_win.log).
+- **Сборка Linux (Avalonia, Release, `-p:ForceLinux=true`, `net10.0`)** —
+  `dotnet build Workspace1C.csproj -c Release -p:ForceLinux=true -p:RuntimeIdentifier= -p:SelfContained=false -p:PublishSingleFile=false`
+  → **Ошибок: 0** (53 предупреждения). Лог:
+  [`Workspace1C/_c10221_etap7_build_linux.log`](Workspace1C/_c10221_etap7_build_linux.log).
+- **Целевые тесты** (`--filter "FullyQualifiedName~Issue217SessionsColumnsTests|FullyQualifiedName~Issue75ServerMonitorColumnsTests"`)
+  → **пройдено 23, падений 0**. Лог:
+  [`Workspace1C/_c10221_etap7_test_targeted.log`](Workspace1C/_c10221_etap7_test_targeted.log).
+- **Полный прогон `Workspace1C.Tests` (Release)** → **пройдено 9762, падений 0, пропущено 0**
+  (было 9751; +11 новых тестов #217). Лог:
+  [`Workspace1C/_c10221_etap7_test_full.log`](Workspace1C/_c10221_etap7_test_full.log).
+- **Инварианты #217 (обе оболочки):** `Σ MinWidth` колонок «Сеансов» = 990 ≤ 1000; звёздных —
+  11 ≥ 10; порог растяжения «Сеансов» (990) ≤ порога «Соединений» (974) + допуск 60; суммы
+  `MinWidth` вкладок «Соединения/Блокировки/Рабочие процессы» неизменны (915/617/797, WPF и
+  Avalonia); `BuildSessionRow` соответствует звёздной спецификации `SessionColumns`; в стиле
+  заголовка присутствует `TextTrimming="CharacterEllipsis"`; колонка `InfobaseName` и высота
+  строки сохранены.
+- **Обнаруженное ограничение (не связано с кодом #217):** первый полный прогон завершился ошибкой
+  `CS2001` (в `obj/Release/net10.0-windows` отсутствовали сгенерированные XAML-файлы `Views/*.g.cs`)
+  — артефакт инкрементальной сборки после серии сборок Windows→Linux→тесты в общем каталоге `obj`.
+  После очистки `obj`/`bin` проекта приложения повторный полный прогон — **0 падений**; исходный
+  код, тесты и логика #217 при этом не менялись.
+
+### ЭТАП 8 — Документация — DONE — 2026-12-16
+
+- [`CHANGELOG.md`](CHANGELOG.md) — под `## [Unreleased]` добавлен раздел `## [1.0.2.21] — 2026-12-16`
+  с пунктом #217 (вкладка «Сеансы»: пропорциональное масштабирование колонок при изменении размера
+  окна; перечень изменённых компонентов; важное для пользователей). История не переписывалась.
+- [`README.md`](README.md) — бейдж версии и «актуальная версия» → **1.0.2.21**; добавлен раздел
+  «Что нового в 1.0.2.21» со ссылкой на релиз `v1.0.2.21`. Разделы прошлых версий сохранены.
+- [`rel_notes_1.0.2.21.md`](rel_notes_1.0.2.21.md) — **новый**: заметки релиза (Исправлено /
+  Изменено, перечень #217, платформы, артефакты) по образцу `rel_notes_1.0.2.20.md`.
+- [`docs/_telegram_msg_v1.0.2.21.txt`](docs/_telegram_msg_v1.0.2.21.txt) — **новый**: одно сообщение
+  для Telegram-канала (название проекта, версия 1.0.2.21, основные исправления, платформы, ссылка
+  на GitHub Release `v1.0.2.21`); ≤ 4096 символов, без неподтверждённых данных.
+- Изменены только документы цикла 1.0.2.21; полезная информация прошлых версий не удалялась.
+
+### ЭТАП 9 — Финальная проверка — DONE — 2026-12-16
+
+- **Issues.** Обработаны все подходящие: #217 — реализован (ЭТАП 6, вкладка «Сеансы»); #216 —
+  SKIPPED (последний комментарий от `sivatorov`). Закрытых среди открытых нет; Issues не
+  комментировались и не закрывались.
+- **Локальность.** Изменения цикла затрагивают только окно «Серверы 1С» (вкладка «Сеансы»):
+  [`Views/ServerMonitorWindow.xaml`](Workspace1C/Workspace1C/Views/ServerMonitorWindow.xaml:579),
+  [`Views/ServerMonitorWindow.Avalonia.cs`](Workspace1C/Workspace1C/Views/ServerMonitorWindow.Avalonia.cs:1531),
+  тесты [`Issue75ServerMonitorColumnsTests.cs`](Workspace1C/Workspace1C.Tests/Issue75ServerMonitorColumnsTests.cs:136)
+  и новый [`Issue217SessionsColumnsTests.cs`](Workspace1C/Workspace1C.Tests/Issue217SessionsColumnsTests.cs:1).
+  Глобальная политика ширин (`Services/ServerMonitorColumnWidthsStore.cs`) не менялась; другие
+  вкладки и модули не затронуты.
+- **Состав будущего коммита.** Целевые файлы: 4 продакшн/тестовых файла #217 + документы цикла
+  (`CHANGELOG.md`, `README.md`, `rel_notes_1.0.2.21.md`, `docs/_telegram_msg_v1.0.2.21.txt`,
+  `RELEASE_PROGRESS.md`) + `Workspace1C/Workspace1C/Workspace1C.csproj` (версия). `git status`
+  показывает ровно эти пути; посторонних изменений нет.
+- **Игнорирование служебных файлов.** `git check-ignore -v`: временные логи `_c10221_*` —
+  `.git/info/exclude:11:/_c*`; каталог `plans/` — `.gitignore:69:plans/`. В коммит не попадут.
+- **Секреты и лишние файлы.** В целевых документах и в будущем коммите секретов (токенов, ключей)
+  нет; случайные/временные файлы не добавляются.
+- **Версия.** Поднимается ровно один раз — на ЭТАПЕ 10 (BUILD `20 → 21`); других изменений
+  носителей версии в цикле нет.
+
+### ЭТАП 10 — Плановое увеличение версии — DONE — 2026-12-16
+
+- [`Workspace1C/Workspace1C/Workspace1C.csproj`](Workspace1C/Workspace1C/Workspace1C.csproj:62):
+  `<Version>`, `<AssemblyVersion>`, `<FileVersion>`, `<InformationalVersion>` = **1.0.2.21**
+  (BUILD `20 → 21`; PATCH не меняется; `BUILD = 21 ∈ [1..99]` — автокоррекция п.9.2 не требуется).
+- **Проверка других носителей `1.0.2.20`** (поиск по `*.csproj`, `*.yml`, `*.props`, `*.axaml`,
+  `*.cs`, README, CHANGELOG): в исходниках носителей не осталось — единственный носитель версии
+  (`Workspace1C.csproj`) обновлён; в `README.md` бейдж и «актуальная версия» → **1.0.2.21**.
+  Исторические записи (`CHANGELOG.md`, `rel_notes_1.0.2.20.md`, `docs/final-report-1.0.2.20.md`,
+  раздел «Что нового в 1.0.2.20» в README) оставлены как история.
+- Коммит/тег/публикация/комментарии Issues/Telegram **не выполнялись** (ограничения ЭТАПА 10).
+
+### ЭТАП 11 — Сборки Windows и Linux — DONE — 2026-12-16
+
+Релизные сборки из текущего кода версии **1.0.2.21** (версия в `Workspace1C/Workspace1C/Workspace1C.csproj`
+не менялась; сборка из рабочего дерева, HEAD `c49c8601`). Запуск через штатные скрипты публикации
+из каталога проекта; .NET SDK 10.0.403; `ProSourceDir=g:\h\Workspace1C\Workspace1C.Pro\src\`.
+
+- **Windows** (WPF, `net10.0-windows`, Release, self-contained single-file, win-x64) —
+  [`build-windows-single-file.ps1`](Workspace1C/Workspace1C/build-windows-single-file.ps1:1):
+  сборка успешна, **0 ошибок** (только предупреждения компилятора); модули ПРО найдены
+  (`PRO_MODULES`, клон `g:\h\Workspace1C\Workspace1C.Pro\src\`), по бинарю `--license-info` →
+  `proModules=true`. Артефакт: `Workspace1C/Workspace1C/dist/win-x64/Workspace1C.exe` —
+  **единственный файл** в каталоге, **82.22 MB** (86 209 158 Б). Лог:
+  [`Workspace1C/_c10221_etap11_build_win.log`](Workspace1C/_c10221_etap11_build_win.log).
+- **Linux** (Avalonia, `net10.0`, Release, self-contained single-file, linux-x64, кросс-сборка из
+  Windows, `-p:ForceLinux=true`) — [`build-linux-single-file.ps1`](Workspace1C/Workspace1C/build-linux-single-file.ps1:1):
+  сборка успешна, **0 ошибок** (только предупреждения компилятора); модули ПРО найдены
+  (`PRO_MODULES`). Артефакт: `Workspace1C/Workspace1C/dist/linux-x64/Workspace1C` — **единственный
+  файл** в каталоге, **51.94 MB** (54 464 683 Б). Лог:
+  [`Workspace1C/_c10221_etap11_build_linux.log`](Workspace1C/_c10221_etap11_build_linux.log).
+- Правки конфигурации сборки не требовались: клон ПРО обнаружен, путь `ProSourceDir` задан явно;
+  в обоих каталогах публикации — ровно один исполняемый артефакт (служебные `Localization/*`
+  удалены штатной постобработкой скриптов).
+
+### ЭТАП 12 — Финальное тестирование сборок — DONE — 2026-12-16
+
+- **Windows-метаданные**: `VersionInfo.FileVersion = 1.0.2.21`;
+  `ProductVersion = 1.0.2.21+c49c860143b3c07340e55ae522cc4f8559d590e9` (суффикс — `SourceRevisionId`
+  = коммит HEAD `c49c8601`). Размер **82.22 MB** (86 209 158 Б),
+  SHA-256 `0D04FC4CD3CF992AD4BA97DB105DF9DF83D5D919F2EF89C0806E9B8FF993DB72`.
+- **Windows smoke-тест**: запуск `Workspace1C.exe` (single-instance, issue #164 — ранее запущенный
+  экземпляр остановлен), главное окно появилось (`MainWindowHandle != 0`, заголовок
+  `★ Workspace 1C v1.0.2.21`) за **4.5 c** (лимит 30 c), затем процесс завершён — **SMOKE OK**.
+  Лог: [`Workspace1C/_c10221_etap12_smoke_win.log`](Workspace1C/_c10221_etap12_smoke_win.log)
+  (скрипт [`_c10221_etap12_smoke_win.ps1`](Workspace1C/_c10221_etap12_smoke_win.ps1:1)).
+- **Linux-метаданные**: первые байты ELF-магии — `7F 45 4C 46` (ELF 64-bit), размер **51.94 MB**
+  (54 464 683 Б), SHA-256 `410F7EF1583530B4C5CFA6E1441A98FAE395393BEBE66C9B5EBFBE3C148AE4CB`.
+- **Ограничение**: запуск Linux-бинаря на Windows невозможен (нет Linux-рантайма/библиотек) —
+  smoke-тест Linux выполнит CI на Ubuntu по тегу; прямой readout `FileVersion` из Linux
+  single-file на Windows недоступен.
+- **Контроль версии**: оба артефакта собраны из текущего кода (HEAD `c49c8601`), версия **1.0.2.21**;
+  Windows подтверждён метаданными (`FileVersion`/`ProductVersion` + совпадение суффикса с HEAD),
+  Linux — входом сборки (тот же csproj `1.0.2.21` и рабочее дерево) и проверкой ELF.
+- Коммит/тег/релиз/публикация не выполнялись; версия не менялась.
+
+### История версионирования (1.0.2.21)
+
+- Исходная версия: **1.0.2.20**.
+- Планируемое увеличение: **1.0.2.20 → 1.0.2.21** (BUILD +1) — ЭТАП 10, дата 2026-12-16.
+- Носители: `Workspace1C/Workspace1C/Workspace1C.csproj` (`<Version>`, `<AssemblyVersion>`,
+  `<FileVersion>`, `<InformationalVersion>`).
+- Автокоррекция п.9.2 не требуется (`BUILD 20 → 21 ∈ [1..99]`).
+
+## Цикл 1.0.2.20 (завершён) — реестр и статус — 2026-12-16
 
 - Статус: **ЗАВЕРШЁН** (начат и завершён 2026-12-16). Исходная версия: **1.0.2.19** (последний
   релиз на момент старта — `v1.0.2.19`, published 2026-12-16T08:33:42Z). Выпущенная версия:

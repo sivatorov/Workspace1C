@@ -1526,22 +1526,27 @@ namespace Workspace1C
         };
 
         /// <summary>
-        /// Колонки вкладки «Сеансы» (MinWidth — issue #75, см. <see cref="ProcessColumns"/>).
+        /// Колонки вкладки «Сеансы». issue #217: колонки звёздные (кроме колонки-индикатора
+        /// «Блок.») с компактными <c>MinWidth</c> (Σ MinWidth ≈ 990 px < области вкладки) —
+        /// свободная ширина распределяется по столбцам и таблица масштабируется при изменении
+        /// размера окна (паритет с вкладками «Соединения»/«Блокировки»). Нижний предел не даёт
+        /// колонкам «схлопнуться» (issue #75), длинный заголовок при узкой колонке обрезается
+        /// многоточием (TextTrimming в шапке, см. <see cref="BuildSortableTable"/>).
         /// </summary>
         private static readonly IReadOnlyList<TableColumn> SessionColumns = new[]
         {
-            new TableColumn(LocalizationManager.T("ServerMonitor.Columns.Session.User"), "User", "User", Star(1.2), 130),
-            new TableColumn(LocalizationManager.T("ServerMonitor.Columns.Session.Infobase"), "InfobaseName", "InfobaseName", Star(1.1), 183),
-            new TableColumn(LocalizationManager.T("ServerMonitor.Columns.Session.Host"), "Host", "Host", Star(1.1), 70),
-            new TableColumn(LocalizationManager.T("ServerMonitor.Columns.Session.App"), "AppId", "AppId", Px(123), 123),
-            new TableColumn(LocalizationManager.T("ServerMonitor.Columns.Session.StartedAt"), "StartedAtText", "StartedAtText", Px(150), 130),
-            new TableColumn(LocalizationManager.T("ServerMonitor.Columns.Session.LastActive"), "LastActiveAtText", "LastActiveAtText", Px(160), 160),
-            new TableColumn(LocalizationManager.T("ServerMonitor.Columns.Session.State"), "StateText", "State", Px(120), 108),
-            new TableColumn(LocalizationManager.T("ServerMonitor.Columns.Session.Blocked"), "BlockedSymbol", "BlockedByLs", Px(93), 93),
-            new TableColumn(LocalizationManager.T("ServerMonitor.Columns.Session.Memory"), "MemoryText", "MemoryText", Px(110), 85),
-            new TableColumn(LocalizationManager.T("ServerMonitor.Columns.Session.Duration"), "DurationAllText", "DurationAllText", Px(130), 130),
-            new TableColumn(LocalizationManager.T("ServerMonitor.Columns.Session.DurationCurrent"), "DurationCurrentText", "DurationCurrentText", Px(130), 130),
-            new TableColumn(LocalizationManager.T("ServerMonitor.Columns.Session.Hibernate"), "HibernateText", "Hibernate", Px(108), 108)
+            new TableColumn(LocalizationManager.T("ServerMonitor.Columns.Session.User"), "User", "User", Star(1.6), 90),
+            new TableColumn(LocalizationManager.T("ServerMonitor.Columns.Session.Infobase"), "InfobaseName", "InfobaseName", Star(1.7), 115),
+            new TableColumn(LocalizationManager.T("ServerMonitor.Columns.Session.Host"), "Host", "Host", Star(1.2), 60),
+            new TableColumn(LocalizationManager.T("ServerMonitor.Columns.Session.App"), "AppId", "AppId", Star(1.0), 80),
+            new TableColumn(LocalizationManager.T("ServerMonitor.Columns.Session.StartedAt"), "StartedAtText", "StartedAtText", Star(1.1), 90),
+            new TableColumn(LocalizationManager.T("ServerMonitor.Columns.Session.LastActive"), "LastActiveAtText", "LastActiveAtText", Star(1.2), 95),
+            new TableColumn(LocalizationManager.T("ServerMonitor.Columns.Session.State"), "StateText", "State", Star(0.9), 80),
+            new TableColumn(LocalizationManager.T("ServerMonitor.Columns.Session.Blocked"), "BlockedSymbol", "BlockedByLs", Px(60), 60),
+            new TableColumn(LocalizationManager.T("ServerMonitor.Columns.Session.Memory"), "MemoryText", "MemoryText", Star(0.9), 70),
+            new TableColumn(LocalizationManager.T("ServerMonitor.Columns.Session.Duration"), "DurationAllText", "DurationAllText", Star(1.0), 85),
+            new TableColumn(LocalizationManager.T("ServerMonitor.Columns.Session.DurationCurrent"), "DurationCurrentText", "DurationCurrentText", Star(1.0), 85),
+            new TableColumn(LocalizationManager.T("ServerMonitor.Columns.Session.Hibernate"), "HibernateText", "Hibernate", Star(0.9), 80)
         };
 
         /// <summary>
@@ -2355,20 +2360,23 @@ namespace Workspace1C
             {
                 ColumnDefinitions =
                 {
-                    new ColumnDefinition(new GridLength(1.2, GridUnitType.Star)),
+                    // issue #217: звёздные ширины (кроме колонки-индикатора «Блок.») —
+                    // паритет со спецификацией SessionColumns; фактические ширины/минимумы
+                    // задаёт BuildSortableTable (ApplyWidths).
+                    new ColumnDefinition(new GridLength(1.6, GridUnitType.Star)),
                     // issue #324, C2: колонка «Информационная база» (имя из
                     // «infobase summary list» по infobase-id сеанса).
+                    new ColumnDefinition(new GridLength(1.7, GridUnitType.Star)),
+                    new ColumnDefinition(new GridLength(1.2, GridUnitType.Star)),
+                    new ColumnDefinition(new GridLength(1.0, GridUnitType.Star)),
                     new ColumnDefinition(new GridLength(1.1, GridUnitType.Star)),
-                    new ColumnDefinition(new GridLength(1.1, GridUnitType.Star)),
-                    new ColumnDefinition(new GridLength(90)),
-                    new ColumnDefinition(new GridLength(130)),
-                    new ColumnDefinition(new GridLength(130)),
-                    new ColumnDefinition(new GridLength(100)),
-                    new ColumnDefinition(new GridLength(40)),
-                    new ColumnDefinition(new GridLength(90)),
-                    new ColumnDefinition(new GridLength(90)),
-                    new ColumnDefinition(new GridLength(90)),
-                    new ColumnDefinition(new GridLength(80))
+                    new ColumnDefinition(new GridLength(1.2, GridUnitType.Star)),
+                    new ColumnDefinition(new GridLength(0.9, GridUnitType.Star)),
+                    new ColumnDefinition(new GridLength(60)),
+                    new ColumnDefinition(new GridLength(0.9, GridUnitType.Star)),
+                    new ColumnDefinition(new GridLength(1.0, GridUnitType.Star)),
+                    new ColumnDefinition(new GridLength(1.0, GridUnitType.Star)),
+                    new ColumnDefinition(new GridLength(0.9, GridUnitType.Star))
                 }
             };
             AddCell(grid, CellText("User", bold: true), 0);
