@@ -25,8 +25,11 @@ namespace Workspace1C
             EditionService.Changed += OnEditionChanged;
             Closed += OnClosed;
 
-            var root = WpfUi.Rows(0, 0, 0, -1, 0, 0);
-            root.Margin = new Thickness(16);
+            // Issue #214: прокручиваемое содержимое — отдельно от фиксированного футера с
+            // кнопками (ниже). Строки — Auto: при малом размере окна содержимое прокручивается,
+            // а ряд кнопок всегда остаётся видимым.
+            var root = WpfUi.Rows(0, 0, 0, 0, 0);
+            root.Margin = new Thickness(16, 16, 16, 0);
 
             var head = new StackPanel();
             if (!string.IsNullOrEmpty(_vm.RequestedText))
@@ -102,14 +105,8 @@ namespace Workspace1C
                 UpdateSourceTrigger = System.Windows.Data.UpdateSourceTrigger.PropertyChanged
             });
             keyPanel.Children.Add(keyBox);
-            var activate = WpfUi.Button("Pro.Activate", (_, _) => _vm.Activate(), 140, accent: true);
-            var deactivate = WpfUi.Button("Pro.Deactivate", (_, _) =>
-            {
-                if (MessageBox.Show(this, Localization.LocalizationManager.T("Pro.DeactivateConfirm"),
-                        Title, MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes)
-                    _vm.Deactivate();
-            }, 160);
-            keyPanel.Children.Add(WpfUi.Wrap(activate, deactivate));
+            // Issue #214: кнопки «Активировать»/«Удалить ключ» перенесены в общий футер
+            // (в одном ряду с «Закрыть»), создаются ниже.
             WpfUi.Place(root, keyPanel, 2);
 
             var features = new TextBox
@@ -123,29 +120,52 @@ namespace Workspace1C
             features.SetBinding(TextBox.TextProperty, new System.Windows.Data.Binding(nameof(LicenseViewModel.FeaturesText)) { Mode = System.Windows.Data.BindingMode.OneWay });
             features.SetResourceReference(Control.BackgroundProperty, "CardBackgroundBrush");
             features.SetResourceReference(Control.ForegroundProperty, "TextPrimaryBrush");
-            var featuresPanel = WpfUi.Rows(0, -1);
-            WpfUi.Place(featuresPanel, WpfUi.Section("Pro.FeaturesHeader"), 0);
-            WpfUi.Place(featuresPanel, features, 1);
+            // Issue #214: блок функций ПРО сворачивается (по умолчанию свёрнут) — при
+            // минимальном размере окна содержимое остаётся компактным.
+            features.Visibility = Visibility.Collapsed;
+            var featuresPanel = new StackPanel { Margin = new Thickness(0, 4, 0, 0) };
+            var featuresToggle = WpfUi.Button("Pro.FeaturesHeader", (_, _) =>
+            {
+                features.Visibility = features.Visibility == Visibility.Visible
+                    ? Visibility.Collapsed
+                    : Visibility.Visible;
+            }, 200);
+            featuresToggle.HorizontalAlignment = HorizontalAlignment.Left;
+            featuresPanel.Children.Add(featuresToggle);
+            featuresPanel.Children.Add(features);
             WpfUi.Place(root, featuresPanel, 3);
 
             WpfUi.Place(root, WpfUi.BoundText(nameof(LicenseViewModel.StatusText), 12, secondary: false), 4);
 
-            var close = WpfUi.Button("Common.Close", (_, _) => Close(), 110);
-            close.IsCancel = true;
-            var buttons = WpfUi.ButtonRow(close);
-            buttons.HorizontalAlignment = HorizontalAlignment.Right;
-            buttons.Margin = new Thickness(0, 12, 0, 0);
-            WpfUi.Place(root, buttons, 5);
-
             features.MinHeight = 90;
             features.MaxHeight = 300;
 
-            Content = new ScrollViewer
+            // Issue #214: фиксированный футер вне ScrollViewer — «Активировать», «Удалить
+            // ключ» и «Закрыть» в одном ряду, всегда видны при любом размере окна.
+            var activate = WpfUi.Button("Pro.Activate", (_, _) => _vm.Activate(), 140, accent: true);
+            var deactivate = WpfUi.Button("Pro.Deactivate", (_, _) =>
+            {
+                if (MessageBox.Show(this, Localization.LocalizationManager.T("Pro.DeactivateConfirm"),
+                        Title, MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes)
+                    _vm.Deactivate();
+            }, 160);
+            var close = WpfUi.Button("Common.Close", (_, _) => Close(), 110);
+            close.IsCancel = true;
+            close.Margin = new Thickness(24, 0, 0, 0);
+
+            var footer = WpfUi.ButtonRow(activate, deactivate, close);
+            footer.HorizontalAlignment = HorizontalAlignment.Right;
+            footer.Margin = new Thickness(16, 0, 16, 16);
+
+            var outer = WpfUi.Rows(-1, 0);
+            WpfUi.Place(outer, new ScrollViewer
             {
                 Content = root,
                 HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
                 VerticalScrollBarVisibility = ScrollBarVisibility.Auto
-            };
+            }, 0);
+            WpfUi.Place(outer, footer, 1);
+            Content = outer;
         }
 
         /// <summary>

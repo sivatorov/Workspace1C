@@ -45,12 +45,14 @@ public sealed class AutoStartService : IAutoStartService
     }
 
     /// <inheritdoc />
-    public void Enable()
+    public void Enable(bool startMinimized = false)
     {
         try
         {
             using var runKey = Registry.CurrentUser.CreateSubKey(RunKeyPath);
-            runKey?.SetValue(ValueName, $"\"{ExecutablePath}\"");
+            // Issue #216: ключ сворачивания в трей добавляется, когда включена галочка
+            // «Сворачивать после запуска»; при ручном запуске без ключа окно не прячется.
+            runKey?.SetValue(ValueName, AutoStartCommandLine.BuildWindows(ExecutablePath, startMinimized));
         }
         catch
         {

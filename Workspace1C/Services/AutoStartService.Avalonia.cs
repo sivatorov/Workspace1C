@@ -36,17 +36,19 @@ public sealed class AutoStartService : IAutoStartService
     public bool IsEnabled() => File.Exists(DesktopFilePath);
 
     /// <inheritdoc />
-    public void Enable()
+    public void Enable(bool startMinimized = false)
     {
         try
         {
             Directory.CreateDirectory(AutostartDir);
+            // Issue #216: ключ сворачивания в трей добавляется, когда включена галочка
+            // «Сворачивать после запуска»; при ручном запуске без ключа окно не прячется.
             var content =
                 "[Desktop Entry]\n" +
                 "Type=Application\n" +
                 "Version=1.0\n" +
                 "Name=Workspace 1C\n" +
-                $"Exec=\"{ExecutablePath}\"\n" +
+                $"Exec={AutoStartCommandLine.BuildDesktop(ExecutablePath, startMinimized)}\n" +
                 "Terminal=false\n" +
                 "X-GNOME-Autostart-enabled=true\n";
             File.WriteAllText(DesktopFilePath, content);

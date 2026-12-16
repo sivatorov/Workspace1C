@@ -16,8 +16,13 @@ public interface IAutoStartService
     /// <summary>true, если автозапуск приложения уже включён.</summary>
     bool IsEnabled();
 
-    /// <summary>Включает автозапуск приложения.</summary>
-    void Enable();
+    /// <summary>
+    /// Включает автозапуск приложения.
+    /// Issue #216: при <paramref name="startMinimized"/> = true запись автозапуска содержит
+    /// ключ <see cref="StartupLaunchContext.MinimizeFlag"/> — приложение сворачивается в трей
+    /// при старте из автозапуска; ручной запуск без ключа окно не прячет.
+    /// </summary>
+    void Enable(bool startMinimized = false);
 
     /// <summary>Отключает автозапуск приложения.</summary>
     void Disable();

@@ -42,9 +42,11 @@ internal static class UpdateRestartScriptBuilder
     /// <param name="restart">true — «Перезапустить сейчас»; false — «Обновить после закрытия».</param>
     /// <param name="logPath">Журнал самого помощника (замена/перезапуск/откат).</param>
     /// <param name="restartLogPath">Журнал, куда перенаправляются stdout/stderr нового процесса.</param>
+    /// <param name="relaunchArgs">Issue #216: дополнительные аргументы перезапуска (ключ
+    /// сворачивания в трей), передаются новому процессу; null — без аргументов.</param>
     public static string Build(
         string target, string newBinary, int currentPid, bool restart,
-        string logPath, string restartLogPath)
+        string logPath, string restartLogPath, string? relaunchArgs = null)
     {
         // Предел ожидания задаётся только режиму «перезапустить сейчас»: там
         // пользователь ждёт приложение обратно. В режиме «после закрытия» помощник
@@ -54,7 +56,7 @@ internal static class UpdateRestartScriptBuilder
             : "kill -0 \"$PID_TARGET\" 2>/dev/null";
 
         var restartBlock = restart
-            ? BuildRestartBlock(restartLogPath)
+            ? BuildRestartBlock(restartLogPath, relaunchArgs)
             : ": # Перезапуск не требуется, обновление применится при следующем закрытии.";
 
         return $@"#!/usr/bin/env bash
@@ -157,9 +159,12 @@ rmdir ""$WORK_DIR"" 2>/dev/null || true
     /// маркером <c>CM_UPDATE_CHILD=1</c>, перехват вывода в журнал и автооткат,
     /// если процесс умер в течение <see cref="LivenessCheckSeconds"/> секунд.
     /// </summary>
-    private static string BuildRestartBlock(string restartLogPath)
+    private static string BuildRestartBlock(string restartLogPath, string? relaunchArgs)
     {
         _ = restartLogPath; // путь уже зашит в переменную RESTART_LOG шапки сценария
+        // Issue #216: ключ сворачивания в трей передаётся новому процессу, только если
+        // текущий запуск был со сворачиванием (ручное обновление окно не прячет).
+        var relaunchSuffix = string.IsNullOrWhiteSpace(relaunchArgs) ? "" : " " + relaunchArgs;
         return $@"# Перезапуск приложения (только по явному запросу пользователя).
 # Чистое окружение (issue #89, v1.0.1.24): новый процесс не должен наследовать
 # переменные, которыми приложение окружает ЗАПУСКАЕМЫЕ им программы 1С и которые
@@ -177,7 +182,7 @@ done
 # Вывод перезапущенного приложения (включая стек сбоя старта) дописывается в
 # журнал перезапуска: раньше он терялся вместе с каналом закрывшегося родителя,
 # и диагностика «FileNotFoundException на старте» была невозможна.
-nohup env CM_UPDATE_CHILD=1 ""$TARGET"" >>""$RESTART_LOG"" 2>&1 &
+nohup env CM_UPDATE_CHILD=1 ""$TARGET""{relaunchSuffix} >>""$RESTART_LOG"" 2>&1 &
 NEW_PID=$!
 
 # Liveness-проверка (issue #89, v1.0.1.24): процесс, упавший на старте (например,

@@ -2154,7 +2154,10 @@ namespace Workspace1C.Services
             // долго после выхода помощника, поэтому удалять его помощнику нельзя.
             var script = UpdateRestartScriptBuilder.Build(
                 target, newBinary, currentPid, restart,
-                EnsureUpdaterLogPath(), EnsureRestartLogPath());
+                EnsureUpdaterLogPath(), EnsureRestartLogPath(),
+                // Issue #216: ключ сворачивания в трей передаётся при перезапуске, только
+                // если текущий запуск был со сворачиванием (ручное обновление окно не прячет).
+                StartupLaunchContext.RelaunchArgument);
 
             Directory.CreateDirectory(Path.GetDirectoryName(scriptPath)!);
             WriteShellScript(scriptPath, script);

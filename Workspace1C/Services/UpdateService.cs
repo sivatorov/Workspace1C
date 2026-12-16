@@ -1531,14 +1531,18 @@ Start-Sleep -Seconds 1
 Log 'Target process exited (after-close mode).'";
 
         // Перезапуск приложения выполняем только по явному запросу пользователя.
+        // Issue #216: ключ сворачивания в трей передаётся новому процессу, только если текущий
+        // запуск был со сворачиванием (автозапуск ОС). Ручное применение обновления из ручного
+        // запуска окно не прячет.
+        var relaunchArgs = StartupLaunchContext.RelaunchArgument;
         var relaunchBlock = restart
-            ? @"
-try {
-    Start-Process -FilePath $target
+            ? $@"
+try {{
+    Start-Process -FilePath $target{(relaunchArgs is null ? "" : $" -ArgumentList '{relaunchArgs}'")}
     Log 'Relaunch started.'
-} catch {
+}} catch {{
     Log ('Relaunch failed: ' + $_.Exception.Message)
-}"
+}}"
             : @"
 # Перезапуск не требуется — обновление применится при следующем закрытии приложения.
 Log 'Restart not requested (after-close mode).'";

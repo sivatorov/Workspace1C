@@ -108,7 +108,10 @@ namespace Workspace1C
             var trayAvailable =
                 _trayIconCreated && !Services.LinuxDesktopEnvironment.TrayMayBeUnavailable;
             var plan = Services.StartupMinimizePlanner.Plan(
-                minimizeOnStartup: _vm?.MinimizeOnStartup == true,
+                // Issue #216: свёртывание определяется ключом запуска (автозапуск ОС или
+                // ярлык с ключом), а не значением настройки — ручной запуск без ключа окно
+                // не прячет.
+                minimizeOnStartup: Services.StartupLaunchContext.RequestsStartupMinimize,
                 trayAvailable: trayAvailable,
                 appLocked: _vm?.IsAppLocked == true);
             if (!plan.ShouldApply || _startupMinimizeScheduled)

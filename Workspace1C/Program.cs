@@ -13,6 +13,10 @@ namespace Workspace1C
         [STAThread]
         public static int Main(string[] args)
         {
+            // Issue #216: ключ сворачивания в трей при старте (автозапуск ОС или ярлык
+            // с ключом). Читается до UI; не является командой CLI.
+            StartupLaunchContext.Initialize(args);
+
             // Workspace 1C: однократный перенос данных из каталога прежней версии
             // (ConfigurationManagement) до первого обращения к настройкам.
             if (PortablePaths.TryResolveDataDirectory() is null)
@@ -64,6 +68,10 @@ namespace Workspace1C
         [STAThread]
         public static int Main(string[] args)
         {
+            // Issue #216: ключ сворачивания в трей при старте (автозапуск ОС или ярлык
+            // с ключом). Читается до UI; не является командой CLI.
+            Services.StartupLaunchContext.Initialize(args);
+
             // Режим агента: обслуживаем запросы по stdin и выходим, не поднимая WPF.
             if (ComReadHost.TryHandleCommandLine(args))
                 return 0;

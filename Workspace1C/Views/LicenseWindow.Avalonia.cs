@@ -37,8 +37,11 @@ namespace Workspace1C
             EditionService.Changed += OnEditionChanged;
             Closed += OnClosed;
 
-            var root = AvaloniaUi.Rows(0, 0, 0, -1, 0, 0);
-            root.Margin = new Thickness(16);
+            // Issue #214: прокручиваемое содержимое — отдельно от фиксированного футера с
+            // кнопками (ниже). Строки — Auto: при малом размере окна содержимое прокручивается,
+            // а ряд кнопок всегда остаётся видимым.
+            var root = AvaloniaUi.Rows(0, 0, 0, 0, 0);
+            root.Margin = new Thickness(16, 16, 16, 0);
 
             var head = new StackPanel { Margin = new Thickness(0, 0, 0, 10) };
             if (!string.IsNullOrEmpty(_vm.RequestedText))
@@ -108,13 +111,10 @@ namespace Workspace1C
             };
             keyBox.Bind(TextBox.TextProperty, new Binding(nameof(LicenseViewModel.KeyText)) { Mode = BindingMode.TwoWay });
             keyPanel.Children.Add(keyBox);
-            var activate = AvaloniaUi.Button("Pro.Activate", (_, _) => _vm.Activate(), 140, accent: true);
-            var deactivate = AvaloniaUi.Button("Pro.Deactivate", (_, _) => _vm.Deactivate(), 160);
-            keyPanel.Children.Add(AvaloniaUi.Wrap(activate, deactivate));
+            // Issue #214: кнопки «Активировать»/«Удалить ключ» перенесены в общий футер
+            // (в одном ряду с «Закрыть»), создаются ниже.
             AvaloniaUi.Place(root, keyPanel, 2);
 
-            var featuresPanel = AvaloniaUi.Rows(0, -1);
-            AvaloniaUi.Place(featuresPanel, AvaloniaUi.Section("Pro.FeaturesHeader"), 0);
             var features = new TextBox
             {
                 IsReadOnly = true,
@@ -123,27 +123,45 @@ namespace Workspace1C
                 FontFamily = new FontFamily(ThemeManager.DefaultMonospaceFontFamily)
             };
             features.Bind(TextBox.TextProperty, new Binding(nameof(LicenseViewModel.FeaturesText)) { Mode = BindingMode.OneWay });
-            AvaloniaUi.Place(featuresPanel, features, 1);
+            // Issue #214: блок функций ПРО сворачивается (по умолчанию свёрнут) — при
+            // минимальном размере окна содержимое остаётся компактным.
+            features.IsVisible = false;
+            var featuresPanel = new StackPanel { Margin = new Thickness(0, 4, 0, 0) };
+            var featuresToggle = AvaloniaUi.Button("Pro.FeaturesHeader", (_, _) =>
+            {
+                features.IsVisible = !features.IsVisible;
+            }, 200);
+            featuresToggle.HorizontalAlignment = HorizontalAlignment.Left;
+            featuresPanel.Children.Add(featuresToggle);
+            featuresPanel.Children.Add(features);
             AvaloniaUi.Place(root, featuresPanel, 3);
 
             AvaloniaUi.Place(root, AvaloniaUi.BoundText(nameof(LicenseViewModel.StatusText), 12, secondary: false), 4);
 
-            var close = AvaloniaUi.Button("Common.Close", (_, _) => Close(), 110);
-            close.IsCancel = true;
-            var buttons = AvaloniaUi.ButtonRow(close);
-            buttons.HorizontalAlignment = HorizontalAlignment.Right;
-            buttons.Margin = new Thickness(0, 12, 0, 0);
-            AvaloniaUi.Place(root, buttons, 5);
-
             features.MinHeight = 90;
             features.MaxHeight = 300;
 
-            Content = new ScrollViewer
+            // Issue #214: фиксированный футер вне ScrollViewer — «Активировать», «Удалить
+            // ключ» и «Закрыть» в одном ряду, всегда видны при любом размере окна.
+            var activate = AvaloniaUi.Button("Pro.Activate", (_, _) => _vm.Activate(), 140, accent: true);
+            var deactivate = AvaloniaUi.Button("Pro.Deactivate", (_, _) => _vm.Deactivate(), 160);
+            var close = AvaloniaUi.Button("Common.Close", (_, _) => Close(), 110);
+            close.IsCancel = true;
+            close.Margin = new Thickness(24, 0, 0, 0);
+
+            var footer = AvaloniaUi.ButtonRow(activate, deactivate, close);
+            footer.HorizontalAlignment = HorizontalAlignment.Right;
+            footer.Margin = new Thickness(16, 0, 16, 16);
+
+            var outer = AvaloniaUi.Rows(-1, 0);
+            AvaloniaUi.Place(outer, new ScrollViewer
             {
                 Content = root,
                 HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled,
                 VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto
-            };
+            }, 0);
+            AvaloniaUi.Place(outer, footer, 1);
+            Content = outer;
         }
 
         /// <summary>

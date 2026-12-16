@@ -1069,7 +1069,10 @@ namespace Workspace1C
         public void ApplyStartupMinimize()
         {
             var plan = Services.StartupMinimizePlanner.Plan(
-                minimizeOnStartup: _viewModel?.MinimizeOnStartup == true,
+                // Issue #216: свёртывание определяется ключом запуска (автозапуск ОС или
+                // ярлык с ключом), а не значением настройки — ручной запуск без ключа окно
+                // не прячет.
+                minimizeOnStartup: Services.StartupLaunchContext.RequestsStartupMinimize,
                 trayAvailable: true,
                 appLocked: _viewModel?.IsAppLocked == true);
             if (!plan.ShouldApply || _startupMinimizeScheduled)

@@ -79,7 +79,9 @@ public partial class MainViewModel
         try
         {
             var service = AppServices.GetRequiredService<IAutoStartService>();
-            if (enabled) service.Enable();
+            // Issue #216: ключ сворачивания в трей пишется в автозапуск вместе с галочкой
+            // «Сворачивать после запуска»; ручной запуск без ключа окно не прячет.
+            if (enabled) service.Enable(MinimizeOnStartup);
             else service.Disable();
         }
         catch (Exception ex)
@@ -125,6 +127,30 @@ public partial class MainViewModel
     {
         MinimizeOnStartup = enabled;
         SaveSettingsSilently();
+        // Issue #216: синхронизируем запись автозапуска — ключ сворачивания добавляется
+        // или снимается вместе с галочкой.
+        ReconcileAutoStartEntry();
+    }
+
+    /// <summary>
+    /// Issue #216: приводит запись автозапуска в соответствие с галочкой «Сворачивать после
+    /// запуска» (добавляет/снимает ключ). Вызывается при старте (миграция старых записей без
+    /// ключа) и при изменении галочки. Ошибки записи не роняют приложение.
+    /// </summary>
+    public void ReconcileAutoStartEntry()
+    {
+        if (!AutoStartEnabled)
+            return;
+        try
+        {
+            var service = AppServices.GetRequiredService<IAutoStartService>();
+            service.Enable(MinimizeOnStartup);
+        }
+        catch (Exception ex)
+        {
+            try { _logger.Warn("[autostart] Не удалось обновить запись автозапуска: " + ex.Message); }
+            catch { /* ignore */ }
+        }
     }
 
     /// <summary>

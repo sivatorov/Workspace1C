@@ -716,7 +716,7 @@
     "Settings.AutoStartHint": "Launch the app together with the operating system. On Windows the current-user registry key is used (no administrator rights required); on Linux the desktop auto-start file is used.",
     "Settings.AutoStartEnable": "Launch the app at OS startup",
     "Settings.MinimizeOnStartupEnable": "Minimize after launch",
-    "Settings.MinimizeOnStartupHint": "When the app starts, the window is not brought to the foreground: it goes to the system tray (or is minimized to the taskbar if the tray is unavailable).",
+    "Settings.MinimizeOnStartupHint": "Works together with OS auto-start: the app minimizes to the system tray (or to the taskbar if the tray is unavailable). A manual launch from a shortcut does not hide the window; to always minimize, add the --startup-minimized key to the shortcut.",
     "Settings.Screenshot.Title": "Screen capture",
     "Settings.Screenshot.DirectoryLabel": "Folder for screen captures:",
     "Settings.Screenshot.ChooseDir": "Choose folder for screen captures",
