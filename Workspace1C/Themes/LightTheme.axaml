@@ -13,6 +13,11 @@
     <Color x:Key="CardBackgroundColor">#FFFFFF</Color>
     <Color x:Key="InputBackgroundColor">#E8EDF3</Color>
     <Color x:Key="BorderColor">#E2E8F0</Color>
+    <!-- Рамка карточки (issue #217, 217.C): отдельный цвет границы карточек с достаточным
+         контрастом к фону карточки (CardBackgroundColor #FFFFFF). Глобальный BorderColor
+         (#E2E8F0) почти сливается с белым (≈1.2:1) — рамка 1 px неразличима
+         (WCAG 1.4.11 Non-text Contrast, порог 3:1). #64748B к #FFFFFF даёт ≈4.76:1. -->
+    <Color x:Key="CardBorderColor">#64748B</Color>
     <Color x:Key="TextPrimaryColor">#000000</Color>
     <!-- Вторичный текст (аудит UI P0-1): #475569 даёт ≥ 6.2:1 на ContentBackground,
          InputBackground и BorderColor — WCAG AA 4.5:1 для 11–12 px. -->
@@ -90,6 +95,7 @@
     <SolidColorBrush x:Key="CardBackgroundBrush" Color="{DynamicResource CardBackgroundColor}"/>
     <SolidColorBrush x:Key="InputBackgroundBrush" Color="{DynamicResource InputBackgroundColor}"/>
     <SolidColorBrush x:Key="BorderBrushColor" Color="{DynamicResource BorderColor}"/>
+    <SolidColorBrush x:Key="CardBorderBrush" Color="{DynamicResource CardBorderColor}"/>
     <SolidColorBrush x:Key="TextPrimaryBrush" Color="{DynamicResource TextPrimaryColor}"/>
     <SolidColorBrush x:Key="TextSecondaryBrush" Color="{DynamicResource TextSecondaryColor}"/>
     <!-- Единая кисть «подпись поля формы» (issue #61): подписи и заголовки полей ввода

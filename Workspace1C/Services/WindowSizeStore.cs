@@ -26,7 +26,10 @@ public static class WindowSizeStore
         Settings,
 
         /// <summary>Окно «Настройка информационной базы» (ConnectionSettingsWindow).</summary>
-        ConnectionSettings
+        ConnectionSettings,
+
+        /// <summary>Окно «Серверы 1С» (ServerMonitorWindow, issue #217, 217.B).</summary>
+        ServerMonitor
     }
 
     /// <summary>
@@ -49,6 +52,7 @@ public static class WindowSizeStore
         => kind switch
         {
             StoredWindowKind.Settings => settings.SettingsWindowWidth,
+            StoredWindowKind.ServerMonitor => settings.ServerMonitorWindowWidth,
             _ => settings.ConnectionSettingsWindowWidth
         };
 
@@ -57,6 +61,7 @@ public static class WindowSizeStore
         => kind switch
         {
             StoredWindowKind.Settings => settings.SettingsWindowHeight,
+            StoredWindowKind.ServerMonitor => settings.ServerMonitorWindowHeight,
             _ => settings.ConnectionSettingsWindowHeight
         };
 
@@ -74,6 +79,10 @@ public static class WindowSizeStore
             case StoredWindowKind.Settings:
                 if (IsValid(width)) settings.SettingsWindowWidth = width;
                 if (IsValid(height)) settings.SettingsWindowHeight = height;
+                break;
+            case StoredWindowKind.ServerMonitor:
+                if (IsValid(width)) settings.ServerMonitorWindowWidth = width;
+                if (IsValid(height)) settings.ServerMonitorWindowHeight = height;
                 break;
             default:
                 if (IsValid(width)) settings.ConnectionSettingsWindowWidth = width;

@@ -210,6 +210,17 @@ namespace Workspace1C
                 _windowSettings = settings;
                 if (settings.ServerMonitorMaximized)
                     WindowState = WindowState.Maximized;
+                // issue #217 (217.B): восстанавливаем размер окна (позиция не сохраняется —
+                // политика приложения) и настройки автообновления (переключатель + интервал).
+                var savedWidth = WindowSizeStore.ApplyMin(settings.ServerMonitorWindowWidth, MinWidth);
+                if (savedWidth > 0)
+                    Width = savedWidth;
+                var savedHeight = WindowSizeStore.ApplyMin(settings.ServerMonitorWindowHeight, MinHeight);
+                if (savedHeight > 0)
+                    Height = savedHeight;
+                _vm.IsAutoRefreshEnabled = settings.ServerMonitorAutoRefreshEnabled;
+                _vm.AutoRefreshIntervalSeconds = ServerMonitorViewModel.SnapAutoRefreshIntervalSeconds(
+                    settings.ServerMonitorAutoRefreshIntervalSeconds);
                 ApplySavedColumnWidths();
                 AttachColumnWidthTracking();
             }
@@ -219,12 +230,17 @@ namespace Workspace1C
             }
 
             // Таймер автообновления останавливается при закрытии окна (без утечки);
-            // состояние «максимизировано» и ширины колонок сохраняются в настройки.
+            // состояние «максимизировано», размер окна, настройки автообновления и ширины
+            // колонок сохраняются в настройки.
             Closed += (_, _) =>
             {
                 // Фоновый таймер статусов служб останавливается при закрытии окна (без утечки).
                 _servicesStatusTimer?.Dispose();
                 _servicesStatusTimer = null;
+                // issue #217 (217.B): настройки автообновления снимаются ДО _vm.Dispose() —
+                // после Dispose значения VM недоступны.
+                var autoRefreshEnabled = _vm.IsAutoRefreshEnabled;
+                var autoRefreshInterval = _vm.AutoRefreshIntervalSeconds;
                 _vm.Dispose();
                 try
                 {
@@ -232,6 +248,12 @@ namespace Workspace1C
                     // их в настройки — сохранение переживает закрытие программы.
                     CaptureAllColumnWidths();
                     _windowSettings.ServerMonitorMaximized = WindowState == WindowState.Maximized;
+                    // issue #217 (217.B): размер окна (позиция не сохраняется) и настройки
+                    // автообновления переживают закрытие программы.
+                    WindowSizeStore.SaveSize(_windowSettings, WindowSizeStore.StoredWindowKind.ServerMonitor,
+                        Width, Height);
+                    _windowSettings.ServerMonitorAutoRefreshEnabled = autoRefreshEnabled;
+                    _windowSettings.ServerMonitorAutoRefreshIntervalSeconds = autoRefreshInterval;
                     foreach (var (tabKey, widths) in _columnWidths)
                         ServerMonitorColumnWidthsStore.Save(_windowSettings, tabKey, widths);
                     AppServices.GetRequiredService<IInfobaseRepository>().SaveSettings(_windowSettings);

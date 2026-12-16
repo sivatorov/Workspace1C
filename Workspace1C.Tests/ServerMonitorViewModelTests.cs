@@ -583,6 +583,46 @@ public sealed class ServerMonitorViewModelTests
         Assert.Equal(10, vm.AutoRefreshIntervalSeconds);
     }
 
+    [Fact]
+    public void AutoRefreshIntervalSeconds_And_Toggle_AreSettableAndReadable()
+    {
+        // issue #217 (217.B): персистентность настроек автообновления окна «Серверы 1С» —
+        // VM хранит переключатель и интервал, значения читаются обратно. Дефолты не меняются
+        // (переключатель включён, интервал 5 с — поведение первого запуска без данных).
+        var vm = new ServerMonitorViewModel(new FakeRacClient(), new RecordingDialogs());
+
+        Assert.True(vm.IsAutoRefreshEnabled);
+        Assert.Equal(5, vm.AutoRefreshIntervalSeconds);
+
+        vm.AutoRefreshIntervalSeconds = 30;
+        Assert.Equal(30, vm.AutoRefreshIntervalSeconds);
+
+        vm.IsAutoRefreshEnabled = false;
+        Assert.False(vm.IsAutoRefreshEnabled);
+    }
+
+    [Theory]
+    [InlineData(0, 5)]     // «не задано» (легаси-файл) → значение по умолчанию 5
+    [InlineData(-3, 5)]
+    [InlineData(5, 5)]     // уже из набора — как есть
+    [InlineData(10, 10)]
+    [InlineData(15, 15)]
+    [InlineData(30, 30)]
+    [InlineData(60, 60)]
+    [InlineData(7, 5)]     // не из набора → ближайшее из {5,10,15,30,60}
+    [InlineData(8, 10)]
+    [InlineData(12, 10)]
+    [InlineData(13, 15)]
+    [InlineData(23, 30)]
+    [InlineData(40, 30)]
+    [InlineData(50, 60)]
+    public void SnapAutoRefreshIntervalSeconds_SnapsToComboChoices(int saved, int expected)
+    {
+        // issue #217 (217.B), Вариант 1 дизайна: восстановленный интервал приводится к
+        // ближайшему значению из набора ComboBox, чтобы ComboBox всегда показывал значение.
+        Assert.Equal(expected, ServerMonitorViewModel.SnapAutoRefreshIntervalSeconds(saved));
+    }
+
     // ===================== C2: колонка «Информационная база» на вкладке «Сеансы» =====================
 
     [Fact]

@@ -670,6 +670,33 @@ public class AppSettings
     public bool ServerMonitorMaximized { get; set; }
 
     /// <summary>
+    /// Сохранённая ширина окна «Серверы 1С» (issue #217, 217.B). 0 — «не задано»: окно
+    /// откроется со стартовым размером из разметки. Позиция окна не сохраняется —
+    /// политика приложения (<see cref="Services.WindowSizeStore"/>).
+    /// </summary>
+    public double ServerMonitorWindowWidth { get; set; }
+
+    /// <summary>
+    /// Сохранённая высота окна «Серверы 1С» (issue #217, 217.B). 0 — «не задано».
+    /// </summary>
+    public double ServerMonitorWindowHeight { get; set; }
+
+    /// <summary>
+    /// Переключатель автообновления окна «Серверы 1С» (issue #217, 217.B): сохраняется при
+    /// закрытии окна и восстанавливается при открытии. Значение по умолчанию — <c>true</c>,
+    /// как у <see cref="ViewModels.ServerMonitorViewModel.IsAutoRefreshEnabled"/> (первый
+    /// запуск и легаси-файл без поля не выключают автообновление).
+    /// </summary>
+    public bool ServerMonitorAutoRefreshEnabled { get; set; } = true;
+
+    /// <summary>
+    /// Интервал автообновления окна «Серверы 1С», секунды (issue #217, 217.B). Хранится
+    /// значение из набора ComboBox {5,10,15,30,60}. 0/отрицательное — «не задано»:
+    /// нормализуется к значению по умолчанию 5 (см. <c>NormalizeForLoad</c>).
+    /// </summary>
+    public int ServerMonitorAutoRefreshIntervalSeconds { get; set; }
+
+    /// <summary>
     /// Сохранённые ширины колонок вкладок окна «Серверы 1С» (issue #75): ключ — вкладка
     /// (<c>Sessions</c>/<c>Connections</c>/<c>Locks</c>/<c>Processes</c>), значение —
     /// фактические ширины колонок слева направо (0 — колонка не сохранялась, применяется
@@ -1483,6 +1510,11 @@ public class AppSettings
         // issue #75: ширины колонок вкладок окна «Серверы 1С» — легаси-файл без поля
         // инициализируется пустым словарём (обращение по ключу вкладки безопасно).
         ServerMonitorColumnWidths ??= new Dictionary<string, double[]>();
+        // issue #217 (217.B): интервал автообновления окна «Серверы 1С» (секунды) —
+        // легаси-файл без поля (0) и иные неположительные значения приводятся к значению
+        // по умолчанию (5 с = ServerMonitorViewModel.AutoRefreshIntervalMs / 1000).
+        if (ServerMonitorAutoRefreshIntervalSeconds <= 0)
+            ServerMonitorAutoRefreshIntervalSeconds = 5;
 
         // Шрифт интерфейса (аудит UI P2a): пустое/пробельное значение — это
         // «не задано», а не сигнал сбросить пользовательский выбор. Подставляем

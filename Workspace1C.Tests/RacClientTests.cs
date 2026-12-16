@@ -298,6 +298,51 @@ public sealed class RacClientTests
     }
 
     [Fact]
+    public void BuildArguments_ClusterUpdate_OmitsClusterCredentials()
+    {
+        // issue #217 (217.D): команда «cluster update» (сохранение параметров кластера,
+        // вкладка «Информация о кластере») отвергает --cluster-user/--cluster-pwd на rac
+        // репортёра («Ошибка разбора параметра: --cluster-user=Администратор», код -1) —
+        // как и «cluster info» (#217.3). Креды кластера к ней НЕ добавляются; аргументы
+        // команды (--cluster=<uuid> и параметры изменённых свойств) не меняются.
+        var clusterId = Guid.Parse("cbc95ef0-99c9-4b1a-909f-cff4c8de61d9");
+        var args = RacClient.BuildArguments(
+            Params(), "cluster", "update", $"--cluster={clusterId}", "--name=Локальный кластер");
+
+        Assert.Equal(new[]
+        {
+            "localhost:1540",
+            "cluster",
+            "update",
+            "--cluster=" + clusterId,
+            "--name=Локальный кластер"
+        }, args);
+        Assert.DoesNotContain(args, a => a.StartsWith("--cluster-user="));
+        Assert.DoesNotContain(args, a => a.StartsWith("--cluster-pwd="));
+    }
+
+    [Fact]
+    public void BuildArguments_ClusterUpdatePositional_OmitsClusterCredentials()
+    {
+        // issue #217 (217.D): формат 2 (позиционный uuid) у «cluster update» — креды тоже
+        // не добавляются (обобщение исключения #217.3 на info + update).
+        var clusterId = Guid.Parse("cbc95ef0-99c9-4b1a-909f-cff4c8de61d9");
+        var args = RacClient.BuildArguments(
+            Params(), "cluster", "update", clusterId.ToString(), "--name=X");
+
+        Assert.Equal(new[]
+        {
+            "localhost:1540",
+            "cluster",
+            "update",
+            clusterId.ToString(),
+            "--name=X"
+        }, args);
+        Assert.DoesNotContain(args, a => a.StartsWith("--cluster-user="));
+        Assert.DoesNotContain(args, a => a.StartsWith("--cluster-pwd="));
+    }
+
+    [Fact]
     public void BuildArguments_KeepsValuesWithSpacesAsSingleToken()
     {
         // Адрес, пароль и логин с пробелами передаются одним токеном (ArgumentList без shell).

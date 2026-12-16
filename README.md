@@ -1,6 +1,6 @@
 # Workspace 1C
 
-![Версия](https://img.shields.io/badge/Версия-1.0.2.19-1F6FEB) ![.NET](https://img.shields.io/badge/.NET-10-512BD4) ![Windows/WPF](https://img.shields.io/badge/Windows-WPF-4B8BBE) ![Linux/Avalonia](https://img.shields.io/badge/Linux-Avalonia%2011-8B5CF6) ![Лицензия](https://img.shields.io/badge/Лицензия-Open%20Source-success) [![Telegram](https://img.shields.io/badge/Telegram-@Workspace1C-26A5E4?logo=telegram&logoColor=white)](https://t.me/Workspace1C)
+![Версия](https://img.shields.io/badge/Версия-1.0.2.20-1F6FEB) ![.NET](https://img.shields.io/badge/.NET-10-512BD4) ![Windows/WPF](https://img.shields.io/badge/Windows-WPF-4B8BBE) ![Linux/Avalonia](https://img.shields.io/badge/Linux-Avalonia%2011-8B5CF6) ![Лицензия](https://img.shields.io/badge/Лицензия-Open%20Source-success) [![Telegram](https://img.shields.io/badge/Telegram-@Workspace1C-26A5E4?logo=telegram&logoColor=white)](https://t.me/Workspace1C)
 
 > **Кроссплатформенное десктопное приложение на .NET для управления информационными базами 1С:Предприятие 8.3**, заменяющее стандартный список баз 1С современным интерфейсом. Одна кодовая база собирается под обе ОС: **WPF** на Windows и **Avalonia 11** на Linux.
 
@@ -8,7 +8,13 @@
 
 **Workspace 1C** — новое название программы «Управление конфигурациями 1С». Возможности
 сохранены полностью, нумерация версий начата заново с **1.0.0.0** (последняя версия под
-прежним названием — 0.3.12.70); актуальная версия — **1.0.2.19**.
+прежним названием — 0.3.12.70); актуальная версия — **1.0.2.20**.
+
+### Что нового в 1.0.2.20
+
+- #217 — Окно «Серверы 1С» (follow-up после 1.0.2.19): сохранение параметров кластера больше не передаёт учётные данные администратора кластера (`--cluster-user`/`--cluster-pwd`) — команда `cluster update` падала с кодом -1 («Ошибка разбора параметра: --cluster-user=…»); окно сохраняет и восстанавливает размер и настройки автообновления (переключатель и интервал из набора 5/10/15/30/60); в окне «Диагностика подключения» рамка карточки хоста (DNS/IP/Пинг) получила отдельную темизированную кисть с контрастом ≥ 3:1 (тёмная тема ≈3.07:1, светлая ≈4.76:1).
+
+[Скачать для Windows и Linux](https://github.com/sivatorov/Workspace1C/releases/tag/v1.0.2.20) — Workspace1C.exe и Workspace1C-linux-x64.
 
 ### Что нового в 1.0.2.19
 

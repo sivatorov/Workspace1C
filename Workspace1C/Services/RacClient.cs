@@ -1306,10 +1306,16 @@ public sealed class RacClient : IRacClient
         // см. #215) завершается с ошибкой разбора параметра USER, когда рядом с
         // идентификатором кластера передан логин администратора. Креды к «cluster info»
         // не добавляются (как и к «cluster list»); id кластера передаётся форматом 0/1/2.
-        var isClusterInfo = commandAndArgs.Length >= 2
+        // issue #217 (217.D): тем же классом ошибки страдает команда «cluster update»
+        // («Сохранить изменения» на вкладке «Информация о кластере»): rac репортёра
+        // отвергает --cluster-user=… и завершается с кодом -1 («Ошибка разбора параметра:
+        // --cluster-user=Администратор»). Команда обобщена в список «свободных от кредов»:
+        // креды кластера к ней не добавляются — как у «cluster info» (#217.3).
+        var isCredentialFree = commandAndArgs.Length >= 2
             && commandAndArgs[0].Equals("cluster", StringComparison.OrdinalIgnoreCase)
-            && commandAndArgs[1].Equals("info", StringComparison.OrdinalIgnoreCase);
-        if (!isClusterInfo
+            && (commandAndArgs[1].Equals("info", StringComparison.OrdinalIgnoreCase)
+                || commandAndArgs[1].Equals("update", StringComparison.OrdinalIgnoreCase));
+        if (!isCredentialFree
             && (commandAndArgs.Any(argument => argument.Equals("--cluster", StringComparison.OrdinalIgnoreCase)
                 || argument.StartsWith("--cluster=", StringComparison.OrdinalIgnoreCase))
                 || commandAndArgs.Skip(2).Any(argument => Guid.TryParse(argument, out _))))

@@ -2328,6 +2328,37 @@ public sealed class ServerMonitorViewModel : ViewModelBase, IDisposable
         }
     }
 
+    /// <summary>
+    /// Допустимые значения интервала автообновления (секунды) — набор ComboBox окна
+    /// «Серверы 1С» (issue #217, 217.B).
+    /// </summary>
+    public static readonly int[] AutoRefreshIntervalChoices = { 5, 10, 15, 30, 60 };
+
+    /// <summary>
+    /// Приводит сохранённый интервал автообновления (секунды) к ближайшему значению из
+    /// набора ComboBox <see cref="AutoRefreshIntervalChoices"/> (issue #217, 217.B, Вариант 1
+    /// дизайна): значение, сохранённое из набора {5,10,15,30,60}, восстанавливается как есть,
+    /// иначе — к ближайшему из набора (чтобы ComboBox всегда показывал значение). Неположительное
+    /// значение (легаси-файл) — к значению по умолчанию 5.
+    /// </summary>
+    public static int SnapAutoRefreshIntervalSeconds(int seconds)
+    {
+        if (seconds <= 0)
+            return AutoRefreshIntervalMs / 1000;
+        var best = AutoRefreshIntervalChoices[0];
+        var bestDelta = int.MaxValue;
+        foreach (var choice in AutoRefreshIntervalChoices)
+        {
+            var delta = Math.Abs(choice - seconds);
+            if (delta < bestDelta)
+            {
+                bestDelta = delta;
+                best = choice;
+            }
+        }
+        return best;
+    }
+
     /// <summary>Команда переключения автообновления (вкл/выкл).</summary>
     public ICommand ToggleAutoRefreshCommand =>
         _toggleAutoRefreshCommand ??= new RelayCommand(() => SetAutoRefreshEnabled(!IsAutoRefreshEnabled));

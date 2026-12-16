@@ -105,8 +105,10 @@
         <!-- Карточка хоста: DNS, IP-адреса, пинг -->
         <!-- issue #217 (217.4): ключ «BorderBrush» в темах отсутствует (правильный —
              «BorderBrushColor»), из-за чего рамка карточки не темизировалась. -->
+        <!-- issue #217 (217.C): отдельная кисть CardBorderBrush с контрастом к фону карточки
+             ≥ 3:1 (BorderBrushColor #334155 в тёмной теме давал ≈1.4:1 — рамка сливалась). -->
         <Border Grid.Row="1" Background="{DynamicResource CardBackgroundBrush}"
-                BorderBrush="{DynamicResource BorderBrushColor}" BorderThickness="1"
+                BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1"
                 Padding="12,8" Margin="0,0,0,10">
             <StackPanel>
                 <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
