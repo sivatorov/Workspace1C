@@ -89,6 +89,63 @@
   `<InformationalVersion>` = **1.0.2.19**. `BUILD 18 → 19 ∈ [1..99]` — автокоррекция п.9.2 не
   требуется. Других носителей `1.0.2.18` в исходниках нет.
 
+### ЭТАП 11 — Сборки Windows и Linux — DONE — 2026-12-16
+
+- Windows (self-contained single-file, Release, win-x64): `dist/win-x64/Workspace1C.exe`,
+  `FileVersion`/`ProductVersion` = **1.0.2.19**, `proModules=true` (82.2 МБ).
+  Лог: `_c10219_etap11_build_win.log`.
+- Linux (кросс-сборка из Windows, self-contained single-file, linux-x64):
+  `dist/linux-x64/Workspace1C` (51.9 МБ). Лог: `_c10219_etap11_build_linux.log`.
+
+### ЭТАП 12 — Финальное тестирование сборок — DONE — 2026-12-16
+
+- Windows: smoke-тест — процесс запускается и удерживается (`SMOKE OK`), метаданные
+  `FileVersion=1.0.2.19`. Ранее запущенный экземпляр останавливался (single-instance #164).
+- Linux: запуск бинаря на Windows невозможен; smoke-тест выполняет CI на Ubuntu (`xvfb-run`)
+  при публикации по тегу — **success** (шаг «Смок-тест запуска Linux-бинаря»).
+
+### ЭТАП 13–14 — Публикация на GitHub — DONE — 2026-12-16
+
+- Коммит `3605dca1` (18 файлов, +332/−57); push `main` `859889a9..3605dca1`.
+- Аннотированный тег **`v1.0.2.19`** → `3605dca1`; push тега — CI `release.yml`
+  (прогон `49753873236`, **success**: Windows/Linux сборки с `proModules=true`,
+  Linux smoke-тест, публикация).
+- GitHub Release `v1.0.2.19` — `https://github.com/sivatorov/Workspace1C/releases/tag/v1.0.2.19`
+  (Latest, published 2026-12-16T08:33:42Z, name «Workspace 1C 1.0.2.19»), ассеты:
+  `Workspace1C.exe` (85 899 286 Б) и `Workspace1C-linux-x64` (54 180 773 Б) — оба загружены.
+
+### ЭТАП 15 — Комментарии в Issues — DONE — 2026-12-16
+
+- #217 — [issuecomment-7764256762](https://github.com/sivatorov/Workspace1C/issues/217#issuecomment-7764256762).
+- #214 — [issuecomment-7764257314](https://github.com/sivatorov/Workspace1C/issues/214#issuecomment-7764257314).
+- #216 не комментировался (SKIPPED). Issues #217/#214 остаются **OPEN** (закрытие — за владельцем).
+
+### ЭТАП 16 — Новость в Telegram — DONE — 2026-12-16
+
+- Одна новость отправлена шагом «Новость в Telegram» job `release` (прогон `49753873236`);
+  `Telegram HTTP 200`, `"ok":true`; payload 934 байт / 558 символов; текст —
+  `docs/_telegram_msg_v1.0.2.19.txt`; канал `-1004425443528`. Дубликат не публиковался.
+
+### ЭТАП 17 — Итоговый отчёт — DONE — 2026-12-16
+
+- Итоговый отчёт: `docs/final-report-1.0.2.19.md`.
+- Исходная версия **1.0.2.18** → выпущенная **1.0.2.19**; реализованы #217 (подпункты 2/3/4/5)
+  и #214; #217.1 — NEEDS_CLARIFICATION.
+
+### История версионирования (1.0.2.19)
+
+- Исходная версия: **1.0.2.18**.
+- Плановое увеличение: **1.0.2.18 → 1.0.2.19** (BUILD +1) — ЭТАП 10.
+- Носители: `Workspace1C/Workspace1C/Workspace1C.csproj` (`<Version>`, `<AssemblyVersion>`,
+  `<FileVersion>`, `<InformationalVersion>`).
+- Автокоррекция п.9.2 не требуется (`BUILD 18 → 19 ∈ [1..99]`).
+
+### Восстановление
+
+- При прерывании: сверить `RELEASE_PROGRESS.md` с состоянием GitHub/Git; при расхождении
+  приоритет — сервисам. Продолжать с последнего незавершённого ЭТАПА, не повторяя уже
+  выполненные действия (релиз/тег/комментарии/Telegram).
+
 ## Текущий цикл 1.0.2.18 — реестр и статус — 2026-12-16
 
 - Статус: **ЗАВЕРШЁН** (начат 2026-12-16; завершён 2026-12-16). Исходная версия: **1.0.2.17**
