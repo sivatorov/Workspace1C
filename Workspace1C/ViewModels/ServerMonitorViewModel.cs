@@ -800,6 +800,26 @@ public sealed class ServerMonitorViewModel : ViewModelBase, IDisposable
     /// </summary>
     public ObservableCollection<RacInfobaseRow> Infobases { get; } = new();
 
+    /// <summary>
+    /// issue #217 (217.5): список отображения баз для ListBox — служебная головная строка
+    /// «Показать ВСЕ» (<see cref="RacInfobaseRow.ShowAll"/>) плюс базы кластера. Сама
+    /// коллекция <see cref="Infobases"/> остаётся чистым списком баз (логика, экспорт,
+    /// счётчики и тесты опираются на неё и служебную строку не видят).
+    /// </summary>
+    public ObservableCollection<RacInfobaseRow> InfobaseListRows { get; } = new();
+
+    /// <summary>
+    /// Пересобирает <see cref="InfobaseListRows"/>: служебная строка «Показать ВСЕ» первой,
+    /// далее — строки <see cref="Infobases"/> в текущем порядке.
+    /// </summary>
+    private void RebuildInfobaseListRows()
+    {
+        InfobaseListRows.Clear();
+        InfobaseListRows.Add(RacInfobaseRow.ShowAll);
+        foreach (var row in Infobases)
+            InfobaseListRows.Add(row);
+    }
+
     /// <summary>Есть ли хотя бы одна база в списке (для подсказки пустого списка).</summary>
     public bool HasInfobases => Infobases.Count > 0;
 
@@ -825,6 +845,7 @@ public sealed class ServerMonitorViewModel : ViewModelBase, IDisposable
         var selected = _selectedInfobase;
         var sorted = SortInfobaseRows(Infobases.ToList(), descending);
         ReplaceRows(Infobases, sorted);
+        RebuildInfobaseListRows();
         if (selected is not null && Infobases.Contains(selected))
         {
             _selectedInfobase = selected;
@@ -856,9 +877,14 @@ public sealed class ServerMonitorViewModel : ViewModelBase, IDisposable
         get => _selectedInfobase;
         set
         {
-            if (!SetProperty(ref _selectedInfobase, value))
-                return;
-            ApplySelectedInfobase(value?.InfobaseId);
+            // issue #217 (217.5): выбор служебной строки «Показать ВСЕ» снимает фильтр
+            // по базе (аналог кнопки «Сбросить»); в модели выбора остаётся null.
+            var isShowAll = value is { IsShowAll: true };
+            var normalized = isShowAll ? null : value;
+            var changed = SetProperty(ref _selectedInfobase, normalized);
+            if (isShowAll && !changed)
+                OnPropertyChanged(nameof(SelectedInfobase));
+            ApplySelectedInfobase(normalized?.InfobaseId);
             OnPropertyChanged(nameof(CanDropInfobase));
         }
     }
@@ -1314,6 +1340,7 @@ public sealed class ServerMonitorViewModel : ViewModelBase, IDisposable
             var toRemove = Infobases.FirstOrDefault(r => r.InfobaseId == row.InfobaseId);
             if (toRemove is not null)
                 Infobases.Remove(toRemove);
+            RebuildInfobaseListRows();
 
             // Удалялась выбранная база — сбрасываем выбор и фильтр по ней (сеттер
             // SelectedInfobase сам пересобирает отфильтрованные коллекции, issue #3).
@@ -3112,6 +3139,7 @@ public sealed class ServerMonitorViewModel : ViewModelBase, IDisposable
         Connections.Clear();
         Locks.Clear();
         Infobases.Clear();
+        RebuildInfobaseListRows();
         LicensedSessions.Clear();
         InstalledLicenses.Clear();
         ClusterProperties.Clear();
@@ -3239,6 +3267,7 @@ public sealed class ServerMonitorViewModel : ViewModelBase, IDisposable
             var infobaseFilter = _selectedInfobaseId;
             ReplaceRows(Infobases, SortInfobaseRows(
                 infobases.Select(ib => new RacInfobaseRow(ib)), InfobasesSortDescending));
+            RebuildInfobaseListRows();
             OnPropertyChanged(nameof(HasInfobases));
             if (infobaseFilter is Guid fid2 && !_infobaseNames.ContainsKey(fid2))
                 infobaseFilter = null;

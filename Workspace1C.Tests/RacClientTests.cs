@@ -251,10 +251,13 @@ public sealed class RacClientTests
     }
 
     [Fact]
-    public void BuildArguments_ClusterInfo_IncludesHostPortToken_AndClusterOption()
+    public void BuildArguments_ClusterInfo_OmitsClusterCredentials()
     {
         // Команда «cluster info» (данные кластера на вкладке «Информация о кластере»,
         // issue #324): точка подключения одним токеном host:port + --cluster=<uuid>.
+        // issue #217 (217.3): rac для «cluster info» принимает только <cluster <uuid>>
+        // и отвергает --cluster-user/--cluster-pwd (как в #215) — креды НЕ добавляются,
+        // иначе «Ошибка разбора параметра: --cluster-user».
         var clusterId = Guid.Parse("8b2f6f5e-6e3c-4c5a-8a9b-1c2d3e4f5a6b");
         var args = RacClient.BuildArguments(
             new RacConnectionParams { Address = "srv1", Port = 1540, User = "Admin", Password = "secret" },
@@ -265,12 +268,33 @@ public sealed class RacClientTests
             "srv1:1540",
             "cluster",
             "info",
-            "--cluster=" + clusterId,
-            "--cluster-user=Admin",
-            "--cluster-pwd=secret"
+            "--cluster=" + clusterId
         }, args);
+        Assert.DoesNotContain(args, a => a.StartsWith("--cluster-user="));
+        Assert.DoesNotContain(args, a => a.StartsWith("--cluster-pwd="));
         Assert.DoesNotContain(args, a => a.StartsWith("--host="));
         Assert.DoesNotContain(args, a => a.StartsWith("--port="));
+    }
+
+    [Fact]
+    public void BuildArguments_ClusterInfoPositional_OmitsClusterCredentials()
+    {
+        // issue #217 (217.3): формат 2 (позиционный uuid) — креды тоже не добавляются,
+        // иначе rac падает с «Ошибка разбора параметра: --cluster-user».
+        var clusterId = Guid.Parse("8b2f6f5e-6e3c-4c5a-8a9b-1c2d3e4f5a6b");
+        var args = RacClient.BuildArguments(
+            new RacConnectionParams { Address = "srv1", Port = 1540, User = "Admin", Password = "secret" },
+            "cluster", "info", clusterId.ToString());
+
+        Assert.Equal(new[]
+        {
+            "srv1:1540",
+            "cluster",
+            "info",
+            clusterId.ToString()
+        }, args);
+        Assert.DoesNotContain(args, a => a.StartsWith("--cluster-user="));
+        Assert.DoesNotContain(args, a => a.StartsWith("--cluster-pwd="));
     }
 
     [Fact]

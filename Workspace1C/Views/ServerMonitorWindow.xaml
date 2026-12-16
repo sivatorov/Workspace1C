@@ -161,6 +161,27 @@
              Кнопки шире (комментарий 7OH 20.10): раза в полтора — отступы 9,7 и шрифт 14.
              MinWidth (комментарий 7OH 20.10): «Вверх»/«Вниз» (глифы ↑/↓ уже соседних)
              получают ту же ширину, что и остальные кнопки-иконки. -->
+
+        <!-- issue #217 (217.2): «зебра» и выделение строк. Глобальный стиль DataGrid
+             задаёт AlternatingRowBackground, который WPF применяет к чётным строкам как
+             локальное значение Background и перекрывает триггер IsSelected — выделение
+             чётных строк невидимо (дефект уже исправлен в ProcessInspectorWindow, #140).
+             Здесь чередование задаётся триггером локального RowStyle: IsSelected идёт
+             последним и всегда перекрывает зебру и hover. -->
+        <Style x:Key="MonitorGridRow" TargetType="DataGridRow" BasedOn="{StaticResource {x:Type DataGridRow}}">
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Background" Value="{DynamicResource ItemHoverBrush}"/>
+                </Trigger>
+                <Trigger Property="ItemsControl.AlternationIndex" Value="1">
+                    <Setter Property="Background" Value="{DynamicResource ZebraRowBrush}"/>
+                </Trigger>
+                <Trigger Property="IsSelected" Value="True">
+                    <Setter Property="Background" Value="{DynamicResource ItemSelectedBrush}"/>
+                    <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
     </Window.Resources>
 
     <Grid Margin="16">
@@ -389,7 +410,7 @@
                 </Button>
             </Grid>
             <!-- Список баз: одна колонка с именем; клик по строке включает фильтр. -->
-            <ListBox x:Name="InfobasesList" ItemsSource="{Binding Infobases}"
+            <ListBox x:Name="InfobasesList" ItemsSource="{Binding InfobaseListRows}"
                      SelectedItem="{Binding SelectedInfobase}"
                      BorderBrush="{DynamicResource BorderBrushColor}" BorderThickness="1"
                      Background="{DynamicResource CardBackgroundBrush}">
@@ -403,8 +424,21 @@
                 </ListBox.ItemContainerStyle>
                 <ListBox.ItemTemplate>
                     <DataTemplate>
+                        <!-- issue #217 (217.5): служебная строка «Показать ВСЕ» выделяется
+                             акцентным полужирным, чтобы отличаться от баз кластера. -->
                         <TextBlock Text="{Binding Name}" VerticalAlignment="Center"
-                                   TextTrimming="CharacterEllipsis"/>
+                                   TextTrimming="CharacterEllipsis">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsShowAll}" Value="True">
+                                            <Setter Property="FontWeight" Value="SemiBold"/>
+                                            <Setter Property="Foreground" Value="{DynamicResource AccentBrush}"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
                     </DataTemplate>
                 </ListBox.ItemTemplate>
             </ListBox>
@@ -478,17 +512,13 @@
         </StackPanel>
 
         <!-- Индикатор фильтра по базе (issue #3, комментарий 7OH от 2026-10-17): надпись
-             и кнопка «Сбросить» видны ВСЕГДА; при снятом фильтре — «Без фильтра». -->
+             видна ВСЕГДА; при снятом фильтре — «Без фильтра». Сброс фильтра перенесён в
+             список баз служебной строкой «Показать ВСЕ» (issue #217, 217.5). -->
         <StackPanel Grid.Column="2" Grid.Row="2"
                     Orientation="Horizontal" Margin="0,0,0,8">
             <TextBlock VerticalAlignment="Center" FontSize="12"
                        Foreground="{DynamicResource TextSecondaryBrush}"
                        Text="{Binding InfobaseFilterText}"/>
-            <Button Style="{StaticResource ModernButton}"
-                    Background="{DynamicResource ItemHoverBrush}" Padding="10,4" Margin="8,0,0,0"
-                    Click="OnClearInfobaseFilter_Click">
-                <TextBlock Text="{loc:Loc ServerMonitor.Infobase.FilterReset}" VerticalAlignment="Center"/>
-            </Button>
         </StackPanel>
 
         <!-- Вкладки данных кластера (issue #3): порядок «Сеансы / Соединения / Блокировки /
@@ -526,7 +556,7 @@
                           SelectionChanged="OnSessionsGrid_SelectionChanged"
                           HorizontalGridLinesBrush="{DynamicResource BorderBrushColor}"
                           VerticalGridLinesBrush="{DynamicResource BorderBrushColor}"
-                          RowHeight="34" AlternatingRowBackground="{DynamicResource CardBackgroundBrush}"
+                          RowHeight="34" AlternationCount="2" RowStyle="{StaticResource MonitorGridRow}"
                           BorderThickness="1">
                     <DataGrid.CellStyle>
                         <Style TargetType="DataGridCell" BasedOn="{StaticResource {x:Type DataGridCell}}">
@@ -639,7 +669,7 @@
                           SelectionChanged="OnConnectionsGrid_SelectionChanged"
                           HorizontalGridLinesBrush="{DynamicResource BorderBrushColor}"
                           VerticalGridLinesBrush="{DynamicResource BorderBrushColor}"
-                          RowHeight="34" AlternatingRowBackground="{DynamicResource CardBackgroundBrush}"
+                          RowHeight="34" AlternationCount="2" RowStyle="{StaticResource MonitorGridRow}"
                           BorderThickness="1">
                     <DataGrid.CellStyle>
                         <Style TargetType="DataGridCell" BasedOn="{StaticResource {x:Type DataGridCell}}">
@@ -694,7 +724,7 @@
                           SelectionMode="Single" SelectionUnit="FullRow" GridLinesVisibility="All" CanUserResizeColumns="True"
                           HorizontalGridLinesBrush="{DynamicResource BorderBrushColor}"
                           VerticalGridLinesBrush="{DynamicResource BorderBrushColor}"
-                          RowHeight="34" AlternatingRowBackground="{DynamicResource CardBackgroundBrush}"
+                          RowHeight="34" AlternationCount="2" RowStyle="{StaticResource MonitorGridRow}"
                           BorderThickness="1">
                     <DataGrid.CellStyle>
                         <Style TargetType="DataGridCell" BasedOn="{StaticResource {x:Type DataGridCell}}">
@@ -770,7 +800,7 @@
                           SelectionMode="Single" SelectionUnit="FullRow" GridLinesVisibility="All" CanUserResizeColumns="True"
                           HorizontalGridLinesBrush="{DynamicResource BorderBrushColor}"
                           VerticalGridLinesBrush="{DynamicResource BorderBrushColor}"
-                          RowHeight="34" AlternatingRowBackground="{DynamicResource CardBackgroundBrush}"
+                          RowHeight="34" AlternationCount="2" RowStyle="{StaticResource MonitorGridRow}"
                           BorderThickness="1">
                     <DataGrid.CellStyle>
                         <Style TargetType="DataGridCell" BasedOn="{StaticResource {x:Type DataGridCell}}">
@@ -861,7 +891,7 @@
                               CanUserResizeColumns="True"
                               HorizontalGridLinesBrush="{DynamicResource BorderBrushColor}"
                               VerticalGridLinesBrush="{DynamicResource BorderBrushColor}"
-                              RowHeight="34" AlternatingRowBackground="{DynamicResource CardBackgroundBrush}"
+                              RowHeight="34" AlternationCount="2" RowStyle="{StaticResource MonitorGridRow}"
                               Canvas.ZIndex="10" MinHeight="120" BorderThickness="1">
                         <DataGrid.CellStyle>
                             <Style TargetType="DataGridCell" BasedOn="{StaticResource {x:Type DataGridCell}}">
@@ -899,7 +929,7 @@
                               CanUserResizeColumns="True"
                               HorizontalGridLinesBrush="{DynamicResource BorderBrushColor}"
                               VerticalGridLinesBrush="{DynamicResource BorderBrushColor}"
-                              RowHeight="34" AlternatingRowBackground="{DynamicResource CardBackgroundBrush}"
+                              RowHeight="34" AlternationCount="2"
                               MinHeight="120" BorderThickness="1">
                         <DataGrid.CellStyle>
                             <Style TargetType="DataGridCell" BasedOn="{StaticResource {x:Type DataGridCell}}">
@@ -910,7 +940,7 @@
                         </DataGrid.CellStyle>
                         <!-- Issue #83 (v1.0.1.26): тултип строки — полная выжимка файла *.lic. -->
                         <DataGrid.RowStyle>
-                            <Style TargetType="DataGridRow" BasedOn="{StaticResource {x:Type DataGridRow}}">
+                            <Style TargetType="DataGridRow" BasedOn="{StaticResource MonitorGridRow}">
                                 <Setter Property="ToolTip" Value="{Binding RawDetails}"/>
                             </Style>
                         </DataGrid.RowStyle>

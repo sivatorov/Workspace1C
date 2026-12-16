@@ -1301,9 +1301,18 @@ public sealed class RacClient : IRacClient
                 ? $"{parameters.Address}:{parameters.Port}"
                 : parameters.Address);
         args.AddRange(commandAndArgs);
-        if (commandAndArgs.Any(argument => argument.Equals("--cluster", StringComparison.OrdinalIgnoreCase)
-            || argument.StartsWith("--cluster=", StringComparison.OrdinalIgnoreCase))
-            || commandAndArgs.Skip(2).Any(argument => Guid.TryParse(argument, out _)))
+        // issue #217 (217.3): команда «cluster info» принимает ТОЛЬКО параметр
+        // <cluster <uuid>> и НЕ принимает --cluster-user/--cluster-pwd — rac (8.3.27+,
+        // см. #215) завершается с ошибкой разбора параметра USER, когда рядом с
+        // идентификатором кластера передан логин администратора. Креды к «cluster info»
+        // не добавляются (как и к «cluster list»); id кластера передаётся форматом 0/1/2.
+        var isClusterInfo = commandAndArgs.Length >= 2
+            && commandAndArgs[0].Equals("cluster", StringComparison.OrdinalIgnoreCase)
+            && commandAndArgs[1].Equals("info", StringComparison.OrdinalIgnoreCase);
+        if (!isClusterInfo
+            && (commandAndArgs.Any(argument => argument.Equals("--cluster", StringComparison.OrdinalIgnoreCase)
+                || argument.StartsWith("--cluster=", StringComparison.OrdinalIgnoreCase))
+                || commandAndArgs.Skip(2).Any(argument => Guid.TryParse(argument, out _))))
         {
             if (!string.IsNullOrEmpty(parameters.User))
                 args.Add($"--cluster-user={parameters.User}");

@@ -103,8 +103,10 @@
         </StackPanel>
 
         <!-- Карточка хоста: DNS, IP-адреса, пинг -->
+        <!-- issue #217 (217.4): ключ «BorderBrush» в темах отсутствует (правильный —
+             «BorderBrushColor»), из-за чего рамка карточки не темизировалась. -->
         <Border Grid.Row="1" Background="{DynamicResource CardBackgroundBrush}"
-                BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
+                BorderBrush="{DynamicResource BorderBrushColor}" BorderThickness="1"
                 Padding="12,8" Margin="0,0,0,10">
             <StackPanel>
                 <StackPanel Orientation="Horizontal" Margin="0,0,0,4">

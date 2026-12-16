@@ -2911,6 +2911,7 @@
     "ServerMonitor.Infobase.FilterFormat": "Фильтр по базе: {0}",
     "ServerMonitor.Infobase.NoFilter": "Без фильтра",
     "ServerMonitor.Infobase.FilterReset": "Сбросить",
+    "ServerMonitor.Infobase.ShowAll": "Показать ВСЕ",
     "ServerMonitor.Infobase.CreateTitle": "Создание информационной базы",
     "ServerMonitor.Infobase.CreateFailed": "Не удалось создать информационную базу.",
     "ServerMonitor.Infobase.Status.CreatedFormat": "Информационная база «{0}» создана.",

@@ -122,6 +122,10 @@ namespace Workspace1C
                 AcceptsReturn = true,
                 FontFamily = new FontFamily(ThemeManager.DefaultMonospaceFontFamily)
             };
+            // Issue #214: собственная полоса прокрутки у блока ПРО убрана — прокрутку
+            // ведёт внешний ScrollViewer окна (иначе при развёрнутом блоке их две).
+            ScrollViewer.SetVerticalScrollBarVisibility(
+                features, Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled);
             features.Bind(TextBox.TextProperty, new Binding(nameof(LicenseViewModel.FeaturesText)) { Mode = BindingMode.OneWay });
             // Issue #214: блок функций ПРО сворачивается (по умолчанию свёрнут) — при
             // минимальном размере окна содержимое остаётся компактным.
@@ -138,8 +142,9 @@ namespace Workspace1C
 
             AvaloniaUi.Place(root, AvaloniaUi.BoundText(nameof(LicenseViewModel.StatusText), 12, secondary: false), 4);
 
+            // Issue #214: без MaxHeight блок ПРО растёт по содержимому — единая прокрутка
+            // остаётся у внешнего ScrollViewer.
             features.MinHeight = 90;
-            features.MaxHeight = 300;
 
             // Issue #214: фиксированный футер вне ScrollViewer — «Активировать», «Удалить
             // ключ» и «Закрыть» в одном ряду, всегда видны при любом размере окна.

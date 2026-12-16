@@ -486,14 +486,15 @@ namespace Workspace1C
                 VerticalAlignment = VerticalAlignment.Center,
                 [!TextBlock.TextProperty] = new Binding("InfobaseFilterText")
             };
-            var clearFilterButton = BuildActionButton(
-                LocalizationManager.T("ServerMonitor.Infobase.FilterReset"), "IconClose", _vm.ClearInfobaseFilter);
+            // issue #217 (217.5): отдельная кнопка «Сбросить» убрана — сброс фильтра
+            // выполняет служебная строка «Показать ВСЕ» в списке баз (InfobaseListRows).
+            // Индикатор фильтра оставлен.
             var filterPanel = new StackPanel
             {
                 Orientation = Orientation.Horizontal,
                 Spacing = 8,
                 Margin = new Thickness(0, 0, 0, 8),
-                Children = { filterText, clearFilterButton }
+                Children = { filterText }
             };
 
             var autoRefreshHint = new TextBlock { FontSize = 11, Opacity = 0.65, TextWrapping = TextWrapping.Wrap };
@@ -1699,7 +1700,7 @@ namespace Workspace1C
 
             // Список баз: одна колонка с именем; клик по строке включает фильтр.
             _infobasesList = BuildInfobaseList();
-            _infobasesList.Bind(ListBox.ItemsSourceProperty, new Binding("Infobases"));
+            _infobasesList.Bind(ListBox.ItemsSourceProperty, new Binding("InfobaseListRows"));
             _infobasesList.Bind(ListBox.SelectedItemProperty, new Binding("SelectedInfobase", BindingMode.TwoWay));
 
             // Сортировка списка баз (issue #3, 7OH 17.10): по алфавиту и обратная — иконки.

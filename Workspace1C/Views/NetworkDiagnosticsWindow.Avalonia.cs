@@ -138,7 +138,9 @@ namespace Workspace1C
                 }
             };
             ThemeBrushes.Bind(hostCard, Border.BackgroundProperty, "CardBackgroundBrush");
-            ThemeBrushes.Bind(hostCard, Border.BorderBrushProperty, "BorderColorBrush");
+            // issue #217 (217.4): ключ «BorderColorBrush» не существует (правильный —
+            // «BorderBrushColor»), рамка карточки не темизировалась.
+            ThemeBrushes.Bind(hostCard, Border.BorderBrushProperty, "BorderBrushColor");
 
             // ---- Список портов (ListBox, как таблицы монитора серверов). ----
             var portsList = new ListBox

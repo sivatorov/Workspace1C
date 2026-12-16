@@ -113,7 +113,9 @@ namespace Workspace1C
             {
                 IsReadOnly = true,
                 TextWrapping = TextWrapping.Wrap,
-                VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+                // Issue #214: собственная полоса прокрутки у блока ПРО убрана — прокрутку
+                // ведёт внешний ScrollViewer окна (иначе при развёрнутом блоке их две).
+                VerticalScrollBarVisibility = ScrollBarVisibility.Disabled,
                 Padding = new Thickness(8),
                 FontFamily = new System.Windows.Media.FontFamily("Consolas")
             };
@@ -137,8 +139,9 @@ namespace Workspace1C
 
             WpfUi.Place(root, WpfUi.BoundText(nameof(LicenseViewModel.StatusText), 12, secondary: false), 4);
 
+            // Issue #214: без MaxHeight блок ПРО растёт по содержимому — единая прокрутка
+            // остаётся у внешнего ScrollViewer (две полосы прокрутки устранены).
             features.MinHeight = 90;
-            features.MaxHeight = 300;
 
             // Issue #214: фиксированный футер вне ScrollViewer — «Активировать», «Удалить
             // ключ» и «Закрыть» в одном ряду, всегда видны при любом размере окна.
