@@ -1,6 +1,6 @@
 # Workspace 1C
 
-![Версия](https://img.shields.io/badge/Версия-1.0.2.21-1F6FEB) ![.NET](https://img.shields.io/badge/.NET-10-512BD4) ![Windows/WPF](https://img.shields.io/badge/Windows-WPF-4B8BBE) ![Linux/Avalonia](https://img.shields.io/badge/Linux-Avalonia%2011-8B5CF6) ![Лицензия](https://img.shields.io/badge/Лицензия-Open%20Source-success) [![Telegram](https://img.shields.io/badge/Telegram-@Workspace1C-26A5E4?logo=telegram&logoColor=white)](https://t.me/Workspace1C)
+![Версия](https://img.shields.io/badge/Версия-1.0.2.22-1F6FEB) ![.NET](https://img.shields.io/badge/.NET-10-512BD4) ![Windows/WPF](https://img.shields.io/badge/Windows-WPF-4B8BBE) ![Linux/Avalonia](https://img.shields.io/badge/Linux-Avalonia%2011-8B5CF6) ![Лицензия](https://img.shields.io/badge/Лицензия-Open%20Source-success) [![Telegram](https://img.shields.io/badge/Telegram-@Workspace1C-26A5E4?logo=telegram&logoColor=white)](https://t.me/Workspace1C)
 
 > **Кроссплатформенное десктопное приложение на .NET для управления информационными базами 1С:Предприятие 8.3**, заменяющее стандартный список баз 1С современным интерфейсом. Одна кодовая база собирается под обе ОС: **WPF** на Windows и **Avalonia 11** на Linux.
 
@@ -8,7 +8,14 @@
 
 **Workspace 1C** — новое название программы «Управление конфигурациями 1С». Возможности
 сохранены полностью, нумерация версий начата заново с **1.0.0.0** (последняя версия под
-прежним названием — 0.3.12.70); актуальная версия — **1.0.2.21**.
+прежним названием — 0.3.12.70); актуальная версия — **1.0.2.22**.
+
+### Что нового в 1.0.2.22
+
+- #217 — Окно «Серверы 1С» (follow-up после 1.0.2.21): на вкладке **«Сеансы»** добавлен **мультивыбор приложений** (панель флажков по значениям колонки «Приложение»/`AppId`; работает совместно с фильтром по базе, кнопка «Показать все» снимает фильтр); на вкладке **«Лицензии»** нижняя панель **«Установленные программные лицензии»** стала **изменяемой по высоте** (`GridSplitter` вместо жёсткого распределения 50/50); устранена **регрессия растяжения таблиц** — таблицы «Сеансы», «Соединения», «Блокировки» снова масштабируются по ширине окна, а изменение ширины столбца не меняет суммарную ширину таблицы (поведение #75 «колонки не схлопываются» и состав колонок/высота строки #324 сохранены). Обе оболочки (Windows WPF и Linux Avalonia); локализация RU/EN.
+- #216 — Запуск и перезапуск (follow-up после 1.0.2.18): **ручное** применение обновления больше не сворачивает окно в трей — решение о свёртывании зависит от **триггера** обновления (ручное/автоматическое), а не только от контекста запуска процесса; автообновление по-прежнему сворачивает, если исходный запуск был со сворачиванием. Обе оболочки (Windows WPF и Linux Avalonia).
+
+[Скачать для Windows и Linux](https://github.com/sivatorov/Workspace1C/releases/tag/v1.0.2.22) — Workspace1C.exe и Workspace1C-linux-x64.
 
 ### Что нового в 1.0.2.21
 

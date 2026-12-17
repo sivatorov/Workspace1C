@@ -2912,6 +2912,8 @@
     "ServerMonitor.Infobase.NoFilter": "Без фильтра",
     "ServerMonitor.Infobase.FilterReset": "Сбросить",
     "ServerMonitor.Infobase.ShowAll": "Показать ВСЕ",
+    "ServerMonitor.Sessions.AppFilter": "Приложения:",
+    "ServerMonitor.Sessions.AppFilterReset": "Показать все",
     "ServerMonitor.Infobase.CreateTitle": "Создание информационной базы",
     "ServerMonitor.Infobase.CreateFailed": "Не удалось создать информационную базу.",
     "ServerMonitor.Infobase.Status.CreatedFormat": "Информационная база «{0}» создана.",

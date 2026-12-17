@@ -100,7 +100,8 @@ public sealed class Issue116BackgroundDownloadTests
         Assert.Contains("public bool IsReadyFor(ReleaseInfo? release)", source);
         // «Установить» применяет готовый файл по логике автообновления.
         Assert.Contains("public bool ApplyReadyInstall(ReleaseInfo release)", source);
-        Assert.Contains("ApplyRestartNow(targetExe, newExe)", source);
+        // issue #216 (216.1): ручное применение — триггер Manual (окно не сворачивается).
+        Assert.Contains("ApplyRestartNow(targetExe, newExe, UpdateInstallTrigger.Manual)", source);
         // Клик по значку готовности — сразу диалог установки, без сетевой проверки.
         Assert.Contains("public void ShowReadyInstallDialog()", source);
     }

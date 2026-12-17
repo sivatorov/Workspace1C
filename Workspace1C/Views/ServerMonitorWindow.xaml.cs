@@ -667,10 +667,14 @@ namespace Workspace1C
 
         /// <summary>
         /// Начало перетаскивания границы колонки (issue #75): фиксируем стартовые
-        /// фактические ширины всех колонок (для Ctrl-режима нужна вся пара) и «замораживаем»
-        /// гибкие (звёздные) колонки в пиксели: иначе при обычном перетаскивании звёздные
-        /// колонки справа перераспределяли бы ширину на себя («двигает одну-две,
-        /// упираются в третью» — и граница дальше не идёт).
+        /// фактические ширины всех колонок (для Ctrl-режима нужна вся пара).
+        /// <para>
+        /// issue #217.3/#217.4: звёздные колонки НЕ «замораживаются» в пиксели (регрессия
+        /// механизма #75, триггер — звёздные колонки «Сеансов» из 1.0.2.21). Раньше здесь
+        /// все <c>*</c>-колонки заменялись на <c>ActualWidth</c>, после чего таблица
+        /// переставала растягиваться, а перетаскивание меняло суммарную ширину. Теперь
+        /// фиксируются только стартовые фактические ширины — звёздные остаются звёздными.
+        /// </para>
         /// <para>
         /// Мышь захватывается ГРИДОМ (а не заголовком): грид стабилен, а заголовки
         /// пересоздаются при переключении вкладок — захват заголовка мог обрываться.
@@ -680,11 +684,6 @@ namespace Workspace1C
         private void StartColumnDrag(DataGrid grid, System.Windows.Controls.Primitives.DataGridColumnHeader header, int columnIndex, double startX)
         {
             _resizeStartWidths = grid.Columns.Select(c => c.ActualWidth).ToArray();
-            for (var j = 0; j < grid.Columns.Count; j++)
-            {
-                if (grid.Columns[j].Width.IsStar)
-                    grid.Columns[j].Width = new DataGridLength(grid.Columns[j].ActualWidth);
-            }
             _resizingGrid = grid;
             _resizingHeader = header;
             _resizingColumnIndex = columnIndex;
@@ -711,11 +710,14 @@ namespace Workspace1C
 
         /// <summary>
         /// Применяет ширины колонок по правилам «как в 1С» (issue #75): обычное
-        /// перетаскивание — <see cref="ServerMonitorColumnWidthsStore.ApplyDragMoveBlock"/>
-        /// (все колонки справа сдвигаются как блок, ширины не меняются; появляется
-        /// горизонтальная прокрутка), с Ctrl —
-        /// <see cref="ServerMonitorColumnWidthsStore.ApplyDragResizePair"/> (меняются
-        /// только две смежные колонки).
+        /// перетаскивание — <see cref="ServerMonitorColumnWidthsStore.ApplyDragMoveBlock"/>,
+        /// с Ctrl — <see cref="ServerMonitorColumnWidthsStore.ApplyDragResizePair"/>.
+        /// <para>
+        /// issue #217.3/#217.4: применяются ширины ТОЛЬКО участвующих колонок границы —
+        /// остальные (в т.ч. звёздные) не трогаются, поэтому суммарная ширина таблицы
+        /// стабильна (нет «размера всей таблицы»), а звёздные колонки остаются звёздными
+        /// (таблица продолжает растягиваться при изменении ширины окна).
+        /// </para>
         /// </summary>
         private void UpdateColumnDrag(DataGrid grid, double currentX)
         {
@@ -732,8 +734,10 @@ namespace Workspace1C
             var newWidths = _resizingWithCtrl && i + 1 < columns.Count
                 ? ServerMonitorColumnWidthsStore.ApplyDragResizePair(_resizeStartWidths, i, _resizeTotalDelta, minWidths)
                 : ServerMonitorColumnWidthsStore.ApplyDragMoveBlock(_resizeStartWidths, i, _resizeTotalDelta, minWidths);
-            for (var j = 0; j < columns.Count; j++)
-                columns[j].Width = new DataGridLength(newWidths[j]);
+            // issue #217.3/#217.4: обновляем ширины только участвующих колонок границы.
+            columns[i].Width = new DataGridLength(newWidths[i]);
+            if (_resizingWithCtrl && i + 1 < columns.Count)
+                columns[i + 1].Width = new DataGridLength(newWidths[i + 1]);
         }
 
         private void FinishColumnDrag(DataGrid grid, string tabKey)

@@ -4,6 +4,370 @@
 > не записываются. При расхождении журнала с фактическим состоянием GitHub/Git
 > доверяем сервисам и правим журнал.
 
+## Текущий цикл 1.0.2.22 (в работе) — реестр и статус — 2026-12-17
+
+- Статус: **В РАБОТЕ**. Исходная версия: **1.0.2.21** (последний релиз — `v1.0.2.21`,
+  GitHub Release Latest, published 2026-12-16T13:30:06Z). Планируемая версия: **1.0.2.22**
+  (плановое увеличение BUILD `21 → 22`; PATCH/MAJOR/MINOR не меняются; `BUILD = 22 ∈ [1..99]` —
+  автокоррекция п.9.2 не требуется). HEAD `1d26ebe4`; рабочее дерево чистое (кроме untracked
+  `_*.log` и gitignored `plans/`). Версия на ЭТАПАХ 4–5 **не поднималась**.
+- Дата начала цикла: 2026-12-17.
+- Причина нового цикла: содержательные комментарии в открытых Issues новее релиза 1.0.2.21 —
+  #217 (RafaIS, 2026-12-17) и #216 (7OH, 2026-12-16T13:00:09Z); оба → Вариант Б, **READY**.
+
+### Реестр Issues (цикл 1.0.2.22)
+
+| # | Название | Автор | Комм. | Последний автор | Последний комм. | Статус | Вариант |
+|---|----------|-------|-------|-----------------|-----------------|--------|---------|
+| 217 | окно Серверы 1С - ошибки интерфейса | RafaIS | 8 | RafaIS | 2026-12-17T05:46:20Z | READY | Б |
+| 216 | Запуск и перезапуск | 7OH | 3 | 7OH | 2026-12-16T13:00:09Z | READY | Б |
+
+- Отбор: последний комментарий в каждом Issue — **не от `sivatorov`** (я) и новее релиза 1.0.2.21
+  → Вариант Б, **READY**. (#217 — последний комментарий RafaIS 2026-12-17T05:44:17Z, обновлён
+  05:46:20Z; #216 — последний комментарий 7OH 2026-12-16T13:00:09Z.)
+- Закрытых Issues среди открытых нет. Дубликаты не создаются; статусы на GitHub автоматически не
+  меняются.
+
+### Актуальные требования (только НОВЫЕ пункты)
+
+- **#217** (Вариант Б, автор RafaIS, follow-up после 1.0.2.21; комментарии #7/#8 от 2026-12-17):
+  1. Вкладка **«Сеансы»** — отбор по **Приложениям** (мультивыбор флажками по значению колонки
+     «Приложение»/`AppId`; пример репортёра: оставить только `1CV8C`, `1CV8`, `BackgroundJob`).
+  2. Вкладка **«Лицензии»** — нижняя панель **«Установленные программные лицензии»** должна стать
+     **изменяемой по высоте** (`GridSplitter`; сейчас фиксированная и занимает экран).
+  3. **РЕГРЕССИЯ:** таблицы вкладок **«Сеансы», «Соединения», «Блокировки»** перестали
+     растягиваться/ресайзиться по ширине окна (раньше так вела только «Сеансы»); предположительно
+     внесено 1.0.2.21 (звёздные колонки «Сеансов» + правка общего стиля заголовка
+     `CenteredColumnHeader`).
+  4. При изменении ширины столбцов **«вся таблица» меняет размеры** (в стартере и на «Лицензии» —
+     норм); связано с поведением звёздных колонок/`HorizontalScrollBarVisibility` у `DataGrid`.
+  - Ранее закрытые пункты #217 (выделение строк, «ошибка загрузки красным», тёмная тема
+    «Диагностики сети», «Показать ВСЕ» вместо «Сбросить») закрыты в 1.0.2.19/1.0.2.20 —
+    **НЕ переделываются**.
+- **#216** (Вариант Б, автор 7OH, follow-up после 1.0.2.18; комментарий #3 от 2026-12-16T13:00:09Z):
+  при **ручном** применении обновления программа **НЕ должна** сворачиваться в трей; сворачивать —
+  только при **автообновлении**. Ручной запуск и ключ `--startup-minimized` уже добавлены в 1.0.2.18,
+  но дефект остаётся — требуется устранить первопричину.
+
+### Общий прогресс (1.0.2.22)
+
+- Найдено открытых Issues: 2
+- READY: 2 (#217, #216); SKIPPED: 0; BLOCKED: 0; NEEDS_CLARIFICATION: 0
+- **ЭТАПЫ 1–10 — DONE** (родительская задача + ЭТАПЫ 4/5; 6; 7; 8; 9; **10**). **ЭТАПЫ 11–12 —
+  DONE** (релизные сборки Windows/Linux + smoke). ЭТАПЫ 13–17 — **ожидает**. Версия поднята
+  **1.0.2.21 → 1.0.2.22** (ЭТАП 10, ровно один раз); коммиты, теги, релизы, комментарии Issues —
+  не выполнялись (ЭТАПЫ 13–16).
+
+### ЭТАП 4 — Реестр Issues цикла 1.0.2.22 — DONE — 2026-12-17
+
+- Перепроверены по файлам: текущая версия **1.0.2.21**
+  ([`Workspace1C/Workspace1C/Workspace1C.csproj:62`](Workspace1C/Workspace1C/Workspace1C.csproj:62)),
+  последний релиз `v1.0.2.21`, HEAD `1d26ebe4`. Открытых Issues — 2 (#217, #216); закрытых среди
+  открытых нет.
+- Реестр Issues цикла 1.0.2.22 зафиксирован выше (таблица): #217 — RafaIS, READY, Вариант Б;
+  #216 — 7OH, READY, Вариант Б.
+- Актуальные требования зафиксированы (4 новых подпункта #217 + 1 новый пункт #216); ранее закрытые
+  пункты помечены как НЕ подлежащие переделке.
+- Код, версия, коммиты не изменялись.
+
+### ЭТАП 5 — Планирование и декомпозиция — DONE — 2026-12-17
+
+- Каждый Issue — **отдельная задача реализации**: задача A (#217, 4 подпункта) и задача B (#216,
+  1 пункт) не объединяются (разные подсистемы).
+- **Первопричины подтверждены чтением кода (обе оболочки):**
+  - **#217.1** (фильтр приложений): нет состояния/UI по `AppId`; `FilteredSessions` пересобирается
+    только по базе в
+    [`ApplyInfobaseFilter()`](Workspace1C/Workspace1C/ViewModels/ServerMonitorViewModel.cs:3354);
+    `AppId` есть в [`RacModels.cs:133`](Workspace1C/Workspace1C/Models/RacModels.cs:133).
+  - **#217.2** (высота панели лицензий): WPF — две `*`-строки 50/50 без `GridSplitter`
+    ([`ServerMonitorWindow.xaml:864`](Workspace1C/Workspace1C/Views/ServerMonitorWindow.xaml:864));
+    Avalonia — `fixedHeight: 240/200`
+    ([`ServerMonitorWindow.Avalonia.cs:615`](Workspace1C/Workspace1C/Views/ServerMonitorWindow.Avalonia.cs:615)).
+  - **#217.3/#217.4** (регрессия растяжения/размера таблицы): общий механизм «как в 1С» (#75)
+    замораживает звёздные колонки в пиксели
+    ([`StartColumnDrag()`](Workspace1C/Workspace1C/Views/ServerMonitorWindow.xaml.cs:680),
+    [`UpdateColumnDrag()`](Workspace1C/Workspace1C/Views/ServerMonitorWindow.xaml.cs:720)) и меняет
+    суммарную ширину; подключён к «Сеансы/Соединения/Блокировки/Процессы»
+    ([`ApplySavedColumnWidths()`](Workspace1C/Workspace1C/Views/ServerMonitorWindow.xaml.cs:406)), у
+    «Лицензий» его нет (отсюда «на Лицензии — нормально»). Триггер — звёздные колонки «Сеансов» из
+    1.0.2.21 ([`ServerMonitorWindow.xaml:587`](Workspace1C/Workspace1C/Views/ServerMonitorWindow.xaml:587)).
+  - **#216.1** (ручное обновление сворачивает): решение о перезапуске берётся из контекста ЗАПУСКА
+    ([`StartupLaunchContext.RelaunchArgument`](Workspace1C/Workspace1C/Services/StartupLaunchContext.cs:70)),
+    а не из триггера обновления (ручное/авто); общий путь
+    [`ApplyRestartNow()`](Workspace1C/Workspace1C/Services/UpdateService.cs:1466) используется и
+    авто-, и ручным применением.
+- **Перечень изменяемых файлов, риски, критерии готовности и план тестов** — в дизайн-документах.
+- **Артефакты (каталог `plans/`):** [`plans/plan-1.0.2.22.md`](plans/plan-1.0.2.22.md) (общий план
+  цикла), [`plans/design-217-1.0.2.22.md`](plans/design-217-1.0.2.22.md) (дизайн задачи A),
+  [`plans/design-216-1.0.2.22.md`](plans/design-216-1.0.2.22.md) (дизайн задачи B).
+- **Последовательность реализации:** независимые подпункты `217.1`, `217.2`, `216.1`;
+  `217.3 → 217.4` (единый корень); все сходятся в ЭТАП 7 (сборки + тесты) → ЭТАПЫ 8–17.
+- Код приложения, версия, коммиты, теги, релизы, комментарии Issues — на ЭТАПАХ 4–5 **не
+  затрагивались**.
+
+### ЭТАП 6 — Реализация (#217: 217.1–217.4; #216: 216.1) — DONE — 2026-12-17
+
+- Реализованы все подпункты задачи A (#217) и задачи B (#216) в **обеих оболочках** (WPF
+  `net10.0-windows` и Avalonia `net10.0`). Версия
+  [`Workspace1C/Workspace1C/Workspace1C.csproj`](Workspace1C/Workspace1C/Workspace1C.csproj:62)
+  **не менялась** (остаётся **1.0.2.21** — повышение на ЭТАПЕ 10); коммиты/теги/релизы/комментарии
+  Issues не выполнялись.
+
+- **#217.1 — мультивыбор приложений на вкладке «Сеансы»:**
+  - Новый чистый ViewModel-класс
+    [`Workspace1C/Workspace1C/ViewModels/SessionAppFilterOption.cs`](Workspace1C/Workspace1C/ViewModels/SessionAppFilterOption.cs:1) —
+    опция (`AppId` + `IsSelected`, по умолчанию выбран; `SetProperty`-уведомления).
+  - [`Workspace1C/Workspace1C/ViewModels/ServerMonitorViewModel.cs`](Workspace1C/Workspace1C/ViewModels/ServerMonitorViewModel.cs:2093) —
+    коллекция `SessionAppFilters` (уникальные `AppId` снимка, по возрастанию; сохранение выбора при
+    обновлении, новые — выбранными); `HasSessionApps`/`HasSessionAppFilter`;
+    `ClearSessionAppFilterCommand`/`ClearSessionAppFilter()` («Показать все»); **совместная
+    фильтрация**: `ApplyInfobaseFilter()` делегирует в `ApplySessionFilters()` (по базе `InfobaseId`
+    **И** по выбранным `AppId`); `_suppressSessionAppFilterApply` защищает от многократной пересборки.
+  - WPF [`Workspace1C/Workspace1C/Views/ServerMonitorWindow.xaml`](Workspace1C/Workspace1C/Views/ServerMonitorWindow.xaml:565) —
+    панель чекбоксов (`ItemsControl`/`WrapPanel`) над `SessionsGrid` (`DockPanel.Dock="Top"`) и кнопка
+    «Показать все».
+  - Avalonia [`Workspace1C/Workspace1C/Views/ServerMonitorWindow.Avalonia.cs`](Workspace1C/Workspace1C/Views/ServerMonitorWindow.Avalonia.cs:1453) —
+    `BuildTabWithAppFilter` + `BuildSessionAppFilterPanel` (чекбоксы по `_vm.SessionAppFilters`).
+  - Локализация RU/EN: `ServerMonitor.Sessions.AppFilter` («Приложения:»/«Applications:») и
+    `ServerMonitor.Sessions.AppFilterReset` («Показать все»/«Show all»)
+    ([`ru.json`](Workspace1C/Workspace1C/Localization/Languages/ru.json:2915),
+    [`en.json`](Workspace1C/Workspace1C/Localization/Languages/en.json:2915)).
+
+- **#217.2 — изменяемая по высоте панель «Установленные программные лицензии»:**
+  - WPF [`ServerMonitorWindow.xaml`](Workspace1C/Workspace1C/Views/ServerMonitorWindow.xaml:969) —
+    между таблицами «Занятые»/«Установленные» добавлен `GridSplitter` (`ResizeDirection="Rows"`,
+    `ResizeBehavior="PreviousAndNext"`, `Height=6`); жёсткое 50/50 заменено весами `2*`/`1*`
+    (`MinHeight=120`); заголовок «Установленные…» перенесён в `DockPanel Grid.Row="4"`.
+  - Avalonia [`ServerMonitorWindow.Avalonia.cs`](Workspace1C/Workspace1C/Views/ServerMonitorWindow.Avalonia.cs:659) —
+    `BuildLicensesPane()` строит `Grid` со `GridSplitter` (`GridResizeDirection.Rows`,
+    `GridResizeBehavior.PreviousAndNext`); у таблиц лицензий убрана жёсткая `fixedHeight: 240/200`
+    (таблицы заполняют свои `*`-строки). Требования issue #83 сохранены (заголовки, кликабельные
+    «Серийный номер»/«Модуль», тултип строки).
+
+- **#217.3/#217.4 — устранение регрессии растяжения/«размера всей таблицы»:**
+  - WPF [`Workspace1C/Workspace1C/Views/ServerMonitorWindow.xaml.cs`](Workspace1C/Workspace1C/Views/ServerMonitorWindow.xaml.cs:684) —
+    в `StartColumnDrag()` удалена «заморозка» звёздных колонок в пиксели
+    (`grid.Columns[j].Width = new DataGridLength(grid.Columns[j].ActualWidth)`); в
+    `UpdateColumnDrag()` ширины применяются только к **участвующим** колонкам границы (`columns[i]`, и
+    `columns[i+1]` при Ctrl), а не ко всем (`columns[j]`).
+  - Avalonia [`ServerMonitorWindow.Avalonia.cs`](Workspace1C/Workspace1C/Views/ServerMonitorWindow.Avalonia.cs:1268) —
+    паритет: удалена заморозка `widths[j] = ...ActualWidth...`; обновляются только `widths[dragIndex]`
+    и `widths[dragIndex+1]` (Ctrl).
+  - Итог: звёздные колонки остаются звёздными → таблицы «Сеансы/Соединения/Блокировки» растягиваются
+    по ширине окна; суммарная ширина таблицы стабильна (нет «размера всей таблицы»); поведение #75
+    сохранено (колонки не «схлопываются», `MinWidth ≥ AbsoluteMinWidth`, горизонтальная прокрутка при
+    узком окне). `CaptureColumnWidths` по-прежнему пишет `0` для `*`/`Auto` (восстанавливаются
+    звёздными).
+
+- **#216.1 — ручное применение обновления не сворачивает окно в трей:**
+  - [`Workspace1C/Workspace1C/Services/StartupLaunchContext.cs`](Workspace1C/Workspace1C/Services/StartupLaunchContext.cs:97) —
+    новый `enum UpdateInstallTrigger { Automatic, Manual }` и чистая политика
+    `RelaunchArgumentFor(trigger) = trigger == Automatic && RequestsStartupMinimize ? MinimizeFlag : null`;
+    свойство `RelaunchArgument` сохранено (эквивалент `Automatic`).
+  - WPF [`Workspace1C/Workspace1C/Services/UpdateService.cs`](Workspace1C/Workspace1C/Services/UpdateService.cs:1466) —
+    `ApplyRestartNow`/`ApplyAfterClose`/`CreateUpdaterScript` принимают триггер; авто-путь
+    (`DownloadAndInstallAutoAsync`) → `Automatic`, ручные точки (`ApplyReadyInstall`) → `Manual`
+    (значение по умолчанию — `Manual`).
+  - Avalonia [`Workspace1C/Workspace1C/Services/UpdateService.Avalonia.cs`](Workspace1C/Workspace1C/Services/UpdateService.Avalonia.cs:1826) —
+    аналогичный проброс (авто → `Automatic`; диалоги ручного применения → `Manual`).
+  - [`Workspace1C/Workspace1C/Services/UpdateAvailableWindow.xaml.cs`](Workspace1C/Workspace1C/Services/UpdateAvailableWindow.xaml.cs:624) —
+    «Перезапустить сейчас»/«Обновить после закрытия» → `Manual`.
+  - Итог: ручное применение (в т.ч. из процесса, запущенного автозапуском) окно не прячет;
+    автообновление сохраняет сворачивание; `--startup-minimized` по-прежнему не трактуется как
+    CLI-команда.
+
+- **Сборка (встраивание нового файла):**
+  [`Workspace1C/Workspace1C/Workspace1C.csproj`](Workspace1C/Workspace1C/Workspace1C.csproj:592) —
+  добавлен явный `<Compile Include="ViewModels\SessionAppFilterOption.cs" />` (для Linux-сборки; имя не
+  совпадает с глобом `*.Avalonia.cs`).
+
+- **Изменённые/новые тесты:**
+  - **Новые:** [`Issue217AppFilterTests.cs`](Workspace1C/Workspace1C.Tests/Issue217AppFilterTests.cs:1)
+    (VM-логика фильтра приложений + панели обеих оболочек + локализация),
+    [`Issue217LicenseSplitterTests.cs`](Workspace1C/Workspace1C.Tests/Issue217LicenseSplitterTests.cs:1)
+    (GridSplitter/без `fixedHeight` + сохранение #83),
+    [`Issue216ManualUpdateTests.cs`](Workspace1C/Workspace1C.Tests/Issue216ManualUpdateTests.cs:1)
+    (чистая политика + проводка обеих оболочек).
+  - **Дополнен** [`Issue217SessionsColumnsTests.cs`](Workspace1C/Workspace1C.Tests/Issue217SessionsColumnsTests.cs:330) —
+    инварианты #217.3/#217.4 (нет заморозки звёздных колонок; обновляются только участвующие колонки;
+    панель фильтра приложений).
+  - **Обновлены** под новую сигнатуру/разметку:
+    [`Issue116BackgroundDownloadTests.cs`](Workspace1C/Workspace1C.Tests/Issue116BackgroundDownloadTests.cs:103),
+    [`Release100124Tests.cs`](Workspace1C/Workspace1C.Tests/Release100124Tests.cs:115),
+    [`Release100125Tests.cs`](Workspace1C/Workspace1C.Tests/Release100125Tests.cs:212).
+
+### ЭТАП 7 — Тестирование (сборки Windows/Linux + тесты) — DONE — 2026-12-17
+
+- **Сборка Windows (WPF, Release, `net10.0-windows`)** —
+  `dotnet build Workspace1C.csproj -c Release -p:RuntimeIdentifier= -p:SelfContained=false -p:PublishSingleFile=false`
+  → **Ошибок: 0** (50 предупреждений). Лог:
+  [`Workspace1C/_c1022_build_win.log`](Workspace1C/Workspace1C/_c1022_build_win.log).
+- **Сборка Linux (Avalonia, Release, `-p:ForceLinux=true`, `net10.0`)** —
+  `dotnet build Workspace1C.csproj -c Release -p:ForceLinux=true -p:RuntimeIdentifier= -p:SelfContained=false -p:PublishSingleFile=false`
+  → **Ошибок: 0** (53 предупреждения). Лог:
+  [`Workspace1C/_c1022_build_linux.log`](Workspace1C/Workspace1C/_c1022_build_linux.log).
+- **Полный прогон `Workspace1C.Tests` (Release)** → **пройдено 9792, падений 0, пропущено 0**
+  (было 9762 в 1.0.2.21; +30 новых тестов #217/#216). Лог:
+  [`Workspace1C.Tests/_c1022_test_full.log`](Workspace1C/Workspace1C.Tests/_c1022_test_full.log).
+- **Целевой прогон** (`--filter` по `Issue217AppFilterTests`, `Issue217LicenseSplitterTests`,
+  `Issue217SessionsColumnsTests`, `Issue216ManualUpdateTests`, `Issue216StartupMinimizeTests`,
+  `Issue75ServerMonitorColumnsTests`, `Issue198MinimizeOnStartupTests`, `StartupLaunchContextTests`,
+  `AutoStartCommandLineTests`, `UpdateRestartScriptBuilderTests`) → **пройдено 87, падений 0**. Лог:
+  [`Workspace1C.Tests/_c1022_test_targeted.log`](Workspace1C/Workspace1C.Tests/_c1022_test_targeted.log).
+- **Граничные условия и обработка ошибок (покрыты тестами):**
+  - #217.1: пустой снимок → панель фильтра скрыта (`HasSessionApps=false`); сброс = все; совместный
+    фильтр «база + приложения»; сохранение выбора при обновлении снимка; опция не уведомляет при
+    повторной установке того же значения.
+  - #217.2: `MinHeight=120` обеих строк исключает «схлопывание»; требования #83 сохранены.
+  - #217.3/#217.4: минимумы колонок соблюдены (`MinWidth ≥ AbsoluteMinWidth`); сохраняются только
+    реально зафиксированные колонки (`0` для `*`/`Auto`).
+  - #216.1: `Manual` — значение по умолчанию (безопасное — окно не прячется); `Automatic` передаёт
+    ключ только при запуске со сворачиванием; `--startup-minimized` не CLI-команда.
+- **Ограничение среды:** во избежание `CS2001` (отсутствие сгенерированных XAML `Views/*.g.cs` при
+  смешивании Windows/Linux/тестовых сборок в общем `obj`) перед полным прогоном очищены `obj`/`bin`
+  проектов приложения и тестов; повторный полный прогон — **0 падений**. Код/тесты при этом не менялись.
+- Версия не поднималась; коммиты/теги/релизы/комментарии Issues не выполнялись (ЭТАПЫ 8–16).
+
+### ЭТАП 8 — Документация — DONE — 2026-12-17
+
+- [`CHANGELOG.md`](CHANGELOG.md) — под `## [Unreleased]` добавлена секция предстоящего релиза
+  **`## [1.0.2.22] — 2026-12-17`** с пунктами:
+  - **#217** (окно «Серверы 1С», follow-up после 1.0.2.21): **217.1** — мультивыбор приложений по
+    колонке «Приложение»/`AppId` на вкладке «Сеансы» (совместная фильтрация с фильтром по базе;
+    сброс «Показать все»; сохранение выбора при обновлении снимка; локализация RU/EN); **217.2** —
+    изменяемая по высоте панель «Установленные программные лицензии» (`GridSplitter`; жёсткое 50/50
+    заменено весами `2*`/`1*` с `MinHeight`, требования #83 сохранены); **217.3/217.4** — устранена
+    регрессия растяжения таблиц «Сеансы/Соединения/Блокировки» и «размера всей таблицы» при
+    перетаскивании границ колонок (звёздные колонки больше не «замораживаются» в пиксели; ширины
+    применяются только к участвующим колонкам; поведение #75 и #324 сохранено); обе оболочки
+    WPF/Avalonia.
+  - **#216** (запуск и перезапуск, follow-up после 1.0.2.18): **216.1** — ручное применение
+    обновления больше не сворачивает окно в трей (решение о сворачивании зависит от триггера
+    обновления «ручное/авто», а не от контекста запуска процесса); автообновление сохраняет
+    сворачивание; `--startup-minimized` по-прежнему не CLI-команда; обе оболочки.
+  - История предыдущих версий не переписывалась.
+- [`README.md`](README.md) — **не изменялся**: правки бейджа/«актуальной версии» и раздел «Что нового»
+  относятся к повышению версии на ЭТАПЕ 10; отдельных обязательных правок README в цикле нет
+  (документируется как решение, не как пропуск).
+- Источники фактов и формулировок: разделы «ЭТАП 6»/«ЭТАП 7» этого журнала,
+  [`plans/design-217-1.0.2.22.md`](plans/design-217-1.0.2.22.md),
+  [`plans/design-216-1.0.2.22.md`](plans/design-216-1.0.2.22.md),
+  [`plans/plan-1.0.2.22.md`](plans/plan-1.0.2.22.md).
+- Противоречий/нехватки данных для документации не выявлено; необоснованных решений не принималось.
+- Изменены только документы цикла ([`CHANGELOG.md`](CHANGELOG.md), `RELEASE_PROGRESS.md`). Версия
+  [`Workspace1C.csproj`](Workspace1C/Workspace1C/Workspace1C.csproj:62) **не поднималась** (остаётся
+  **1.0.2.21** — ЭТАП 10); `rel_notes_*.md` и Telegram-сообщения не создавались (ЭТАПЫ 11–16);
+  коммиты/теги/релизы/комментарии Issues не выполнялись.
+
+### ЭТАП 9 — Финальная проверка — DONE — 2026-12-17
+
+- **Соответствие Issues.** Реализованы все новые подпункты: **#217** — 217.1–217.4; **#216** —
+  216.1 (см. ЭТАП 6). Ранее закрытые пункты #217 (выделение строк, «ошибка загрузки красным»,
+  тёмная тема «Диагностики сети», «Показать ВСЕ») закрыты в 1.0.2.19/1.0.2.20 — **не
+  переделывались**. Закрытых среди открытых нет: `gh issue list --state open` → 2 (**#217**,
+  **#216**), оба **OPEN**; последние комментарии — от репортёров (RafaIS 2026-12-17T05:46:20Z;
+  7OH 2026-12-16T13:00:09Z). Issues в цикле **не комментировались и не закрывались** (ЭТАП 15).
+- **Локальность изменений.** `git diff --stat` — 17 изменённых + 4 новых файла; все относятся к
+  окну «Серверы 1С» (вкладки «Сеансы»/«Лицензии», механизм ширин колонок #75) и подсистеме
+  обновления/перезапуска, в **обеих** оболочках (WPF/Avalonia). Прочие модули, темы, rac-клиент
+  не затронуты. Точный список:
+  - **Продакшн:** [`ServerMonitorWindow.xaml`](Workspace1C/Workspace1C/Views/ServerMonitorWindow.xaml),
+    [`ServerMonitorWindow.xaml.cs`](Workspace1C/Workspace1C/Views/ServerMonitorWindow.xaml.cs),
+    [`ServerMonitorWindow.Avalonia.cs`](Workspace1C/Workspace1C/Views/ServerMonitorWindow.Avalonia.cs),
+    [`ServerMonitorViewModel.cs`](Workspace1C/Workspace1C/ViewModels/ServerMonitorViewModel.cs),
+    [`SessionAppFilterOption.cs`](Workspace1C/Workspace1C/ViewModels/SessionAppFilterOption.cs) (новый),
+    [`StartupLaunchContext.cs`](Workspace1C/Workspace1C/Services/StartupLaunchContext.cs),
+    [`UpdateService.cs`](Workspace1C/Workspace1C/Services/UpdateService.cs),
+    [`UpdateService.Avalonia.cs`](Workspace1C/Workspace1C/Services/UpdateService.Avalonia.cs),
+    [`UpdateAvailableWindow.xaml.cs`](Workspace1C/Workspace1C/Services/UpdateAvailableWindow.xaml.cs),
+    [`ru.json`](Workspace1C/Workspace1C/Localization/Languages/ru.json),
+    [`en.json`](Workspace1C/Workspace1C/Localization/Languages/en.json),
+    [`Workspace1C.csproj`](Workspace1C/Workspace1C/Workspace1C.csproj) (только `<Compile Include>`; версия не менялась).
+  - **Тесты:** [`Issue217AppFilterTests.cs`](Workspace1C/Workspace1C.Tests/Issue217AppFilterTests.cs) (новый),
+    [`Issue217LicenseSplitterTests.cs`](Workspace1C/Workspace1C.Tests/Issue217LicenseSplitterTests.cs) (новый),
+    [`Issue216ManualUpdateTests.cs`](Workspace1C/Workspace1C.Tests/Issue216ManualUpdateTests.cs) (новый),
+    [`Issue217SessionsColumnsTests.cs`](Workspace1C/Workspace1C.Tests/Issue217SessionsColumnsTests.cs),
+    [`Issue116BackgroundDownloadTests.cs`](Workspace1C/Workspace1C.Tests/Issue116BackgroundDownloadTests.cs),
+    [`Release100124Tests.cs`](Workspace1C/Workspace1C.Tests/Release100124Tests.cs),
+    [`Release100125Tests.cs`](Workspace1C/Workspace1C.Tests/Release100125Tests.cs).
+  - **Документы:** [`CHANGELOG.md`](CHANGELOG.md), `RELEASE_PROGRESS.md`.
+- **Состав будущего коммита.** `git status` показывает ровно целевые пути (продакшн/тесты #217/#216 +
+  документы цикла + `Workspace1C.csproj`). Посторонних изменений нет; untracked — только 4 ожидаемых
+  новых файла (3 теста + 1 ViewModel).
+- **Игнорирование служебных файлов.** `git check-ignore -v`: `_c*.log` → `.git/info/exclude:17`
+  (и `Workspace1C/.gitignore:24:*.log`), `/_c*`/`/_i[0-9]*` → `.git/info/exclude`; `plans/` →
+  `.gitignore:69`. Временные артефакты (`_*.log` и прочие `_*`) в коммит не попадут.
+- **Отсутствие секретов.** Поиск по диффу (token/password/secret/api_key/Bearer/Authorization/private
+  key) — секретов нет (совпадения только ложные — «Bot»/«Bottom»). Случайные/временные файлы не
+  добавляются.
+- **Версия.** [`Workspace1C/Workspace1C/Workspace1C.csproj:62`](Workspace1C/Workspace1C/Workspace1C.csproj:62)
+  = **1.0.2.21** (4 носителя: `Version`/`AssemblyVersion`/`FileVersion`/`InformationalVersion`) —
+  **не поднималась**; подъём `21 → 22` — ЭТАП 10. Иных носителей версии в коде нет (совпадения
+  «1.0.2.21» в `.cs` — только комментарии); README (бейдж/«актуальная версия»/«Что нового») —
+  на ЭТАПЕ 10.
+- Функциональность и рабочие механизмы не менялись; коммиты/теги/релизы/комментарии Issues/Telegram
+  не выполнялись (ЭТАПЫ 13–16).
+
+### ЭТАП 10 — Плановое увеличение версии — DONE — 2026-12-17
+
+- Версия поднята **ровно один раз** в [`Workspace1C/Workspace1C/Workspace1C.csproj`](Workspace1C/Workspace1C/Workspace1C.csproj:62)
+  — все **4 носителя** (`Version`, `AssemblyVersion`, `FileVersion`, `InformationalVersion`):
+  **1.0.2.21 → 1.0.2.22** (BUILD `21 → 22`; MAJOR/MINOR/PATCH не меняются).
+- **README.md** синхронизирован: бейдж версии → `1.0.2.22`; «актуальная версия — **1.0.2.22**»;
+  новый раздел **«Что нового в 1.0.2.22»** (по фактам секции `## [1.0.2.22]` в [`CHANGELOG.md`](CHANGELOG.md));
+  ссылка на релиз `v1.0.2.22`. История предыдущих версий не переписывалась.
+- Функциональность, тесты и локализация не изменялись; версия в цикле поднята ровно один раз.
+  Коммиты/теги/релизы/комментарии Issues — не выполнялись (ЭТАПЫ 13–16).
+
+### ЭТАП 11 — Релизные сборки Windows/Linux — DONE — 2026-12-17
+
+Релизные сборки из текущего кода версии **1.0.2.22** (версия в
+[`Workspace1C.csproj`](Workspace1C/Workspace1C/Workspace1C.csproj:62) поднята на ЭТАПЕ 10; сборка из
+рабочего дерева, HEAD `1d26ebe4`). Запуск через штатные скрипты публикации из каталога проекта;
+модули ПРО найдены автоматически (`..\..\Workspace1C.Pro\src` → `PRO_MODULES`). Логи сборок не
+коммитятся (шаблон `_*.log`).
+
+- **Windows** (WPF, `net10.0-windows`, Release, self-contained single-file, win-x64) —
+  [`build-windows-single-file.ps1`](Workspace1C/Workspace1C/build-windows-single-file.ps1:1):
+  сборка успешна, **0 ошибок** (только предупреждения компилятора); модули ПРО найдены
+  (`PRO_MODULES`), по бинарю `--license-info` → `proModules=true`. Артефакт:
+  `Workspace1C/Workspace1C/dist/win-x64/Workspace1C.exe` — **единственный файл** в каталоге,
+  **82.22 MB** (86 213 071 Б). Лог:
+  [`Workspace1C/_c10222_etap11_build_win.log`](Workspace1C/_c10222_etap11_build_win.log).
+- **Linux** (Avalonia, `net10.0`, Release, self-contained single-file, linux-x64, кросс-сборка из
+  Windows, `-p:ForceLinux=true`) —
+  [`build-linux-single-file.ps1`](Workspace1C/Workspace1C/build-linux-single-file.ps1:1): сборка
+  успешна, **0 ошибок** (только предупреждения компилятора); модули ПРО найдены (`PRO_MODULES`).
+  Артефакт: `Workspace1C/Workspace1C/dist/linux-x64/Workspace1C` — **единственный файл** в каталоге,
+  **51.94 MB** (54 467 243 Б). Лог:
+  [`Workspace1C/_c10222_etap11_build_linux.log`](Workspace1C/_c10222_etap11_build_linux.log).
+- Правки конфигурации сборки не требовались: клон ПРО обнаружен; в обоих каталогах публикации —
+  ровно один исполняемый артефакт (служебные `Localization/*` удалены штатной постобработкой
+  скриптов).
+
+### ЭТАП 12 — Smoke-тестирование сборок — DONE — 2026-12-17
+
+- **Windows-метаданные**: `VersionInfo.FileVersion = 1.0.2.22`;
+  `ProductVersion = 1.0.2.22+1d26ebe470b5e812aa4b0e3c15c92bfff811b5fb` (суффикс — `SourceRevisionId`
+  = коммит HEAD `1d26ebe4`). Размер **82.22 MB** (86 213 071 Б),
+  SHA-256 `C5FAEB17AC4501472348BBA3FE83EF4DB9CACEE7C47265BD8AF0CEF02F4EC454`.
+- **Windows smoke-тест**: запуск `Workspace1C.exe` (single-instance, issue #164 — ранее запущенный
+  экземпляр остановлен), главное окно появилось (`MainWindowHandle != 0`, заголовок
+  `★ Workspace 1C v1.0.2.22`) за **4 c** (лимит 30 c), затем процесс завершён — **SMOKE OK**.
+  Лог: [`Workspace1C/_c10222_etap12_smoke_win.log`](Workspace1C/_c10222_etap12_smoke_win.log)
+  (скрипт [`_c10222_etap12_smoke_win.ps1`](Workspace1C/_c10222_etap12_smoke_win.ps1:1)).
+- **Linux-метаданные**: первые байты ELF-магии — `7F 45 4C 46` (ELF 64-bit), размер **51.94 MB**
+  (54 467 243 Б), SHA-256 `EBC3EB47BFE6852F5087CD7A65475292045E67B700EFA390EC84ED6AD4652B03`;
+  в теле бинаря присутствует строка **`1.0.2.22`** (строка `1.0.2.21` отсутствует).
+- **Ограничение**: запуск Linux-бинаря на Windows невозможен (нет Linux-рантайма/библиотек) —
+  smoke-тест Linux выполнит CI на Ubuntu по тегу; прямой readout `FileVersion` из Linux
+  single-file на Windows недоступен (проверено совпадением строки версии в теле ELF).
+- **Контроль версии**: оба артефакта собраны из текущего кода (HEAD `1d26ebe4`), версия **1.0.2.22**;
+  Windows подтверждён метаданными (`FileVersion`/`ProductVersion` + совпадение суффикса с HEAD) и
+  заголовком окна smoke-теста, Linux — входом сборки (тот же csproj `1.0.2.22` и рабочее дерево),
+  проверкой ELF и наличием строки версии в теле бинаря.
+- Коммит/тег/релиз/публикация не выполнялись; функциональность и версия не менялись.
+
 ## Текущий цикл 1.0.2.21 (завершён) — реестр и статус — 2026-12-16
 
 - Статус: **ЗАВЕРШЁН** (начат и завершён 2026-12-16). Исходная версия: **1.0.2.20** (последний релиз —

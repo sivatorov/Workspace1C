@@ -553,6 +553,36 @@
                             <TextBlock Text="{loc:Loc ServerMonitor.TerminateSession}" VerticalAlignment="Center"/>
                         </StackPanel>
                     </Button>
+                    <!-- Issue #217 (217.1): отбор сеансов по приложению (AppId) — мультивыбор
+                         флажками над таблицей; работает совместно с фильтром по базе.
+                         «Показать все» (виден при активном фильтре) возвращает все приложения. -->
+                    <Border DockPanel.Dock="Top" Margin="0,0,0,6"
+                            Visibility="{Binding HasSessionApps, Converter={StaticResource BoolToVis}}">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="{loc:Loc ServerMonitor.Sessions.AppFilter}"
+                                       VerticalAlignment="Center" FontSize="12" Margin="0,0,8,0"
+                                       Foreground="{DynamicResource TextSecondaryBrush}"/>
+                            <ItemsControl ItemsSource="{Binding SessionAppFilters}" VerticalAlignment="Center">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <WrapPanel/>
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <CheckBox Content="{Binding AppId}" Margin="0,0,12,0"
+                                                  VerticalAlignment="Center"
+                                                  IsChecked="{Binding IsSelected, Mode=TwoWay}"/>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <Button Style="{StaticResource ModernButton}" Padding="8,3" Margin="4,0,0,0"
+                                    Background="{DynamicResource ItemHoverBrush}"
+                                    Content="{loc:Loc ServerMonitor.Sessions.AppFilterReset}"
+                                    Command="{Binding ClearSessionAppFilterCommand}"
+                                    Visibility="{Binding HasSessionAppFilter, Converter={StaticResource BoolToVis}}"/>
+                        </StackPanel>
+                    </Border>
                     <!-- Горизонтальная прокрутка (issue #75): у колонок задан MinWidth по
                          содержимому заголовка (см. ServerMonitorColumnWidthsStore), поэтому
                          при узком окне колонки не «схлопываются», а прокручиваются за границу
@@ -862,12 +892,15 @@
                  таблица установленных лицензий не была видна вовсе. -->
             <TabItem Header="{Binding LicensesTabText}">
                 <Grid>
+                    <!-- Issue #217 (217.2): нижняя панель «Установленные программные лицензии»
+                         изменяется по высоте через GridSplitter (была жёсткая 50/50). Веса 2*/1*
+                         делают нижнюю таблицу компактнее по умолчанию. -->
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="Auto"/>
-                        <RowDefinition Height="*" MinHeight="120"/>
+                        <RowDefinition Height="2*" MinHeight="120"/>
                         <RowDefinition Height="Auto"/>
-                        <RowDefinition Height="*" MinHeight="120"/>
+                        <RowDefinition Height="1*" MinHeight="120"/>
                     </Grid.RowDefinitions>
                     <StackPanel Grid.Row="0" Margin="0,0,0,6">
                         <TextBlock Text="{Binding LicenseSummaryText}" FontWeight="SemiBold"
@@ -931,10 +964,17 @@
                                                 Binding="{Binding AppId}" ElementStyle="{StaticResource CenteredCellText}"/>
                         </DataGrid.Columns>
                     </DataGrid>
-                    <TextBlock Grid.Row="3" FontWeight="SemiBold" Margin="0,10,0,4"
-                               Text="{loc:Loc ServerMonitor.Licenses.InstalledHeader}"/>
+                    <!-- Issue #217 (217.2): GridSplitter — высота панели «Установленные
+                         программные лицензии» изменяется перетаскиванием. -->
+                    <GridSplitter Grid.Row="3" Height="6" HorizontalAlignment="Stretch"
+                                  VerticalAlignment="Center" ResizeDirection="Rows"
+                                  ResizeBehavior="PreviousAndNext"
+                                  Background="{DynamicResource BorderBrushColor}"/>
                     <!-- Установленные программные лицензии (ring/licensetool). -->
-                    <DataGrid x:Name="InstalledLicensesGrid" Grid.Row="4" AutoGenerateColumns="False" IsReadOnly="True"
+                    <DockPanel Grid.Row="4">
+                        <TextBlock DockPanel.Dock="Top" FontWeight="SemiBold" Margin="0,4,0,4"
+                                   Text="{loc:Loc ServerMonitor.Licenses.InstalledHeader}"/>
+                        <DataGrid x:Name="InstalledLicensesGrid" AutoGenerateColumns="False" IsReadOnly="True"
                               HeadersVisibility="Column" CanUserAddRows="False" CanUserDeleteRows="False"
                               CanUserSortColumns="True" Sorting="OnGridSorting"
                               ColumnHeaderStyle="{StaticResource CenteredColumnHeader}"
@@ -998,7 +1038,8 @@
                             <DataGridTextColumn Width="90" MinWidth="70" SortMemberPath="LicenseCount" Header="{loc:Loc ServerMonitor.Licenses.Columns.Users}"
                                                 Binding="{Binding LicenseCountText}" ElementStyle="{StaticResource CenteredCellText}"/>
                         </DataGrid.Columns>
-                    </DataGrid>
+                        </DataGrid>
+                    </DockPanel>
                 </Grid>
             </TabItem>
 

@@ -209,7 +209,9 @@ public sealed class Release100125Tests
         var installed = xaml.IndexOf("x:Name=\"InstalledLicensesGrid\"", tab, StringComparison.Ordinal);
         var segment = xaml[tab..installed];
         Assert.DoesNotContain("<DockPanel>", segment);
-        Assert.Contains("Grid.Row=\"4\"", xaml.Substring(installed, 80));
+        // issue #217 (217.2): нижняя таблица лежит в ресайзируемой строке Grid.Row="4"
+        // (внутри DockPanel с заголовком); жёсткое 50/50 заменено GridSplitter'ом.
+        Assert.Contains("Grid.Row=\"4\"", segment);
         Assert.Contains("LicenseDescription", segment);
     }
 

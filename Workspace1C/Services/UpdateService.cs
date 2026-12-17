@@ -435,7 +435,9 @@ public sealed class UpdateService : IAppUpdateService
             if (targetExe is null)
                 return false;
 
-            if (!ApplyRestartNow(targetExe, newExe))
+            // Issue #216 (216.1): установку инициировал пользователь — ручной триггер
+            // (при перезапуске окно не сворачивается в трей).
+            if (!ApplyRestartNow(targetExe, newExe, UpdateInstallTrigger.Manual))
                 return false;
 
             // Маркер об успешном обновлении (issue #10): уведомление о завершении
@@ -858,7 +860,9 @@ public sealed class UpdateService : IAppUpdateService
             }
 
             // Автоматический режим всегда применяет обновление с перезапуском «сейчас».
-            if (!ApplyRestartNow(targetExe, newExe))
+            // Issue #216 (216.1): авто-триггер — сворачивание при перезапуске сохраняется
+            // (если процесс был запущен со сворачиванием).
+            if (!ApplyRestartNow(targetExe, newExe, UpdateInstallTrigger.Automatic))
             {
                 ShowErrorOnUi(LocalizationManager.T("Update.InstallFailed"));
                 return false;
@@ -1462,17 +1466,27 @@ public sealed class UpdateService : IAppUpdateService
         }
     }
 
-    /// <summary>Применяет обновление режимом «Перезапустить сейчас». Возвращает true при успехе.</summary>
-    internal bool ApplyRestartNow(string targetExe, string newExe)
+    /// <summary>
+    /// Применяет обновление режимом «Перезапустить сейчас». Возвращает true при успехе.
+    /// Issue #216 (216.1): <paramref name="trigger"/> определяет, сворачивать ли окно
+    /// при перезапуске (ручное применение окно не прячет).
+    /// </summary>
+    internal bool ApplyRestartNow(string targetExe, string newExe,
+        UpdateInstallTrigger trigger = UpdateInstallTrigger.Manual)
     {
-        var script = CreateUpdaterScript(targetExe, newExe, Environment.ProcessId, restart: true);
+        var script = CreateUpdaterScript(targetExe, newExe, Environment.ProcessId, restart: true, trigger);
         return LaunchUpdater(script, NeedsElevation(targetExe));
     }
 
-    /// <summary>Применяет обновление режимом «Обновить после закрытия». Возвращает true при успехе.</summary>
-    internal bool ApplyAfterClose(string targetExe, string newExe)
+    /// <summary>
+    /// Применяет обновление режимом «Обновить после закрытия». Возвращает true при успехе.
+    /// Issue #216 (216.1): режим не перезапускает приложение — аргументы перезапуска
+    /// в скрипте не используются, но триггер передаётся для единообразия.
+    /// </summary>
+    internal bool ApplyAfterClose(string targetExe, string newExe,
+        UpdateInstallTrigger trigger = UpdateInstallTrigger.Manual)
     {
-        var script = CreateUpdaterScript(targetExe, newExe, Environment.ProcessId, restart: false);
+        var script = CreateUpdaterScript(targetExe, newExe, Environment.ProcessId, restart: false, trigger);
         return LaunchUpdater(script, NeedsElevation(targetExe));
     }
 
@@ -1495,7 +1509,8 @@ public sealed class UpdateService : IAppUpdateService
     /// перезапуск не выполняется (режим «Обновить после закрытия») и ожидание длится до
     /// естественного завершения приложения. Возвращает путь к созданному скрипту.
     /// </summary>
-    private static string CreateUpdaterScript(string targetExe, string newExe, int currentPid, bool restart)
+    private static string CreateUpdaterScript(string targetExe, string newExe, int currentPid, bool restart,
+        UpdateInstallTrigger trigger)
     {
         var dir = Path.Combine(Path.GetTempPath(), UpdateTempDir);
         Directory.CreateDirectory(dir);
@@ -1531,10 +1546,11 @@ Start-Sleep -Seconds 1
 Log 'Target process exited (after-close mode).'";
 
         // Перезапуск приложения выполняем только по явному запросу пользователя.
-        // Issue #216: ключ сворачивания в трей передаётся новому процессу, только если текущий
-        // запуск был со сворачиванием (автозапуск ОС). Ручное применение обновления из ручного
-        // запуска окно не прячет.
-        var relaunchArgs = StartupLaunchContext.RelaunchArgument;
+        // Issue #216 (216.1): ключ сворачивания в трей передаётся новому процессу только при
+        // АВТОматическом обновлении И запуске со сворачиванием (автозапуск ОС); ручное
+        // применение обновления окно не прячет. Решение — чистая политика
+        // StartupLaunchContext.RelaunchArgumentFor(trigger).
+        var relaunchArgs = StartupLaunchContext.RelaunchArgumentFor(trigger);
         var relaunchBlock = restart
             ? $@"
 try {{

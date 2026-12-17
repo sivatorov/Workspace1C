@@ -453,14 +453,17 @@ namespace Workspace1C
                 LocalizationManager.T("ServerMonitor.TerminateSession"), "IconClose",
                 () => _vm.TerminateSessionCommand.Execute(null));
             terminateButton.Bind(Button.IsEnabledProperty, new Binding("CanTerminateSessions"));
+            // issue #217 (217.1): вкладка «Сеансы» — панель фильтра приложений сверху
+            // (мультивыбор AppId) + таблица + кнопка завершения сеансов снизу.
             var sessionsTab = CreateTab(_vm.SessionsTabText,
-                BuildTabWithAction(
+                BuildTabWithAppFilter(
                     BuildSortableTable(_vm.FilteredSessions, SessionColumns, BuildSessionRow,
                         multiSelect: true,
                         selectionSource: () => _vm.SelectedSessions,
                         selectionHandler: items => _vm.SelectedSessions = items.OfType<RacSessionRow>().ToList(),
                         tabKey: ServerMonitorColumnWidthsStore.SessionsKey),
-                    terminateButton));
+                    terminateButton,
+                    BuildSessionAppFilterPanel()));
 
             // issue #72: то же для соединений («Разорвать соединения» — по всем выбранным).
             var disconnectButton = BuildActionButton(
@@ -608,11 +611,11 @@ namespace Workspace1C
                 LocalizationManager.T("ServerMonitor.Licenses.ColumnsSourceHint"));
             // Ширины колонок: отрицательные — «звёздные» (1 / -w), положительные — пиксели.
             var inUseWidths = new[] { -1.3, -1.3, -1.0, -1.8, 80d, 90d, 90d };
+            // Issue #217 (217.2): без жёсткой fixedHeight — таблица заполняет свою *-строку.
             var inUseTable = BuildLicenseList(
                 _vm.LicensedSessions,
                 new[] { "User", "InfobaseName", "Host", "LicenseDescription", "LicensesUsedText", "MaxLicensesText", "AppId" },
-                inUseWidths,
-                fixedHeight: 240);
+                inUseWidths);
 
             var installedTitle = new TextBlock
             {
@@ -629,26 +632,51 @@ namespace Workspace1C
             // чрезмерно широкими и сжимали остальные колонки — сужены до −1.25/−0.65,
             // освободившееся место отдано «Владельцу» (−1.1 → −1.4).
             var installedWidths = new[] { -1.25, -0.65, 110d, 90d, -1.4, 100d, 80d };
+            // Issue #217 (217.2): убрана жёсткая fixedHeight — высота панели изменяется
+            // GridSplitter'ом (таблица заполняет свою *-строку).
             var installedTable = BuildLicenseList(
                 _vm.InstalledLicenses,
                 new[] { "SerialNumber", "Module", "Type", "Version", "Owner", "ExpiryDate", "LicenseCount" },
                 installedWidths,
-                fixedHeight: 200,
                 rowTooltipPath: "RawDetails");
 
-            var panel = new DockPanel { Margin = new Thickness(0, 8, 0, 0) };
-            DockPanel.SetDock(headerPanel, Dock.Top);
-            panel.Children.Add(headerPanel);
-            DockPanel.SetDock(inUseTitle, Dock.Top);
-            panel.Children.Add(inUseTitle);
-            DockPanel.SetDock(inUseTable, Dock.Top);
-            panel.Children.Add(inUseTable);
-            // Issue #83 (v1.0.1.25): заголовок «Установленные программные лицензии»
-            // стоит НАД своей таблицей (раньше Dock.Bottom уводил его под неё).
+            // Issue #217 (217.2): Grid со GridSplitter — высота панели «Установленные
+            // программные лицензии» изменяется перетаскиванием. Верхняя («Занятые») — 2*,
+            // нижняя («Установленные») — 1*: по умолчанию нижняя компактнее.
+            // Issue #83 (v1.0.1.25): заголовок «Установленные…» стоит НАД своей таблицей.
+            var installedSection = new DockPanel { LastChildFill = true };
             DockPanel.SetDock(installedTitle, Dock.Top);
-            panel.Children.Add(installedTitle);
-            panel.Children.Add(installedTable);
-            return panel;
+            installedSection.Children.Add(installedTitle);
+            installedSection.Children.Add(installedTable);
+
+            var grid = new Grid { Margin = new Thickness(0, 8, 0, 0) };
+            grid.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
+            grid.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
+            grid.RowDefinitions.Add(new RowDefinition(new GridLength(2, GridUnitType.Star)) { MinHeight = 120 });
+            grid.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
+            grid.RowDefinitions.Add(new RowDefinition(new GridLength(1, GridUnitType.Star)) { MinHeight = 120 });
+
+            var splitter = new GridSplitter
+            {
+                Height = 6,
+                HorizontalAlignment = HorizontalAlignment.Stretch,
+                VerticalAlignment = VerticalAlignment.Center,
+                ResizeDirection = GridResizeDirection.Rows,
+                ResizeBehavior = GridResizeBehavior.PreviousAndNext
+            };
+            ThemeBrushes.Bind(splitter, TemplatedControl.BackgroundProperty, "BorderBrushColor");
+
+            Grid.SetRow(headerPanel, 0);
+            Grid.SetRow(inUseTitle, 1);
+            Grid.SetRow(inUseTable, 2);
+            Grid.SetRow(splitter, 3);
+            Grid.SetRow(installedSection, 4);
+            grid.Children.Add(headerPanel);
+            grid.Children.Add(inUseTitle);
+            grid.Children.Add(inUseTable);
+            grid.Children.Add(splitter);
+            grid.Children.Add(installedSection);
+            return grid;
         }
 
         /// <summary>Таблица лицензий: строка-заголовок + ListBox со строками-Grid.</summary>
@@ -728,7 +756,12 @@ namespace Workspace1C
             });
 
             var headerRow = LicenseRow(headerCells, widths, header: true);
-            var root = new StackPanel { Children = { headerRow, list } };
+            // Issue #217 (217.2): DockPanel — заголовок сверху, список заполняет остаток
+            // (нужно для изменяемой по высоте панели лицензий).
+            var root = new DockPanel { LastChildFill = true };
+            DockPanel.SetDock(headerRow, Dock.Top);
+            root.Children.Add(headerRow);
+            root.Children.Add(list);
             // issue #205, пожелание 1: постоянная рамка таблицы лицензий (паритет с WPF).
             return ApplyPermanentTableBorder(root);
         }
@@ -1199,15 +1232,9 @@ namespace Workspace1C
                     // звёздные колонки перераспределяли бы ширину на себя («двигает одну-две,
                     // упираются в третью»), а ширину контента надо РАСТИТЬ — тогда появится
                     // горизонтальная прокрутка и границу можно двигать дальше.
-                    if (!ctrlMode)
-                    {
-                        for (var j = 0; j < widths.Length; j++)
-                        {
-                            if (widths[j].IsStar)
-                                widths[j] = new GridLength(headerGrid.ColumnDefinitions[j].ActualWidth, GridUnitType.Pixel);
-                        }
-                        ApplyWidths();
-                    }
+                    // issue #217.3/#217.4: звёздные колонки НЕ «замораживаются» в пиксели —
+                    // таблица продолжает растягиваться (регрессия механизма #75, триггер —
+                    // звёздные колонки «Сеансов» из 1.0.2.21).
                     e.Pointer.Capture(grip);
                     // Диагностика (issue #75, усиленная): какая граница определена —
                     // под гейтом CM_RAC + CM_ON (выключен по умолчанию), первая попытка.
@@ -1235,8 +1262,12 @@ namespace Workspace1C
                     var newWidths = ctrlMode && dragIndex + 1 < columns.Count
                         ? ServerMonitorColumnWidthsStore.ApplyDragResizePair(startWidths, dragIndex, dx, minWidths)
                         : ServerMonitorColumnWidthsStore.ApplyDragMoveBlock(startWidths, dragIndex, dx, minWidths);
-                    for (var j = 0; j < widths.Length; j++)
-                        widths[j] = new GridLength(newWidths[j], GridUnitType.Pixel);
+                    // issue #217.3/#217.4: обновляем ширины ТОЛЬКО участвующих колонок границы —
+                    // остальные (в т.ч. звёздные) не трогаем: суммарная ширина таблицы стабильна
+                    // (нет «размера всей таблицы»), таблица продолжает растягиваться.
+                    widths[dragIndex] = new GridLength(newWidths[dragIndex], GridUnitType.Pixel);
+                    if (ctrlMode && dragIndex + 1 < widths.Length)
+                        widths[dragIndex + 1] = new GridLength(newWidths[dragIndex + 1], GridUnitType.Pixel);
                     ApplyWidths();
                     e.Handled = true;
                 };
@@ -1413,6 +1444,81 @@ namespace Workspace1C
             dock.Children.Add(button);
             dock.Children.Add(content);
             return dock;
+        }
+
+        /// <summary>
+        /// Issue #217 (217.1): вкладка «Сеансы» — панель фильтра приложений сверху, кнопка
+        /// действия снизу, таблица заполняет остальное.
+        /// </summary>
+        private static Control BuildTabWithAppFilter(Control content, Button button, Control filterPanel)
+        {
+            var dock = new DockPanel { LastChildFill = true };
+            DockPanel.SetDock(filterPanel, Dock.Top);
+            filterPanel.Margin = new Thickness(0, 0, 0, 6);
+            dock.Children.Add(filterPanel);
+            DockPanel.SetDock(button, Dock.Bottom);
+            button.HorizontalAlignment = HorizontalAlignment.Left;
+            button.Margin = new Thickness(0, 8, 0, 0);
+            dock.Children.Add(button);
+            dock.Children.Add(content);
+            return dock;
+        }
+
+        /// <summary>
+        /// Issue #217 (217.1): панель мультивыбора приложений вкладки «Сеансы» — флажки по
+        /// <see cref="ServerMonitorViewModel.SessionAppFilters"/> (значения AppId) и кнопка
+        /// «Показать все». Видна, когда в снимке есть приложения; кнопка сброса — при активном фильтре.
+        /// </summary>
+        private Control BuildSessionAppFilterPanel()
+        {
+            var label = new TextBlock
+            {
+                Text = LocalizationManager.T("ServerMonitor.Sessions.AppFilter"),
+                VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(0, 0, 8, 0),
+                FontSize = 12
+            };
+            ThemeBrushes.Bind(label, TextBlock.ForegroundProperty, "TextSecondaryBrush");
+
+            var items = new ItemsControl
+            {
+                ItemsSource = _vm.SessionAppFilters,
+                VerticalAlignment = VerticalAlignment.Center,
+                ItemsPanel = new FuncTemplate<Panel?>(() => new WrapPanel()),
+                ItemTemplate = new FuncDataTemplate<SessionAppFilterOption>((option, _) =>
+                {
+                    var check = new CheckBox
+                    {
+                        Content = option?.AppId ?? string.Empty,
+                        VerticalAlignment = VerticalAlignment.Center,
+                        Margin = new Thickness(0, 0, 12, 0)
+                    };
+                    check.Bind(CheckBox.IsCheckedProperty,
+                        new Binding(nameof(SessionAppFilterOption.IsSelected)) { Mode = BindingMode.TwoWay });
+                    return check;
+                })
+            };
+
+            var resetButton = new Button
+            {
+                Content = LocalizationManager.T("ServerMonitor.Sessions.AppFilterReset"),
+                Padding = new Thickness(8, 3),
+                Margin = new Thickness(4, 0, 0, 0),
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            resetButton.Styled(ControlThemes.ModernButton);
+            ThemeBrushes.Bind(resetButton, Button.BackgroundProperty, "ItemHoverBrush");
+            resetButton.Bind(Button.CommandProperty, new Binding("ClearSessionAppFilterCommand"));
+            resetButton.Bind(TextBlock.IsVisibleProperty, new Binding("HasSessionAppFilter"));
+
+            var panel = new StackPanel
+            {
+                Orientation = Orientation.Horizontal,
+                Spacing = 6,
+                Children = { label, items, resetButton }
+            };
+            panel.Bind(TextBlock.IsVisibleProperty, new Binding("HasSessionApps"));
+            return panel;
         }
 
         /// <summary>Кнопка действия: значок + подпись; <paramref name="red"/> — красные текст/иконка

@@ -327,4 +327,71 @@ public sealed class Issue217SessionsColumnsTests
         Assert.All(avalonia, c => Assert.True(c.MinWidth >= AbsoluteMinWidth,
             $"issue #75: MinWidth колонки «Сеансов» (Avalonia) ({c.MinWidth}) ниже абсолютного минимума {AbsoluteMinWidth}."));
     }
+
+    // ===================== #217.3/#217.4: отсутствие регрессии растяжения =====================
+
+    [Fact]
+    public void Wpf_ColumnDrag_DoesNotFreezeStarColumnsToPixels()
+    {
+        var source = ReadProjectFile(Path.Combine("Workspace1C", "Views", "ServerMonitorWindow.xaml.cs"));
+
+        // issue #217.3/#217.4: звёздные колонки НЕ «замораживаются» в пиксели при старте
+        // перетаскивания (регрессия механизма #75) — таблица продолжает растягиваться.
+        Assert.DoesNotContain("if (grid.Columns[j].Width.IsStar)", source, StringComparison.Ordinal);
+        Assert.DoesNotContain(
+            "grid.Columns[j].Width = new DataGridLength(grid.Columns[j].ActualWidth)", source,
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Wpf_ColumnDrag_UpdatesOnlyInvolvedColumns()
+    {
+        var source = ReadProjectFile(Path.Combine("Workspace1C", "Views", "ServerMonitorWindow.xaml.cs"));
+
+        // Ресайз меняет ТОЛЬКО участвующие колонки — суммарная ширина таблицы стабильна
+        // (нет «размера всей таблицы»).
+        Assert.Contains("columns[i].Width = new DataGridLength(newWidths[i]);", source, StringComparison.Ordinal);
+        Assert.Contains("columns[i + 1].Width = new DataGridLength(newWidths[i + 1]);", source, StringComparison.Ordinal);
+        // Прежний цикл «применить ко ВСЕМ колонкам» (columns[j]) удалён.
+        Assert.DoesNotContain("columns[j].Width", source, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Wpf_CaptureColumnWidths_WritesZeroForStar()
+    {
+        var source = ReadProjectFile(Path.Combine("Workspace1C", "Views", "ServerMonitorWindow.xaml.cs"));
+
+        // Гибкие колонки (*/Auto) сохраняются нулём — восстанавливаются как звёздные (issue #75).
+        Assert.Contains("c.Width.IsStar || c.Width.IsAuto ? 0.0 : c.ActualWidth", source, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Avalonia_ColumnDrag_DoesNotFreezeStarColumnsToPixels()
+    {
+        var source = AvaloniaSource();
+
+        // issue #217.3/#217.4: без «заморозки» звёздных колонок в пиксели (паритет с WPF).
+        Assert.DoesNotContain(
+            "widths[j] = new GridLength(headerGrid.ColumnDefinitions[j].ActualWidth, GridUnitType.Pixel)",
+            source, StringComparison.Ordinal);
+        Assert.DoesNotContain("widths[j] = new GridLength(newWidths[j]", source, StringComparison.Ordinal);
+        // Обновляются только участвующие колонки границы.
+        Assert.Contains("widths[dragIndex] = new GridLength(newWidths[dragIndex], GridUnitType.Pixel);", source, StringComparison.Ordinal);
+        Assert.Contains("widths[dragIndex + 1] = new GridLength(newWidths[dragIndex + 1], GridUnitType.Pixel);", source, StringComparison.Ordinal);
+        // Гибкие колонки сохраняются нулём (восстанавливаются как звёздные).
+        Assert.Contains(".Select(w => w.IsStar ? 0.0 : w.Value)", source, StringComparison.Ordinal);
+    }
+
+    // ===================== #217.1: панель фильтра приложений на «Сеансах» =====================
+
+    [Fact]
+    public void Sessions_HasAppFilterPanel_BothShells()
+    {
+        // Панель фильтра приложений — над таблицей сеансов (issue #217.1).
+        Assert.Contains("ItemsSource=\"{Binding SessionAppFilters}\"", WpfXaml(), StringComparison.Ordinal);
+
+        var source = AvaloniaSource();
+        Assert.Contains("BuildSessionAppFilterPanel", source, StringComparison.Ordinal);
+        Assert.Contains("_vm.SessionAppFilters", source, StringComparison.Ordinal);
+    }
 }

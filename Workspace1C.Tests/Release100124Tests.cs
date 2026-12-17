@@ -112,7 +112,8 @@ public sealed class Release100124Tests
         var nextMethodIndex = source.IndexOf("internal bool TryInstallDirect", StringComparison.Ordinal);
         var body = source[methodIndex..(nextMethodIndex > 0 ? nextMethodIndex : source.Length)];
 
-        var helperLaunch = body.IndexOf("CreateUpdaterScript(target, newBinary, Environment.ProcessId, restart: true)", StringComparison.Ordinal);
+        // issue #216 (216.1): в построитель скрипта передаётся триггер обновления.
+        var helperLaunch = body.IndexOf("CreateUpdaterScript(target, newBinary, Environment.ProcessId, restart: true, trigger)", StringComparison.Ordinal);
         var directInstall = body.IndexOf("TryInstallDirect(target, newBinary)", StringComparison.Ordinal);
         Assert.True(helperLaunch >= 0, "вызов помощника не найден в ApplyRestartNow");
         Assert.True(directInstall >= 0, "запасной путь TryInstallDirect потерян");

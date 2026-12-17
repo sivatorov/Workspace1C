@@ -621,7 +621,9 @@ public partial class UpdateAvailableWindow : Window
         RestartNowButton.IsEnabled = false;
         UpdateAfterCloseButton.IsEnabled = false;
 
-        if (!_service.ApplyRestartNow(_targetExe, _newExe))
+        // Issue #216 (216.1): «Перезапустить сейчас» — ручной триггер; при перезапуске
+        // окно НЕ сворачивается в трей (даже если процесс запущен из автозапуска).
+        if (!_service.ApplyRestartNow(_targetExe, _newExe, UpdateInstallTrigger.Manual))
         {
             ShowError(LocalizationManager.T("Update.InstallFailed"));
             return;
@@ -689,7 +691,8 @@ public partial class UpdateAvailableWindow : Window
         RestartNowButton.IsEnabled = false;
         UpdateAfterCloseButton.IsEnabled = false;
 
-        if (!_service.ApplyAfterClose(_targetExe, _newExe))
+        // Issue #216 (216.1): «Обновить после закрытия» — ручной триггер (перезапуска нет).
+        if (!_service.ApplyAfterClose(_targetExe, _newExe, UpdateInstallTrigger.Manual))
         {
             ShowError(LocalizationManager.T("Update.InstallFailed"));
             return;

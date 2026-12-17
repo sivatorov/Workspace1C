@@ -119,6 +119,13 @@ public sealed class ServerMonitorViewModel : ViewModelBase, IDisposable
     private Guid? _selectedInfobaseId;
     private RacInfobaseRow? _selectedInfobase;
 
+    /// <summary>
+    /// Issue #217 (217.1): защита от многократной пересборки при массовом сбросе фильтра
+    /// приложений (выставление <see cref="SessionAppFilterOption.IsSelected"/> в true не должно
+    /// вызывать пересборку на каждую опцию).
+    /// </summary>
+    private bool _suppressSessionAppFilterApply;
+
     private ICommand? _connectCommand;
     private ICommand? _refreshCommand;
     private ICommand? _terminateSessionCommand;
@@ -127,6 +134,7 @@ public sealed class ServerMonitorViewModel : ViewModelBase, IDisposable
     private ICommand? _saveClusterPropertiesCommand;
     private ICommand? _dropInfobaseCommand;
     private ICommand? _clearInfobaseFilterCommand;
+    private ICommand? _clearSessionAppFilterCommand;
 
     /// <summary>Переключатель автообновления (issue #324): включено по умолчанию.</summary>
     private bool _isAutoRefreshEnabled = true;
@@ -585,6 +593,14 @@ public sealed class ServerMonitorViewModel : ViewModelBase, IDisposable
 
     /// <summary>Блокировки с учётом фильтра по базе (таблица биндится сюда, issue #3).</summary>
     public ObservableCollection<RacLockRow> FilteredLocks { get; } = new();
+
+    /// <summary>
+    /// Issue #217 (217.1): уникальные приложения (значения <c>AppId</c>) текущего снимка
+    /// сеансов и флажки их показа на вкладке «Сеансы». По умолчанию все выбраны (фильтр не
+    /// сужает таблицу). Пересобирается при обновлении снимка с сохранением текущего выбора;
+    /// новые приложения — выбранными.
+    /// </summary>
+    public ObservableCollection<SessionAppFilterOption> SessionAppFilters { get; } = new();
 
     // ===================== Заголовки вкладок с количеством строк (issue #3) =====================
 
@@ -2068,6 +2084,101 @@ public sealed class ServerMonitorViewModel : ViewModelBase, IDisposable
         ApplyInfobaseFilter();
     }
 
+    // ===================== Фильтр сеансов по приложениям (issue #217, 217.1) =====================
+
+    /// <summary>
+    /// Issue #217 (217.1): активен ли фильтр по приложениям (снят хотя бы один флажок
+    /// при непустом списке приложений). Все флажки установлены — фильтр не сужает таблицу.
+    /// </summary>
+    public bool HasSessionAppFilter =>
+        SessionAppFilters.Count > 0 && SessionAppFilters.Any(o => !o.IsSelected);
+
+    /// <summary>Issue #217 (217.1): есть ли приложения в текущем снимке сеансов (для панели фильтра).</summary>
+    public bool HasSessionApps => SessionAppFilters.Count > 0;
+
+    /// <summary>«Показать все»: сбрасывает фильтр по приложениям — отмечены все приложения.</summary>
+    public ICommand ClearSessionAppFilterCommand =>
+        _clearSessionAppFilterCommand ??= new RelayCommand(ClearSessionAppFilter);
+
+    /// <summary>
+    /// Issue #217 (217.1): снимает фильтр по приложениям — все приложения снова отмечены
+    /// (клиентская операция, без rac-вызовов).
+    /// </summary>
+    public void ClearSessionAppFilter()
+    {
+        _suppressSessionAppFilterApply = true;
+        try
+        {
+            foreach (var option in SessionAppFilters)
+                option.IsSelected = true;
+        }
+        finally
+        {
+            _suppressSessionAppFilterApply = false;
+        }
+        ApplySessionFilters();
+    }
+
+    /// <summary>Обработчик изменения флажка приложения: пересобирает отфильтрованные сеансы.</summary>
+    private void OnSessionAppFilterChanged()
+    {
+        if (_suppressSessionAppFilterApply)
+            return;
+        ApplySessionFilters();
+    }
+
+    /// <summary>
+    /// Issue #217 (217.1): пересобирает список приложений текущего снимка сеансов,
+    /// сохраняя прежний выбор (приложения, которых больше нет, отбрасываются; новые —
+    /// отмечены по умолчанию). Подписывает каждую опцию на пересборку таблицы.
+    /// </summary>
+    private void RebuildSessionAppFilters()
+    {
+        var previous = new Dictionary<string, bool>(StringComparer.Ordinal);
+        foreach (var option in SessionAppFilters)
+            previous[option.AppId] = option.IsSelected;
+
+        var apps = Sessions
+            .Select(s => s.AppId)
+            .Where(a => !string.IsNullOrWhiteSpace(a))
+            .Distinct(StringComparer.Ordinal)
+            .OrderBy(a => a, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        SessionAppFilters.Clear();
+        foreach (var app in apps)
+        {
+            var option = new SessionAppFilterOption(
+                app, !previous.TryGetValue(app, out var wasSelected) || wasSelected);
+            option.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName == nameof(SessionAppFilterOption.IsSelected))
+                    OnSessionAppFilterChanged();
+            };
+            SessionAppFilters.Add(option);
+        }
+
+        // Панель фильтра и активность фильтра зависят от состава списка приложений.
+        OnPropertyChanged(nameof(HasSessionApps));
+        OnPropertyChanged(nameof(HasSessionAppFilter));
+    }
+
+    /// <summary>
+    /// Issue #217 (217.1): выбранные приложения фильтра. Возвращает true, если фильтр
+    /// АКТИВЕН (выбрана часть приложений при непустом списке); в этом случае
+    /// <paramref name="selected"/> — набор показываемых значений <c>AppId</c>.
+    /// </summary>
+    private bool TryGetSelectedSessionApps(out HashSet<string> selected)
+    {
+        selected = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var option in SessionAppFilters)
+        {
+            if (option.IsSelected)
+                selected.Add(option.AppId);
+        }
+        return SessionAppFilters.Count > 0 && selected.Count < SessionAppFilters.Count;
+    }
+
     // ===================== Регламентные задания (v100112, F1) =====================
 
     /// <summary>
@@ -3177,6 +3288,9 @@ public sealed class ServerMonitorViewModel : ViewModelBase, IDisposable
         FilteredSessions.Clear();
         FilteredConnections.Clear();
         FilteredLocks.Clear();
+        // Issue #217 (217.1): список приложений прежнего кластера больше не актуален.
+        SessionAppFilters.Clear();
+        _suppressSessionAppFilterApply = false;
         SelectedSessions = Array.Empty<RacSessionRow>();
         SelectedConnections = Array.Empty<RacConnectionRow>();
         SelectedSession = null;
@@ -3187,6 +3301,7 @@ public sealed class ServerMonitorViewModel : ViewModelBase, IDisposable
         LicenseStatusText = string.Empty;
         OnPropertyChanged(nameof(HasInfobases));
         OnPropertyChanged(nameof(HasInfobaseFilter));
+        OnPropertyChanged(nameof(HasSessionAppFilter));
         OnPropertyChanged(nameof(InfobaseFilterText));
         OnPropertyChanged(nameof(CanDropInfobase));
         RaiseTabHeaderChanges();
@@ -3310,6 +3425,10 @@ public sealed class ServerMonitorViewModel : ViewModelBase, IDisposable
             OnPropertyChanged(nameof(SelectedInfobase));
             OnPropertyChanged(nameof(CanDropInfobase));
 
+            // Issue #217 (217.1): пересобираем список приложений текущего снимка
+            // (сохраняя прежний выбор) ДО клиентской фильтрации.
+            RebuildSessionAppFilters();
+
             // Клиентская фильтрация по выбранной базе (issue #3): пересобираем
             // отфильтрованные коллекции из полного снимка кластера.
             ApplyInfobaseFilter();
@@ -3345,37 +3464,51 @@ public sealed class ServerMonitorViewModel : ViewModelBase, IDisposable
             : LocalizationManager.T("ServerMonitor.Session.UnknownBase");
 
     /// <summary>
-    /// Пересобирает отфильтрованные коллекции (сеансы/соединения/блокировки) по
-    /// выбранной базе (issue #3). Фильтрация КЛИЕНТСКАЯ — по уже загруженному снимку
-    /// кластера, без rac-вызовов и без флага занятости: сеансы — по InfobaseId строки,
-    /// соединения — через сопоставление SessionId соединения к сеансу (по сеансу
-    /// узнаём базу), блокировки — по InfobaseId строки. null — «Все базы».
+    /// Issue #3: пересобирает отфильтрованные коллекции по выбранной базе. Оставлено
+    /// точкой входа для существующих вызовов; фактическая пересборка — в
+    /// <see cref="ApplySessionFilters"/> (учитывает и фильтр по базе, и фильтр приложений).
     /// </summary>
-    private void ApplyInfobaseFilter()
+    private void ApplyInfobaseFilter() => ApplySessionFilters();
+
+    /// <summary>
+    /// Пересобирает отфильтрованные коллекции (сеансы/соединения/блокировки). Фильтрация
+    /// КЛИЕНТСКАЯ — по уже загруженному снимку кластера, без rac-вызовов и без флага
+    /// занятости: сеансы — по InfobaseId строки И по выбранным приложениям
+    /// (issue #217, 217.1), соединения — через сопоставление SessionId соединения к сеансу
+    /// (по сеансу узнаём базу), блокировки — по InfobaseId строки.
+    /// <c>_selectedInfobaseId == null</c> — «Все базы».
+    /// </summary>
+    private void ApplySessionFilters()
     {
         var filter = _selectedInfobaseId;
+        IEnumerable<RacSessionRow> sessions = Sessions;
         if (filter is Guid id)
+            sessions = sessions.Where(s => s.InfobaseId == id);
+        if (TryGetSelectedSessionApps(out var selectedApps))
+            sessions = sessions.Where(s => selectedApps.Contains(s.AppId));
+        ReplaceRows(FilteredSessions, sessions);
+
+        if (filter is Guid id2)
         {
-            ReplaceRows(FilteredSessions, Sessions.Where(s => s.InfobaseId == id));
             var sessionInfobase = Sessions
                 .Where(s => s.InfobaseId is not null)
                 .ToDictionary(s => s.Id, s => s.InfobaseId!.Value);
             ReplaceRows(
                 FilteredConnections,
-                Connections.Where(c => sessionInfobase.TryGetValue(c.SessionId, out var ib) && ib == id));
-            ReplaceRows(FilteredLocks, Locks.Where(l => l.InfobaseId == id));
+                Connections.Where(c => sessionInfobase.TryGetValue(c.SessionId, out var ib) && ib == id2));
+            ReplaceRows(FilteredLocks, Locks.Where(l => l.InfobaseId == id2));
         }
         else
         {
-            ReplaceRows(FilteredSessions, Sessions);
             ReplaceRows(FilteredConnections, Connections);
             ReplaceRows(FilteredLocks, Locks);
         }
 
         OnPropertyChanged(nameof(InfobaseFilterText));
         OnPropertyChanged(nameof(HasInfobaseFilter));
+        OnPropertyChanged(nameof(HasSessionAppFilter));
         // Количество строк во вкладках сеансов/соединений/блокировок могло измениться
-        // после фильтрации по базе (issue #3: «Сеансы (0)» при пустом отборе).
+        // после фильтрации (issue #3: «Сеансы (0)» при пустом отборе).
         RaiseTabHeaderChanges();
     }
 

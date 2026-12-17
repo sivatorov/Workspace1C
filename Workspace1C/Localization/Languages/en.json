@@ -2912,6 +2912,8 @@
     "ServerMonitor.Infobase.NoFilter": "No filter",
     "ServerMonitor.Infobase.FilterReset": "Reset",
     "ServerMonitor.Infobase.ShowAll": "Show all",
+    "ServerMonitor.Sessions.AppFilter": "Applications:",
+    "ServerMonitor.Sessions.AppFilterReset": "Show all",
     "ServerMonitor.Infobase.CreateTitle": "Create infobase",
     "ServerMonitor.Infobase.CreateFailed": "Could not create the infobase.",
     "ServerMonitor.Infobase.Status.CreatedFormat": "Infobase \"{0}\" has been created.",

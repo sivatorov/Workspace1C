@@ -893,7 +893,8 @@ namespace Workspace1C.Services
 
                 if (restartNow)
                 {
-                    if (!ApplyRestartNow(target, readyBinary))
+                    // Issue #216 (216.1): ручной триггер — окно при перезапуске не сворачивается.
+                    if (!ApplyRestartNow(target, readyBinary, UpdateInstallTrigger.Manual))
                     {
                         ShowOnUi(() => _dialogs.ShowError(
                             LocalizationManager.T("Update.InstallFailed"),
@@ -905,7 +906,8 @@ namespace Workspace1C.Services
                 }
                 else
                 {
-                    if (!ApplyAfterClose(target, readyBinary))
+                    // Issue #216 (216.1): «обновить после закрытия» — ручной триггер.
+                    if (!ApplyAfterClose(target, readyBinary, UpdateInstallTrigger.Manual))
                     {
                         ShowOnUi(() => _dialogs.ShowError(
                             LocalizationManager.T("Update.InstallFailed"),
@@ -1050,7 +1052,8 @@ namespace Workspace1C.Services
 
             if (restartNow)
             {
-                if (!ApplyRestartNow(target, newBinary))
+                // Issue #216 (216.1): ручной триггер — окно при перезапуске не сворачивается.
+                if (!ApplyRestartNow(target, newBinary, UpdateInstallTrigger.Manual))
                 {
                     ShowOnUi(() => _dialogs.ShowError(
                         LocalizationManager.T("Update.InstallFailed"),
@@ -1063,7 +1066,8 @@ namespace Workspace1C.Services
             else
             {
                 // Обновление применится при следующем естественном закрытии приложения.
-                if (!ApplyAfterClose(target, newBinary))
+                // Issue #216 (216.1): ручной триггер (перезапуска нет).
+                if (!ApplyAfterClose(target, newBinary, UpdateInstallTrigger.Manual))
                 {
                     ShowOnUi(() => _dialogs.ShowError(
                         LocalizationManager.T("Update.InstallFailed"),
@@ -1337,7 +1341,8 @@ namespace Workspace1C.Services
             }
 
             // Автоматический режим всегда применяет обновление с перезапуском «сейчас».
-            if (!ApplyRestartNow(target, newBinary))
+            // Issue #216 (216.1): авто-триггер — сворачивание сохраняется при запуске со сворачиванием.
+            if (!ApplyRestartNow(target, newBinary, UpdateInstallTrigger.Automatic))
             {
                 ShowOnUi(() => _dialogs.ShowError(
                     LocalizationManager.T("Update.InstallFailed"),
@@ -1821,14 +1826,15 @@ namespace Workspace1C.Services
         /// Прямая замена из работающего процесса (TryInstallDirect + StartDetached)
         /// оставлена запасным путём — на случай, когда помощника запустить не удалось.
         /// </remarks>
-        internal bool ApplyRestartNow(string target, string newBinary)
+        internal bool ApplyRestartNow(string target, string newBinary,
+            UpdateInstallTrigger trigger = UpdateInstallTrigger.Manual)
         {
             Log.Info(TraceFlags.UpdatesFlag,
                 $"Установка обновления: target={target}; new={newBinary} " +
                 $"({SafeFileLength(newBinary)} байт); pid={Environment.ProcessId}.");
 
             // Основной путь: помощник после выхода приложения.
-            var script = CreateUpdaterScript(target, newBinary, Environment.ProcessId, restart: true);
+            var script = CreateUpdaterScript(target, newBinary, Environment.ProcessId, restart: true, trigger);
             var launched = LaunchUpdater(script);
             Log.Info(TraceFlags.UpdatesFlag, launched
                 ? $"Установка обновления: помощник запущен ({script}), замена и перезапуск — после выхода приложения."
@@ -1982,12 +1988,13 @@ namespace Workspace1C.Services
         }
 
         /// <summary>Применяет обновление режимом «Обновить после закрытия». Возвращает true при успехе.</summary>
-        internal bool ApplyAfterClose(string target, string newBinary)
+        internal bool ApplyAfterClose(string target, string newBinary,
+            UpdateInstallTrigger trigger = UpdateInstallTrigger.Manual)
         {
             Log.Info(TraceFlags.UpdatesFlag,
                 $"Установка обновления (после закрытия): target={target}; new={newBinary} " +
                 $"({SafeFileLength(newBinary)} байт).");
-            var script = CreateUpdaterScript(target, newBinary, Environment.ProcessId, restart: false);
+            var script = CreateUpdaterScript(target, newBinary, Environment.ProcessId, restart: false, trigger);
             var launched = LaunchUpdater(script);
             Log.Info(TraceFlags.UpdatesFlag, launched
                 ? $"Установка обновления (после закрытия): помощник запущен ({script})."
@@ -2142,7 +2149,8 @@ namespace Workspace1C.Services
         /// «применится при закрытии» не должно нарушаться по истечении таймаута.
         /// </para>
         /// </summary>
-        private static string CreateUpdaterScript(string target, string newBinary, int currentPid, bool restart)
+        private static string CreateUpdaterScript(string target, string newBinary, int currentPid, bool restart,
+            UpdateInstallTrigger trigger)
         {
             var scriptPath = Path.Combine(
                 EnsureUpdateDirectory(), $"apply-update-{Guid.NewGuid():N}.sh");
@@ -2155,9 +2163,10 @@ namespace Workspace1C.Services
             var script = UpdateRestartScriptBuilder.Build(
                 target, newBinary, currentPid, restart,
                 EnsureUpdaterLogPath(), EnsureRestartLogPath(),
-                // Issue #216: ключ сворачивания в трей передаётся при перезапуске, только
-                // если текущий запуск был со сворачиванием (ручное обновление окно не прячет).
-                StartupLaunchContext.RelaunchArgument);
+                // Issue #216 (216.1): ключ сворачивания в трей передаётся при перезапуске только
+                // при АВТОматическом обновлении И запуске со сворачиванием; ручное обновление
+                // окно не прячет (чистая политика RelaunchArgumentFor(trigger)).
+                StartupLaunchContext.RelaunchArgumentFor(trigger));
 
             Directory.CreateDirectory(Path.GetDirectoryName(scriptPath)!);
             WriteShellScript(scriptPath, script);
