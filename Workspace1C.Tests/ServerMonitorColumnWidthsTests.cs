@@ -376,4 +376,137 @@ public sealed class ServerMonitorColumnWidthsTests
         Assert.Equal(-1, ServerMonitorColumnWidthsStore.ResolveDragBoundary(new[] { 120.0, 150.0 }, double.NaN, 12));
         Assert.Equal(-1, ServerMonitorColumnWidthsStore.ResolveDragBoundary(new[] { 120.0, 150.0 }, double.PositiveInfinity, 12));
     }
+
+    // ===================== Звёздные колонки: сохранение/восстановление/миграция (issue #217.3/#217.4) =====================
+
+    [Fact]
+    public void CaptureForSave_StarColumns_AreWrittenAsZero()
+    {
+        // A3: звёздные колонки (по спецификации) не сохраняются как пиксели — пишется 0.
+        var actual = new[] { 120.0, 200.0, 90.0, 180.0 };
+        var starSpec = new[] { true, false, true, false };
+
+        var result = ServerMonitorColumnWidthsStore.CaptureForSave(actual, starSpec);
+
+        Assert.Equal(new[] { 0.0, 200.0, 0.0, 180.0 }, result);
+    }
+
+    [Fact]
+    public void CaptureForSave_StarColumns_IgnorePixelWidths_AfterDrag()
+    {
+        // A3: даже если звёздная колонка временно имеет пиксельную фактическую ширину
+        // (порча до 1.0.2.22), она НЕ сохраняется как пиксель — порча не воспроизводится.
+        var actual = new[] { 250.0, 250.0 };
+        var starSpec = new[] { true, true };
+
+        var result = ServerMonitorColumnWidthsStore.CaptureForSave(actual, starSpec);
+
+        Assert.Equal(new[] { 0.0, 0.0 }, result);
+    }
+
+    [Fact]
+    public void CaptureForSave_PixelColumn_InvalidValue_BecomesZero()
+    {
+        var actual = new[] { double.NaN, 150.0 };
+        var starSpec = new[] { false, false };
+
+        var result = ServerMonitorColumnWidthsStore.CaptureForSave(actual, starSpec);
+
+        Assert.Equal(new[] { 0.0, 150.0 }, result);
+    }
+
+    [Fact]
+    public void MigrateSavedStarColumns_ZeroesStarPixels_ReportsChange()
+    {
+        // A4: миграция сбрасывает ранее записанные пиксельные ширины XAML-звёздных колонок.
+        var saved = new[] { 250.0, 130.0, 300.0, 90.0 };
+        var starSpec = new[] { true, false, true, false };
+
+        var changed = ServerMonitorColumnWidthsStore.MigrateSavedStarColumns(saved, starSpec);
+
+        Assert.True(changed);
+        Assert.Equal(new[] { 0.0, 130.0, 0.0, 90.0 }, saved);
+        // Пиксельные колонки не тронуты — миграция локальна.
+        Assert.Equal(130.0, saved[1]);
+        Assert.Equal(90.0, saved[3]);
+    }
+
+    [Fact]
+    public void MigrateSavedStarColumns_AlreadyClean_ReportsNoChange()
+    {
+        var saved = new[] { 0.0, 130.0, 0.0 };
+        var starSpec = new[] { true, false, true };
+
+        var changed = ServerMonitorColumnWidthsStore.MigrateSavedStarColumns(saved, starSpec);
+
+        Assert.False(changed);
+        Assert.Equal(new[] { 0.0, 130.0, 0.0 }, saved);
+    }
+
+    [Fact]
+    public void ResolveLoadWidths_StarColumns_KeepStar_IgnoreSavedPixels()
+    {
+        // A3: сохранённый пиксель звёздной колонки игнорируется (0 → колонка остаётся
+        // звёздной из разметки, таблица растягивается); пиксельные применяются.
+        var saved = new[] { 250.0, 130.0, 300.0 };
+        var starSpec = new[] { true, false, true };
+        var mins = new[] { 90.0, 100.0, 80.0 };
+
+        var result = ServerMonitorColumnWidthsStore.ResolveLoadWidths(saved, starSpec, mins);
+
+        Assert.Equal(new[] { 0.0, 130.0, 0.0 }, result);
+    }
+
+    [Fact]
+    public void ResolveLoadWidths_PixelBelowMin_IsRaisedToMin_StarsIgnored()
+    {
+        var saved = new[] { 250.0, 50.0 };
+        var starSpec = new[] { true, false };
+        var mins = new[] { 90.0, 123.0 };
+
+        var result = ServerMonitorColumnWidthsStore.ResolveLoadWidths(saved, starSpec, mins);
+
+        Assert.Equal(new[] { 0.0, 123.0 }, result);
+    }
+
+    [Fact]
+    public void ResolveLoadWidths_NoSavedEntry_AllZero()
+    {
+        var starSpec = new[] { true, false, true };
+        var mins = new[] { 90.0, 100.0, 80.0 };
+
+        var result = ServerMonitorColumnWidthsStore.ResolveLoadWidths(null, starSpec, mins);
+
+        Assert.Equal(new[] { 0.0, 0.0, 0.0 }, result);
+    }
+
+    [Fact]
+    public void MigrateThenResolve_PollutedState_StretchesAgain()
+    {
+        // Интеграция A3+A4: загрязнённое состояние (звёздные колонки записаны пикселями) →
+        // после миграции звёздные снова звёздные (таблица растягивается), пиксельные сохранены.
+        var saved = new[] { 250.0, 130.0, 300.0 };
+        var starSpec = new[] { true, false, true };
+        var mins = new[] { 90.0, 100.0, 80.0 };
+
+        ServerMonitorColumnWidthsStore.MigrateSavedStarColumns(saved, starSpec);
+        var resolved = ServerMonitorColumnWidthsStore.ResolveLoadWidths(saved, starSpec, mins);
+
+        Assert.Equal(new[] { 0.0, 130.0, 0.0 }, resolved);
+        Assert.Equal(new[] { 0.0, 130.0, 0.0 }, saved); // миграция сохраняется в настройках
+    }
+
+    [Fact]
+    public void StarColumn_KeepsMinWidthFloor_Invariant()
+    {
+        // issue #75: колонка не «схлопывается» — минимальная ширина не ниже AbsoluteMinWidth.
+        Assert.True(ServerMonitorColumnWidthsStore.AbsoluteMinWidth >= 60.0);
+        var saved = new[] { 5.0 };
+        var starSpec = new[] { false };
+        var mins = new[] { ServerMonitorColumnWidthsStore.AbsoluteMinWidth };
+
+        var result = ServerMonitorColumnWidthsStore.ResolveLoadWidths(saved, starSpec, mins);
+
+        Assert.Equal(ServerMonitorColumnWidthsStore.AbsoluteMinWidth, result[0]);
+    }
 }

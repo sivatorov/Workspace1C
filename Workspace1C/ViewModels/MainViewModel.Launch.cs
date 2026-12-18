@@ -122,13 +122,13 @@ public partial class MainViewModel : ViewModelBase
             }
             else
             {
-                ShowLaunchFailed();
+                ShowLaunchFailed(ib);
             }
         }
         catch (Exception ex)
         {
             _logger.Error($"Ошибка запуска базы «{ib.Name}» с параметрами", ex);
-            ShowLaunchFailed();
+            ShowLaunchFailed(ib);
         }
         finally
         {
@@ -175,13 +175,13 @@ public partial class MainViewModel : ViewModelBase
             }
             else
             {
-                ShowLaunchFailed();
+                ShowLaunchFailed(ib);
             }
         }
         catch (Exception ex)
         {
             _logger.Error($"Ошибка запуска базы «{ib.Name}» с запросом авторизации", ex);
-            ShowLaunchFailed();
+            ShowLaunchFailed(ib);
         }
         finally
         {
@@ -229,12 +229,13 @@ public partial class MainViewModel : ViewModelBase
     /// <summary>
     /// Асинхронное ядро единой точки запуска: pre-команда → запуск 1С → post-команда.
     /// </summary>
-    private async Task LaunchCoreAsync(Infobase ib, object? parameter, bool runAsAdmin)
+    private async Task LaunchCoreAsync(Infobase ib, object? parameter, bool runAsAdmin, bool platformOverridden = false)
     {
         try
         {
             var kind = ResolveLaunchKind(parameter);
-            await RunPreLaunchScriptAsync(ib);
+            if (!platformOverridden)
+                await RunPreLaunchScriptAsync(ib);
 
             // Issue #156: фиксируем значения «Текущей сессии» ДО запуска — успешный
             // запуск «Предприятия» расходует разовый override (S1), а история запуска
@@ -290,14 +291,33 @@ public partial class MainViewModel : ViewModelBase
             else
             {
                 _logger.Warn($"Не удалось запустить базу «{ib.Name}» ({kind})");
-                ShowLaunchFailed();
+
+                // Issue #218: заданной в карточке платформы нет — предлагаем установленную
+                // (запуск только по явному согласию, настройка базы не меняется).
+                if (!platformOverridden && OfferInstalledPlatform(ib, out var chosen))
+                {
+                    if (chosen is null)
+                        return; // пользователь отказался — диалог уже был
+                    OneCLauncher.SetPlatformVersionOverride(ib, chosen);
+                    try
+                    {
+                        await LaunchCoreAsync(ib, parameter, runAsAdmin, platformOverridden: true);
+                    }
+                    finally
+                    {
+                        OneCLauncher.ClearPlatformVersionOverride(ib);
+                    }
+                    return;
+                }
+
+                ShowLaunchFailed(ib);
             }
         }
         catch (Exception ex)
         {
             // Скрипты не должны ронять запуск базы: любые ошибки логируем и продолжаем.
             _logger.Error($"Ошибка при запуске базы «{ib.Name}» ({ResolveLaunchKind(parameter)})", ex);
-            ShowLaunchFailed();
+            ShowLaunchFailed(ib);
         }
     }
 
@@ -356,11 +376,47 @@ public partial class MainViewModel : ViewModelBase
         return string.Join("; ", parts);
     }
 
-    /// <summary>Сообщение пользователю о неудачном запуске (детальная причина — в логе сервиса).</summary>
-    private void ShowLaunchFailed()
+    /// <summary>
+    /// Issue #218: если запуск не удался из-за отсутствия запрошенной версии платформы, показывает
+    /// список установленных версий и предлагает запустить базу новейшей из них.
+    /// Возвращает false, если сценарий не применим (обычная ошибка); true — диалог показан,
+    /// <paramref name="chosen"/> = версия для разового запуска или null, если пользователь отказался.
+    /// </summary>
+    private bool OfferInstalledPlatform(Infobase ib, out string? chosen)
     {
+        chosen = null;
+        var info = PlatformFallbackAdvisor.Describe(
+            ib, OneCLauncher.ResolveArchitecture(ib.Architecture, ib.PlatformVersion));
+        if (info is null)
+            return false;
+
+        var accepted = _dialogs.ConfirmWithButtons(
+            PlatformFallbackAdvisor.BuildMessage(ib.Name, info, withOffer: true),
+            LocalizationManager.T("Launcher.LaunchErrorTitle"),
+            LocalizationManager.T("Launcher.PlatformUseInstalledButton") + " " + info.Suggested,
+            LocalizationManager.T("Launcher.PlatformCancelButton"));
+        if (!accepted)
+        {
+            _logger.Info($"Запуск «{ib.Name}»: отказ от запуска с установленной платформой {info.Suggested} (запрошена {info.Requested}, issue #218).");
+            return true;
+        }
+
+        _logger.Info($"Запуск «{ib.Name}»: запрошена {info.Requested} (не установлена), по выбору пользователя запуск с {info.Suggested} (issue #218).");
+        chosen = info.Suggested;
+        return true;
+    }
+
+    /// <summary>Сообщение пользователю о неудачном запуске (детальная причина — в логе сервиса).</summary>
+    private void ShowLaunchFailed(Infobase? ib = null)
+    {
+        // Issue #218: если причина — отсутствие запрошенной платформы, показываем её, а не
+        // общее «Операция завершилась с ошибкой».
+        var info = ib is null ? null : PlatformFallbackAdvisor.Describe(
+            ib, OneCLauncher.ResolveArchitecture(ib.Architecture, ib.PlatformVersion));
         _dialogs.ShowError(
-            LocalizationManager.T("Main.OperationFailedDefault"),
+            info is not null
+                ? PlatformFallbackAdvisor.BuildMessage(ib!.Name, info, withOffer: false)
+                : LocalizationManager.T("Main.OperationFailedDefault"),
             LocalizationManager.T("Launcher.LaunchErrorTitle"));
     }
 

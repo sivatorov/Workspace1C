@@ -1218,6 +1218,14 @@ namespace Workspace1C
                     startX = e.GetPosition(headerGrid).X;
                     startWidths = headerGrid.ColumnDefinitions.Select(d => d.ActualWidth).ToArray();
                     ctrlMode = e.KeyModifiers.HasFlag(Avalonia.Input.KeyModifiers.Control);
+                    // issue #217.3/#217.4 (A2): веса звёздных колонок приводим к текущим
+                    // фактическим ширинам (в пиксельных единицах) — колонки остаются звёздными,
+                    // суммарная ширина таблицы не меняется (таблица продолжает растягиваться).
+                    for (var j = 0; j < widths.Length && j < columns.Count; j++)
+                    {
+                        if (columns[j].Width.IsStar && startWidths[j] > 0.5)
+                            widths[j] = new GridLength(startWidths[j], GridUnitType.Star);
+                    }
                     // issue #75 (репорт 7OH от 2026-10-30): индекс границы определяется
                     // ПО КООРДИНАТЕ X клика той же чистой функцией, что и в WPF
                     // (ResolveDragBoundary) — паритет платформ: граница колонки i —
@@ -1262,12 +1270,14 @@ namespace Workspace1C
                     var newWidths = ctrlMode && dragIndex + 1 < columns.Count
                         ? ServerMonitorColumnWidthsStore.ApplyDragResizePair(startWidths, dragIndex, dx, minWidths)
                         : ServerMonitorColumnWidthsStore.ApplyDragMoveBlock(startWidths, dragIndex, dx, minWidths);
-                    // issue #217.3/#217.4: обновляем ширины ТОЛЬКО участвующих колонок границы —
-                    // остальные (в т.ч. звёздные) не трогаем: суммарная ширина таблицы стабильна
-                    // (нет «размера всей таблицы»), таблица продолжает растягиваться.
-                    widths[dragIndex] = new GridLength(newWidths[dragIndex], GridUnitType.Pixel);
+                    // issue #217.3/#217.4 (A2): обновляем ширины ТОЛЬКО участвующих колонок
+                    // границы — остальные (в т.ч. звёздные) не трогаем: суммарная ширина
+                    // таблицы стабильна (нет «размера всей таблицы»), таблица продолжает
+                    // растягиваться. Исходно звёздная колонка остаётся звёздной — изменение
+                    // применяется как звёздный вес (пиксельные единицы), а не как пиксель.
+                    widths[dragIndex] = ToColumnLength(newWidths[dragIndex], columns, dragIndex);
                     if (ctrlMode && dragIndex + 1 < widths.Length)
-                        widths[dragIndex + 1] = new GridLength(newWidths[dragIndex + 1], GridUnitType.Pixel);
+                        widths[dragIndex + 1] = ToColumnLength(newWidths[dragIndex + 1], columns, dragIndex + 1);
                     ApplyWidths();
                     e.Handled = true;
                 };
@@ -1288,9 +1298,12 @@ namespace Workspace1C
                     // колонки записываются нулём («не сохранять» — останутся звёздными).
                     if (tabKey is not null)
                     {
-                        _columnWidths[tabKey] = widths
-                            .Select(w => w.IsStar ? 0.0 : w.Value)
-                            .ToArray();
+                        // issue #217.3/#217.4 (A3): звёздные колонки (по спецификации) сохраняются
+                        // нулём — «не сохранять»; пиксельные — фактической шириной. Признак берём
+                        // из спецификации (TableColumn.Width.IsStar), а не из текущей ширины.
+                        var starSpec = columns.Select(c => c.Width.IsStar).ToArray();
+                        _columnWidths[tabKey] = ServerMonitorColumnWidthsStore.CaptureForSave(
+                            widths.Select(w => w.Value).ToArray(), starSpec);
                     }
                 }
                 Grid.SetColumn(line, i);
@@ -1356,20 +1369,41 @@ namespace Workspace1C
         /// </summary>
         private GridLength[] ResolveTableWidths(string? tabKey, IReadOnlyList<TableColumn> columns)
         {
+            // issue #217.3/#217.4 (A3): признак «исходно звёздная» — из спецификации колонки
+            // (TableColumn.Width.IsStar). Звёздные колонки не восстанавливаются как пиксели.
+            var starSpec = columns.Select(c => c.Width.IsStar).ToArray();
             var saved = tabKey is not null
                 ? ServerMonitorColumnWidthsStore.TryLoad(_windowSettings, tabKey)
                 : null;
+            if (saved is not null && tabKey is not null)
+            {
+                // issue #217.4 (A4): одноразовая миграция — обнуляем ранее записанные
+                // пиксельные ширины XAML-звёздных колонок, чтобы таблица снова растягивалась.
+                ServerMonitorColumnWidthsStore.MigrateSavedStarColumns(saved, starSpec);
+            }
+            var minWidths = columns.Select(c => c.MinWidth).ToArray();
+            var resolved = ServerMonitorColumnWidthsStore.ResolveLoadWidths(saved, starSpec, minWidths);
             var result = new GridLength[columns.Count];
             for (var i = 0; i < columns.Count; i++)
             {
-                var col = columns[i];
-                var width = col.Width;
-                if (saved is not null && i < saved.Length && ServerMonitorColumnWidthsStore.IsValid(saved[i]))
-                    width = new GridLength(Math.Max(saved[i], col.MinWidth), GridUnitType.Pixel);
-                result[i] = width;
+                // звёздная/невалидная запись — ширина из спецификации (звёздная).
+                result[i] = ServerMonitorColumnWidthsStore.IsValid(resolved[i])
+                    ? new GridLength(resolved[i], GridUnitType.Pixel)
+                    : columns[i].Width;
             }
             return result;
         }
+
+        /// <summary>
+        /// Возвращает <see cref="GridLength"/> для колонки по её новой ширине (issue
+        /// #217.3/#217.4, A2): исходно звёздная колонка остаётся звёздной (ширина — звёздный
+        /// вес в пиксельных единицах), иначе — пиксельная. Так таблица не «замораживается»
+        /// в пиксели после драга и продолжает заполнять область окна.
+        /// </summary>
+        private static GridLength ToColumnLength(double pixelWidth, IReadOnlyList<TableColumn> columns, int index)
+            => index >= 0 && index < columns.Count && columns[index].Width.IsStar
+                ? new GridLength(pixelWidth, GridUnitType.Star)
+                : new GridLength(pixelWidth, GridUnitType.Pixel);
 
         /// <summary>
         /// Минимальная ширина контента таблицы (issue #75): сумма фактических ширин колонок;

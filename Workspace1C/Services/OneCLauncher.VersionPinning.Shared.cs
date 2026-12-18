@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using Workspace1C.Models;
 
 namespace Workspace1C.Services;
@@ -23,8 +24,33 @@ public static partial class OneCLauncher
     /// Нет записи, файла, версия не установлена — прежнее поведение (последняя
     /// установленная сборка по префиксу) и одна строка в лог о причине фолбэка.
     /// </summary>
+    private static readonly ConditionalWeakTable<Infobase, string> s_platformVersionOverrides = new();
+
+    /// <summary>
+    /// Разовая подмена версии платформы для одного запуска базы (issue #218): пользователь
+    /// явно согласился запустить базу установленной платформой, когда заданной в карточке нет.
+    /// Настройка базы (<c>PlatformVersion</c>) не меняется и не сохраняется.
+    /// Подмену нужно снять через <see cref="ClearPlatformVersionOverride"/>.
+    /// </summary>
+    public static void SetPlatformVersionOverride(Infobase infobase, string version)
+    {
+        if (infobase is null || string.IsNullOrWhiteSpace(version))
+            return;
+        s_platformVersionOverrides.AddOrUpdate(infobase, version.Trim());
+    }
+
+    /// <summary>Снимает разовую подмену версии платформы (issue #218).</summary>
+    public static void ClearPlatformVersionOverride(Infobase infobase)
+    {
+        if (infobase is not null)
+            s_platformVersionOverrides.Remove(infobase);
+    }
+
     private static string ResolveLaunchVersion(Infobase infobase, OneCArchitecture architecture)
     {
+        if (s_platformVersionOverrides.TryGetValue(infobase, out var overridden))
+            return overridden;
+
         var requested = infobase.PlatformVersion ?? string.Empty;
 
         PlatformVersionService.ParseVariant(requested, out var cleanRequested, out _);

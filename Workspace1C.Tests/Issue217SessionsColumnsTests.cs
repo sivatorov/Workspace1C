@@ -335,12 +335,14 @@ public sealed class Issue217SessionsColumnsTests
     {
         var source = ReadProjectFile(Path.Combine("Workspace1C", "Views", "ServerMonitorWindow.xaml.cs"));
 
-        // issue #217.3/#217.4: звёздные колонки НЕ «замораживаются» в пиксели при старте
-        // перетаскивания (регрессия механизма #75) — таблица продолжает растягиваться.
-        Assert.DoesNotContain("if (grid.Columns[j].Width.IsStar)", source, StringComparison.Ordinal);
+        // issue #217.3/#217.4 (A2): звёздные колонки НЕ «замораживаются» в пиксели — их
+        // веса приводятся к фактическим ширинам как ЗВЁЗДНЫЕ (таблица растягивается).
         Assert.DoesNotContain(
             "grid.Columns[j].Width = new DataGridLength(grid.Columns[j].ActualWidth)", source,
             StringComparison.Ordinal);
+        Assert.Contains("new DataGridLength(actual, DataGridLengthUnitType.Star)", source, StringComparison.Ordinal);
+        // Драг применяет ширину исходно звёздной колонки как звёздный вес, не пиксель.
+        Assert.Contains("new DataGridLength(pixelWidth, DataGridLengthUnitType.Star)", source, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -349,9 +351,9 @@ public sealed class Issue217SessionsColumnsTests
         var source = ReadProjectFile(Path.Combine("Workspace1C", "Views", "ServerMonitorWindow.xaml.cs"));
 
         // Ресайз меняет ТОЛЬКО участвующие колонки — суммарная ширина таблицы стабильна
-        // (нет «размера всей таблицы»).
-        Assert.Contains("columns[i].Width = new DataGridLength(newWidths[i]);", source, StringComparison.Ordinal);
-        Assert.Contains("columns[i + 1].Width = new DataGridLength(newWidths[i + 1]);", source, StringComparison.Ordinal);
+        // (нет «размера всей таблицы»); исходно звёздные остаются звёздными (ApplyColumnWidth).
+        Assert.Contains("columns[i].Width = ApplyColumnWidth(newWidths[i], _resizeStarSpec, i);", source, StringComparison.Ordinal);
+        Assert.Contains("columns[i + 1].Width = ApplyColumnWidth(newWidths[i + 1], _resizeStarSpec, i + 1);", source, StringComparison.Ordinal);
         // Прежний цикл «применить ко ВСЕМ колонкам» (columns[j]) удалён.
         Assert.DoesNotContain("columns[j].Width", source, StringComparison.Ordinal);
     }
@@ -361,8 +363,21 @@ public sealed class Issue217SessionsColumnsTests
     {
         var source = ReadProjectFile(Path.Combine("Workspace1C", "Views", "ServerMonitorWindow.xaml.cs"));
 
-        // Гибкие колонки (*/Auto) сохраняются нулём — восстанавливаются как звёздные (issue #75).
-        Assert.Contains("c.Width.IsStar || c.Width.IsAuto ? 0.0 : c.ActualWidth", source, StringComparison.Ordinal);
+        // issue #217.3/#217.4 (A3): звёздные колонки сохраняются нулём — «не сохранять»;
+        // признак берётся из снимка разметки (_columnStarSpec), а не из текущей ширины.
+        Assert.Contains("ServerMonitorColumnWidthsStore.CaptureForSave(", source, StringComparison.Ordinal);
+        Assert.Contains("_columnStarSpec", source, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Wpf_StarColumns_NotRestoredOrMigratedAsPixels()
+    {
+        var source = ReadProjectFile(Path.Combine("Workspace1C", "Views", "ServerMonitorWindow.xaml.cs"));
+
+        // A4: миграция загрязнённого состояния выполняется при восстановлении ширин.
+        Assert.Contains("ServerMonitorColumnWidthsStore.MigrateSavedStarColumns(", source, StringComparison.Ordinal);
+        // A3: восстановление звёздных колонок как пикселей исключено.
+        Assert.Contains("ServerMonitorColumnWidthsStore.ResolveLoadWidths(", source, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -370,16 +385,28 @@ public sealed class Issue217SessionsColumnsTests
     {
         var source = AvaloniaSource();
 
-        // issue #217.3/#217.4: без «заморозки» звёздных колонок в пиксели (паритет с WPF).
+        // issue #217.3/#217.4 (A2): без «заморозки» звёздных колонок в пиксели (паритет с WPF).
         Assert.DoesNotContain(
             "widths[j] = new GridLength(headerGrid.ColumnDefinitions[j].ActualWidth, GridUnitType.Pixel)",
             source, StringComparison.Ordinal);
         Assert.DoesNotContain("widths[j] = new GridLength(newWidths[j]", source, StringComparison.Ordinal);
-        // Обновляются только участвующие колонки границы.
-        Assert.Contains("widths[dragIndex] = new GridLength(newWidths[dragIndex], GridUnitType.Pixel);", source, StringComparison.Ordinal);
-        Assert.Contains("widths[dragIndex + 1] = new GridLength(newWidths[dragIndex + 1], GridUnitType.Pixel);", source, StringComparison.Ordinal);
-        // Гибкие колонки сохраняются нулём (восстанавливаются как звёздные).
-        Assert.Contains(".Select(w => w.IsStar ? 0.0 : w.Value)", source, StringComparison.Ordinal);
+        // Обновляются только участвующие колонки границы; звёздные остаются звёздными.
+        Assert.Contains("ToColumnLength(newWidths[dragIndex], columns, dragIndex)", source, StringComparison.Ordinal);
+        Assert.Contains("ToColumnLength(newWidths[dragIndex + 1], columns, dragIndex + 1)", source, StringComparison.Ordinal);
+        Assert.Contains("new GridLength(pixelWidth, GridUnitType.Star)", source, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Avalonia_StarColumns_NotSavedRestoredOrMigratedAsPixels()
+    {
+        var source = AvaloniaSource();
+
+        // A3: звёздные колонки сохраняются нулём через CaptureForSave (по спецификации).
+        Assert.Contains("ServerMonitorColumnWidthsStore.CaptureForSave(", source, StringComparison.Ordinal);
+        // A4: миграция загрязнённого состояния при восстановлении.
+        Assert.Contains("ServerMonitorColumnWidthsStore.MigrateSavedStarColumns(", source, StringComparison.Ordinal);
+        // A3: восстановление звёздных колонок как пикселей исключено.
+        Assert.Contains("ServerMonitorColumnWidthsStore.ResolveLoadWidths(", source, StringComparison.Ordinal);
     }
 
     // ===================== #217.1: панель фильтра приложений на «Сеансах» =====================

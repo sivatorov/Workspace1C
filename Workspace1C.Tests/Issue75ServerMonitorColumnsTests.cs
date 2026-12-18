@@ -289,10 +289,15 @@ public sealed class Issue75ServerMonitorColumnsTests
     public void BothPlatforms_UseOneCStyleColumnDragSemantics()
     {
         // issue #75 (1.0.0.96+): общая семантика перетаскивания как в 1С — обычное
-        // перетаскивание сдвигает ВСЕ колонки справа блоком (ширины не меняются, при
-        // переполнении появляется прокрутка), с Ctrl меняется ширина только двух смежных
-        // колонок. Обе платформы применяют единую чистую математику
-        // ServerMonitorColumnWidthsStore.ApplyDragMoveBlock / ApplyDragResizePair.
+        // перетаскивание меняет ширину участвующей колонки (для полностью пиксельных
+        // таблиц — «блочный сдвиг» правых колонок с прокруткой при переполнении), с Ctrl
+        // меняется ширина только двух смежных колонок. Обе платформы применяют единую
+        // чистую математику ServerMonitorColumnWidthsStore.ApplyDragMoveBlock /
+        // ApplyDragResizePair.
+        // issue #217.3/#217.4 (A5): «блочный сдвиг» несовместим со звёздными колонками
+        // (менял бы суммарную ширину таблицы) — для звёздных колонок обе платформы
+        // применяют результат как ЗВЁЗДНЫЙ ВЕС (колонка остаётся звёздной, таблица
+        // растягивается), а не как пиксельную ширину.
         var wpf = ReadProjectFile(Path.Combine("Workspace1C", "Views", "ServerMonitorWindow.xaml.cs"));
         var avalonia = ReadProjectFile(Path.Combine("Workspace1C", "Views", "ServerMonitorWindow.Avalonia.cs"));
 

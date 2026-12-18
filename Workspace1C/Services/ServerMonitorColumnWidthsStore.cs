@@ -19,7 +19,11 @@ namespace Workspace1C.Services;
 /// (<see cref="SessionsKey"/>, <see cref="ConnectionsKey"/>, <see cref="LocksKey"/>,
 /// <see cref="ProcessesKey"/>) с изоляцией вкладок друг от друга;</item>
 /// <item>нормализация при применении: сохранённое значение, меньшее минимального
-/// или некорректное (NaN/бесконечность/≤ 0), отбрасывается в пользу дефолта.</item>
+/// или некорректное (NaN/бесконечность/≤ 0), отбрасывается в пользу дефолта;</item>
+/// <item>учёт признака «исходно звёздная колонка» (issue #217.3/#217.4): такие колонки
+/// не сохраняются и не восстанавливаются как пиксели — остаются звёздными, поэтому
+/// таблица продолжает растягиваться; одноразовая миграция сбрасывает уже записанные
+/// пиксельные ширины звёздных колонок (порча состояния до 1.0.2.22).</item>
 /// </list>
 /// </para>
 /// </summary>
@@ -157,6 +161,12 @@ public static class ServerMonitorColumnWidthsStore
     /// только позиция); при переполнении области появляется горизонтальная
     /// прокрутка и границу можно двигать дальше. Возвращает новый массив ширин —
     /// чистый аналог <see cref="MovedLeftColumnWidth"/> для всей строки таблицы.
+    /// <para>
+    /// issue #217.3/#217.4 (A5): «блочный сдвиг» совместим только с ПОЛНОСТЬЮ
+    /// пиксельными таблицами. Для таблиц со звёздными колонками вызывающая сторона
+    /// применяет полученную ширину участвующей колонки как ЗВЁЗДНЫЙ ВЕС (не как
+    /// пиксель), иначе суммарная ширина таблицы менялась бы («вся таблица двигается»).
+    /// </para>
     /// </summary>
     /// <param name="startWidths">Ширины колонок слева направо в начале перетаскивания.</param>
     /// <param name="index">Индекс левой колонки границы.</param>
@@ -288,5 +298,91 @@ public static class ServerMonitorColumnWidthsStore
         if (settings.ServerMonitorColumnWidths is null)
             return null;
         return settings.ServerMonitorColumnWidths.TryGetValue(tabKey, out var widths) ? widths : null;
+    }
+
+    /// <summary>
+    /// Формирует массив ширин для сохранения (issue #217.3/#217.4, A3): для колонок,
+    /// исходно звёздных (<paramref name="starSpec"/> — снимок разметки/спецификации),
+    /// записывается <c>0</c> — «не сохранять», поэтому после перезапуска такая колонка
+    /// остаётся звёздной и таблица продолжает растягиваться; для пиксельных колонок —
+    /// фактическая ширина (округлённая; некорректные значения → 0). Это исключает
+    /// повторную порчу настроек после одного перетаскивания.
+    /// </summary>
+    /// <param name="actualWidths">Фактические ширины колонок слева направо, px.</param>
+    /// <param name="starSpec">Признак «исходно звёздная колонка» по спецификации (true — звёздная).</param>
+    public static double[] CaptureForSave(IReadOnlyList<double> actualWidths, IReadOnlyList<bool> starSpec)
+    {
+        if (actualWidths is null)
+            throw new ArgumentNullException(nameof(actualWidths));
+        if (starSpec is null)
+            throw new ArgumentNullException(nameof(starSpec));
+
+        var result = new double[actualWidths.Count];
+        for (var i = 0; i < actualWidths.Count; i++)
+        {
+            var isStar = i < starSpec.Count && starSpec[i];
+            result[i] = !isStar && IsValid(actualWidths[i]) ? Math.Round(actualWidths[i], 1) : 0.0;
+        }
+        return result;
+    }
+
+    /// <summary>
+    /// Одноразовая миграция загрязнённого состояния (issue #217.4, A4): в сохранённых
+    /// ширинах вкладки обнуляются значения колонок, которые в разметке/спецификации
+    /// исходно звёздные (<paramref name="starSpec"/>) — иначе после обновления таблица
+    /// остаётся «замороженной» в пиксели и не растягивается (порча до 1.0.2.22).
+    /// Массив изменяется на месте — это массив из
+    /// <see cref="AppSettings.ServerMonitorColumnWidths"/>, чтобы очистка сохранилась
+    /// при следующей записи настроек. Возвращает true, если что-то было сброшено.
+    /// </summary>
+    /// <param name="saved">Сохранённые ширины вкладки (из настроек).</param>
+    /// <param name="starSpec">Признак «исходно звёздная колонка» по спецификации.</param>
+    public static bool MigrateSavedStarColumns(double[] saved, IReadOnlyList<bool> starSpec)
+    {
+        if (saved is null)
+            throw new ArgumentNullException(nameof(saved));
+        if (starSpec is null)
+            throw new ArgumentNullException(nameof(starSpec));
+
+        var changed = false;
+        for (var i = 0; i < saved.Length; i++)
+        {
+            if (i < starSpec.Count && starSpec[i] && IsValid(saved[i]))
+            {
+                saved[i] = 0.0;
+                changed = true;
+            }
+        }
+        return changed;
+    }
+
+    /// <summary>
+    /// Нормализует сохранённые ширины при восстановлении с учётом признака «исходно
+    /// звёздная» (issue #217.3/#217.4, A3): для звёздных колонок возвращается <c>0</c>
+    /// («не применять» — колонка остаётся звёздной из разметки, таблица растягивается);
+    /// для пиксельных — сохранённое значение, ограниченное снизу минимумом, либо <c>0</c>,
+    /// если записи нет/она невалидна (тогда применяется дефолт разметки).
+    /// </summary>
+    /// <param name="saved">Сохранённые ширины (null — запись отсутствует).</param>
+    /// <param name="starSpec">Признак «исходно звёздная колонка» по спецификации.</param>
+    /// <param name="minWidths">Минимальные ширины колонок (issue #75).</param>
+    public static double[] ResolveLoadWidths(
+        IReadOnlyList<double>? saved, IReadOnlyList<bool> starSpec, IReadOnlyList<double> minWidths)
+    {
+        if (starSpec is null)
+            throw new ArgumentNullException(nameof(starSpec));
+        if (minWidths is not null && minWidths.Count != starSpec.Count)
+            throw new ArgumentException("Количество минимальных ширин должно совпадать с числом колонок.", nameof(minWidths));
+
+        var result = new double[starSpec.Count];
+        for (var i = 0; i < starSpec.Count; i++)
+        {
+            if (starSpec[i])
+                continue; // звёздная — сохранённый пиксель игнорируем (остаётся звёздной)
+            var min = minWidths is { Count: > 0 } ? minWidths[i] : AbsoluteMinWidth;
+            if (saved is not null && i < saved.Count && IsValid(saved[i]))
+                result[i] = Math.Max(saved[i], min);
+        }
+        return result;
     }
 }

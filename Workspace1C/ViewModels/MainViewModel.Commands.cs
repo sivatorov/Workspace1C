@@ -726,13 +726,13 @@ public partial class MainViewModel : ViewModelBase
             else
             {
                 _logger.Warn($"[tray] Не удалось запустить «{ib.Name}»");
-                ShowLaunchFailed();
+                ShowLaunchFailed(ib);
             }
         }
         catch (Exception ex)
         {
             _logger.Error($"[tray] Ошибка запуска «{ib.Name}»", ex);
-            ShowLaunchFailed();
+            ShowLaunchFailed(ib);
         }
     }
 
@@ -779,13 +779,13 @@ public partial class MainViewModel : ViewModelBase
             else
             {
                 _logger.Warn($"Не удалось запустить избранную базу «{ib.Name}» по Alt+{number}");
-                ShowLaunchFailed();
+                ShowLaunchFailed(ib);
             }
         }
         catch (Exception ex)
         {
             _logger.Error($"Ошибка запуска избранной базы «{ib.Name}» по Alt+{number}", ex);
-            ShowLaunchFailed();
+            ShowLaunchFailed(ib);
         }
     }
 
@@ -959,13 +959,13 @@ public partial class MainViewModel : ViewModelBase
             else
             {
                 _logger.Warn($"Не удалось запустить избранную базу «{ib.Name}» (номер {number})");
-                ShowLaunchFailed();
+                ShowLaunchFailed(ib);
             }
         }
         catch (Exception ex)
         {
             _logger.Error($"Ошибка запуска закладки «{ib.Name}» (номер {number})", ex);
-            ShowLaunchFailed();
+            ShowLaunchFailed(ib);
         }
     }
 
@@ -999,7 +999,7 @@ public partial class MainViewModel : ViewModelBase
                 else
                 {
                     _logger.Warn($"Не удалось запустить избранную базу «{ib.Name}» по Alt+E");
-                    ShowLaunchFailed();
+                    ShowLaunchFailed(ib);
                 }
             }
             NotifyAfterLaunch();
@@ -1807,13 +1807,13 @@ public string HotkeyEnterprise
             else
             {
                 _logger.Warn($"[palette] Не удалось запустить «{ib.Name}»");
-                ShowLaunchFailed();
+                ShowLaunchFailed(ib);
             }
         }
         catch (Exception ex)
         {
             _logger.Error($"[palette] Ошибка запуска «{ib.Name}»", ex);
-            ShowLaunchFailed();
+            ShowLaunchFailed(ib);
         }
     }
 

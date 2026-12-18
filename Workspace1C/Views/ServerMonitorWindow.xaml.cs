@@ -54,6 +54,16 @@ namespace Workspace1C
         private readonly Dictionary<string, double[]> _columnWidths = new();
 
         /// <summary>
+        /// Признак «исходно звёздная колонка» по вкладкам (issue #217.3/#217.4): снимок
+        /// <c>DataGridColumn.Width.IsStar</c> из разметки, сделанный ДО применения
+        /// сохранённых ширин. Нужен, чтобы звёздные колонки не сохранялись и не
+        /// восстанавливались как пиксельные (иначе таблица «замораживалась» и переставала
+        /// растягиваться), и чтобы перетаскивание применялось к ним как изменение
+        /// звёздного веса, а не пиксельной ширины.
+        /// </summary>
+        private readonly Dictionary<string, bool[]> _columnStarSpec = new();
+
+        /// <summary>
         /// Заголовки, к которым уже привязано отслеживание ширины (issue #75): заголовки
         /// пересоздаются при переключении вкладок, повторные подписки на один экземпляр не нужны.
         /// </summary>
@@ -97,6 +107,13 @@ namespace Workspace1C
         private int _resizingColumnIndex = -1;
         private bool _resizingWithCtrl;
         private double[] _resizeStartWidths = Array.Empty<double>();
+        /// <summary>
+        /// Признак «исходно звёздная» для колонок текущего перетаскивания (issue
+        /// #217.3/#217.4): для таких колонок новая ширина применяется как звёздный вес
+        /// (в пиксельных единицах), а не как пиксельная ширина, поэтому таблица не
+        /// «замораживается» в пиксели и продолжает заполнять область окна.
+        /// </summary>
+        private bool[] _resizeStarSpec = Array.Empty<bool>();
         private double _resizeTotalDelta;
         /// <summary>Начальная горизонтальная позиция мыши в заголовке (перетаскивание, issue #75).</summary>
         private double _resizeStartX;
@@ -413,18 +430,35 @@ namespace Workspace1C
 
         private void ApplySavedWidths(DataGrid grid, string tabKey)
         {
+            // issue #217.3/#217.4 (A3): фиксируем «исходно звёздные» колонки по разметке
+            // ДО применения сохранённых ширин (позже признак был бы потерян — сохранённый
+            // пиксель уже заменил бы звёздную ширину). Признак используется при сохранении,
+            // восстановлении и миграции, чтобы звёздные колонки не пинили таблицу в пиксели.
+            var starSpec = grid.Columns.Select(c => c.Width.IsStar).ToArray();
+            _columnStarSpec[tabKey] = starSpec;
+
             var widths = ServerMonitorColumnWidthsStore.TryLoad(_windowSettings, tabKey);
             if (widths is null)
                 return;
-            _columnWidths[tabKey] = widths;
-            for (var i = 0; i < grid.Columns.Count && i < widths.Length; i++)
+
+            // issue #217.4 (A4): одноразовая миграция загрязнённого состояния — обнуляем
+            // ранее записанные пиксельные ширины XAML-звёздных колонок (порча до 1.0.2.22),
+            // чтобы у пострадавших пользователей таблицы снова растягивались. Массив берётся
+            // из настроек, поэтому очистка сохранится при следующей записи.
+            ServerMonitorColumnWidthsStore.MigrateSavedStarColumns(widths, starSpec);
+
+            // issue #217.3/#217.4 (A3): при восстановлении игнорируем сохранённые значения
+            // звёздных колонок — они остаются звёздными из разметки (таблица растягивается).
+            var minWidths = grid.Columns
+                .Select(c => c.MinWidth > 0 ? c.MinWidth : ServerMonitorColumnWidthsStore.AbsoluteMinWidth)
+                .ToArray();
+            var resolved = ServerMonitorColumnWidthsStore.ResolveLoadWidths(widths, starSpec, minWidths);
+            _columnWidths[tabKey] = resolved;
+            for (var i = 0; i < grid.Columns.Count && i < resolved.Length; i++)
             {
-                var width = widths[i];
+                var width = resolved[i];
                 if (!ServerMonitorColumnWidthsStore.IsValid(width))
-                    continue;
-                var min = grid.Columns[i].MinWidth;
-                if (min > 0 && width < min)
-                    width = min;
+                    continue; // звёздная/невалидная запись — оставляем ширину из разметки
                 grid.Columns[i].Width = new DataGridLength(width);
             }
         }
@@ -646,7 +680,7 @@ namespace Workspace1C
                 _columnDragDiagLogged = true;
             }
 
-            StartColumnDrag(grid, header, boundaryIndex, x);
+            StartColumnDrag(grid, header, boundaryIndex, x, tabKey);
             e.Handled = true;
         }
 
@@ -681,9 +715,24 @@ namespace Workspace1C
         /// Движение и отпускание обрабатываются на гриде (см. <see cref="AttachGridColumnDrag"/>).
         /// </para>
         /// </summary>
-        private void StartColumnDrag(DataGrid grid, System.Windows.Controls.Primitives.DataGridColumnHeader header, int columnIndex, double startX)
+        private void StartColumnDrag(DataGrid grid, System.Windows.Controls.Primitives.DataGridColumnHeader header, int columnIndex, double startX, string tabKey)
         {
             _resizeStartWidths = grid.Columns.Select(c => c.ActualWidth).ToArray();
+            // issue #217.3/#217.4 (A2): звёздные колонки не «замораживаются» в пиксели.
+            // Их веса приводим к текущим фактическим ширинам (в пиксельных единицах), чтобы
+            // дальнейшее изменение веса участвующей колонки воспроизводило пропорции, а
+            // суммарная ширина таблицы не менялась (таблица продолжает растягиваться).
+            _resizeStarSpec = _columnStarSpec.TryGetValue(tabKey, out var spec) && spec.Length == grid.Columns.Count
+                ? spec
+                : grid.Columns.Select(c => c.Width.IsStar).ToArray();
+            for (var j = 0; j < grid.Columns.Count && j < _resizeStarSpec.Length; j++)
+            {
+                if (!_resizeStarSpec[j])
+                    continue;
+                var actual = grid.Columns[j].ActualWidth;
+                if (actual > 0.5)
+                    grid.Columns[j].Width = new DataGridLength(actual, DataGridLengthUnitType.Star);
+            }
             _resizingGrid = grid;
             _resizingHeader = header;
             _resizingColumnIndex = columnIndex;
@@ -734,11 +783,25 @@ namespace Workspace1C
             var newWidths = _resizingWithCtrl && i + 1 < columns.Count
                 ? ServerMonitorColumnWidthsStore.ApplyDragResizePair(_resizeStartWidths, i, _resizeTotalDelta, minWidths)
                 : ServerMonitorColumnWidthsStore.ApplyDragMoveBlock(_resizeStartWidths, i, _resizeTotalDelta, minWidths);
-            // issue #217.3/#217.4: обновляем ширины только участвующих колонок границы.
-            columns[i].Width = new DataGridLength(newWidths[i]);
+            // issue #217.3/#217.4 (A2): исходно звёздная колонка остаётся звёздной — изменение
+            // применяется как звёздный вес (пиксельные единицы), а не как пиксельная ширина;
+            // пиксельная колонка — как раньше. Обновляются только участвующие колонки границы,
+            // суммарная ширина таблицы стабильна (нет «размера всей таблицы»).
+            columns[i].Width = ApplyColumnWidth(newWidths[i], _resizeStarSpec, i);
             if (_resizingWithCtrl && i + 1 < columns.Count)
-                columns[i + 1].Width = new DataGridLength(newWidths[i + 1]);
+                columns[i + 1].Width = ApplyColumnWidth(newWidths[i + 1], _resizeStarSpec, i + 1);
         }
+
+        /// <summary>
+        /// Возвращает <see cref="DataGridLength"/> для колонки по её новой ширине (issue
+        /// #217.3/#217.4, A2): исходно звёздная колонка остаётся звёздной (ширина — звёздный
+        /// вес в пиксельных единицах), иначе — пиксельная. Так таблица не «замораживается»
+        /// в пиксели после драга и продолжает заполнять область окна.
+        /// </summary>
+        private static DataGridLength ApplyColumnWidth(double pixelWidth, bool[] starSpec, int index)
+            => index >= 0 && index < starSpec.Length && starSpec[index]
+                ? new DataGridLength(pixelWidth, DataGridLengthUnitType.Star)
+                : new DataGridLength(pixelWidth);
 
         private void FinishColumnDrag(DataGrid grid, string tabKey)
         {
@@ -756,6 +819,7 @@ namespace Workspace1C
             _resizingHeader = null;
             _resizingColumnIndex = -1;
             _resizeStartWidths = Array.Empty<double>();
+            _resizeStarSpec = Array.Empty<bool>();
             _resizeTotalDelta = 0;
             _resizingActive = false;
         }
@@ -768,9 +832,16 @@ namespace Workspace1C
         /// </summary>
         private void CaptureColumnWidths(DataGrid grid, string tabKey)
         {
-            _columnWidths[tabKey] = grid.Columns
-                .Select(c => c.Width.IsStar || c.Width.IsAuto ? 0.0 : c.ActualWidth)
-                .ToArray();
+            // issue #217.3/#217.4 (A3): признак «исходно звёздная» берём из снимка разметки
+            // (не из текущей ширины: до драга звёздная колонка звёздная, но после нашей
+            // нормализации/применения веса её текущая ширина — тоже звёздная, а до 1.0.2.22
+            // могла быть пиксельной). Звёздные колонки сохраняются нулём — «не сохранять»,
+            // поэтому после перезапуска остаются звёздными (таблица растягивается).
+            var starSpec = _columnStarSpec.TryGetValue(tabKey, out var spec) && spec.Length == grid.Columns.Count
+                ? spec
+                : grid.Columns.Select(c => c.Width.IsStar).ToArray();
+            _columnWidths[tabKey] = ServerMonitorColumnWidthsStore.CaptureForSave(
+                grid.Columns.Select(c => c.ActualWidth).ToArray(), starSpec);
         }
 
         /// <summary>Фиксирует фактические ширины всех четырёх вкладок перед сохранением (issue #75).</summary>
