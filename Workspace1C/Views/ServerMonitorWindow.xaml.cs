@@ -54,22 +54,20 @@ namespace Workspace1C
         private readonly Dictionary<string, double[]> _columnWidths = new();
 
         /// <summary>
-        /// Признак «исходно звёздная колонка» по вкладкам (issue #217.3/#217.4): снимок
+        /// Признак «исходно звёздная колонка» по вкладкам (issue #217): снимок
         /// <c>DataGridColumn.Width.IsStar</c> из разметки, сделанный ДО применения
         /// сохранённых ширин. Нужен, чтобы звёздные колонки не сохранялись и не
-        /// восстанавливались как пиксельные (иначе таблица «замораживалась» и переставала
-        /// растягиваться), и чтобы перетаскивание применялось к ним как изменение
-        /// звёздного веса, а не пиксельной ширины.
+        /// восстанавливались как пиксельные (пишется 0 — «не сохранять»), а их пиксельный
+        /// базис брался из минимума (звёздного заполнения нет, цикл 1.0.2.25).
         /// </summary>
         private readonly Dictionary<string, bool[]> _columnStarSpec = new();
 
         /// <summary>
-        /// Пиксельные БАЗИСЫ колонок по вкладкам (issue #217.5/A2, гибридная модель
-        /// «пиксельный базис + заполнение»): фактическая ширина = базис + доля свободного
-        /// остатка для звёздных колонок. Обычное перетаскивание меняет базис левой колонки,
-        /// правые базисы неизменны (колонки «едут как блок»); Ctrl-перетаскивание — два
-        /// смежных базиса. Заполнение остатка выполняет
-        /// <see cref="ServerMonitorColumnWidthsStore.ComputeLayout"/>.
+        /// Пиксельные БАЗИСЫ колонок по вкладкам (issue #217, цикл 1.0.2.25): фактическая
+        /// ширина колонки = базис (не меньше MinWidth), звёздного заполнения нет. Обычное
+        /// перетаскивание меняет базис левой колонки, правые базисы неизменны (колонки
+        /// «едут как блок»); Ctrl-перетаскивание — два смежных базиса. Пиксельную ширину из
+        /// базиса формирует <see cref="ServerMonitorColumnWidthsStore.ComputeLayout"/>.
         /// </summary>
         private readonly Dictionary<string, double[]> _columnBases = new();
 
@@ -131,9 +129,9 @@ namespace Workspace1C
         private int _resizingColumnIndex = -1;
         private bool _resizingWithCtrl;
         /// <summary>
-        /// Пиксельные базисы колонок на момент старта перетаскивания (issue #217.5):
+        /// Пиксельные базисы колонок на момент старта перетаскивания (issue #217):
         /// обычное перетаскивание меняет только базис ЛЕВОЙ колонки, Ctrl — два смежных;
-        /// результат применяется гибридной компоновкой «базис + заполнение».
+        /// результат применяется ПИКСЕЛЬНОЙ компоновкой <see cref="ApplyColumnLayout"/>.
         /// </summary>
         private double[] _resizeStartBases = Array.Empty<double>();
         /// <summary>
@@ -457,72 +455,47 @@ namespace Workspace1C
 
         private void ApplySavedWidths(DataGrid grid, string tabKey)
         {
-            // issue #217.3/#217.4 (A3): фиксируем «исходно звёздные» колонки по разметке
-            // ДО применения сохранённых ширин (позже признак был бы потерян — сохранённый
-            // пиксель уже заменил бы звёздную ширину). Признак используется при сохранении,
-            // восстановлении и миграции, чтобы звёздные колонки не пинили таблицу в пиксели.
+            // issue #217: фиксируем «исходно звёздные» колонки по разметке ДО применения
+            // сохранённых ширин (позже признак был бы потерян). Признак используется при
+            // сохранении/восстановлении/миграции, чтобы звёздные колонки не сохранялись и
+            // не восстанавливались как пиксели.
             var starSpec = grid.Columns.Select(c => c.Width.IsStar).ToArray();
             _columnStarSpec[tabKey] = starSpec;
 
             var widths = ServerMonitorColumnWidthsStore.TryLoad(_windowSettings, tabKey);
-            if (widths is null)
-                return;
+            if (widths is not null)
+            {
+                // issue #217.4 (A4): одноразовая миграция загрязнённого состояния — обнуляем
+                // ранее записанные пиксельные ширины XAML-звёздных колонок (порча до 1.0.2.22).
+                ServerMonitorColumnWidthsStore.MigrateSavedStarColumns(widths, starSpec);
+            }
 
-            // issue #217.4 (A4): одноразовая миграция загрязнённого состояния — обнуляем
-            // ранее записанные пиксельные ширины XAML-звёздных колонок (порча до 1.0.2.22),
-            // чтобы у пострадавших пользователей таблицы снова растягивались. Массив берётся
-            // из настроек, поэтому очистка сохранится при следующей записи.
-            ServerMonitorColumnWidthsStore.MigrateSavedStarColumns(widths, starSpec);
-
-            // issue #217.3/#217.4 (A3): при восстановлении игнорируем сохранённые значения
-            // звёздных колонок — они остаются звёздными из разметки (таблица растягивается).
             var minWidths = grid.Columns
                 .Select(c => c.MinWidth > 0 ? c.MinWidth : ServerMonitorColumnWidthsStore.AbsoluteMinWidth)
                 .ToArray();
-            var resolved = ServerMonitorColumnWidthsStore.ResolveLoadWidths(widths, starSpec, minWidths);
-            _columnWidths[tabKey] = resolved;
-            for (var i = 0; i < grid.Columns.Count && i < resolved.Length; i++)
-            {
-                var width = resolved[i];
-                if (!ServerMonitorColumnWidthsStore.IsValid(width))
-                    continue; // звёздная/невалидная запись — оставляем ширину из разметки
-                grid.Columns[i].Width = new DataGridLength(width);
-            }
-            // issue #217.5: сбрасываем пиксельные базисы вкладки — они будут пересозданы
-            // из фактических ширин при первом перетаскивании (гибридная модель).
-            _columnBases.Remove(tabKey);
+            // Пиксельные дефолты разметки (звёздные веса дефолтом не являются — им базис
+            // задаёт минимум; звёздного заполнения нет, issue #217).
+            var defaults = grid.Columns.Select(c => c.Width.IsStar ? 0.0 : c.Width.Value).ToArray();
+            // Фактические ширины для сохранения: звёздные — 0 («не сохранять»), пиксельные — значение.
+            _columnWidths[tabKey] = ServerMonitorColumnWidthsStore.ResolveLoadWidths(widths, starSpec, minWidths);
+            // Пиксельные БАЗИСЫ вкладки: пиксельные колонки — сохранённая/дефолтная ширина,
+            // звёздные — минимум. Компоновка применяется СРАЗУ (без растяжения): таблица
+            // занимает сумму базисов; при нехватке ширины справа — пустое поле, при
+            // переполнении — горизонтальная прокрутка.
+            _columnBases[tabKey] = ServerMonitorColumnWidthsStore.ResolveBases(widths, starSpec, defaults, minWidths);
+            ApplyColumnLayout(grid, tabKey);
         }
 
         /// <summary>
-        /// Инициализирует пиксельные БАЗИСЫ вкладки из текущих фактических ширин (issue
-        /// #217.5/A2), если они ещё не заданы: базис = фактическая ширина колонки. Таблица
-        /// к этому моменту разложена (сохранённые пиксельные ширины применены, звёздные
-        /// заполнены), поэтому перетаскивание идёт от текущей компоновки.
+        /// Гарантирует наличие пиксельных БАЗИСОВ вкладки (issue #217, цикл 1.0.2.25), если
+        /// они ещё не заданы при загрузке: пиксельные колонки — сохранённая/дефолтная
+        /// ширина, звёздные — минимум (<see cref="ServerMonitorColumnWidthsStore.ResolveBases"/>).
+        /// Используется как страховка на старте перетаскивания; штатно базисы создаются в
+        /// <see cref="ApplySavedWidths"/>.
         /// </summary>
         private void EnsureBases(DataGrid grid, string tabKey)
         {
             if (_columnBases.TryGetValue(tabKey, out var existing) && existing.Length == grid.Columns.Count)
-                return;
-            _columnBases[tabKey] = grid.Columns
-                .Select(c => c.ActualWidth > 0.5
-                    ? c.ActualWidth
-                    : Math.Max(c.MinWidth, ServerMonitorColumnWidthsStore.AbsoluteMinWidth))
-                .ToArray();
-        }
-
-        /// <summary>
-        /// Применяет гибридную компоновку «пиксельный базис + заполнение» (issue #217.5/A3):
-        /// если сумма базисов не меньше вьюпорта — все колонки пиксельные (таблица шире
-        /// области, горизонтальная прокрутка, правые колонки стоят «блоком»); иначе звёздные
-        /// колонки остаются звёздными (вес = базис) и заполняют свободный остаток — таблица
-        /// растянута на область (сохраняется фикс 217.3/217.4). Каждый базис ограничен снизу
-        /// MinWidth колонки (issue #75: колонки не «схлопываются»).
-        /// </summary>
-        private void ApplyColumnLayout(DataGrid grid, string tabKey)
-        {
-            if (_applyingColumnLayout)
-                return;
-            if (!_columnBases.TryGetValue(tabKey, out var bases) || bases.Length != grid.Columns.Count)
                 return;
             var starSpec = _columnStarSpec.TryGetValue(tabKey, out var spec) && spec.Length == grid.Columns.Count
                 ? spec
@@ -530,31 +503,40 @@ namespace Workspace1C
             var minWidths = grid.Columns
                 .Select(c => c.MinWidth > 0 ? c.MinWidth : ServerMonitorColumnWidthsStore.AbsoluteMinWidth)
                 .ToArray();
-            var overflow = ServerMonitorColumnWidthsStore.IsOverflow(bases, ComputeGridViewport(grid), minWidths);
+            var defaults = grid.Columns.Select(c => c.Width.IsStar ? 0.0 : c.Width.Value).ToArray();
+            _columnBases[tabKey] = ServerMonitorColumnWidthsStore.ResolveBases(
+                ServerMonitorColumnWidthsStore.TryLoad(_windowSettings, tabKey), starSpec, defaults, minWidths);
+        }
+
+        /// <summary>
+        /// Применяет ПИКСЕЛЬНУЮ компоновку колонок (issue #217, цикл 1.0.2.25): каждая
+        /// колонка получает пиксельную ширину = базис, но не меньше MinWidth (issue #75).
+        /// Звёздного заполнения нет — колонки НЕ растягиваются: при Σ width < вьюпорта
+        /// справа остаётся пустое поле, при Σ width > вьюпорта — горизонтальная прокрутка.
+        /// Драг границы меняет только участвующие базисы, поэтому остальные колонки
+        /// сохраняют ширину и сдвигаются как блок.
+        /// </summary>
+        private void ApplyColumnLayout(DataGrid grid, string tabKey)
+        {
+            if (_applyingColumnLayout)
+                return;
+            if (!_columnBases.TryGetValue(tabKey, out var bases) || bases.Length != grid.Columns.Count)
+                return;
+            var minWidths = grid.Columns
+                .Select(c => c.MinWidth > 0 ? c.MinWidth : ServerMonitorColumnWidthsStore.AbsoluteMinWidth)
+                .ToArray();
+            var layout = ServerMonitorColumnWidthsStore.ComputeLayout(bases, minWidths);
             _applyingColumnLayout = true;
             try
             {
-                for (var i = 0; i < grid.Columns.Count && i < bases.Length; i++)
-                {
-                    var width = Math.Max(bases[i], minWidths[i]);
-                    grid.Columns[i].Width = starSpec.Length > i && starSpec[i] && !overflow
-                        ? new DataGridLength(width, DataGridLengthUnitType.Star)
-                        : new DataGridLength(width);
-                }
+                for (var i = 0; i < grid.Columns.Count && i < layout.Length; i++)
+                    grid.Columns[i].Width = new DataGridLength(layout[i]);
             }
             finally
             {
                 _applyingColumnLayout = false;
             }
         }
-
-        /// <summary>
-        /// Ширина области колонок грида (вьюпорт, issue #217.5): фактическая ширина грида;
-        /// до компоновки (0) — 0 (компоновка считается «не измерена»). Точность у границы
-        /// «вписано ↔ прокрутка» не критична: при равенстве свободный остаток близок к нулю.
-        /// </summary>
-        private static double ComputeGridViewport(DataGrid grid)
-            => grid.ActualWidth > 0.5 ? grid.ActualWidth : 0;
 
         /// <summary>
         /// Отслеживает изменение ширины колонок гридов (issue #75): на каждый загруженный
@@ -578,14 +560,9 @@ namespace Workspace1C
             // вкладок — прежний перехват на заголовках через генератор контейнеров
             // в реальном приложении не срабатывал (см. AttachGridColumnDrag).
             AttachGridColumnDrag(grid, tabKey);
-            // issue #217.5: при изменении ширины грида пересчитываем гибридную компоновку
-            // (переход «заполнение ↔ горизонтальная прокрутка») — только если пиксельные
-            // базисы вкладки уже инициализированы (после первого перетаскивания).
-            grid.SizeChanged += (_, _) =>
-            {
-                if (_columnBases.ContainsKey(tabKey))
-                    ApplyColumnLayout(grid, tabKey);
-            };
+            // issue #217 (цикл 1.0.2.25): пересчёт компоновки по SizeChanged УБРАН — колонки
+            // пиксельные и НЕ растягиваются при изменении ширины окна; ширина таблицы не
+            // «прыгает» и не переключает режим на пороге.
             grid.Loaded += (_, _) =>
             {
                 // Заголовки материализуются после первичной компоновки — обрабатываем
@@ -804,11 +781,11 @@ namespace Workspace1C
         /// Начало перетаскивания границы колонки (issue #75): фиксируем стартовые
         /// фактические ширины всех колонок (для Ctrl-режима нужна вся пара).
         /// <para>
-        /// issue #217.3/#217.4: звёздные колонки НЕ «замораживаются» в пиксели (регрессия
-        /// механизма #75, триггер — звёздные колонки «Сеансов» из 1.0.2.21). Раньше здесь
-        /// все <c>*</c>-колонки заменялись на <c>ActualWidth</c>, после чего таблица
-        /// переставала растягиваться, а перетаскивание меняло суммарную ширину. Теперь
-        /// фиксируются только стартовые фактические ширины — звёздные остаются звёздными.
+        /// issue #217 (цикл 1.0.2.25): старт перетаскивания фиксирует ПИКСЕЛЬНЫЕ БАЗИСЫ
+        /// вкладки (пиксельные — сохранённая/дефолтная ширина, звёздные — минимум) и не
+        /// пересчитывает раскладку: обычное перетаскивание меняет только базис левой колонки
+        /// (правые «едут как блок»), Ctrl — два смежных (сумма пары постоянна). Звёздного
+        /// заполнения нет — колонки пиксельные и не растягиваются.
         /// </para>
         /// <para>
         /// Мышь захватывается ГРИДОМ (а не заголовком): грид стабилен, а заголовки
@@ -818,12 +795,12 @@ namespace Workspace1C
         /// </summary>
         private void StartColumnDrag(DataGrid grid, System.Windows.Controls.Primitives.DataGridColumnHeader header, int columnIndex, double startX, string tabKey)
         {
-            // issue #217.5 (A3): гибридная модель «пиксельный базис + заполнение». Базисы
-            // вкладки берём из фактических ширин (инициализируются один раз); обычное
-            // перетаскивание меняет только базис ЛЕВОЙ колонки — правые базисы неизменны и
-            // «едут как блок» (при переполнении появляется горизонтальная прокрутка); с Ctrl
-            // меняются два смежных базиса (сумма постоянна). Компоновку выполняет
-            // ApplyColumnLayout (звёздные колонки остаются звёздными и заполняют остаток).
+            // issue #217 (цикл 1.0.2.25): базисы вкладки (пиксельные — сохранённая/дефолтная
+            // ширина, звёздные — минимум) заданы при загрузке (ApplySavedWidths); EnsureBases
+            // — страховка. Обычное перетаскивание меняет только базис ЛЕВОЙ колонки — правые
+            // базисы неизменны и «едут как блок» (при переполнении появляется горизонтальная
+            // прокрутка); с Ctrl меняются два смежных базиса (сумма постоянна). Компоновку
+            // выполняет ApplyColumnLayout (пиксельные ширины, без растяжения).
             EnsureBases(grid, tabKey);
             _resizingTabKey = tabKey;
             _resizeStartBases = (double[])_columnBases[tabKey].Clone();
@@ -859,10 +836,10 @@ namespace Workspace1C
         /// перетаскивание — <see cref="ServerMonitorColumnWidthsStore.ApplyDragMoveBlock"/>,
         /// с Ctrl — <see cref="ServerMonitorColumnWidthsStore.ApplyDragResizePair"/>.
         /// <para>
-        /// issue #217.3/#217.4: применяются ширины ТОЛЬКО участвующих колонок границы —
-        /// остальные (в т.ч. звёздные) не трогаются, поэтому суммарная ширина таблицы
-        /// стабильна (нет «размера всей таблицы»), а звёздные колонки остаются звёздными
-        /// (таблица продолжает растягиваться при изменении ширины окна).
+        /// issue #217: меняются базисы ТОЛЬКО участвующих колонок границы — остальные
+        /// (в т.ч. бывшие звёздные) не трогаются и «едут как блок»; колонки пиксельные и не
+        /// растягиваются, поэтому суммарная ширина таблицы стабильна (нет «размера всей
+        /// таблицы»).
         /// </para>
         /// </summary>
         private void UpdateColumnDrag(DataGrid grid, double currentX)
@@ -879,7 +856,7 @@ namespace Workspace1C
             var minWidths = columns.Select(c => c.MinWidth > 0 ? c.MinWidth : ServerMonitorColumnWidthsStore.AbsoluteMinWidth).ToArray();
             // issue #217.5: обычное перетаскивание — блочный сдвиг (меняется базис только
             // левой колонки, правые «едут как блок»); Ctrl — два смежных базиса (сумма
-            // постоянна). Результат применяется гибридной компоновкой «базис + заполнение».
+            // постоянна). Результат применяется пиксельной компоновкой (без растяжения).
             var newBases = _resizingWithCtrl && i + 1 < columns.Count
                 ? ServerMonitorColumnWidthsStore.ApplyDragResizePair(_resizeStartBases, i, _resizeTotalDelta, minWidths)
                 : ServerMonitorColumnWidthsStore.ApplyDragMoveBlock(_resizeStartBases, i, _resizeTotalDelta, minWidths);
@@ -916,17 +893,15 @@ namespace Workspace1C
 
         /// <summary>
         /// Фиксирует фактические ширины колонок грида по ключу вкладки (issue #75).
-        /// Гибкие колонки (*/Auto) записываются нулём — «не сохранять»: восстановление
-        /// оставит такой колонке дефолтную (звёздную) ширину из разметки, и она
-        /// продолжит занимать свободное место окна.
+        /// Гибкие колонки (*/Auto) записываются нулём — «не сохранять»: при восстановлении
+        /// базис такой колонки берётся из минимума (звёздного заполнения нет).
         /// </summary>
         private void CaptureColumnWidths(DataGrid grid, string tabKey)
         {
-            // issue #217.3/#217.4 (A3): признак «исходно звёздная» берём из снимка разметки
-            // (не из текущей ширины: до драга звёздная колонка звёздная, но после нашей
-            // нормализации/применения веса её текущая ширина — тоже звёздная, а до 1.0.2.22
-            // могла быть пиксельной). Звёздные колонки сохраняются нулём — «не сохранять»,
-            // поэтому после перезапуска остаются звёздными (таблица растягивается).
+            // issue #217 (A3): признак «исходно звёздная» берём из снимка разметки (не из
+            // текущей ширины — после пиксельной компоновки текущая ширина звёздной колонки
+            // уже пиксельная). Звёздные колонки сохраняются нулём — «не сохранять»; при
+            // восстановлении их базис берётся из минимума.
             var starSpec = _columnStarSpec.TryGetValue(tabKey, out var spec) && spec.Length == grid.Columns.Count
                 ? spec
                 : grid.Columns.Select(c => c.Width.IsStar).ToArray();

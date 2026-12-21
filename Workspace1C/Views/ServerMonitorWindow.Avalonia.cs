@@ -976,16 +976,13 @@ namespace Workspace1C
             // Текущие ширины колонок (issue #3, 7OH 17.10): общие для шапки и всех строк,
             // меняются перетаскиванием границы заголовка. Строки создаются шаблоном и
             // получают ширины отсюда — свои ColumnDefinitions построителей перекрываются.
-            // issue #75: при наличии сохранённых ширин вкладки они применяются (пиксельные),
-            // иначе — дефолтные ширины из спецификации колонки (звёздные делят свободное место).
-            var widths = ResolveTableWidths(tabKey, columns);
+            // issue #217 (цикл 1.0.2.25): ПИКСЕЛЬНЫЕ базисы колонок — пиксельные колонки
+            // (сохранённая/дефолтная ширина), звёздные — минимум. Звёздного заполнения нет:
+            // таблица занимает сумму базисов, при нехватке ширины справа — пустое поле, при
+            // переполнении — горизонтальная прокрутка. Общие для шапки и всех строк.
+            var bases = ResolveBases(tabKey, columns);
+            var widths = bases.Select(b => new GridLength(b, GridUnitType.Pixel)).ToArray();
             var liveRows = new List<WeakReference<Grid>>();
-            // issue #217.5 (A4): пиксельные базисы колонок (гибридная модель «базис +
-            // заполнение»). Инициализируются из фактических ширин при первом перетаскивании;
-            // звёздные колонки при отсутствии переполнения остаются звёздными и заполняют
-            // свободный остаток (таблица растягивается), при переполнении — горизонтальная
-            // прокрутка. Общие для всех строк и шапки (как и widths).
-            double[]? bases = null;
             double[]? startBases = null;
             var applyingBases = false;
             Grid? headerGridRef = null;
@@ -1033,28 +1030,20 @@ namespace Workspace1C
                 UpdateTableMinWidth();
             }
 
-            // issue #217.5 (A4): применяет гибридную компоновку «пиксельный базис +
-            // заполнение» — при переполнении вьюпорта все колонки пиксельные (прокрутка,
-            // правые колонки стоят «блоком»), иначе звёздные колонки остаются звёздными
-            // (вес = базис) и заполняют свободный остаток (таблица растянута, фикс 217.3/217.4).
+            // issue #217 (цикл 1.0.2.25): применяет ПИКСЕЛЬНУЮ компоновку колонок — каждая
+            // колонка получает ширину = базис, не меньше MinWidth (issue #75). Звёздного
+            // заполнения нет: колонки НЕ растягиваются (паритет с WPF).
             void ApplyBases()
             {
-                if (applyingBases || bases is null)
+                if (applyingBases)
                     return;
-                var starSpec = columns.Select(c => c.Width.IsStar).ToArray();
                 var minWidths = columns.Select(c => (double)Math.Max(30, c.MinWidth)).ToArray();
-                var overflow = ServerMonitorColumnWidthsStore.IsOverflow(
-                    bases, tableScroll?.Viewport.Width ?? 0, minWidths);
+                var layout = ServerMonitorColumnWidthsStore.ComputeLayout(bases, minWidths);
                 applyingBases = true;
                 try
                 {
-                    for (var i = 0; i < widths.Length && i < columns.Count && i < bases.Length; i++)
-                    {
-                        var w = Math.Max(bases[i], minWidths[i]);
-                        widths[i] = starSpec[i] && !overflow
-                            ? new GridLength(w, GridUnitType.Star)
-                            : new GridLength(w, GridUnitType.Pixel);
-                    }
+                    for (var i = 0; i < widths.Length && i < layout.Length; i++)
+                        widths[i] = new GridLength(layout[i], GridUnitType.Pixel);
                 }
                 finally
                 {
@@ -1256,13 +1245,12 @@ namespace Workspace1C
                     startX = e.GetPosition(headerGrid).X;
                     startWidths = headerGrid.ColumnDefinitions.Select(d => d.ActualWidth).ToArray();
                     ctrlMode = e.KeyModifiers.HasFlag(Avalonia.Input.KeyModifiers.Control);
-                    // issue #217.5 (A4): гибридная модель «пиксельный базис + заполнение».
-                    // Базисы вкладки инициализируются из текущих фактических ширин (один раз);
-                    // обычное перетаскивание меняет только базис ЛЕВОЙ колонки — правые базисы
-                    // неизменны и «едут как блок» (при переполнении появляется горизонтальная
-                    // прокрутка); с Ctrl меняются два смежных базиса (сумма постоянна).
-                    if (bases is null)
-                        bases = (double[])startWidths.Clone();
+                    // issue #217 (цикл 1.0.2.25): базисы вкладки заданы при построении таблицы
+                    // (пиксельные — сохранённая/дефолтная ширина, звёздные — минимум; без
+                    // заполнения). Обычное перетаскивание меняет только базис ЛЕВОЙ колонки —
+                    // правые базисы неизменны и «едут как блок» (при переполнении появляется
+                    // горизонтальная прокрутка); с Ctrl меняются два смежных базиса (сумма
+                    // постоянна).
                     startBases = (double[])bases.Clone();
                     // issue #75 (репорт 7OH от 2026-10-30): индекс границы определяется
                     // ПО КООРДИНАТЕ X клика той же чистой функцией, что и в WPF
@@ -1287,10 +1275,10 @@ namespace Workspace1C
                 };
                 grip.PointerMoved += (_, e) =>
                 {
-                    if (!dragging || bases is null || startBases is null)
+                    if (!dragging || startBases is null)
                         return;
                     var dx = e.GetPosition(headerGrid).X - startX;
-                    // issue #217.5: обычное перетаскивание — блочный сдвиг (меняется базис
+                    // issue #217: обычное перетаскивание — блочный сдвиг (меняется базис
                     // только левой колонки, правые «едут как блок»); с Ctrl — два смежных
                     // базиса (сумма постоянна). Минимальные ширины не дают сжать заголовок.
                     var minWidths = columns.Select(c => (double)Math.Max(30, c.MinWidth)).ToArray();
@@ -1314,7 +1302,7 @@ namespace Workspace1C
                     e?.Pointer.Capture(null);
                     // issue #75: фиксируем фактические ширины вкладки — при закрытии окна
                     // они сохранятся в настройки (переживают закрытие программы). Гибкие
-                    // колонки записываются нулём («не сохранять» — останутся звёздными).
+                    // колонки записываются нулём («не сохранять» — базис из минимума).
                     if (tabKey is not null)
                     {
                         // issue #217.3/#217.4 (A3): звёздные колонки (по спецификации) сохраняются
@@ -1371,15 +1359,11 @@ namespace Workspace1C
                 Content = dock
             };
             tableScroll = scroll;
+            // issue #217 (цикл 1.0.2.25): при изменении вьюпорта обновляем только минимальную
+            // ширину контента (для горизонтальной прокрутки). Пересчёта звёздного заполнения
+            // нет — колонки пиксельные и не растягиваются.
             scroll.GetObservable(ScrollViewer.ViewportProperty)
-                .Subscribe(new PropertyObserver<Size>(_ =>
-                {
-                    UpdateTableMinWidth();
-                    // issue #217.5: пересчёт «заполнение ↔ горизонтальная прокрутка» при
-                    // изменении вьюпорта (окно растёт — звёздные колонки снова заполняют).
-                    if (bases is not null)
-                        ApplyBases();
-                }));
+                .Subscribe(new PropertyObserver<Size>(_ => UpdateTableMinWidth()));
             // Применяем ширины/минимумы после создания контейнеров прокрутки.
             ApplyWidths();
             // issue #205, пожелание 1: постоянная рамка таблицы вкладки (паритет с WPF
@@ -1389,14 +1373,15 @@ namespace Workspace1C
         }
 
         /// <summary>
-        /// Собирает стартовые ширины колонок вкладки (issue #75): сохранённые пиксельные
-        /// ширины (валидные и не меньше минимума) либо дефолтные из спецификации колонки —
-        /// гибкие остаются звёздными и делят свободное место окна.
+        /// Формирует ПИКСЕЛЬНЫЕ БАЗИСЫ колонок вкладки (issue #217, цикл 1.0.2.25): пиксельные
+        /// колонки — сохранённая (валидная, не меньше минимума) либо дефолтная ширина
+        /// спецификации; звёздные — минимум. Звёздного заполнения нет (паритет с WPF).
+        /// Признак «исходно звёздная» берётся из спецификации (<see cref="TableColumn.Width"/>);
+        /// сохранённый пиксель звёздной колонки игнорируется
+        /// (<see cref="ServerMonitorColumnWidthsStore.ResolveBases"/>).
         /// </summary>
-        private GridLength[] ResolveTableWidths(string? tabKey, IReadOnlyList<TableColumn> columns)
+        private double[] ResolveBases(string? tabKey, IReadOnlyList<TableColumn> columns)
         {
-            // issue #217.3/#217.4 (A3): признак «исходно звёздная» — из спецификации колонки
-            // (TableColumn.Width.IsStar). Звёздные колонки не восстанавливаются как пиксели.
             var starSpec = columns.Select(c => c.Width.IsStar).ToArray();
             var saved = tabKey is not null
                 ? ServerMonitorColumnWidthsStore.TryLoad(_windowSettings, tabKey)
@@ -1404,20 +1389,12 @@ namespace Workspace1C
             if (saved is not null && tabKey is not null)
             {
                 // issue #217.4 (A4): одноразовая миграция — обнуляем ранее записанные
-                // пиксельные ширины XAML-звёздных колонок, чтобы таблица снова растягивалась.
+                // пиксельные ширины XAML-звёздных колонок (порча до 1.0.2.22).
                 ServerMonitorColumnWidthsStore.MigrateSavedStarColumns(saved, starSpec);
             }
             var minWidths = columns.Select(c => c.MinWidth).ToArray();
-            var resolved = ServerMonitorColumnWidthsStore.ResolveLoadWidths(saved, starSpec, minWidths);
-            var result = new GridLength[columns.Count];
-            for (var i = 0; i < columns.Count; i++)
-            {
-                // звёздная/невалидная запись — ширина из спецификации (звёздная).
-                result[i] = ServerMonitorColumnWidthsStore.IsValid(resolved[i])
-                    ? new GridLength(resolved[i], GridUnitType.Pixel)
-                    : columns[i].Width;
-            }
-            return result;
+            var defaults = columns.Select(c => c.Width.IsStar ? 0.0 : c.Width.Value).ToArray();
+            return ServerMonitorColumnWidthsStore.ResolveBases(saved, starSpec, defaults, minWidths);
         }
 
         /// <summary>
@@ -1681,12 +1658,12 @@ namespace Workspace1C
         };
 
         /// <summary>
-        /// Колонки вкладки «Сеансы». issue #217: колонки звёздные (кроме колонки-индикатора
-        /// «Блок.») с компактными <c>MinWidth</c> (Σ MinWidth ≈ 990 px < области вкладки) —
-        /// свободная ширина распределяется по столбцам и таблица масштабируется при изменении
-        /// размера окна (паритет с вкладками «Соединения»/«Блокировки»). Нижний предел не даёт
-        /// колонкам «схлопнуться» (issue #75), длинный заголовок при узкой колонке обрезается
-        /// многоточием (TextTrimming в шапке, см. <see cref="BuildSortableTable"/>).
+        /// Колонки вкладки «Сеансы». issue #217: колонки звёздные по спецификации (кроме
+        /// колонки-индикатора «Блок.») с компактными <c>MinWidth</c>. Спецификация задаёт
+        /// «вес» и нижний предел; фактическую ПИКСЕЛЬНУЮ ширину (без растяжения, цикл
+        /// 1.0.2.25) формирует <see cref="BuildSortableTable"/> (базисы + ApplyWidths).
+        /// Нижний предел не даёт колонкам «схлопнуться» (issue #75), длинный заголовок при
+        /// узкой колонке обрезается многоточием (TextTrimming в шапке).
         /// </summary>
         private static readonly IReadOnlyList<TableColumn> SessionColumns = new[]
         {

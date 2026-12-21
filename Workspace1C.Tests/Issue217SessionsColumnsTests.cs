@@ -10,12 +10,12 @@ namespace Workspace1C.Tests;
 
 /// <summary>
 /// Разметочные тесты issue #217 (подпункт «вкладка Сеансы» окна «Серверы 1С»): колонки
-/// вкладки «Сеансы» в обеих оболочках (WPF XAML + Avalonia-код) переведены в звёздные
-/// (кроме колонки-индикатора «Блок.») и имеют компактный <c>MinWidth</c>, так что суммарный
-/// минимум <c>Σ MinWidth ≈ 990 px ≤ 1000 px</c> меньше области вкладок — свободная ширина
-/// распределяется по столбцам и таблица масштабируется при изменении размера окна (паритет
-/// с вкладками «Соединения»/«Блокировки»). Проверяются инварианты #217 и неизменность
-/// поведения #75/#324 (локальность изменения).
+/// вкладки «Сеансы» в обеих оболочках (WPF XAML + Avalonia-код) объявлены звёздными
+/// (кроме колонки-индикатора «Блок.») и имеют компактный <c>MinWidth</c>; фактическая
+/// ПИКСЕЛЬНАЯ ширина приложения формируется без звёздного заполнения (цикл 1.0.2.25,
+/// «без растяжения») — спецификация задаёт вес и нижний предел. Проверяются инварианты
+/// #217 и неизменность поведения #75/#324 (локальность изменения, состав колонок,
+/// высота строки).
 /// </summary>
 public sealed class Issue217SessionsColumnsTests
 {
@@ -331,20 +331,21 @@ public sealed class Issue217SessionsColumnsTests
     // ===================== #217.3/#217.4: отсутствие регрессии растяжения =====================
 
     [Fact]
-    public void Wpf_ColumnDrag_DoesNotFreezeStarColumnsToPixels()
+    public void Wpf_ColumnDrag_UsesPixelLayout_NoStarFilling()
     {
         var source = ReadProjectFile(Path.Combine("Workspace1C", "Views", "ServerMonitorWindow.xaml.cs"));
 
-        // issue #217.5: драг работает на ПИКСЕЛЬНЫХ БАЗИСАХ (гибридная модель). Звёздные
-        // колонки при отсутствии переполнения остаются звёздными (заполняют остаток) —
-        // «заморозки» в пиксели навсегда нет, таблица продолжает растягиваться.
+        // issue #217 (цикл 1.0.2.25): колонки ПИКСЕЛЬНЫЕ — звёздного заполнения нет
+        // (DataGridLengthUnitType.Star в компоновке не используется), поэтому таблица и
+        // колонки НЕ растягиваются; драг работает на пиксельных базисах.
+        Assert.DoesNotContain("DataGridLengthUnitType.Star", source, StringComparison.Ordinal);
         Assert.DoesNotContain(
             "grid.Columns[j].Width = new DataGridLength(grid.Columns[j].ActualWidth)", source,
             StringComparison.Ordinal);
+        Assert.Contains("ServerMonitorColumnWidthsStore.ComputeLayout(bases, minWidths)", source, StringComparison.Ordinal);
+        Assert.Contains("new DataGridLength(layout[i])", source, StringComparison.Ordinal);
         Assert.Contains("EnsureBases(grid, tabKey);", source, StringComparison.Ordinal);
         Assert.Contains("_resizeStartBases = (double[])_columnBases[tabKey].Clone();", source, StringComparison.Ordinal);
-        Assert.Contains("new DataGridLength(width, DataGridLengthUnitType.Star)", source, StringComparison.Ordinal);
-        Assert.Contains("ServerMonitorColumnWidthsStore.IsOverflow(", source, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -384,20 +385,20 @@ public sealed class Issue217SessionsColumnsTests
     }
 
     [Fact]
-    public void Avalonia_ColumnDrag_DoesNotFreezeStarColumnsToPixels()
+    public void Avalonia_ColumnDrag_UsesPixelLayout_NoStarFilling()
     {
         var source = AvaloniaSource();
 
-        // issue #217.5: драг работает на ПИКСЕЛЬНЫХ БАЗИСАХ (гибридная модель). Звёздные
-        // колонки при отсутствии переполнения остаются звёздными (паритет с WPF).
+        // issue #217 (цикл 1.0.2.25): компоновка ПИКСЕЛЬНАЯ — звёздного заполнения нет
+        // (в ApplyBases GridUnitType.Star не используется), паритет с WPF.
         Assert.DoesNotContain(
             "widths[j] = new GridLength(headerGrid.ColumnDefinitions[j].ActualWidth, GridUnitType.Pixel)",
             source, StringComparison.Ordinal);
         Assert.DoesNotContain("widths[j] = new GridLength(newWidths[j]", source, StringComparison.Ordinal);
-        Assert.Contains("bases = (double[])startWidths.Clone();", source, StringComparison.Ordinal);
+        Assert.Contains("startBases = (double[])bases.Clone();", source, StringComparison.Ordinal);
         Assert.Contains("ApplyBases();", source, StringComparison.Ordinal);
-        Assert.Contains("new GridLength(w, GridUnitType.Star)", source, StringComparison.Ordinal);
-        Assert.Contains("ServerMonitorColumnWidthsStore.IsOverflow(", source, StringComparison.Ordinal);
+        Assert.Contains("ServerMonitorColumnWidthsStore.ComputeLayout(bases, minWidths)", source, StringComparison.Ordinal);
+        Assert.Contains("widths[i] = new GridLength(layout[i], GridUnitType.Pixel);", source, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -405,12 +406,13 @@ public sealed class Issue217SessionsColumnsTests
     {
         var source = AvaloniaSource();
 
-        // A3: звёздные колонки сохраняются нулём через CaptureForSave (по спецификации).
+        // issue #217: звёздные колонки сохраняются нулём через CaptureForSave (по спецификации).
         Assert.Contains("ServerMonitorColumnWidthsStore.CaptureForSave(", source, StringComparison.Ordinal);
-        // A4: миграция загрязнённого состояния при восстановлении.
+        // issue #217.4: миграция загрязнённого состояния при восстановлении.
         Assert.Contains("ServerMonitorColumnWidthsStore.MigrateSavedStarColumns(", source, StringComparison.Ordinal);
-        // A3: восстановление звёздных колонок как пикселей исключено.
-        Assert.Contains("ServerMonitorColumnWidthsStore.ResolveLoadWidths(", source, StringComparison.Ordinal);
+        // issue #217: базисы формируются без восстановления звёздных колонок как пикселей
+        // (звёздные — минимум; сохранённый пиксель звёздной колонки игнорируется).
+        Assert.Contains("ServerMonitorColumnWidthsStore.ResolveBases(", source, StringComparison.Ordinal);
     }
 
     // ===================== #217.1: панель фильтра приложений на «Сеансах» =====================
