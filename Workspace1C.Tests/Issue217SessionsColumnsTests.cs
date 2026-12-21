@@ -335,14 +335,16 @@ public sealed class Issue217SessionsColumnsTests
     {
         var source = ReadProjectFile(Path.Combine("Workspace1C", "Views", "ServerMonitorWindow.xaml.cs"));
 
-        // issue #217.3/#217.4 (A2): звёздные колонки НЕ «замораживаются» в пиксели — их
-        // веса приводятся к фактическим ширинам как ЗВЁЗДНЫЕ (таблица растягивается).
+        // issue #217.5: драг работает на ПИКСЕЛЬНЫХ БАЗИСАХ (гибридная модель). Звёздные
+        // колонки при отсутствии переполнения остаются звёздными (заполняют остаток) —
+        // «заморозки» в пиксели навсегда нет, таблица продолжает растягиваться.
         Assert.DoesNotContain(
             "grid.Columns[j].Width = new DataGridLength(grid.Columns[j].ActualWidth)", source,
             StringComparison.Ordinal);
-        Assert.Contains("new DataGridLength(actual, DataGridLengthUnitType.Star)", source, StringComparison.Ordinal);
-        // Драг применяет ширину исходно звёздной колонки как звёздный вес, не пиксель.
-        Assert.Contains("new DataGridLength(pixelWidth, DataGridLengthUnitType.Star)", source, StringComparison.Ordinal);
+        Assert.Contains("EnsureBases(grid, tabKey);", source, StringComparison.Ordinal);
+        Assert.Contains("_resizeStartBases = (double[])_columnBases[tabKey].Clone();", source, StringComparison.Ordinal);
+        Assert.Contains("new DataGridLength(width, DataGridLengthUnitType.Star)", source, StringComparison.Ordinal);
+        Assert.Contains("ServerMonitorColumnWidthsStore.IsOverflow(", source, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -350,12 +352,13 @@ public sealed class Issue217SessionsColumnsTests
     {
         var source = ReadProjectFile(Path.Combine("Workspace1C", "Views", "ServerMonitorWindow.xaml.cs"));
 
-        // Ресайз меняет ТОЛЬКО участвующие колонки — суммарная ширина таблицы стабильна
-        // (нет «размера всей таблицы»); исходно звёздные остаются звёздными (ApplyColumnWidth).
-        Assert.Contains("columns[i].Width = ApplyColumnWidth(newWidths[i], _resizeStarSpec, i);", source, StringComparison.Ordinal);
-        Assert.Contains("columns[i + 1].Width = ApplyColumnWidth(newWidths[i + 1], _resizeStarSpec, i + 1);", source, StringComparison.Ordinal);
-        // Прежний цикл «применить ко ВСЕМ колонкам» (columns[j]) удалён.
-        Assert.DoesNotContain("columns[j].Width", source, StringComparison.Ordinal);
+        // issue #217.5: обычное перетаскивание меняет базис ТОЛЬКО левой колонки границы
+        // (правые «едут как блок»), Ctrl — два смежных базиса (сумма постоянна); компоновка
+        // применяется единым ApplyColumnLayout.
+        Assert.Contains("ServerMonitorColumnWidthsStore.ApplyDragMoveBlock(_resizeStartBases, i, _resizeTotalDelta, minWidths)", source, StringComparison.Ordinal);
+        Assert.Contains("ServerMonitorColumnWidthsStore.ApplyDragResizePair(_resizeStartBases, i, _resizeTotalDelta, minWidths)", source, StringComparison.Ordinal);
+        Assert.Contains("_columnBases[_resizingTabKey] = newBases;", source, StringComparison.Ordinal);
+        Assert.Contains("ApplyColumnLayout(grid, _resizingTabKey);", source, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -385,15 +388,16 @@ public sealed class Issue217SessionsColumnsTests
     {
         var source = AvaloniaSource();
 
-        // issue #217.3/#217.4 (A2): без «заморозки» звёздных колонок в пиксели (паритет с WPF).
+        // issue #217.5: драг работает на ПИКСЕЛЬНЫХ БАЗИСАХ (гибридная модель). Звёздные
+        // колонки при отсутствии переполнения остаются звёздными (паритет с WPF).
         Assert.DoesNotContain(
             "widths[j] = new GridLength(headerGrid.ColumnDefinitions[j].ActualWidth, GridUnitType.Pixel)",
             source, StringComparison.Ordinal);
         Assert.DoesNotContain("widths[j] = new GridLength(newWidths[j]", source, StringComparison.Ordinal);
-        // Обновляются только участвующие колонки границы; звёздные остаются звёздными.
-        Assert.Contains("ToColumnLength(newWidths[dragIndex], columns, dragIndex)", source, StringComparison.Ordinal);
-        Assert.Contains("ToColumnLength(newWidths[dragIndex + 1], columns, dragIndex + 1)", source, StringComparison.Ordinal);
-        Assert.Contains("new GridLength(pixelWidth, GridUnitType.Star)", source, StringComparison.Ordinal);
+        Assert.Contains("bases = (double[])startWidths.Clone();", source, StringComparison.Ordinal);
+        Assert.Contains("ApplyBases();", source, StringComparison.Ordinal);
+        Assert.Contains("new GridLength(w, GridUnitType.Star)", source, StringComparison.Ordinal);
+        Assert.Contains("ServerMonitorColumnWidthsStore.IsOverflow(", source, StringComparison.Ordinal);
     }
 
     [Fact]

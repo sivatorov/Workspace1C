@@ -64,6 +64,30 @@ namespace Workspace1C
         private readonly Dictionary<string, bool[]> _columnStarSpec = new();
 
         /// <summary>
+        /// Пиксельные БАЗИСЫ колонок по вкладкам (issue #217.5/A2, гибридная модель
+        /// «пиксельный базис + заполнение»): фактическая ширина = базис + доля свободного
+        /// остатка для звёздных колонок. Обычное перетаскивание меняет базис левой колонки,
+        /// правые базисы неизменны (колонки «едут как блок»); Ctrl-перетаскивание — два
+        /// смежных базиса. Заполнение остатка выполняет
+        /// <see cref="ServerMonitorColumnWidthsStore.ComputeLayout"/>.
+        /// </summary>
+        private readonly Dictionary<string, double[]> _columnBases = new();
+
+        /// <summary>
+        /// Защита от рекурсии при применении компоновки колонок (issue #217.5): установка
+        /// <c>Width</c> колонок из обработчика <c>SizeChanged</c> грида не должна повторно
+        /// запускать пересчёт компоновки.
+        /// </summary>
+        private bool _applyingColumnLayout;
+
+        /// <summary>
+        /// Элемент, находившийся в фокусе до начала перетаскивания границы (issue #217.5,
+        /// репорт [15] RafaIS: «фокус сбрасывается при нажатии мышки при перетаскивании
+        /// поля»). Восстанавливается после завершения перетаскивания.
+        /// </summary>
+        private System.Windows.IInputElement? _focusBeforeDrag;
+
+        /// <summary>
         /// Заголовки, к которым уже привязано отслеживание ширины (issue #75): заголовки
         /// пересоздаются при переключении вкладок, повторные подписки на один экземпляр не нужны.
         /// </summary>
@@ -106,14 +130,17 @@ namespace Workspace1C
         private System.Windows.Controls.Primitives.DataGridColumnHeader? _resizingHeader;
         private int _resizingColumnIndex = -1;
         private bool _resizingWithCtrl;
-        private double[] _resizeStartWidths = Array.Empty<double>();
         /// <summary>
-        /// Признак «исходно звёздная» для колонок текущего перетаскивания (issue
-        /// #217.3/#217.4): для таких колонок новая ширина применяется как звёздный вес
-        /// (в пиксельных единицах), а не как пиксельная ширина, поэтому таблица не
-        /// «замораживается» в пиксели и продолжает заполнять область окна.
+        /// Пиксельные базисы колонок на момент старта перетаскивания (issue #217.5):
+        /// обычное перетаскивание меняет только базис ЛЕВОЙ колонки, Ctrl — два смежных;
+        /// результат применяется гибридной компоновкой «базис + заполнение».
         /// </summary>
-        private bool[] _resizeStarSpec = Array.Empty<bool>();
+        private double[] _resizeStartBases = Array.Empty<double>();
+        /// <summary>
+        /// Ключ вкладки текущего перетаскивания (issue #217.5): нужен, чтобы обновлять
+        /// пиксельные базисы вкладки при движении границы.
+        /// </summary>
+        private string _resizingTabKey = string.Empty;
         private double _resizeTotalDelta;
         /// <summary>Начальная горизонтальная позиция мыши в заголовке (перетаскивание, issue #75).</summary>
         private double _resizeStartX;
@@ -461,7 +488,73 @@ namespace Workspace1C
                     continue; // звёздная/невалидная запись — оставляем ширину из разметки
                 grid.Columns[i].Width = new DataGridLength(width);
             }
+            // issue #217.5: сбрасываем пиксельные базисы вкладки — они будут пересозданы
+            // из фактических ширин при первом перетаскивании (гибридная модель).
+            _columnBases.Remove(tabKey);
         }
+
+        /// <summary>
+        /// Инициализирует пиксельные БАЗИСЫ вкладки из текущих фактических ширин (issue
+        /// #217.5/A2), если они ещё не заданы: базис = фактическая ширина колонки. Таблица
+        /// к этому моменту разложена (сохранённые пиксельные ширины применены, звёздные
+        /// заполнены), поэтому перетаскивание идёт от текущей компоновки.
+        /// </summary>
+        private void EnsureBases(DataGrid grid, string tabKey)
+        {
+            if (_columnBases.TryGetValue(tabKey, out var existing) && existing.Length == grid.Columns.Count)
+                return;
+            _columnBases[tabKey] = grid.Columns
+                .Select(c => c.ActualWidth > 0.5
+                    ? c.ActualWidth
+                    : Math.Max(c.MinWidth, ServerMonitorColumnWidthsStore.AbsoluteMinWidth))
+                .ToArray();
+        }
+
+        /// <summary>
+        /// Применяет гибридную компоновку «пиксельный базис + заполнение» (issue #217.5/A3):
+        /// если сумма базисов не меньше вьюпорта — все колонки пиксельные (таблица шире
+        /// области, горизонтальная прокрутка, правые колонки стоят «блоком»); иначе звёздные
+        /// колонки остаются звёздными (вес = базис) и заполняют свободный остаток — таблица
+        /// растянута на область (сохраняется фикс 217.3/217.4). Каждый базис ограничен снизу
+        /// MinWidth колонки (issue #75: колонки не «схлопываются»).
+        /// </summary>
+        private void ApplyColumnLayout(DataGrid grid, string tabKey)
+        {
+            if (_applyingColumnLayout)
+                return;
+            if (!_columnBases.TryGetValue(tabKey, out var bases) || bases.Length != grid.Columns.Count)
+                return;
+            var starSpec = _columnStarSpec.TryGetValue(tabKey, out var spec) && spec.Length == grid.Columns.Count
+                ? spec
+                : grid.Columns.Select(c => c.Width.IsStar).ToArray();
+            var minWidths = grid.Columns
+                .Select(c => c.MinWidth > 0 ? c.MinWidth : ServerMonitorColumnWidthsStore.AbsoluteMinWidth)
+                .ToArray();
+            var overflow = ServerMonitorColumnWidthsStore.IsOverflow(bases, ComputeGridViewport(grid), minWidths);
+            _applyingColumnLayout = true;
+            try
+            {
+                for (var i = 0; i < grid.Columns.Count && i < bases.Length; i++)
+                {
+                    var width = Math.Max(bases[i], minWidths[i]);
+                    grid.Columns[i].Width = starSpec.Length > i && starSpec[i] && !overflow
+                        ? new DataGridLength(width, DataGridLengthUnitType.Star)
+                        : new DataGridLength(width);
+                }
+            }
+            finally
+            {
+                _applyingColumnLayout = false;
+            }
+        }
+
+        /// <summary>
+        /// Ширина области колонок грида (вьюпорт, issue #217.5): фактическая ширина грида;
+        /// до компоновки (0) — 0 (компоновка считается «не измерена»). Точность у границы
+        /// «вписано ↔ прокрутка» не критична: при равенстве свободный остаток близок к нулю.
+        /// </summary>
+        private static double ComputeGridViewport(DataGrid grid)
+            => grid.ActualWidth > 0.5 ? grid.ActualWidth : 0;
 
         /// <summary>
         /// Отслеживает изменение ширины колонок гридов (issue #75): на каждый загруженный
@@ -485,6 +578,14 @@ namespace Workspace1C
             // вкладок — прежний перехват на заголовках через генератор контейнеров
             // в реальном приложении не срабатывал (см. AttachGridColumnDrag).
             AttachGridColumnDrag(grid, tabKey);
+            // issue #217.5: при изменении ширины грида пересчитываем гибридную компоновку
+            // (переход «заполнение ↔ горизонтальная прокрутка») — только если пиксельные
+            // базисы вкладки уже инициализированы (после первого перетаскивания).
+            grid.SizeChanged += (_, _) =>
+            {
+                if (_columnBases.ContainsKey(tabKey))
+                    ApplyColumnLayout(grid, tabKey);
+            };
             grid.Loaded += (_, _) =>
             {
                 // Заголовки материализуются после первичной компоновки — обрабатываем
@@ -717,22 +818,18 @@ namespace Workspace1C
         /// </summary>
         private void StartColumnDrag(DataGrid grid, System.Windows.Controls.Primitives.DataGridColumnHeader header, int columnIndex, double startX, string tabKey)
         {
-            _resizeStartWidths = grid.Columns.Select(c => c.ActualWidth).ToArray();
-            // issue #217.3/#217.4 (A2): звёздные колонки не «замораживаются» в пиксели.
-            // Их веса приводим к текущим фактическим ширинам (в пиксельных единицах), чтобы
-            // дальнейшее изменение веса участвующей колонки воспроизводило пропорции, а
-            // суммарная ширина таблицы не менялась (таблица продолжает растягиваться).
-            _resizeStarSpec = _columnStarSpec.TryGetValue(tabKey, out var spec) && spec.Length == grid.Columns.Count
-                ? spec
-                : grid.Columns.Select(c => c.Width.IsStar).ToArray();
-            for (var j = 0; j < grid.Columns.Count && j < _resizeStarSpec.Length; j++)
-            {
-                if (!_resizeStarSpec[j])
-                    continue;
-                var actual = grid.Columns[j].ActualWidth;
-                if (actual > 0.5)
-                    grid.Columns[j].Width = new DataGridLength(actual, DataGridLengthUnitType.Star);
-            }
+            // issue #217.5 (A3): гибридная модель «пиксельный базис + заполнение». Базисы
+            // вкладки берём из фактических ширин (инициализируются один раз); обычное
+            // перетаскивание меняет только базис ЛЕВОЙ колонки — правые базисы неизменны и
+            // «едут как блок» (при переполнении появляется горизонтальная прокрутка); с Ctrl
+            // меняются два смежных базиса (сумма постоянна). Компоновку выполняет
+            // ApplyColumnLayout (звёздные колонки остаются звёздными и заполняют остаток).
+            EnsureBases(grid, tabKey);
+            _resizingTabKey = tabKey;
+            _resizeStartBases = (double[])_columnBases[tabKey].Clone();
+            // issue #217.5 (A5): запоминаем элемент в фокусе, чтобы вернуть его после драга
+            // (репорт [15] RafaIS: «фокус сбрасывается при нажатии мышки при перетаскивании»).
+            _focusBeforeDrag = Keyboard.FocusedElement;
             _resizingGrid = grid;
             _resizingHeader = header;
             _resizingColumnIndex = columnIndex;
@@ -780,28 +877,15 @@ namespace Workspace1C
             // Минимальные ширины колонок (заголовок + стрелка сортировки, issue #75):
             // колонка не сжимается ниже минимума ни в одном режиме.
             var minWidths = columns.Select(c => c.MinWidth > 0 ? c.MinWidth : ServerMonitorColumnWidthsStore.AbsoluteMinWidth).ToArray();
-            var newWidths = _resizingWithCtrl && i + 1 < columns.Count
-                ? ServerMonitorColumnWidthsStore.ApplyDragResizePair(_resizeStartWidths, i, _resizeTotalDelta, minWidths)
-                : ServerMonitorColumnWidthsStore.ApplyDragMoveBlock(_resizeStartWidths, i, _resizeTotalDelta, minWidths);
-            // issue #217.3/#217.4 (A2): исходно звёздная колонка остаётся звёздной — изменение
-            // применяется как звёздный вес (пиксельные единицы), а не как пиксельная ширина;
-            // пиксельная колонка — как раньше. Обновляются только участвующие колонки границы,
-            // суммарная ширина таблицы стабильна (нет «размера всей таблицы»).
-            columns[i].Width = ApplyColumnWidth(newWidths[i], _resizeStarSpec, i);
-            if (_resizingWithCtrl && i + 1 < columns.Count)
-                columns[i + 1].Width = ApplyColumnWidth(newWidths[i + 1], _resizeStarSpec, i + 1);
+            // issue #217.5: обычное перетаскивание — блочный сдвиг (меняется базис только
+            // левой колонки, правые «едут как блок»); Ctrl — два смежных базиса (сумма
+            // постоянна). Результат применяется гибридной компоновкой «базис + заполнение».
+            var newBases = _resizingWithCtrl && i + 1 < columns.Count
+                ? ServerMonitorColumnWidthsStore.ApplyDragResizePair(_resizeStartBases, i, _resizeTotalDelta, minWidths)
+                : ServerMonitorColumnWidthsStore.ApplyDragMoveBlock(_resizeStartBases, i, _resizeTotalDelta, minWidths);
+            _columnBases[_resizingTabKey] = newBases;
+            ApplyColumnLayout(grid, _resizingTabKey);
         }
-
-        /// <summary>
-        /// Возвращает <see cref="DataGridLength"/> для колонки по её новой ширине (issue
-        /// #217.3/#217.4, A2): исходно звёздная колонка остаётся звёздной (ширина — звёздный
-        /// вес в пиксельных единицах), иначе — пиксельная. Так таблица не «замораживается»
-        /// в пиксели после драга и продолжает заполнять область окна.
-        /// </summary>
-        private static DataGridLength ApplyColumnWidth(double pixelWidth, bool[] starSpec, int index)
-            => index >= 0 && index < starSpec.Length && starSpec[index]
-                ? new DataGridLength(pixelWidth, DataGridLengthUnitType.Star)
-                : new DataGridLength(pixelWidth);
 
         private void FinishColumnDrag(DataGrid grid, string tabKey)
         {
@@ -818,10 +902,16 @@ namespace Workspace1C
             _resizingGrid = null;
             _resizingHeader = null;
             _resizingColumnIndex = -1;
-            _resizeStartWidths = Array.Empty<double>();
-            _resizeStarSpec = Array.Empty<bool>();
+            _resizeStartBases = Array.Empty<double>();
             _resizeTotalDelta = 0;
             _resizingActive = false;
+            _resizingTabKey = string.Empty;
+            // issue #217.5 (A5): возвращаем фокус, снятый кликом по границе (репорт [15]),
+            // и пересчитываем компоновку, чтобы таблица корректно растянулась/прокрутилась.
+            if (_focusBeforeDrag is not null && !ReferenceEquals(Keyboard.FocusedElement, _focusBeforeDrag))
+                Keyboard.Focus(_focusBeforeDrag);
+            _focusBeforeDrag = null;
+            ApplyColumnLayout(grid, tabKey);
         }
 
         /// <summary>

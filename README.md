@@ -1,6 +1,6 @@
 # Workspace 1C
 
-![Версия](https://img.shields.io/badge/Версия-1.0.2.23-1F6FEB) ![.NET](https://img.shields.io/badge/.NET-10-512BD4) ![Windows/WPF](https://img.shields.io/badge/Windows-WPF-4B8BBE) ![Linux/Avalonia](https://img.shields.io/badge/Linux-Avalonia%2011-8B5CF6) ![Лицензия](https://img.shields.io/badge/Лицензия-Open%20Source-success) [![Telegram](https://img.shields.io/badge/Telegram-@Workspace1C-26A5E4?logo=telegram&logoColor=white)](https://t.me/Workspace1C)
+![Версия](https://img.shields.io/badge/Версия-1.0.2.24-1F6FEB) ![.NET](https://img.shields.io/badge/.NET-10-512BD4) ![Windows/WPF](https://img.shields.io/badge/Windows-WPF-4B8BBE) ![Linux/Avalonia](https://img.shields.io/badge/Linux-Avalonia%2011-8B5CF6) ![Лицензия](https://img.shields.io/badge/Лицензия-Open%20Source-success) [![Telegram](https://img.shields.io/badge/Telegram-@Workspace1C-26A5E4?logo=telegram&logoColor=white)](https://t.me/Workspace1C)
 
 > **Кроссплатформенное десктопное приложение на .NET для управления информационными базами 1С:Предприятие 8.3**, заменяющее стандартный список баз 1С современным интерфейсом. Одна кодовая база собирается под обе ОС: **WPF** на Windows и **Avalonia 11** на Linux.
 
@@ -8,7 +8,13 @@
 
 **Workspace 1C** — новое название программы «Управление конфигурациями 1С». Возможности
 сохранены полностью, нумерация версий начата заново с **1.0.0.0** (последняя версия под
-прежним названием — 0.3.12.70); актуальная версия — **1.0.2.23**.
+прежним названием — 0.3.12.70); актуальная версия — **1.0.2.24**.
+
+### Что нового в 1.0.2.24
+
+- #217 — Окно «Серверы 1С» (follow-up после 1.0.2.23): восстановлена семантика **перетаскивания границ колонок «как в 1С»** — без модификатора все колонки справа сдвигаются как блок (при переполнении появляется горизонтальная прокрутка), с **Ctrl** меняются только две смежные колонки. Фикс 217.3/217.4 сохранён: таблицы «Сеансы», «Соединения», «Блокировки» по-прежнему растягиваются по ширине окна, звёздные колонки не сохраняются как пиксели. Поведение #75 и состав колонок/высота строки #324 не изменены. Обе оболочки (Windows WPF и Linux Avalonia).
+
+[Скачать для Windows и Linux](https://github.com/sivatorov/Workspace1C/releases/tag/v1.0.2.24) — Workspace1C.exe и Workspace1C-linux-x64.
 
 ### Что нового в 1.0.2.23
 

@@ -310,10 +310,10 @@ public sealed class Issue75ServerMonitorColumnsTests
 
         // issue #75 (репорт 7OH от 2026-10-30): индекс границы рассчитывается по
         // координате клика (dragIndex), а не «колонкой грипа».
-        Assert.True(avalonia.Contains("ServerMonitorColumnWidthsStore.ApplyDragMoveBlock(startWidths, dragIndex, dx, minWidths)", StringComparison.Ordinal),
-            "Avalonia: обычный режим должен применять ApplyDragMoveBlock (issue #75).");
-        Assert.True(avalonia.Contains("ServerMonitorColumnWidthsStore.ApplyDragResizePair(startWidths, dragIndex, dx, minWidths)", StringComparison.Ordinal),
-            "Avalonia: Ctrl-режим должен применять ApplyDragResizePair (issue #75).");
+        Assert.True(avalonia.Contains("ServerMonitorColumnWidthsStore.ApplyDragMoveBlock(startBases, dragIndex, dx, minWidths)", StringComparison.Ordinal),
+            "Avalonia: обычный режим должен применять ApplyDragMoveBlock к пиксельным базисам (issue #75/#217.5).");
+        Assert.True(avalonia.Contains("ServerMonitorColumnWidthsStore.ApplyDragResizePair(startBases, dragIndex, dx, minWidths)", StringComparison.Ordinal),
+            "Avalonia: Ctrl-режим должен применять ApplyDragResizePair к пиксельным базисам (issue #75/#217.5).");
         Assert.True(avalonia.Contains("Avalonia.Input.KeyModifiers.Control", StringComparison.Ordinal),
             "Avalonia: должен быть перехват Ctrl при перетаскивании (issue #75).");
     }
@@ -411,8 +411,8 @@ public sealed class Issue75ServerMonitorColumnsTests
         // перетаскивания — иначе ширины «замирают» после PointerCaptureLost.
         Assert.True(source.Contains("PointerCaptureLost", StringComparison.Ordinal),
             "Avalonia: PointerCaptureLost должен закрывать цикл перетаскивания (issue #75).");
-        Assert.True(source.Contains("ApplyDragMoveBlock(startWidths, dragIndex, dx, minWidths)", StringComparison.Ordinal),
-            "Avalonia: обычный режим должен применять общую математику Store (issue #75).");
+        Assert.True(source.Contains("ApplyDragMoveBlock(startBases, dragIndex, dx, minWidths)", StringComparison.Ordinal),
+            "Avalonia: обычный режим должен применять общую математику Store к базисам (issue #75/#217.5).");
     }
 
     [Fact]

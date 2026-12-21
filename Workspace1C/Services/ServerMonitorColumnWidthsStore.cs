@@ -213,6 +213,147 @@ public static class ServerMonitorColumnWidthsStore
         return result;
     }
 
+    /// <summary>
+    /// Гибридная модель «пиксельный базис + заполнение» (issue #217.5/A2): по пиксельным
+    /// БАЗИСАМ колонок вычисляет ФАКТИЧЕСКИЕ пиксельные ширины для компоновки таблицы.
+    /// <para>
+    /// Если сумма базисов не меньше ширины области просмотра (или область ещё не
+    /// измерена), возвращаются базисы как есть: таблица шире вьюпорта, появляется
+    /// горизонтальная прокрутка, а колонки справа от перетаскиваемой границы «едут как
+    /// блок» без изменения ширины (issue #217.5). Если сумма базисов МЕНЬШЕ вьюпорта,
+    /// свободный остаток распределяется на ЗВЁЗДНЫЕ колонки ПРОПОРЦИОНАЛЬНО их базисам —
+    /// таблица растянута на всю область (сохраняется растяжение 217.3/217.4). Каждый
+    /// базис ограничивается снизу минимумом колонки (issue #75: колонки не «схлопываются»).
+    /// </para>
+    /// <para>
+    /// Чистая функция без платформенных зависимостей — используется обеими оболочками
+    /// (WPF/Avalonia) и покрыта юнит-тестами.
+    /// </para>
+    /// </summary>
+    /// <param name="bases">Пиксельные базисы колонок слева направо.</param>
+    /// <param name="starSpec">Признак «звёздная (заполняющая) колонка» по спецификации.</param>
+    /// <param name="viewportWidth">Ширина области просмотра колонок, px (≤ 0 — не измерена).</param>
+    /// <param name="minWidths">Минимальные ширины колонок (issue #75).</param>
+    /// <returns>Фактические пиксельные ширины колонок длиной <paramref name="bases"/>.</returns>
+    public static double[] ComputeLayout(
+        IReadOnlyList<double> bases,
+        IReadOnlyList<bool> starSpec,
+        double viewportWidth,
+        IReadOnlyList<double>? minWidths = null)
+    {
+        if (bases is null)
+            throw new ArgumentNullException(nameof(bases));
+        if (starSpec is null)
+            throw new ArgumentNullException(nameof(starSpec));
+
+        var result = new double[bases.Count];
+        var starBaseSum = 0.0;
+        var starCount = 0;
+        var total = 0.0;
+        for (var i = 0; i < bases.Count; i++)
+        {
+            var min = MinOf(minWidths, i, AbsoluteMinWidth);
+            var value = IsValid(bases[i]) ? Math.Max(bases[i], min) : min;
+            result[i] = value;
+            total += value;
+            if (i < starSpec.Count && starSpec[i])
+            {
+                starBaseSum += value;
+                starCount++;
+            }
+        }
+
+        // Переполнение/неизмеренная область/нет звёздных колонок — компоновка по базисам
+        // (горизонтальная прокрутка при переполнении, «блочный сдвиг» правых колонок).
+        if (!IsValid(viewportWidth) || starCount == 0 || total >= viewportWidth)
+            return result;
+
+        // Свободный остаток — на звёздные колонки пропорционально их базисам
+        // (таблица растянута на всю область окна).
+        var free = viewportWidth - total;
+        for (var i = 0; i < result.Length; i++)
+        {
+            if (i >= starSpec.Count || !starSpec[i])
+                continue;
+            var share = starBaseSum > 0.5 ? result[i] / starBaseSum : 1.0 / starCount;
+            result[i] += free * share;
+        }
+        return result;
+    }
+
+    /// <summary>
+    /// Формирует пиксельные БАЗИСЫ колонок вкладки (issue #217.5/A2): для пиксельных
+    /// колонок — сохранённая ширина (валидная и не меньше минимума) либо дефолт разметки;
+    /// для ЗВЁЗДНЫХ — их минимум (базис; свободный остаток доберёт заполнение
+    /// <see cref="ComputeLayout"/>), а сохранённый пиксель звёздной колонки ИГНОРИРУЕТСЯ
+    /// (issue #217.3/#217.4: звёздные колонки не восстанавливаются как пиксели, иначе
+    /// таблица «замораживалась» бы и переставала растягиваться).
+    /// </summary>
+    /// <param name="saved">Сохранённые ширины (null — запись отсутствует).</param>
+    /// <param name="starSpec">Признак «исходно звёздная колонка» по спецификации.</param>
+    /// <param name="defaults">Дефолтные ширины колонок вкладки из разметки (для пиксельных).</param>
+    /// <param name="minWidths">Минимальные ширины колонок (issue #75).</param>
+    public static double[] ResolveBases(
+        IReadOnlyList<double>? saved,
+        IReadOnlyList<bool> starSpec,
+        IReadOnlyList<double> defaults,
+        IReadOnlyList<double>? minWidths = null)
+    {
+        if (starSpec is null)
+            throw new ArgumentNullException(nameof(starSpec));
+        if (defaults is null)
+            throw new ArgumentNullException(nameof(defaults));
+
+        var result = new double[starSpec.Count];
+        for (var i = 0; i < starSpec.Count; i++)
+        {
+            var min = MinOf(minWidths, i, AbsoluteMinWidth);
+            if (starSpec[i])
+            {
+                // Звёздная колонка: базис = минимум; сохранённый пиксель игнорируется.
+                result[i] = min;
+                continue;
+            }
+            var fallback = i < defaults.Count && IsValid(defaults[i]) ? defaults[i] : min;
+            var value = saved is not null && i < saved.Count && IsValid(saved[i]) ? saved[i] : fallback;
+            result[i] = Math.Max(value, min);
+        }
+        return result;
+    }
+
+    /// <summary>
+    /// Сумма пиксельных БАЗИСОВ колонок (issue #217.5/A2): каждый базис ограничивается
+    /// снизу минимумом колонки (issue #75). Используется для решения «вписано ↔ прокрутка»
+    /// в гибридной модели «пиксельный базис + заполнение».
+    /// </summary>
+    /// <param name="bases">Пиксельные базисы колонок слева направо.</param>
+    /// <param name="minWidths">Минимальные ширины колонок (issue #75).</param>
+    public static double TotalBases(IReadOnlyList<double> bases, IReadOnlyList<double>? minWidths = null)
+    {
+        if (bases is null)
+            throw new ArgumentNullException(nameof(bases));
+        var total = 0.0;
+        for (var i = 0; i < bases.Count; i++)
+        {
+            var min = MinOf(minWidths, i, AbsoluteMinWidth);
+            total += IsValid(bases[i]) ? Math.Max(bases[i], min) : min;
+        }
+        return total;
+    }
+
+    /// <summary>
+    /// Признак ПЕРЕПОЛНЕНИЯ области колонок (issue #217.5/A2): сумма базисов не меньше
+    /// ширины вьюпорта — таблица шире области, появляется горизонтальная прокрутка, а
+    /// колонки справа от перетаскиваемой границы «едут как блок» (остаются пиксельными).
+    /// Если вьюпорт не измерен (≤ 0) — переполнение не считается (компоновка по базисам).
+    /// </summary>
+    /// <param name="bases">Пиксельные базисы колонок слева направо.</param>
+    /// <param name="viewportWidth">Ширина области просмотра колонок, px (≤ 0 — не измерена).</param>
+    /// <param name="minWidths">Минимальные ширины колонок (issue #75).</param>
+    public static bool IsOverflow(
+        IReadOnlyList<double> bases, double viewportWidth, IReadOnlyList<double>? minWidths = null)
+        => IsValid(viewportWidth) && TotalBases(bases, minWidths) >= viewportWidth;
+
     private static double MinOf(IReadOnlyList<double>? minWidths, int index, double fallback)
         => minWidths is { Count: > 0 } && minWidths.Count > index && IsValid(minWidths[index])
             ? minWidths[index]
