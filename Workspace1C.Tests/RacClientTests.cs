@@ -1613,6 +1613,117 @@ public sealed class RacClientTests
         Assert.Contains("--infobase-user=adm", masked);
     }
 
+    // ---------- issue #217: автоповтор при транзиентном обрыве TCP (Broken pipe) ----------
+
+    [Theory]
+    [InlineData("rac (srv-1c-doc:1545) завершился с кодом -1. server_addr=tcp://192.168.7.72:1540 descr=32(0x00000020): Broken pipe line=1515 file=src/rtrsrvc/src/DataExchangeTcpClientImpl.cpp", true)]
+    [InlineData("descr=32(0x00000020)", true)]
+    [InlineData("Connection reset by peer", true)]
+    [InlineData("WinSock error 10054", true)]
+    [InlineData("WinSock error 10053", true)]
+    [InlineData("file=src/rtrsrvc/src/DataExchangeTcpClientImpl.cpp", true)]
+    [InlineData("Ошибка разбора параметра: --cluster-user", false)]
+    [InlineData("Недостаточно прав пользователя на информационную базу", false)]
+    [InlineData("", false)]
+    [InlineData(null, false)]
+    public void IsTransientNetworkError_DetectsTcpDropsOnly(string? message, bool expected)
+    {
+        Assert.Equal(expected, RacClient.IsTransientNetworkError(message));
+    }
+
+    [Fact]
+    public async Task RunWithTransientRetryAsync_BrokenPipe_RetriesAndSucceeds()
+    {
+        var calls = 0;
+        var delays = new List<TimeSpan>();
+
+        var result = await RacClient.RunWithTransientRetryAsync(
+            _ =>
+            {
+                calls++;
+                if (calls < 3)
+                    throw new RacClientException(
+                        "rac (srv-1c-doc:1545) завершился с кодом -1. descr=32(0x00000020): Broken pipe");
+                return Task.FromResult("ok-output");
+            },
+            CancellationToken.None,
+            new CapturingLogger(),
+            "session list --licenses",
+            delayAsync: (span, _) => { delays.Add(span); return Task.CompletedTask; });
+
+        Assert.Equal("ok-output", result);
+        Assert.Equal(3, calls);
+        Assert.Equal(2, delays.Count);
+        Assert.All(delays, d => Assert.Equal(RacClient.TransientRetryDelay, d));
+    }
+
+    [Fact]
+    public async Task RunWithTransientRetryAsync_NonTransientError_DoesNotRetry()
+    {
+        var calls = 0;
+
+        await Assert.ThrowsAsync<RacClientException>(() =>
+            RacClient.RunWithTransientRetryAsync(
+                _ =>
+                {
+                    calls++;
+                    throw new RacClientException("Ошибка разбора параметра: --cluster");
+                },
+                CancellationToken.None,
+                new CapturingLogger(),
+                "session list",
+                delayAsync: (_, _) => Task.CompletedTask));
+
+        Assert.Equal(1, calls);
+    }
+
+    [Fact]
+    public async Task RunWithTransientRetryAsync_AllAttemptsFail_ThrowsLastException()
+    {
+        var calls = 0;
+
+        var ex = await Assert.ThrowsAsync<RacClientException>(() =>
+            RacClient.RunWithTransientRetryAsync(
+                _ =>
+                {
+                    calls++;
+                    throw new RacClientException($"Broken pipe attempt {calls}");
+                },
+                CancellationToken.None,
+                new CapturingLogger(),
+                "session list --licenses",
+                delayAsync: (_, _) => Task.CompletedTask));
+
+        Assert.Equal(RacClient.TransientRetryMaxAttempts, calls);
+        Assert.Contains("Broken pipe attempt 3", ex.Message);
+    }
+
+    [Fact]
+    public async Task RunWithTransientRetryAsync_RespectsCancellationToken()
+    {
+        using var cts = new CancellationTokenSource();
+        var calls = 0;
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            RacClient.RunWithTransientRetryAsync(
+                _ =>
+                {
+                    calls++;
+                    throw new RacClientException("Broken pipe");
+                },
+                cts.Token,
+                new CapturingLogger(),
+                "session list",
+                delayAsync: (_, ct) =>
+                {
+                    cts.Cancel();
+                    ct.ThrowIfCancellationRequested();
+                    return Task.CompletedTask;
+                }));
+
+        Assert.Equal(1, calls);
+    }
+
     /// <summary>Временный каталог для изоляции проверки «файл кэша не создаётся» (issue #39).</summary>
     private sealed class TempDirectory : IDisposable
     {

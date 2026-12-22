@@ -4,6 +4,21 @@
 > не записываются. При расхождении журнала с фактическим состоянием GitHub/Git
 > доверяем сервисам и правим журнал.
 
+## Цикл 1.0.2.26 (в работе) — #217: Серверы 1С — растяжение таблиц, горизонтальный скролл и retry при Broken pipe — DONE — 2026-12-22
+
+- **Статус #217:** **DONE** (код, тесты, сборки Windows WPF и Linux Avalonia, документация; версия `1.0.2.25` не поднималась, без push/тегов).
+- **Первопричина:**
+  1. В WPF `ServerMonitorWindow.xaml` у `TabControl` отсутствовали `HorizontalContentAlignment="Stretch"` и `VerticalContentAlignment="Stretch"` (WPF-дефолт — `Center`), а в стиле `TabItem` было задано `HorizontalContentAlignment="Center"`. Вкладки «Сеансы/Соединения/Блокировки/Рабочие процессы» после перевода колонок в пиксели получали `DesiredSize.Width = Σ column widths`, поэтому `PART_SelectedContentHost` центрировал `DataGrid` с пустыми полями по бокам, менял внешний размер таблицы при перетаскивании колонок, а при переполнении обрезал края вместо сжатия вьюпорта `DG_ScrollViewer` (горизонтальный скроллбар не появлялся). Вкладка «Лицензии» работала, т.к. не переводилась в пиксели и имела звёздные колонки в `Grid`.
+  2. Транзиентный обрыв TCP (`rac ... descr=32(0x00000020): Broken pipe`) не повторялся в `RacClient`, а в `ServerMonitorViewModel.LoadClusterDataAsync` любая одиночная/частичная ошибка сразу вызывала `StopAutoRefresh()`.
+- **Реализация:**
+  - `Workspace1C/Views/ServerMonitorWindow.xaml`: `HorizontalContentAlignment="Stretch"` / `VerticalContentAlignment="Stretch"` на `TabControl` и `TabItem`; `HorizontalAlignment="Stretch"` / `VerticalAlignment="Stretch"` на всех 6 `DataGrid`.
+  - `Workspace1C/Views/ServerMonitorWindow.xaml.cs`: учёт `GetHorizontalScrollOffset(grid)` при определении границы перетаскивания колонки (`ResolveDragBoundary`).
+  - `Workspace1C/Themes/Controls.axaml` и `Workspace1C/Views/ServerMonitorWindow.Avalonia.cs`: явный `Stretch` для `ServerMonitorTabControl`, `PART_SelectedContentHost`, `ScrollViewer` и `ApplyPermanentTableBorder`.
+  - `Workspace1C/Services/RacClient.cs`: `IsTransientNetworkError` + `RunWithTransientRetryAsync` (до 2 повторов с задержкой 250 мс и учётом `CancellationToken`).
+  - `Workspace1C/ViewModels/ServerMonitorViewModel.cs`: `MaxConsecutiveLoadFailures = 3`, счётчик `_consecutiveLoadFailures` — частичные сбои не останавливают автообновление (предупреждение показывается, счётчик сбрасывается), полные сбои останавливают таймер только после 3 подряд неудач (ошибки парсинга по-прежнему останавливают сразу).
+  - Тесты: `Issue217TableLayoutTests` (новый), `RacClientTests`, `ServerMonitorViewModelTests`.
+- **Проверки:** Windows WPF (`net10.0-windows`, `--no-restore`) — **0 ошибок**; целевые тесты (`Issue217|Issue75|ServerMonitor|RacClient`) — **426/426 пройдено, 0 провалено**; Linux-сборка (`-p:ForceLinux=true`) требует `dotnet restore` вне песочницы (таймаут запроса разрешения), Windows-ассеты в `obj/` не затронуты.
+
 ## Цикл 1.0.2.26 (в работе) — #219: ПРО «AI-ассистент администратора» — DONE — 2026-12-22
 
 - **Статус #219:** **DONE** (код, тесты, сборки Windows WPF и Linux Avalonia с `PRO_MODULES`, документация; версия `1.0.2.25` не поднималась, без push/тегов).

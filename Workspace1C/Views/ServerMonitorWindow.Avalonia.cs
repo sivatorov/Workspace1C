@@ -442,7 +442,14 @@ namespace Workspace1C
             // вкладка «Базы» перенесена в отдельный список слева; в заголовках количество
             // строк («Сеансы (12)»). Сеансы/соединения/блокировки биндятся на
             // ОТФИЛЬТРОВАННЫЕ коллекции — выбор базы фильтрует их на клиенте. ----
-            var tabs = new TabControl { Margin = new Thickness(0) };
+            var tabs = new TabControl
+            {
+                Margin = new Thickness(0),
+                HorizontalAlignment = HorizontalAlignment.Stretch,
+                VerticalAlignment = VerticalAlignment.Stretch,
+                HorizontalContentAlignment = HorizontalAlignment.Stretch,
+                VerticalContentAlignment = VerticalAlignment.Stretch
+            };
             // Тема вкладок (issue #3, комментарий 7OH 20.10): в тёмном режиме вкладки
             // были белыми и надписи не читались — применяем тему с фоном/текстом из темы.
             tabs.Styled(ControlThemes.ServerMonitorTabControl);
@@ -945,7 +952,13 @@ namespace Workspace1C
         /// </summary>
         private static Control ApplyPermanentTableBorder(Control content)
         {
-            var border = new Border { Child = content, BorderThickness = new Thickness(1) };
+            var border = new Border
+            {
+                Child = content,
+                BorderThickness = new Thickness(1),
+                HorizontalAlignment = HorizontalAlignment.Stretch,
+                VerticalAlignment = VerticalAlignment.Stretch
+            };
             ThemeBrushes.Bind(border, Border.BorderBrushProperty, "BorderBrushColor");
             return border;
         }
@@ -1354,6 +1367,8 @@ namespace Workspace1C
             tableLayout = dock;
             var scroll = new ScrollViewer
             {
+                HorizontalAlignment = HorizontalAlignment.Stretch,
+                VerticalAlignment = VerticalAlignment.Stretch,
                 HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
                 VerticalScrollBarVisibility = ScrollBarVisibility.Disabled,
                 Content = dock

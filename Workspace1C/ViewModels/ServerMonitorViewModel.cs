@@ -77,8 +77,16 @@ public sealed class ServerMonitorViewModel : ViewModelBase, IDisposable
     /// </summary>
     private readonly Func<TimeSpan, Task>? _delayAsync;
 
+    /// <summary>
+    /// Порог подряд идущих ПОЛНЫХ сбоев загрузки данных кластера, после которого
+    /// автообновление останавливается (issue #217): разовые транзиентные обрывы
+    /// (например, «Broken pipe» на одной вкладке) не должны гасить таймер.
+    /// </summary>
+    internal const int MaxConsecutiveLoadFailures = 3;
+
     private Timer? _autoRefreshTimer;
     private int _busy;
+    private int _consecutiveLoadFailures;
 
     /// <summary>
     /// Токен текущего цикла загрузки вкладок (issue #90, репорт 7OH «RAC-команды
@@ -2602,6 +2610,7 @@ public sealed class ServerMonitorViewModel : ViewModelBase, IDisposable
         Guid? initialClusterId = null;
         try
         {
+            _consecutiveLoadFailures = 0;
             ErrorMessage = string.Empty;
             StatusText = LocalizationManager.T("ServerMonitor.Status.Connecting");
             // Новое подключение сбрасывает подсветку предыдущего сервера справочника
@@ -2723,6 +2732,7 @@ public sealed class ServerMonitorViewModel : ViewModelBase, IDisposable
             var parameters = BuildParams();
             var errors = new List<string>();
             var hasParseError = false;
+            var succeededTabs = 0;
 
             // Изолированная загрузка одной вкладки: исключение не роняет общий цикл.
             async Task<IReadOnlyList<T>> LoadTabAsync<T>(
@@ -2730,7 +2740,9 @@ public sealed class ServerMonitorViewModel : ViewModelBase, IDisposable
             {
                 try
                 {
-                    return await load().ConfigureAwait(false);
+                    var result = await load().ConfigureAwait(false);
+                    Interlocked.Increment(ref succeededTabs);
+                    return result;
                 }
                 catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
                 {
@@ -2753,8 +2765,10 @@ public sealed class ServerMonitorViewModel : ViewModelBase, IDisposable
             {
                 try
                 {
-                    return await _rac.GetClusterInfoAsync(parameters, clusterId, cancellationToken)
+                    var result = await _rac.GetClusterInfoAsync(parameters, clusterId, cancellationToken)
                         .ConfigureAwait(false);
+                    Interlocked.Increment(ref succeededTabs);
+                    return result;
                 }
                 catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
                 {
@@ -2803,6 +2817,7 @@ public sealed class ServerMonitorViewModel : ViewModelBase, IDisposable
                 {
                     licensedSessions = await _rac.GetLicensedSessionsAsync(
                         parameters, clusterId, cancellationToken).ConfigureAwait(false);
+                    Interlocked.Increment(ref succeededTabs);
                 }
                 catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
                 {
@@ -2860,19 +2875,38 @@ public sealed class ServerMonitorViewModel : ViewModelBase, IDisposable
 
             if (errors.Count > 0)
             {
-                // Часть данных не загружена (issue #324): сбойные вкладки перечислены
-                // в ошибке, остальные заполнены. Автообновление останавливается — как
-                // и раньше при полной ошибке; ручное «Обновить» остаётся доступным,
-                // после успеха таймер возобновится.
+                // Часть данных не загружена (issue #324 / #217): сбойные вкладки перечислены
+                // в ошибке, остальные заполнены.
                 ErrorMessage = LocalizationManager.T("ServerMonitor.Status.PartialLoad") +
                                "\n" + string.Join("\n", errors);
                 StatusText = hasParseError
                     ? LocalizationManager.T("ServerMonitor.Status.ParseFailed")
                     : LocalizationManager.T("ServerMonitor.Status.LoadFailed");
-                StopAutoRefresh();
+
+                if (hasParseError)
+                {
+                    // Нераспознанный формат вывода rac не исправится сам — останавливаем таймер.
+                    StopAutoRefresh();
+                }
+                else if (succeededTabs == 0)
+                {
+                    // Все вкладки упали: останавливаем автообновление только после
+                    // MaxConsecutiveLoadFailures подряд (issue #217 — защита от разовых обрывов).
+                    _consecutiveLoadFailures++;
+                    if (_consecutiveLoadFailures >= MaxConsecutiveLoadFailures)
+                        StopAutoRefresh();
+                }
+                else
+                {
+                    // Частичный сбой (например, Broken pipe на одной вкладке «Лицензии»):
+                    // кластер отвечает — предупреждение показываем, но автообновление продолжает
+                    // работу и сбрасываем счётчик полных отказов (issue #217).
+                    _consecutiveLoadFailures = 0;
+                }
             }
             else
             {
+                _consecutiveLoadFailures = 0;
                 StatusText = string.Format(
                     LocalizationManager.T("ServerMonitor.Status.LoadedFormat"),
                     processes.Count, sessions.Count, connections.Count, locks.Count);
@@ -2892,17 +2926,15 @@ public sealed class ServerMonitorViewModel : ViewModelBase, IDisposable
         }
         catch (Exception ex)
         {
-            // issue #324: любая ошибка загрузки останавливает таймер автообновления
-            // (бесконечный ретрай каждые 5 с после разрыва соединения не нужен —
-            // «после ошибки продолжает пытаться получить данные»). Ручное «Обновить»
-            // остаётся доступным; после успешной загрузки таймер возобновляется,
-            // если переключатель включён.
             // issue #90: после Dispose обновления свойств UI не выполняются.
             if (_disposed)
                 return;
             ErrorMessage = BuildErrorMessage(ex);
             StatusText = LocalizationManager.T("ServerMonitor.Status.LoadFailed");
-            StopAutoRefresh();
+            // issue #217: останавливаем автообновление только после серии полных отказов.
+            _consecutiveLoadFailures++;
+            if (_consecutiveLoadFailures >= MaxConsecutiveLoadFailures)
+                StopAutoRefresh();
         }
         finally
         {

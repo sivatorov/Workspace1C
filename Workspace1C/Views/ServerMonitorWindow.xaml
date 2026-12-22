@@ -126,7 +126,8 @@
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="Padding" Value="14,6"/>
             <Setter Property="Margin" Value="0"/>
-            <Setter Property="HorizontalContentAlignment" Value="Center"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="VerticalContentAlignment" Value="Stretch"/>
             <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}"/>
             <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
             <Setter Property="Template">
@@ -536,7 +537,9 @@
              Рабочие процессы / Информация о кластере»; вкладка «Базы» перенесена в отдельный
              список слева; в заголовках — количество строк («Сеансы (12)»). -->
         <TabControl Grid.Column="2" Grid.Row="3" Background="{DynamicResource CardBackgroundBrush}"
-                    BorderBrush="{DynamicResource BorderBrushColor}" BorderThickness="1">
+                    BorderBrush="{DynamicResource BorderBrushColor}" BorderThickness="1"
+                    HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
+                    HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
 
             <!-- Сеансы -->
             <TabItem Header="{Binding SessionsTabText}">
@@ -588,6 +591,7 @@
                          при узком окне колонки не «схлопываются», а прокручиваются за границу
                          области — для инструмента монитора это нормально. -->
                     <DataGrid x:Name="SessionsGrid" AutoGenerateColumns="False" IsReadOnly="True"
+                              HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
                               SelectedItem="{Binding SelectedSession}"
                               HeadersVisibility="Column" CanUserAddRows="False" CanUserDeleteRows="False"
                               CanUserSortColumns="True" Sorting="OnGridSorting"
@@ -704,6 +708,7 @@
                     </Button>
                     <!-- Горизонтальная прокрутка колонок (issue #75; см. SessionsGrid). -->
                     <DataGrid x:Name="ConnectionsGrid" AutoGenerateColumns="False" IsReadOnly="True"
+                              HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
                               SelectedItem="{Binding SelectedConnection}"
                               HeadersVisibility="Column" CanUserAddRows="False" CanUserDeleteRows="False"
                               CanUserSortColumns="True" Sorting="OnGridSorting"
@@ -761,6 +766,7 @@
             <TabItem Header="{Binding LocksTabText}">
                 <!-- Горизонтальная прокрутка колонок (issue #75; см. SessionsGrid). -->
                 <DataGrid x:Name="LocksGrid" AutoGenerateColumns="False" IsReadOnly="True"
+                          HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
                           HeadersVisibility="Column" CanUserAddRows="False" CanUserDeleteRows="False"
                           CanUserSortColumns="True" Sorting="OnGridSorting"
                           ColumnHeaderStyle="{StaticResource CenteredColumnHeader}"
@@ -837,6 +843,7 @@
             <TabItem Header="{Binding ProcessesTabText}">
                 <!-- Горизонтальная прокрутка колонок (issue #75; см. SessionsGrid). -->
                 <DataGrid x:Name="ProcessesGrid" AutoGenerateColumns="False" IsReadOnly="True"
+                          HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
                           HeadersVisibility="Column" CanUserAddRows="False" CanUserDeleteRows="False"
                           CanUserSortColumns="True" Sorting="OnGridSorting"
                           ColumnHeaderStyle="{StaticResource CenteredColumnHeader}"
@@ -930,6 +937,7 @@
                                Text="{loc:Loc ServerMonitor.Licenses.InUseHeader}"/>
                     <!-- Занятые лицензии по сеансам. -->
                     <DataGrid x:Name="LicensedSessionsGrid" Grid.Row="2" AutoGenerateColumns="False" IsReadOnly="True"
+                              HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
                               HeadersVisibility="Column" CanUserAddRows="False" CanUserDeleteRows="False"
                               CanUserSortColumns="True" Sorting="OnGridSorting"
                               ColumnHeaderStyle="{StaticResource CenteredColumnHeader}"
@@ -975,6 +983,7 @@
                         <TextBlock DockPanel.Dock="Top" FontWeight="SemiBold" Margin="0,4,0,4"
                                    Text="{loc:Loc ServerMonitor.Licenses.InstalledHeader}"/>
                         <DataGrid x:Name="InstalledLicensesGrid" AutoGenerateColumns="False" IsReadOnly="True"
+                              HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
                               HeadersVisibility="Column" CanUserAddRows="False" CanUserDeleteRows="False"
                               CanUserSortColumns="True" Sorting="OnGridSorting"
                               ColumnHeaderStyle="{StaticResource CenteredColumnHeader}"

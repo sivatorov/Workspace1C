@@ -1381,7 +1381,73 @@ public sealed class RacClient : IRacClient
         => RunAsync(parameters, cancellationToken, null, commandAndArgs);
 
     /// <summary>
-    /// Запуск rac-команды с per-call таймаутом (issue #79, v1.0.1.28):
+    /// Максимальное число попыток выполнения rac-команды при транзиентном обрыве TCP
+    /// (issue #217: «descr=32(0x00000020): Broken pipe» / «Connection reset»):
+    /// 1 основная + 2 повтора с короткой паузой <see cref="TransientRetryDelay"/>.
+    /// </summary>
+    internal const int TransientRetryMaxAttempts = 3;
+
+    /// <summary>Пауза перед повтором rac-команды после транзиентного обрыва TCP (issue #217).</summary>
+    internal static readonly TimeSpan TransientRetryDelay = TimeSpan.FromMilliseconds(250);
+
+    /// <summary>
+    /// Признак транзиентного обрыва TCP-соединения rac (issue #217): сервер разорвал
+    /// сокет на лету («Broken pipe», «descr=32(0x00000020)», «Connection reset»,
+    /// коды Winsock 10054/10053, «DataExchangeTcpClientImpl»). Повтор команды с
+    /// короткой задержкой обычно успешен. Internal — для юнит-тестов.
+    /// </summary>
+    internal static bool IsTransientNetworkError(string? errorText)
+    {
+        if (string.IsNullOrWhiteSpace(errorText))
+            return false;
+        return errorText.Contains("Broken pipe", StringComparison.OrdinalIgnoreCase)
+            || errorText.Contains("descr=32(0x00000020)", StringComparison.OrdinalIgnoreCase)
+            || errorText.Contains("Connection reset", StringComparison.OrdinalIgnoreCase)
+            || errorText.Contains("10054", StringComparison.Ordinal)
+            || errorText.Contains("10053", StringComparison.Ordinal)
+            || errorText.Contains("DataExchangeTcpClientImpl", StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>
+    /// Выполняет попытку rac-команды с автоматическим повтором при транзиентном обрыве
+    /// TCP (<see cref="IsTransientNetworkError"/>; issue #217). Не-транзиентные ошибки
+    /// (неверные аргументы, нет прав, ошибка парсинга) и отмена пробрасываются сразу
+    /// без повтора. Internal — для юнит-тестов без запуска процесса rac.
+    /// </summary>
+    internal static async Task<string> RunWithTransientRetryAsync(
+        Func<CancellationToken, Task<string>> attempt,
+        CancellationToken cancellationToken,
+        IAppLogger? logger = null,
+        string? commandLabel = null,
+        int maxAttempts = TransientRetryMaxAttempts,
+        Func<TimeSpan, CancellationToken, Task>? delayAsync = null)
+    {
+        var attempts = Math.Max(1, maxAttempts);
+        var delay = delayAsync ?? ((span, ct) => Task.Delay(span, ct));
+        var label = string.IsNullOrWhiteSpace(commandLabel) ? "rac" : commandLabel;
+
+        for (var i = 1; ; i++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            try
+            {
+                return await attempt(cancellationToken).ConfigureAwait(false);
+            }
+            catch (RacClientException ex) when (i < attempts && IsTransientNetworkError(ex.Message))
+            {
+                Log.Info(LogCategory.Rac,
+                    $"RAC{SourcePrefix}: {label} — транзиентный обрыв TCP (попытка {i}/{attempts}), " +
+                    $"повтор через {(int)TransientRetryDelay.TotalMilliseconds} мс: {ex.Message}");
+                logger?.Warn(
+                    $"RAC: {label} — обрыв соединения (попытка {i}/{attempts}), повтор: {ex.Message}");
+                await delay(TransientRetryDelay, cancellationToken).ConfigureAwait(false);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Запуск rac-команды с per-call таймаутом (issue #79, v1.0.1.28) и автоповтором
+    /// при транзиентном обрыве TCP (issue #217):
     /// <paramref name="timeout"/> — null — стандартный <see cref="CommandTimeout"/>
     /// (30 с); резолвер свойств базы передаёт <see cref="InfobaseInfoTimeout"/> (90 с).
     /// </summary>
@@ -1395,9 +1461,6 @@ public sealed class RacClient : IRacClient
         // list-команда завершилась (issue #324: шесть параллельных команд — по строкам
         // «выполнено, exit=0, stdout=N» их невозможно сопоставить с вкладками).
         var commandLabel = string.Join(" ", commandAndArgs.Select(SensitiveDataMasker.MaskRacArgument));
-        // Диагностика «подключение стало дольше» (issue #324): время выполнения одной
-        // rac-команды видно в журнале — где остаются секунды (старт rac или сервер).
-        var stopwatch = System.Diagnostics.Stopwatch.StartNew();
 
         // Поиск rac может сканировать каталоги установленных платформ и быть заметной
         // частью общего времени подключения (issue #324: «локально почти 5 секунд») —
@@ -1426,6 +1489,26 @@ public sealed class RacClient : IRacClient
         // issue #80: события RAC — направление CM_RAC (INFO при включённых категории и CM_ON).
         Log.Info(LogCategory.Rac,
             $"RAC{SourcePrefix}: rac={rac}, команда: {string.Join(" ", args.Select(SensitiveDataMasker.MaskRacArgument))}");
+
+        return await RunWithTransientRetryAsync(
+                ct => RunProcessOnceAsync(rac, parameters, args, commandLabel, ct, timeout),
+                cancellationToken,
+                _logger,
+                commandLabel)
+            .ConfigureAwait(false);
+    }
+
+    private async Task<string> RunProcessOnceAsync(
+        string rac,
+        RacConnectionParams parameters,
+        IReadOnlyList<string> args,
+        string commandLabel,
+        CancellationToken cancellationToken,
+        TimeSpan? timeout)
+    {
+        // Диагностика «подключение стало дольше» (issue #324): время выполнения одной
+        // rac-команды видно в журнале — где остаются секунды (старт rac или сервер).
+        var stopwatch = System.Diagnostics.Stopwatch.StartNew();
 
         try
         {

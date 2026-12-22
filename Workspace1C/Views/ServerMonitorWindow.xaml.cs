@@ -716,7 +716,8 @@ namespace Workspace1C
             // курсором: клик по выступу ручки/левой кромке заголовка B — это граница A|B,
             // а не B|C (off-by-one). Клик в центре заголовка (не у границы) — драг не
             // стартует (сортировка/без действия).
-            var x = e.GetPosition(grid).X;
+            var startX = e.GetPosition(grid).X;
+            var x = startX + GetHorizontalScrollOffset(grid);
             var widths = grid.Columns.Select(c => c.ActualWidth).ToArray();
             const double tolerance = HeaderResizeHotZone / 2.0;
             var boundaryIndex = ServerMonitorColumnWidthsStore.ResolveDragBoundary(widths, x, tolerance);
@@ -758,9 +759,16 @@ namespace Workspace1C
                 _columnDragDiagLogged = true;
             }
 
-            StartColumnDrag(grid, header, boundaryIndex, x, tabKey);
+            StartColumnDrag(grid, header, boundaryIndex, startX, tabKey);
             e.Handled = true;
         }
+
+        /// <summary>
+        /// Текущее горизонтальное смещение прокрутки DataGrid (issue #217): учитывается
+        /// при определении границы колонки по координате X клика, когда таблица прокручена.
+        /// </summary>
+        private static double GetHorizontalScrollOffset(DataGrid grid)
+            => FindVisualChild<ScrollViewer>(grid)?.HorizontalOffset ?? 0.0;
 
         /// <summary>
         /// Привязывает к заголовку отслеживание ширины (issue #75): при изменении ширины

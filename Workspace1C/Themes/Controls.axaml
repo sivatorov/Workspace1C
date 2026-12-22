@@ -731,6 +731,8 @@
         <Setter Property="Background" Value="Transparent"/>
         <Setter Property="BorderThickness" Value="0"/>
         <Setter Property="Padding" Value="0"/>
+        <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+        <Setter Property="VerticalContentAlignment" Value="Stretch"/>
         <Setter Property="Template">
             <ControlTemplate TargetType="TabControl">
                 <Grid RowDefinitions="Auto,*">
@@ -747,6 +749,10 @@
                             BorderBrush="{DynamicResource BorderBrushColor}"
                             BorderThickness="1">
                         <ContentPresenter Name="PART_SelectedContentHost"
+                                          HorizontalAlignment="Stretch"
+                                          VerticalAlignment="Stretch"
+                                          HorizontalContentAlignment="Stretch"
+                                          VerticalContentAlignment="Stretch"
                                           Margin="{TemplateBinding Padding}"
                                           Content="{TemplateBinding SelectedContent}"
                                           ContentTemplate="{TemplateBinding SelectedContentTemplate}"/>

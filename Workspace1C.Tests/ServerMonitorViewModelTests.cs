@@ -389,20 +389,87 @@ public sealed class ServerMonitorViewModelTests
     [Fact]
     public async Task LoadClusterData_NetworkError_StopsAutoRefresh()
     {
-        // issue #324: обычная ошибка загрузки (не только парсинг) останавливает таймер —
-        // бесконечный ретрай каждые 5 с после разрыва соединения не нужен. Ручное
-        // «Обновить» остаётся доступным; после успеха таймер возобновится.
-        var vm = new ServerMonitorViewModel(
-            new FakeRacClient(singleCluster: true, throwOnLoad: true), new RecordingDialogs());
+        // issue #324 / #217: автообновление устойчиво к разовым сбоям — при ПОЛНОМ отказе
+        // всех вкладок таймер останавливается после MaxConsecutiveLoadFailures (3) подряд
+        // неудач, а не с первого раза. Ручное «Обновить» остаётся доступным; после успеха
+        // таймер возобновится.
+        var client = new FakeRacClient(singleCluster: true, throwOnLoad: true);
+        var vm = new ServerMonitorViewModel(client, new RecordingDialogs());
 
         await vm.ConnectAsync();
-        // Единственный кластер выбран автоматически → фоновая загрузка данных падает
-        // с обычным исключением (не RacOutputParseException); ждём её завершения.
+        await Task.Delay(50);
+
+        // 1-й полный сбой: предупреждение есть, но таймер ещё работает.
+        Assert.True(vm.HasConnected);
+        Assert.True(vm.AutoRefreshActive);
+        Assert.False(string.IsNullOrEmpty(vm.ErrorMessage));
+
+        // 2-й полный сбой подряд: таймер ещё работает.
+        await vm.LoadClusterDataAsync(FakeRacClient.FirstClusterId);
+        Assert.True(vm.AutoRefreshActive);
+
+        // 3-й полный сбой подряд: таймер остановлен.
+        await vm.LoadClusterDataAsync(FakeRacClient.FirstClusterId);
+        Assert.False(vm.AutoRefreshActive);
+        Assert.False(string.IsNullOrEmpty(vm.ErrorMessage));
+        vm.Dispose();
+    }
+
+    [Fact]
+    public async Task LoadClusterData_PartialFailure_BrokenPipeOnLicenses_KeepsAutoRefreshActive()
+    {
+        // issue #217 (комментарий RafaIS): разовый/частичный сбой одной вкладки
+        // («Лицензии: ... Broken pipe») показывает предупреждение, но НЕ останавливает
+        // автообновление — остальные вкладки заполнены, следующий тик восстановит данные.
+        var client = new FakeRacClient(singleCluster: true) { ThrowOnLicenses = true };
+        var vm = new ServerMonitorViewModel(client, new RecordingDialogs());
+
+        await vm.ConnectAsync();
         await Task.Delay(50);
 
         Assert.True(vm.HasConnected);
+        Assert.True(vm.AutoRefreshActive);
+        Assert.Contains("Broken pipe", vm.ErrorMessage);
+        Assert.NotEmpty(vm.Processes);
+        Assert.NotEmpty(vm.Sessions);
+
+        // Даже несколько подряд частичных сбоев не гасят таймер, пока кластер отвечает.
+        await vm.LoadClusterDataAsync(FakeRacClient.FirstClusterId);
+        await vm.LoadClusterDataAsync(FakeRacClient.FirstClusterId);
+        await vm.LoadClusterDataAsync(FakeRacClient.FirstClusterId);
+        Assert.True(vm.AutoRefreshActive);
+        vm.Dispose();
+    }
+
+    [Fact]
+    public async Task LoadClusterData_FullFailureThenSuccess_ResetsConsecutiveCounter()
+    {
+        // issue #217: успешная загрузка сбрасывает счётчик полных отказов — последующие
+        // 2 полных сбоя снова не останавливают автообновление.
+        var client = new FakeRacClient(singleCluster: true) { ThrowOnLoad = true };
+        var vm = new ServerMonitorViewModel(client, new RecordingDialogs());
+
+        await vm.ConnectAsync();
+        await Task.Delay(50);
+        await vm.LoadClusterDataAsync(FakeRacClient.FirstClusterId); // 2-й полный сбой
+        Assert.True(vm.AutoRefreshActive);
+
+        // Успешная загрузка — счётчик сбрасывается.
+        client.ThrowOnLoad = false;
+        await vm.LoadClusterDataAsync(FakeRacClient.FirstClusterId);
+        Assert.True(vm.AutoRefreshActive);
+        Assert.Empty(vm.ErrorMessage);
+
+        // Снова 2 полных сбоя — таймер всё ещё активен.
+        client.ThrowOnLoad = true;
+        await vm.LoadClusterDataAsync(FakeRacClient.FirstClusterId);
+        await vm.LoadClusterDataAsync(FakeRacClient.FirstClusterId);
+        Assert.True(vm.AutoRefreshActive);
+
+        // 3-й подряд — остановка.
+        await vm.LoadClusterDataAsync(FakeRacClient.FirstClusterId);
         Assert.False(vm.AutoRefreshActive);
-        Assert.False(string.IsNullOrEmpty(vm.ErrorMessage));
+        vm.Dispose();
     }
 
     [Fact]
@@ -2762,8 +2829,13 @@ public sealed class ServerMonitorViewModelTests
         private readonly TimeSpan _delay;
         private readonly bool _throwOnParse;
         private readonly bool _singleCluster;
-        private readonly bool _throwOnLoad;
         private readonly bool _throwParseOnSessions;
+
+        /// <summary>Падение всех list/info команд загрузки кластера (issue #217).</summary>
+        public bool ThrowOnLoad { get; set; }
+
+        /// <summary>Частичный сбой только вкладки «Лицензии» с Broken pipe (issue #217).</summary>
+        public bool ThrowOnLicenses { get; set; }
 
         public FakeRacClient(
             bool throwOnClusters = false, bool throwOnAction = false,
@@ -2777,7 +2849,7 @@ public sealed class ServerMonitorViewModelTests
             _delay = delay ?? TimeSpan.Zero;
             _throwOnParse = throwOnParse;
             _singleCluster = singleCluster;
-            _throwOnLoad = throwOnLoad;
+            ThrowOnLoad = throwOnLoad;
             _throwParseOnSessions = throwParseOnSessions;
         }
 
@@ -2909,6 +2981,8 @@ public sealed class ServerMonitorViewModelTests
         public Task<RacClusterInfo?> GetClusterInfoAsync(
             RacConnectionParams parameters, Guid clusterId, CancellationToken cancellationToken = default)
         {
+            if (ThrowOnLoad)
+                throw new InvalidOperationException("тест: сетевая ошибка загрузки");
             return Task.FromResult<RacClusterInfo?>(new RacClusterInfo
             {
                 Name = "Главный кластер",
@@ -2930,7 +3004,7 @@ public sealed class ServerMonitorViewModelTests
             LoadedClusterIds.Add(clusterId);
             if (_throwOnParse)
                 throw new RacOutputParseException("тест: вывод rac не распознан");
-            if (_throwOnLoad)
+            if (ThrowOnLoad)
                 throw new InvalidOperationException("тест: сетевая ошибка загрузки");
             if (_delay > TimeSpan.Zero)
                 await Task.Delay(_delay, cancellationToken).ConfigureAwait(false);
@@ -2959,6 +3033,8 @@ public sealed class ServerMonitorViewModelTests
             // issue #324: сбой разбора ОДНОЙ вкладки (сеансы) — остальные заполняются.
             if (_throwParseOnSessions)
                 throw new RacOutputParseException("тест: вывод session list не распознан");
+            if (ThrowOnLoad)
+                throw new InvalidOperationException("тест: сетевая ошибка загрузки");
 
             if (infobaseId is not null)
                 FilteredSessionsListCalls++; // issue #69: заказы с фильтром по базе.
@@ -2999,6 +3075,8 @@ public sealed class ServerMonitorViewModelTests
             RacConnectionParams parameters, Guid clusterId, Guid? infobaseId = null,
             CancellationToken cancellationToken = default)
         {
+            if (ThrowOnLoad)
+                throw new InvalidOperationException("тест: сетевая ошибка загрузки");
             if (infobaseId is not null)
                 FilteredConnectionsListCalls++; // issue #69: запрос с фильтром по базе.
             LastConnectionsInfobaseId = infobaseId;
@@ -3032,6 +3110,8 @@ public sealed class ServerMonitorViewModelTests
             RacConnectionParams parameters, Guid clusterId, Guid? infobaseId = null,
             CancellationToken cancellationToken = default)
         {
+            if (ThrowOnLoad)
+                throw new InvalidOperationException("тест: сетевая ошибка загрузки");
             LastLocksInfobaseId = infobaseId;
             // issue #3: блокировки фильтруются rac по «--infobase=...».
             if (infobaseId is Guid filter && filter != FirstInfobaseId)
@@ -3057,6 +3137,8 @@ public sealed class ServerMonitorViewModelTests
         public Task<IReadOnlyList<RacInfobaseSummary>> GetInfobasesAsync(
             RacConnectionParams parameters, Guid clusterId, CancellationToken cancellationToken = default, TimeSpan? timeout = null)
         {
+            if (ThrowOnLoad)
+                throw new InvalidOperationException("тест: сетевая ошибка загрузки");
             // issue #69: для блокировки регламентных заданий («infobase update
             // --scheduled-jobs-deny=on») команда требует параметры СУБД — в фикстуре
             // возвращаем их, как это делает реальный вывод «infobase summary list».
@@ -3313,6 +3395,17 @@ public sealed class ServerMonitorViewModelTests
 
         /// <summary>«infobase drop»: фиксирует вызов (в т.ч. учётные данные администратора ИБ,
         /// issue #69); «неудача» настраивается, как у остальных действий.</summary>
+        public Task<IReadOnlyList<RacSessionInfo>> GetLicensedSessionsAsync(
+            RacConnectionParams parameters, Guid clusterId, CancellationToken cancellationToken = default)
+        {
+            if (ThrowOnLicenses)
+                throw new RacClientException(
+                    "rac (srv-1c-doc:1545) завершился с кодом -1. descr=32(0x00000020): Broken pipe");
+            if (ThrowOnLoad)
+                throw new InvalidOperationException("тест: сетевая ошибка загрузки");
+            return Task.FromResult<IReadOnlyList<RacSessionInfo>>(Array.Empty<RacSessionInfo>());
+        }
+
         public Task<bool> DropInfobaseAsync(
             RacConnectionParams parameters, Guid clusterId, Guid infobaseId,
             bool dropDatabase = false, string? infobaseUser = null,
