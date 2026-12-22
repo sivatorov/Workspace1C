@@ -83,7 +83,7 @@ public sealed class LaunchViewModel : ViewModelBase
     /// Ядро запуска: pre-команда (ожидание с таймаутом, при ошибке — предупреждение
     /// и продолжение) → запуск 1С → post-команда (fire-and-forget при успехе).
     /// </summary>
-    private async Task LaunchCoreAsync(Infobase selected, object? parameter, bool platformOverridden = false)
+    private async Task LaunchCoreAsync(Infobase selected, object? parameter)
     {
         try
         {
@@ -94,8 +94,7 @@ public sealed class LaunchViewModel : ViewModelBase
                 _ => LaunchKind.Enterprise
             };
 
-            if (!platformOverridden)
-                await RunPreLaunchScriptAsync(selected);
+            await RunPreLaunchScriptAsync(selected);
 
             bool ok = kind switch
             {
@@ -123,40 +122,13 @@ public sealed class LaunchViewModel : ViewModelBase
             {
                 _logger.Warn($"Не удалось запустить базу «{selected.Name}» ({kind})");
 
-                // Issue #218: запрошенной платформы нет — показываем причину и предлагаем
-                // установленную (запуск только по явному согласию, настройка базы не меняется).
-                var info = PlatformFallbackAdvisor.Describe(
-                    selected, OneCLauncher.ResolveArchitecture(selected.Architecture, selected.PlatformVersion));
-                if (info is not null)
-                {
-                    if (platformOverridden)
-                    {
-                        _dialog.ShowError(
-                            PlatformFallbackAdvisor.BuildMessage(selected.Name, info, withOffer: false),
-                            LocalizationManager.T("Launcher.LaunchErrorTitle"));
-                    }
-                    else if (_dialog.ConfirmWithButtons(
-                        PlatformFallbackAdvisor.BuildMessage(selected.Name, info, withOffer: true),
-                        LocalizationManager.T("Launcher.LaunchErrorTitle"),
-                        LocalizationManager.T("Launcher.PlatformUseInstalledButton") + " " + info.Suggested,
-                        LocalizationManager.T("Launcher.PlatformCancelButton")))
-                    {
-                        _logger.Info($"Запуск «{selected.Name}»: запрошена {info.Requested} (не установлена), по выбору пользователя запуск с {info.Suggested} (issue #218).");
-                        OneCLauncher.SetPlatformVersionOverride(selected, info.Suggested);
-                        try
-                        {
-                            await LaunchCoreAsync(selected, parameter, platformOverridden: true);
-                        }
-                        finally
-                        {
-                            OneCLauncher.ClearPlatformVersionOverride(selected);
-                        }
-                    }
-                    else
-                    {
-                        _logger.Info($"Запуск «{selected.Name}»: отказ от запуска с установленной платформой {info.Suggested} (запрошена {info.Requested}, issue #218).");
-                    }
-                }
+                // Issue #218: автоподмена на новейшую установленную платформу выполняется
+                // внутри OneCLauncher.FindExecutableWithArchFallback без модального диалога;
+                // если запуск всё равно не удался (или платформ нет вообще) — показываем причину.
+                var preferred = OneCLauncher.ResolveArchitecture(selected.Architecture, selected.PlatformVersion);
+                _dialog.ShowError(
+                    PlatformFallbackAdvisor.BuildLaunchErrorMessage(selected, preferred),
+                    LocalizationManager.T("Launcher.LaunchErrorTitle"));
             }
         }
         catch (Exception ex)

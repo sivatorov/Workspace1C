@@ -296,11 +296,18 @@
 
 | # | Название | Последний комм. | Статус |
 |---|----------|-----------------|--------|
-| 218 | Выбор платформы для запуска | RizvanShikhammatov 2026-12-18 (запуск без вопроса: единственная/новейшая платформа) | READY (Б) |
+| 218 | Выбор платформы для запуска | RizvanShikhammatov 2026-12-18 (запуск без вопроса: единственная/новейшая платформа) | **DONE** |
 | 220 | PRO — Дополнительные отчеты и обработки / самоуничтожение при обновлении | нет комм. | READY (А) |
 | 221 | Зависимости служб | нет комм. | READY (А), Архитектор |
 | 219 | PRO AI-ассистент администратора | нет комм. | READY (А) |
 | 217 | Серверы 1С — ошибки интерфейса | RafaIS 2026-12-22 | READY (Б), многократно не подтверждался |
+
+#### Задача #218 — DONE — 2026-12-22
+
+- **Решение:** автофолбэк на новейшую установленную платформу (приоритет — предпочтительной разрядности, затем противоположной) перенесён в `OneCLauncher.FindExecutableWithArchFallback` (Windows и Linux) — покрывает все интерактивные точки запуска без модального диалога подтверждения, с записью факта подмены в лог и без изменения `infobase.PlatformVersion`. При отсутствии платформ или неудаче запуска обе оболочки показывают понятное сообщение через `PlatformFallbackAdvisor.BuildLaunchErrorMessage`.
+- **Изменённые файлы:** `Workspace1C/Services/OneCLauncher.cs`, `Workspace1C/Services/OneCLauncher.Linux.Process.cs`, `Workspace1C/Services/OneCLauncher.VersionPinning.Shared.cs`, `Workspace1C/Services/PlatformFallbackAdvisor.cs`, `Workspace1C/ViewModels/MainViewModel.Launch.cs`, `Workspace1C/ViewModels/LaunchViewModel.Avalonia.cs`, `Workspace1C.Tests/Issue218PlatformFallbackTests.cs`, `CHANGELOG.md`, `RELEASE_PROGRESS.md`.
+- **Сборки (Release):** Windows WPF (`net10.0-windows`, `win-x64`) — **0 ошибок**; Linux Avalonia (`net10.0`, `linux-x64`, `-p:ForceLinux=true`) — **0 ошибок** (53 предсуществующих предупреждения).
+- **Тесты (Release):** целевые (`Issue218|Issue208|OneCLauncherArchitecture|OneCLauncherPinnedVersion`) — **49/49 пройдено**; полный прогон `Workspace1C.Tests` в песочнице — **9844/9847 пройдено** (3 известных теста, чувствительных к песочнице: `ProcessRunnerTests` ×2 и `Issue109_110CacheTests.JunctionOnVersionDirectory_SizeAndEnumerationWork`; повторный запуск вне песочницы не выполнен из-за таймаута подтверждения).
 
 ## Текущий цикл 1.0.2.25 (ЗАВЕРШЁН) — реестр и статус — 2026-12-21
 

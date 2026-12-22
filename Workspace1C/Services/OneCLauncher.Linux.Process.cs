@@ -273,6 +273,24 @@ namespace Workspace1C.Services
                 return fallback;
             }
 
+            // Issue #218 (паритет с Windows): запрошенная версия/линия не установлена,
+            // но на компьютере есть другие платформы — автоматически запускаем новейшую
+            // установленную (с приоритетом предпочтительной разрядности), без диалога.
+            var unavailable = PlatformFallbackAdvisor.Describe(infobase, preferred);
+            if (unavailable is not null)
+            {
+                var (versionFallback, chosenArch) = FindNewestInstalledExecutable(
+                    unavailable.Suggested, preferred, other, clientType, mode);
+                if (!string.IsNullOrEmpty(versionFallback))
+                {
+                    var chosenVersion = ExtractVersionFromExePath(versionFallback) ?? unavailable.Suggested;
+                    var archLabel = chosenArch == OneCArchitecture.x64 ? "x64" : "x86";
+                    GetLogger()?.Info(
+                        $"Запуск «{infobase.Name}»: запрошенная платформа «{unavailable.Requested}» не установлена — автоматически используется новейшая установленная {chosenVersion} ({archLabel}) (issue #218).");
+                    return versionFallback;
+                }
+            }
+
             return null;
         }
 

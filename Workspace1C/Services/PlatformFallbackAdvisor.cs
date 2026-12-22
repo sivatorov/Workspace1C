@@ -7,12 +7,12 @@ namespace Workspace1C.Services;
 
 /// <summary>
 /// Описание ситуации «у базы задана платформа, которой нет на компьютере»
-/// (issue #218): запрошенная версия, список установленных версий и предложение
-/// для явного выбора пользователем.
+/// (issue #218): запрошенная версия, список установленных версий и новейшая
+/// установленная версия для автоматического фолбэка.
 /// </summary>
 /// <param name="Requested">Запрошенная версия платформы (без суффикса разрядности).</param>
 /// <param name="Installed">Установленные версии платформы (новейшие — первыми, без повторов).</param>
-/// <param name="Suggested">Предлагаемая версия — новейшая установленная нужной разрядности
+/// <param name="Suggested">Выбираемая версия — новейшая установленная нужной разрядности
 /// (если такой нет — новейшая другой разрядности).</param>
 public sealed record PlatformUnavailableInfo(
     string Requested,
@@ -20,10 +20,10 @@ public sealed record PlatformUnavailableInfo(
     string Suggested);
 
 /// <summary>
-/// Определяет, что запуск базы не удался из-за отсутствия запрошенной версии платформы,
-/// и готовит данные для понятного сообщения и предложения выбрать другую версию.
-/// Автоматической подмены версии нет: запуск «не той» версии допускается только по
-/// явному согласию пользователя (issues #29, #142, #28, #218).
+/// Определяет ситуацию «у базы задана платформа, которой нет на компьютере» (issue #218),
+/// выбирает новейшую установленную платформу для автоматического запуска (как штатный
+/// стартер 1С, без модального диалога) и формирует понятное сообщение об ошибке, если
+/// запуск всё же не удался или на компьютере вообще не установлено ни одной платформы.
 /// Общая часть для Windows (WPF) и Linux (Avalonia).
 /// </summary>
 public static class PlatformFallbackAdvisor
@@ -83,7 +83,49 @@ public static class PlatformFallbackAdvisor
         return new PlatformUnavailableInfo(requested, all, suggested);
     }
 
-    /// <summary>Текст диалога: запрошенная версия, список установленных и (опционально) вопрос о запуске.</summary>
+    /// <summary>
+    /// Формирует понятное сообщение об ошибке, если запуск базы не удался даже после
+    /// автоматического фолбэка (или на компьютере вообще не установлено ни одной платформы).
+    /// </summary>
+    public static string BuildLaunchErrorMessage(Infobase? infobase, OneCArchitecture preferred)
+    {
+        return BuildLaunchErrorMessage(
+            infobase?.Name,
+            infobase?.PlatformVersion,
+            preferred,
+            PlatformVersionService.FindPlatformVersionDirs("64").Select(v => v.Version),
+            PlatformVersionService.FindPlatformVersionDirs("32").Select(v => v.Version));
+    }
+
+    /// <summary>Чистая логика формирования текста ошибки запуска (без ФС) — для тестов.</summary>
+    internal static string BuildLaunchErrorMessage(
+        string? infobaseName,
+        string? requestedVariant,
+        OneCArchitecture preferred,
+        IEnumerable<string> installed64,
+        IEnumerable<string> installed32)
+    {
+        var list64 = Normalize(installed64);
+        var list32 = Normalize(installed32);
+
+        if (list64.Count == 0 && list32.Count == 0)
+        {
+            return Localization.LocalizationManager.T("Launcher.PlatformNotFoundTitle")
+                + "\n"
+                + Localization.LocalizationManager.T("Launcher.PlatformVersionHint");
+        }
+
+        if (!string.IsNullOrWhiteSpace(infobaseName))
+        {
+            var info = Describe(requestedVariant, preferred, list64, list32);
+            if (info is not null)
+                return BuildMessage(infobaseName!, info, withOffer: false);
+        }
+
+        return Localization.LocalizationManager.T("Main.OperationFailedDefault");
+    }
+
+    /// <summary>Текст сообщения: запрошенная версия, список установленных и (опционально) вопрос о запуске.</summary>
     public static string BuildMessage(string infobaseName, PlatformUnavailableInfo info, bool withOffer)
     {
         var list = string.Join("\n", info.Installed.Select(v => "• " + v));

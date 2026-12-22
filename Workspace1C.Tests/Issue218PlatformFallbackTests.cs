@@ -9,10 +9,13 @@ using Xunit;
 namespace Workspace1C.Tests;
 
 /// <summary>
-/// Issue #218: у базы задана платформа «8.3 [x64]», а установлена только 8.5 — запуск падал с
-/// общим «Операция завершилась с ошибкой». Теперь определяется причина (запрошенной версии нет),
-/// показываются установленные версии и предлагается запуск установленной по явному выбору.
+/// Issue #218: у базы задана платформа (например, «8.3 [x64]»), которой нет на компьютере,
+/// а установлена другая (например, 8.5) — автоматически запускается новейшая установленная
+/// платформа (с приоритетом предпочтительной разрядности), без модального диалога подтверждения
+/// (как штатный стартер 1С). Настройка версии в карточке базы не меняется. Если запуск всё же
+/// не удался или платформ нет вообще — показывается понятная причина ошибки.
 /// </summary>
+[Collection("PlatformVersionCache")]
 public sealed class Issue218PlatformFallbackTests
 {
     private static readonly string[] Empty = Array.Empty<string>();
@@ -145,19 +148,170 @@ public sealed class Issue218PlatformFallbackTests
     }
 
     [Fact]
-    public void BothShells_UseAdvisorOnLaunchFailure()
+    public void BuildLaunchErrorMessage_NothingInstalled_ShowsPlatformNotFound()
     {
-        var vm = Path.Combine(FindSourceDir(), "ViewModels");
+        var message = PlatformFallbackAdvisor.BuildLaunchErrorMessage(
+            "База1", "8.3", OneCArchitecture.x64, Empty, Empty);
+
+        Assert.Contains(Localization.LocalizationManager.T("Launcher.PlatformNotFoundTitle"), message);
+        Assert.DoesNotContain(Localization.LocalizationManager.T("Main.OperationFailedDefault"), message);
+    }
+
+    [Fact]
+    public void BuildLaunchErrorMessage_RequestedMissingWithOthersInstalled_ShowsMissingAndInstalled()
+    {
+        var expectedInfo = PlatformFallbackAdvisor.Describe(
+            "8.3", OneCArchitecture.x64, new[] { "8.5.1.1302" }, Empty);
+        var message = PlatformFallbackAdvisor.BuildLaunchErrorMessage(
+            "База1", "8.3", OneCArchitecture.x64, new[] { "8.5.1.1302" }, Empty);
+
+        Assert.NotNull(expectedInfo);
+        Assert.Equal(PlatformFallbackAdvisor.BuildMessage("База1", expectedInfo!, withOffer: false), message);
+        Assert.NotEqual(Localization.LocalizationManager.T("Main.OperationFailedDefault"), message);
+    }
+
+    [Fact]
+    public void BuildLaunchErrorMessage_RequestedInstalled_ReturnsDefaultOperationFailed()
+    {
+        var message = PlatformFallbackAdvisor.BuildLaunchErrorMessage(
+            "База1", "8.3", OneCArchitecture.x64, new[] { "8.3.27.1859" }, Empty);
+
+        Assert.Equal(Localization.LocalizationManager.T("Main.OperationFailedDefault"), message);
+    }
+
+    [Theory]
+    [InlineData(@"C:\Program Files\1cv8\8.5.1.1302\bin\1cv8c.exe", "8.5.1.1302")]
+    [InlineData("/opt/1cv8/x86_64/8.5.1.1302/1cv8c", "8.5.1.1302")]
+    [InlineData("/usr/bin/1cv8", null)]
+    public void ExtractVersionFromExePath_ParsesWindowsAndLinuxPaths(string path, string? expected)
+    {
+        Assert.Equal(expected, OneCLauncher.ExtractVersionFromExePath(path));
+    }
+
+    [Fact]
+    public void FindExecutableWithArchFallback_RequestedMissing_AutoSelectsNewestInstalledWithoutMutatingInfobase()
+    {
+#if LINUX
+        return; // Windows-раскладка платформы (1cv8c.exe + PE) неприменима в Linux-сборке
+#endif
+        using var temp = new TempDirectory();
+        var root64 = Path.Combine(temp.Path, "pf64");
+        CreatePlatform(root64, "9.99.1.1150", machine: 0x8664, exeName: "1cv8c.exe");
+        var newestBin = CreatePlatform(root64, "9.99.1.1302", machine: 0x8664, exeName: "1cv8c.exe");
+
+        var infobase = new Infobase { Id = "ib218", Name = "База218", PlatformVersion = "7.99", Architecture = "64" };
+
+        var previousPaths = PlatformVersionService.GetAdditionalSearchPaths();
+        try
+        {
+            PlatformVersionService.SetAdditionalSearchPaths(new[] { root64 });
+            PlatformVersionService.InvalidateSearchCache();
+
+            var exe = OneCLauncher.FindExecutableWithArchFallback(
+                infobase, OneCArchitecture.x64, OneCClientType.Thin, OneCLaunchMode.Enterprise);
+
+            Assert.NotNull(exe);
+            Assert.StartsWith(newestBin, exe!, StringComparison.OrdinalIgnoreCase);
+            Assert.EndsWith("1cv8c.exe", exe!, StringComparison.OrdinalIgnoreCase);
+            // Настройка версии в карточке базы не меняется.
+            Assert.Equal("7.99", infobase.PlatformVersion);
+        }
+        finally
+        {
+            PlatformVersionService.SetAdditionalSearchPaths(previousPaths);
+            PlatformVersionService.InvalidateSearchCache();
+        }
+    }
+
+    [Fact]
+    public void FindExecutableWithArchFallback_RequestedMissing_PrefersRequestedArchitecture()
+    {
+#if LINUX
+        return;
+#endif
+        using var temp = new TempDirectory();
+        var root32 = Path.Combine(temp.Path, "pf32");
+        var root64 = Path.Combine(temp.Path, "pf64");
+        var bin32 = CreatePlatform(root32, "9.99.1.1150", machine: 0x014c, exeName: "1cv8c.exe");
+        CreatePlatform(root64, "9.99.1.1302", machine: 0x8664, exeName: "1cv8c.exe");
+
+        var infobase = new Infobase { Id = "ib218_arch", Name = "База218", PlatformVersion = "7.99", Architecture = "32" };
+
+        var previousPaths = PlatformVersionService.GetAdditionalSearchPaths();
+        try
+        {
+            PlatformVersionService.SetAdditionalSearchPaths(new[] { root32, root64 });
+            PlatformVersionService.InvalidateSearchCache();
+
+            var exe = OneCLauncher.FindExecutableWithArchFallback(
+                infobase, OneCArchitecture.x86, OneCClientType.Thin, OneCLaunchMode.Enterprise);
+
+            Assert.NotNull(exe);
+            Assert.StartsWith(bin32, exe!, StringComparison.OrdinalIgnoreCase);
+            Assert.Equal("7.99", infobase.PlatformVersion);
+        }
+        finally
+        {
+            PlatformVersionService.SetAdditionalSearchPaths(previousPaths);
+            PlatformVersionService.InvalidateSearchCache();
+        }
+    }
+
+    [Fact]
+    public void BothShells_AutoFallbackWithoutConfirmationDialog()
+    {
+        var srcDir = FindSourceDir();
+        var vm = Path.Combine(srcDir, "ViewModels");
+        var services = Path.Combine(srcDir, "Services");
         var wpf = File.ReadAllText(Path.Combine(vm, "MainViewModel.Launch.cs"));
         var linux = File.ReadAllText(Path.Combine(vm, "LaunchViewModel.Avalonia.cs"));
+        var winLauncher = File.ReadAllText(Path.Combine(services, "OneCLauncher.cs"));
+        var linuxLauncher = File.ReadAllText(Path.Combine(services, "OneCLauncher.Linux.Process.cs"));
 
-        Assert.Contains("PlatformFallbackAdvisor.Describe", wpf);
-        Assert.Contains("SetPlatformVersionOverride", wpf);
-        Assert.Contains("PlatformFallbackAdvisor.Describe", linux);
-        Assert.Contains("SetPlatformVersionOverride", linux);
-        // Автоматической подмены версии нет: повторный запуск — только после ConfirmWithButtons.
-        Assert.Contains("ConfirmWithButtons", wpf);
-        Assert.Contains("ConfirmWithButtons", linux);
+        // Автоподмена выполняется в обоих лаунчерах (Windows и Linux) внутри FindExecutableWithArchFallback.
+        Assert.Contains("PlatformFallbackAdvisor.Describe", winLauncher);
+        Assert.Contains("FindNewestInstalledExecutable", winLauncher);
+        Assert.Contains("PlatformFallbackAdvisor.Describe", linuxLauncher);
+        Assert.Contains("FindNewestInstalledExecutable", linuxLauncher);
+
+        // Модального диалога подтверждения перед запуском установленной платформы нет.
+        Assert.DoesNotContain("ConfirmWithButtons", wpf);
+        Assert.DoesNotContain("ConfirmWithButtons", linux);
+
+        // Обе оболочки показывают понятное сообщение об ошибке, если запуск всё же не удался.
+        Assert.Contains("PlatformFallbackAdvisor.BuildLaunchErrorMessage", wpf);
+        Assert.Contains("PlatformFallbackAdvisor.BuildLaunchErrorMessage", linux);
+    }
+
+    private static string CreatePlatform(string root, string version, ushort machine, string exeName)
+    {
+        var binDir = Path.Combine(root, "1cv8", version, "bin");
+        Directory.CreateDirectory(binDir);
+        WriteFakePe(Path.Combine(binDir, exeName), machine);
+        return binDir;
+    }
+
+    private static void WriteFakePe(string path, ushort machine)
+    {
+        var bytes = new byte[0x100];
+        bytes[0] = (byte)'M';
+        bytes[1] = (byte)'Z';
+        bytes[0x3C] = 0x80;
+        bytes[0x80] = (byte)'P';
+        bytes[0x81] = (byte)'E';
+        bytes[0x84] = (byte)(machine & 0xFF);
+        bytes[0x85] = (byte)(machine >> 8);
+        File.WriteAllBytes(path, bytes);
+    }
+
+    private sealed class TempDirectory : IDisposable
+    {
+        public string Path { get; } = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "w1c218_" + Guid.NewGuid().ToString("N"));
+        public TempDirectory() => Directory.CreateDirectory(Path);
+        public void Dispose()
+        {
+            try { if (Directory.Exists(Path)) Directory.Delete(Path, recursive: true); } catch { }
+        }
     }
 
     private static string FindSourceDir()

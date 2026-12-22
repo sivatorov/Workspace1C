@@ -142,4 +142,50 @@ public static partial class OneCLauncher
             return null; // Файл недоступен или не разобран — текущее поведение без исключений.
         }
     }
+
+    /// <summary>
+    /// Issue #218: ищет исполняемый файл новейшей установленной платформы, когда запрошенная
+    /// в карточке базы версия/линия отсутствует на компьютере. Приоритет — предпочтительной
+    /// разрядности <paramref name="preferred"/>, затем противоположной <paramref name="other"/>.
+    /// Общий помощник для Windows и Linux.
+    /// </summary>
+    private static (string? ExePath, OneCArchitecture Architecture) FindNewestInstalledExecutable(
+        string suggestedVersion,
+        OneCArchitecture preferred,
+        OneCArchitecture other,
+        OneCClientType? clientType,
+        OneCLaunchMode mode)
+    {
+        foreach (var arch in new[] { preferred, other })
+        {
+            // Сначала пробуем предложенную новейшую версию, затем любую установленную этой
+            // разрядности (на случай, если в новейшей нет нужного бинарника, например 1cv8.exe
+            // для Конфигуратора при установленном только тонком клиенте).
+            foreach (var version in new[] { suggestedVersion, string.Empty })
+            {
+                var candidate = FindExecutable(version, arch, clientType, mode);
+                if (!string.IsNullOrEmpty(candidate) &&
+                    !candidate.EndsWith("1CEStart.exe", StringComparison.OrdinalIgnoreCase))
+                {
+                    return (candidate, arch);
+                }
+            }
+        }
+
+        return (null, preferred);
+    }
+
+    /// <summary>Извлекает номер версии платформы из пути к бинарнику (для записи в лог).</summary>
+    internal static string? ExtractVersionFromExePath(string exePath)
+    {
+        var dir = Path.GetDirectoryName(exePath);
+        if (string.IsNullOrEmpty(dir))
+            return null;
+
+        var name = Path.GetFileName(dir);
+        if (string.Equals(name, "bin", StringComparison.OrdinalIgnoreCase))
+            name = Path.GetFileName(Path.GetDirectoryName(dir) ?? string.Empty);
+
+        return !string.IsNullOrEmpty(name) && char.IsDigit(name[0]) ? name : null;
+    }
 }

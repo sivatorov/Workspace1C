@@ -642,8 +642,13 @@ public static partial class OneCLauncher
         OneCClientType? clientType, OneCLaunchMode mode)
     {
         var exe = FindExecutable(ResolveLaunchVersion(infobase, preferred), preferred, clientType, mode);
+        string? starterFallback = null;
         if (!string.IsNullOrEmpty(exe))
-            return exe;
+        {
+            if (!exe.EndsWith("1CEStart.exe", StringComparison.OrdinalIgnoreCase))
+                return exe;
+            starterFallback = exe;
+        }
 
         var other = preferred == OneCArchitecture.x64 ? OneCArchitecture.x86 : OneCArchitecture.x64;
         var fallback = FindExecutable(ResolveLaunchVersion(infobase, other), other, clientType, mode);
@@ -660,6 +665,25 @@ public static partial class OneCLauncher
             return fallback;
         }
 
-        return null;
+        // Issue #218: запрошенная в карточке базы версия/линия платформы не установлена,
+        // но на компьютере есть другие установленные платформы — автоматически запускаем
+        // новейшую установленную (с приоритетом предпочтительной разрядности), без
+        // модального диалога (как штатный стартер 1С). Настройка базы не меняется.
+        var unavailable = PlatformFallbackAdvisor.Describe(infobase, preferred);
+        if (unavailable is not null)
+        {
+            var (versionFallback, chosenArch) = FindNewestInstalledExecutable(
+                unavailable.Suggested, preferred, other, clientType, mode);
+            if (!string.IsNullOrEmpty(versionFallback))
+            {
+                var chosenVersion = ExtractVersionFromExePath(versionFallback) ?? unavailable.Suggested;
+                var archLabel = chosenArch == OneCArchitecture.x64 ? "x64" : "x86";
+                GetLogger()?.Info(
+                    $"Запуск «{infobase.Name}»: запрошенная платформа «{unavailable.Requested}» не установлена — автоматически используется новейшая установленная {chosenVersion} ({archLabel}) (issue #218).");
+                return versionFallback;
+            }
+        }
+
+        return starterFallback;
     }
 }
