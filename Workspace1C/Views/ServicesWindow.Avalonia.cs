@@ -82,6 +82,9 @@ namespace Workspace1C
             // открывает модальное окно группы и возвращает готовую группу или null.
             _vm.GroupEditorProvider = ShowGroupEditor;
 
+            // Редактирование зависимостей службы (issue #221).
+            _vm.ServiceDependenciesEditorProvider = ShowServiceDependenciesEditor;
+
             // «Перенести в группу» (issue #11, 1.0.0.14): диалог выбора группы.
             _vm.GroupPickerProvider = ShowGroupPicker;
 
@@ -139,9 +142,9 @@ namespace Workspace1C
             var addGroupButton = BuildIconButton("IconPackage", LocalizationManager.T("Services.GroupAddHint"),
                 () => _vm.AddGroupCommand.Execute(null), "@PurpleAccentBrush");
             addGroupButton.Bind(Button.IsEnabledProperty, new Binding("CanAddGroup"));
-            var editGroupButton = BuildIconButton("IconEdit", LocalizationManager.T("Services.GroupEditHint"),
-                () => _vm.EditGroupCommand.Execute(null), "@PurpleAccentBrush");
-            editGroupButton.Bind(Button.IsEnabledProperty, new Binding("CanEditGroup"));
+            var editGroupButton = BuildIconButton("IconEdit", LocalizationManager.T("Services.EditHint"),
+                () => _vm.EditSelectedCommand.Execute(null), "@PurpleAccentBrush");
+            editGroupButton.Bind(Button.IsEnabledProperty, new Binding("CanEditSelected"));
             // «Перенести в группу» (issue #11, 1.0.0.14): рядом с кнопкой правки.
             var moveToGroupButton = BuildIconButton("IconSwap", LocalizationManager.T("Services.MoveToGroupHint"),
                 () => _vm.MoveToGroupCommand.Execute(null), "@InfoBrush");
@@ -234,7 +237,41 @@ namespace Workspace1C
                 [!IsVisibleProperty] = new Binding("!HasRows")
             };
 
-            // ---- Список служб — иерархический (issue #11, 1.0.0.14): службы вне групп —
+            // ---- Заголовки колонок таблицы служб (issue #221):
+            //      1) Служба, 2) К-во зависимостей, 3) Статус, 4) Временное отключение. ----
+            var headerGrid = new Grid
+            {
+                ColumnDefinitions =
+                {
+                    new ColumnDefinition(new GridLength(1, GridUnitType.Star)),
+                    new ColumnDefinition(new GridLength(140, GridUnitType.Pixel)),
+                    new ColumnDefinition(new GridLength(130, GridUnitType.Pixel)),
+                    new ColumnDefinition(new GridLength(160, GridUnitType.Pixel))
+                }
+            };
+            var colService = new TextBlock { Text = LocalizationManager.T("Services.Column.Service"), FontWeight = FontWeight.SemiBold, FontSize = 12, VerticalAlignment = VerticalAlignment.Center };
+            var colDeps = new TextBlock { Text = LocalizationManager.T("Services.Column.Dependencies"), FontWeight = FontWeight.SemiBold, FontSize = 12, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center };
+            var colStatus = new TextBlock { Text = LocalizationManager.T("Services.Column.Status"), FontWeight = FontWeight.SemiBold, FontSize = 12, VerticalAlignment = VerticalAlignment.Center };
+            var colTempDisable = new TextBlock { Text = LocalizationManager.T("Services.Column.TempDisable"), FontWeight = FontWeight.SemiBold, FontSize = 12, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center };
+            Grid.SetColumn(colService, 0);
+            Grid.SetColumn(colDeps, 1);
+            Grid.SetColumn(colStatus, 2);
+            Grid.SetColumn(colTempDisable, 3);
+            headerGrid.Children.Add(colService);
+            headerGrid.Children.Add(colDeps);
+            headerGrid.Children.Add(colStatus);
+            headerGrid.Children.Add(colTempDisable);
+
+            var tableHeader = new Border
+            {
+                Padding = new Thickness(32, 6, 8, 6),
+                BorderThickness = new Thickness(1, 1, 1, 0),
+                Child = headerGrid
+            };
+            ThemeBrushes.Bind(tableHeader, Border.BackgroundProperty, "ItemHoverBrush");
+            ThemeBrushes.Bind(tableHeader, Border.BorderBrushProperty, "BorderBrush");
+
+            // ---- Список служб — иерархическая таблица (issue #11, #221): службы вне групп —
             //      корневые строки, группы — папки со службами внутри, как в основном окне. ----
             _servicesList = new TreeView();
             // Папка-группа (дети — службы группы) и строка-служба — по типу элемента.
@@ -248,6 +285,7 @@ namespace Workspace1C
                 {
                     new Setter(TreeViewItem.MinHeightProperty, 26d),
                     new Setter(TreeViewItem.PaddingProperty, new Thickness(8, 2)),
+                    new Setter(TreeViewItem.HorizontalAlignmentProperty, HorizontalAlignment.Stretch),
                     // Раскрытие папок-групп связано с VM (команды «Свернуть/Развернуть все»).
                     new Setter(TreeViewItem.IsExpandedProperty, new Binding("IsExpanded", BindingMode.TwoWay))
                 }
@@ -271,11 +309,13 @@ namespace Workspace1C
             DockPanel.SetDock(listTitle, Dock.Top);
             DockPanel.SetDock(actionsRow, Dock.Top);
             DockPanel.SetDock(emptyHint, Dock.Top);
+            DockPanel.SetDock(tableHeader, Dock.Top);
             DockPanel.SetDock(statusText, Dock.Bottom);
             root.Children.Add(topButtons);
             root.Children.Add(listTitle);
             root.Children.Add(actionsRow);
             root.Children.Add(emptyHint);
+            root.Children.Add(tableHeader);
             root.Children.Add(statusText);
             root.Children.Add(_servicesList);
             Content = root;
@@ -305,6 +345,21 @@ namespace Workspace1C
         private ServiceGroup? ShowGroupEditor(ServiceGroup? editingGroup, IReadOnlyList<string> availableServices)
         {
             var window = new ServiceGroupEditWindow(editingGroup, availableServices);
+            if (!window.ShowSync(this))
+                return null;
+            return window.Result;
+        }
+
+        /// <summary>«Зависимости…» (issue #221): модальный редактор зависимостей службы.</summary>
+        private IReadOnlyList<string>? ShowServiceDependenciesEditor(
+            string serviceName,
+            string displayName,
+            IReadOnlyList<string> currentDependencies,
+            IReadOnlyList<string> allServices,
+            IReadOnlyDictionary<string, List<string>> allDependencies)
+        {
+            var window = new ServiceDependenciesEditWindow(
+                serviceName, displayName, currentDependencies, allServices, allDependencies);
             if (!window.ShowSync(this))
                 return null;
             return window.Result;
@@ -491,21 +546,47 @@ namespace Workspace1C
             };
             name.Bind(TextBlock.TextProperty, new Binding(nameof(ServiceListRow.DisplayName)));
 
+            var nameCell = new Grid
+            {
+                ColumnDefinitions =
+                {
+                    new ColumnDefinition(GridLength.Auto),
+                    new ColumnDefinition(GridLength.Auto),
+                    new ColumnDefinition(new GridLength(1, GridUnitType.Star))
+                }
+            };
+            Grid.SetColumn(dot, 0);
+            Grid.SetColumn(groupIcon, 1);
+            Grid.SetColumn(name, 2);
+            nameCell.Children.Add(dot);
+            nameCell.Children.Add(groupIcon);
+            nameCell.Children.Add(name);
+
+            // Колонка «К-во зависимостей» (issue #221): число или «—» для службы; пусто для группы.
+            var depsCount = new TextBlock
+            {
+                VerticalAlignment = VerticalAlignment.Center,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                FontSize = 12,
+                Opacity = 0.7
+            };
+            depsCount.Bind(TextBlock.TextProperty, new Binding(nameof(ServiceListRow.DependenciesCountText)));
+            if (!string.IsNullOrEmpty(row.DependenciesTooltip))
+                ToolTip.SetTip(depsCount, row.DependenciesTooltip);
+
             var status = new TextBlock
             {
                 VerticalAlignment = VerticalAlignment.Center,
                 FontSize = 12,
                 Opacity = 0.65,
-                Margin = new Thickness(12, 0, 0, 0)
+                TextTrimming = TextTrimming.CharacterEllipsis
             };
             status.Bind(TextBlock.TextProperty, new Binding(nameof(ServiceListRow.StatusText)));
 
-            // Галочка «Временно отключить» (issue #37): служба (или папка-группа) не
-            // попадает в подменю управления службами, пока галочка стоит. Изменение
-            // сразу сохраняется в services.json (обработчик VM OnRowTemporarilyDisabledChanged).
+            // Галочка «Временно отключить» (issue #37): центрирована в 4-й колонке.
             var temporarilyDisabledCheck = new CheckBox
             {
-                Margin = new Thickness(14, 0, 0, 0),
+                HorizontalAlignment = HorizontalAlignment.Center,
                 VerticalAlignment = VerticalAlignment.Center
             };
             ToolTip.SetTip(temporarilyDisabledCheck, LocalizationManager.T("Services.TemporarilyDisable"));
@@ -513,28 +594,25 @@ namespace Workspace1C
                 CheckBox.IsCheckedProperty,
                 new Binding(nameof(ServiceListRow.IsTemporarilyDisabled), BindingMode.TwoWay));
 
-            // Нижний отступ строки-папки (замечание 7OH 19.10): без него высота строки
-            // группы чуть меньше высоты обычной строки службы.
+            // 4-колоночная строка таблицы (issue #221): Служба | К-во зависимостей | Статус | Временное отключение.
             var grid = new Grid
             {
+                HorizontalAlignment = HorizontalAlignment.Stretch,
                 Margin = row.IsGroup ? new Thickness(0, 0, 0, 2) : new Thickness(0),
                 ColumnDefinitions =
                 {
-                    new ColumnDefinition(GridLength.Auto),
-                    new ColumnDefinition(GridLength.Auto),
                     new ColumnDefinition(new GridLength(1, GridUnitType.Star)),
-                    new ColumnDefinition(GridLength.Auto),
-                    new ColumnDefinition(GridLength.Auto)
+                    new ColumnDefinition(new GridLength(140, GridUnitType.Pixel)),
+                    new ColumnDefinition(new GridLength(130, GridUnitType.Pixel)),
+                    new ColumnDefinition(new GridLength(160, GridUnitType.Pixel))
                 }
             };
-            Grid.SetColumn(dot, 0);
-            Grid.SetColumn(groupIcon, 1);
-            Grid.SetColumn(name, 2);
-            Grid.SetColumn(status, 3);
-            Grid.SetColumn(temporarilyDisabledCheck, 4);
-            grid.Children.Add(dot);
-            grid.Children.Add(groupIcon);
-            grid.Children.Add(name);
+            Grid.SetColumn(nameCell, 0);
+            Grid.SetColumn(depsCount, 1);
+            Grid.SetColumn(status, 2);
+            Grid.SetColumn(temporarilyDisabledCheck, 3);
+            grid.Children.Add(nameCell);
+            grid.Children.Add(depsCount);
             grid.Children.Add(status);
             grid.Children.Add(temporarilyDisabledCheck);
 
@@ -579,7 +657,8 @@ namespace Workspace1C
                 menu.Items.Add(new Separator());
                 AddRowMenuCommand(menu, "Services.Restart", _vm.RestartCommand, "⟲", "@InfoBrush");
                 menu.Items.Add(new Separator());
-                // «Перенести в группу» (issue #11, 1.0.0.14): только для службы.
+                // «Зависимости…» (issue #221) и «Перенести в группу» (issue #11): только для службы.
+                AddRowMenuCommand(menu, "Services.Dependencies.MenuItem", _vm.EditServiceDependenciesCommand, "IconEdit", "@PurpleAccentBrush");
                 AddRowMenuCommand(menu, "Services.MoveToGroup", _vm.MoveToGroupCommand, "IconSwap", "@InfoBrush");
                 menu.Items.Add(new Separator());
                 AddRowMenuCommand(menu, "Services.MoveUp", _vm.MoveUpCommand, "IconArrowUp", "@InfoBrush");

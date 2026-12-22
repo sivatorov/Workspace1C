@@ -309,6 +309,9 @@
          исключается, Avalonia-версия (ServiceGroupEditWindow.Avalonia.cs) подключается
          глобом *Window.Avalonia.cs ниже. -->
     <Compile Remove="Views\ServiceGroupEditWindow.xaml.cs" />
+    <!-- Окно редактирования зависимостей службы (issue #221): WPF code-behind исключается,
+         Avalonia-версия (ServiceDependenciesEditWindow.Avalonia.cs) подключается глобом ниже. -->
+    <Compile Remove="Views\ServiceDependenciesEditWindow.xaml.cs" />
     <!-- Диалог «Перенести в группу» (issue #11, 1.0.0.14): WPF code-behind исключается,
          Avalonia-версия (ServiceGroupPickerWindow.Avalonia.cs) подключается глобом ниже. -->
     <Compile Remove="Views\ServiceGroupPickerWindow.xaml.cs" />
@@ -578,6 +581,9 @@
          чистый .NET без платформенных зависимостей, используется обеими платформами —
          на Linux подключается явно (имя не совпадает с глобом *.Avalonia.cs). -->
     <Compile Include="ViewModels\ServiceGroupEditViewModel.cs" />
+    <!-- ViewModel окна редактирования зависимостей службы (issue #221): чистый .NET,
+         используется обеими платформами — на Linux подключается явно. -->
+    <Compile Include="ViewModels\ServiceDependenciesEditViewModel.cs" />
     <!-- Единый источник глифов команд служб (issue #11, замечание 7OH 18.10):
          чистый .NET без платформенных зависимостей, используется обеими платформами —
          на Linux подключается явно (имя не совпадает с глобом *.Avalonia.cs). -->

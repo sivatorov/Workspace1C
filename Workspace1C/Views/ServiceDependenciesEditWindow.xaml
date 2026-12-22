@@ -1,0 +1,130 @@
+<Window x:Class="Workspace1C.ServiceDependenciesEditWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:loc="clr-namespace:Workspace1C.Localization"
+        Icon="{StaticResource AppIcon}"
+        Width="760" Height="560" MinWidth="640" MinHeight="420"
+        WindowStartupLocation="CenterOwner"
+        ShowInTaskbar="False"
+        Background="{DynamicResource ContentBackgroundBrush}">
+
+    <Window.Resources>
+        <Style TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
+        </Style>
+        <Style x:Key="ListHeaderText" TargetType="TextBlock">
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="Margin" Value="0,0,0,6"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+    </Window.Resources>
+
+    <DockPanel Margin="16" LastChildFill="True">
+        <!-- Сверху 2 кнопки: «Сохранить» (ModernButton) и «Отмена» (SecondaryButton). -->
+        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,10">
+            <Button x:Name="SaveButton" Style="{StaticResource ModernButton}"
+                    Padding="16,6" Margin="0,0,8,0"
+                    MinWidth="110" Command="{Binding SaveCommand}">
+                <StackPanel Orientation="Horizontal">
+                    <Path Data="{DynamicResource IconCheck}" Width="16" Height="16" Stretch="Uniform" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" Margin="0,0,6,0" VerticalAlignment="Center"/>
+                    <TextBlock Text="{loc:Loc Common.Save}" VerticalAlignment="Center"/>
+                </StackPanel>
+            </Button>
+            <Button x:Name="CancelButton" Style="{StaticResource SecondaryButton}"
+                    Padding="16,6" MinWidth="110"
+                    Command="{Binding CancelCommand}">
+                <StackPanel Orientation="Horizontal">
+                    <Path Data="{DynamicResource IconClose}" Width="16" Height="16" Stretch="Uniform" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" Margin="0,0,6,0" VerticalAlignment="Center"/>
+                    <TextBlock Text="{loc:Loc Common.Cancel}" VerticalAlignment="Center"/>
+                </StackPanel>
+            </Button>
+        </StackPanel>
+
+        <!-- Имя редактируемой службы и пояснение (issue #221). -->
+        <StackPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+            <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+                <TextBlock Text="{loc:Loc Services.Dependencies.ServiceLabel}" Margin="0,0,6,0"
+                           Foreground="{DynamicResource TextSecondaryBrush}"/>
+                <TextBlock Text="{Binding DisplayName}" FontWeight="SemiBold"/>
+            </StackPanel>
+            <TextBlock Text="{loc:Loc Services.Dependencies.Hint}" FontSize="12"
+                       Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap"/>
+        </StackPanel>
+
+        <!-- Два списка: «Зависит от служб» (слева) и «Доступные службы» (справа);
+             между ними вертикально-центрированные кнопки-стрелки. -->
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
+
+            <!-- Над списком зависимостей кнопки ▲ и ▼ (порядок запуска). -->
+            <StackPanel Grid.Row="0" Grid.Column="0" Orientation="Horizontal" Margin="0,0,0,6">
+                <Button Style="{StaticResource IconButton}" Command="{Binding MoveUpCommand}"
+                        ToolTip="{loc:Loc Services.MoveUp}">
+                    <Path Data="{DynamicResource IconArrowUp}" Width="16" Height="16" Stretch="Uniform" Fill="{DynamicResource InfoBrush}" />
+                </Button>
+                <Button Style="{StaticResource IconButton}" Command="{Binding MoveDownCommand}"
+                        ToolTip="{loc:Loc Services.MoveDown}" Margin="6,3,0,3">
+                    <Path Data="{DynamicResource IconArrowDown}" Width="16" Height="16" Stretch="Uniform" Fill="{DynamicResource InfoBrush}" />
+                </Button>
+                <TextBlock Style="{StaticResource ListHeaderText}" Text="{loc:Loc Services.Dependencies.ListHeader}" Margin="10,0,0,0"/>
+            </StackPanel>
+
+            <TextBlock Grid.Row="0" Grid.Column="2" Style="{StaticResource ListHeaderText}"
+                       Text="{loc:Loc Services.Dependencies.AvailableHeader}" Margin="0,0,0,6"/>
+
+            <!-- Выбранные зависимости (порядок запуска). -->
+            <ListBox Grid.Row="1" Grid.Column="0" ItemsSource="{Binding Dependencies}"
+                     SelectedItem="{Binding SelectedDependency, Mode=TwoWay}"
+                     BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
+                     Background="{DynamicResource CardBackgroundBrush}"
+                     ScrollViewer.VerticalScrollBarVisibility="Auto">
+                <ListBox.ItemContainerStyle>
+                    <Style TargetType="ListBoxItem">
+                        <Setter Property="MinHeight" Value="26"/>
+                        <Setter Property="FontSize" Value="13"/>
+                        <Setter Property="Padding" Value="8,2"/>
+                        <Setter Property="VerticalContentAlignment" Value="Center"/>
+                    </Style>
+                </ListBox.ItemContainerStyle>
+            </ListBox>
+
+            <!-- Кнопки-стрелки между списками: «Влево» — добавить зависимость, «Вправо» — убрать. -->
+            <StackPanel Grid.Row="1" Grid.Column="1" VerticalAlignment="Center"
+                        HorizontalAlignment="Center" Margin="10,0">
+                <Button Style="{StaticResource IconButton}" Command="{Binding MoveLeftCommand}"
+                        ToolTip="{loc:Loc Services.MoveLeft}">
+                    <TextBlock Text="◀" Foreground="{DynamicResource SuccessBrush}" FontSize="13"/>
+                </Button>
+                <Button Style="{StaticResource IconButton}" Command="{Binding MoveRightCommand}"
+                        ToolTip="{loc:Loc Services.MoveRight}">
+                    <TextBlock Text="▶" Foreground="{DynamicResource ErrorBrush}" FontSize="13"/>
+                </Button>
+            </StackPanel>
+
+            <!-- Доступные службы (без самой службы и без циклов). -->
+            <ListBox Grid.Row="1" Grid.Column="2" ItemsSource="{Binding AvailableServices}"
+                     SelectedItem="{Binding SelectedAvailable, Mode=TwoWay}"
+                     BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
+                     Background="{DynamicResource CardBackgroundBrush}"
+                     ScrollViewer.VerticalScrollBarVisibility="Auto">
+                <ListBox.ItemContainerStyle>
+                    <Style TargetType="ListBoxItem">
+                        <Setter Property="MinHeight" Value="26"/>
+                        <Setter Property="FontSize" Value="13"/>
+                        <Setter Property="Padding" Value="8,2"/>
+                        <Setter Property="VerticalContentAlignment" Value="Center"/>
+                    </Style>
+                </ListBox.ItemContainerStyle>
+            </ListBox>
+        </Grid>
+    </DockPanel>
+</Window>

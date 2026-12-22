@@ -1458,29 +1458,9 @@ namespace Workspace1C
 
             Task.Run(() =>
             {
-                foreach (var name in names)
-                {
-                    try
-                    {
-                        // Статусы актуализируем на момент операции: доступность могла измениться.
-                        var info = services.GetStatus(name);
-                        if (!ServiceActionAvailability.CanExecute(
-                                action, info.Status, info.CanPauseAndContinue, info.CanStop, ServicePlatform.Windows))
-                            continue;
-                        switch (action)
-                        {
-                            case ServiceAction.Start: services.Start(name); break;
-                            case ServiceAction.Stop: services.Stop(name); break;
-                            case ServiceAction.Pause: services.Pause(name); break;
-                            case ServiceAction.Continue: services.Continue(name); break;
-                            case ServiceAction.Restart: services.Restart(name); break;
-                        }
-                    }
-                    catch
-                    {
-                        // Отдельная служба не должна останавливать остальные.
-                    }
-                }
+                // Зависимости служб (issue #221): Start/Stop по графу зависимостей.
+                var deps = AppServices.TryGetService<IServicesStore>()?.Load().Dependencies;
+                ServiceDependencyResolver.Execute(services, action, names, deps, ServicePlatform.Windows);
             }).ContinueWith(_ =>
             {
                 // Статусы изменились — сбрасываем кэш и опрашиваем заново в фоне.

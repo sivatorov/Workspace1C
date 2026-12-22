@@ -68,6 +68,9 @@ public sealed class LocalizationCoverageServicesTests
         Path.Combine("Workspace1C", "Views", "ServiceGroupEditWindow.xaml"),
         Path.Combine("Workspace1C", "Views", "ServiceGroupEditWindow.xaml.cs"),
         Path.Combine("Workspace1C", "Views", "ServiceGroupEditWindow.Avalonia.cs"),
+        Path.Combine("Workspace1C", "Views", "ServiceDependenciesEditWindow.xaml"),
+        Path.Combine("Workspace1C", "Views", "ServiceDependenciesEditWindow.xaml.cs"),
+        Path.Combine("Workspace1C", "Views", "ServiceDependenciesEditWindow.Avalonia.cs"),
         Path.Combine("Workspace1C", "ViewModels", "ServicesWindowViewModel.cs"),
         Path.Combine("Workspace1C", "ViewModels", "ServicesPickerViewModel.cs"),
         Path.Combine("Workspace1C", "Services", "ServiceTrayMenuBuilder.cs"),
@@ -170,6 +173,17 @@ public sealed class LocalizationCoverageServicesTests
     [InlineData("Services.Group.DeleteConfirm")]
     [InlineData("Tray.Services")]
     [InlineData("Services.TraySettings")]
+    [InlineData("Services.Column.Service")]
+    [InlineData("Services.Column.Dependencies")]
+    [InlineData("Services.Column.Status")]
+    [InlineData("Services.Column.TempDisable")]
+    [InlineData("Services.EditHint")]
+    [InlineData("Services.Dependencies.MenuItem")]
+    [InlineData("Services.Dependencies.Title")]
+    [InlineData("Services.Dependencies.ServiceLabel")]
+    [InlineData("Services.Dependencies.ListHeader")]
+    [InlineData("Services.Dependencies.AvailableHeader")]
+    [InlineData("Services.Dependencies.Hint")]
     public void Services_GroupKeys_ArePresentInBothDictionaries(string key)
     {
         // Ключи групп служб и трея (итерация 2, issue #11) — каждый обязан быть и в

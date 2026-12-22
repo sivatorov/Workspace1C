@@ -311,6 +311,118 @@ public sealed class ServicesWindowViewModelTests
         Assert.DoesNotContain("old", env.Store.Stored.TemporarilyDisabledGroups);
     }
 
+    // ===================== Зависимости служб (issue #221) =====================
+
+    [Fact]
+    public async Task LoadAsync_PopulatesDependenciesCountAndTooltip()
+    {
+        var env = Create();
+        env.Fake.Services["db"] = Info("db", "PostgreSQL", ServiceStatus.Running);
+        env.Fake.Services["ras"] = Info("ras", "RAS", ServiceStatus.Running);
+        env.Fake.Services["app"] = Info("app", "1C Server", ServiceStatus.Stopped);
+        env.Store.Stored = new ServiceStoreData
+        {
+            Services = { "db", "app" },
+            Groups = { new ServiceGroup { Name = "grp", Services = { "ras" } } },
+            Order = { "db", "app", ServiceStoreData.GroupKey("grp") },
+            Dependencies = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["app"] = new() { "db", "ras" }
+            }
+        };
+
+        await env.Vm.LoadAsync();
+
+        var dbRow = env.Vm.Rows.OfType<ServiceInfoRow>().Single(r => r.ServiceName == "db");
+        var appRow = env.Vm.Rows.OfType<ServiceInfoRow>().Single(r => r.ServiceName == "app");
+        var grpRow = env.Vm.Rows.OfType<ServiceGroupRow>().Single();
+
+        Assert.Equal(0, dbRow.DependenciesCount);
+        Assert.Equal("—", dbRow.DependenciesCountText);
+        Assert.Equal(string.Empty, dbRow.DependenciesTooltip);
+
+        Assert.Equal(2, appRow.DependenciesCount);
+        Assert.Equal("2", appRow.DependenciesCountText);
+        Assert.Contains("db", appRow.DependenciesTooltip);
+        Assert.Contains("ras", appRow.DependenciesTooltip);
+
+        Assert.Equal(0, grpRow.DependenciesCount);
+        Assert.Equal(string.Empty, grpRow.DependenciesCountText);
+        Assert.Equal(string.Empty, grpRow.DependenciesTooltip);
+    }
+
+    [Fact]
+    public async Task EditSelected_RoutesToDependenciesForServiceAndGroupForGroup()
+    {
+        var env = Create();
+        env.Fake.Services["db"] = Info("db", "DB", ServiceStatus.Running);
+        env.Fake.Services["app"] = Info("app", "App", ServiceStatus.Stopped);
+        env.Fake.Services["m"] = Info("m", "M", ServiceStatus.Running);
+        env.Store.Stored = new ServiceStoreData
+        {
+            Services = { "db", "app" },
+            Groups = { new ServiceGroup { Name = "grp", Services = { "m" } } },
+            Order = { "db", "app", ServiceStoreData.GroupKey("grp") }
+        };
+        await env.Vm.LoadAsync();
+
+        var groupEdited = false;
+        env.Vm.GroupEditorProvider = (g, _) => { groupEdited = true; return g; };
+        env.Vm.ServiceDependenciesEditorProvider = (_, _, _, _, _) => new[] { "db" };
+
+        // Для службы EditSelected открывает редактор зависимостей и сохраняет их.
+        env.Vm.SelectedRow = env.Vm.Rows.OfType<ServiceInfoRow>().Single(r => r.ServiceName == "app");
+        Assert.True(env.Vm.CanEditServiceDependencies);
+        Assert.True(env.Vm.CanEditSelected);
+        Assert.False(env.Vm.CanEditGroup);
+
+        await env.Vm.EditSelectedAsync();
+
+        Assert.False(groupEdited);
+        Assert.Equal(new[] { "db" }, env.Store.Stored.GetDependencies("app"));
+        Assert.Equal(1, env.Vm.Rows.OfType<ServiceInfoRow>().Single(r => r.ServiceName == "app").DependenciesCount);
+
+        // Для группы EditSelected открывает редактор группы.
+        env.Vm.SelectedRow = env.Vm.Rows.OfType<ServiceGroupRow>().Single();
+        Assert.True(env.Vm.CanEditGroup);
+        Assert.True(env.Vm.CanEditSelected);
+        Assert.False(env.Vm.CanEditServiceDependencies);
+
+        await env.Vm.EditSelectedAsync();
+        Assert.True(groupEdited);
+    }
+
+    [Fact]
+    public async Task ExecuteCommand_StartAndStop_RespectDependencies()
+    {
+        var env = Create();
+        env.Fake.Services["db"] = Info("db", "DB", ServiceStatus.Stopped);
+        env.Fake.Services["app"] = Info("app", "App", ServiceStatus.Stopped);
+        env.Store.Stored = new ServiceStoreData
+        {
+            Services = { "db", "app" },
+            TemporarilyDisabledServices = { "db" }, // временно отключённая зависимость всё равно запускается
+            Dependencies = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["app"] = new() { "db" }
+            }
+        };
+        await env.Vm.LoadAsync();
+
+        // Запуск app должен сначала запустить db, затем app.
+        env.Vm.SelectedRow = env.Vm.Rows.OfType<ServiceInfoRow>().Single(r => r.ServiceName == "app");
+        await env.Vm.ExecuteCommandAsync(ServiceAction.Start, all: false);
+
+        Assert.Equal(new[] { ("Start", "db"), ("Start", "app") }, env.Fake.Calls);
+
+        // Остановка db должна сначала остановить app, затем db.
+        env.Fake.Calls.Clear();
+        env.Vm.SelectedRow = env.Vm.Rows.OfType<ServiceInfoRow>().Single(r => r.ServiceName == "db");
+        await env.Vm.ExecuteCommandAsync(ServiceAction.Stop, all: false);
+
+        Assert.Equal(new[] { ("Stop", "app"), ("Stop", "db") }, env.Fake.Calls);
+    }
+
     // ===================== Вспомогательное =====================
 
     private static ServiceInfo Info(string name, string display, ServiceStatus status, bool canPause = false, bool canStop = true) => new()

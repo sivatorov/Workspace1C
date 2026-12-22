@@ -1625,26 +1625,11 @@ namespace Workspace1C
             activity?.Begin();
 
             // Операции со службами блокирующие (ServiceController) — в фоне
-            // (требование Задачи 4: не блокировать UI-поток).
+            // (требование Задачи 4: не блокировать UI-поток; зависимости — issue #221).
             Task.Run(() =>
             {
-                foreach (var name in names)
-                {
-                    try
-                    {
-                        // Статусы актуализируем на момент операции (как в окне
-                        // «Управление службами»): доступность могла измениться.
-                        var info = services.GetStatus(name);
-                        if (!ServiceActionAvailability.CanExecute(
-                                action, info.Status, info.CanPauseAndContinue, info.CanStop, ServicePlatform.Windows))
-                            continue;
-                        ExecuteServiceAction(services, action, name);
-                    }
-                    catch
-                    {
-                        // Отдельная служба не должна останавливать остальные.
-                    }
-                }
+                var deps = AppServices.TryGetService<IServicesStore>()?.Load().Dependencies;
+                ServiceDependencyResolver.Execute(services, action, names, deps, ServicePlatform.Windows);
             }).ContinueWith(_ =>
             {
                 Dispatcher.BeginInvoke(new Action(RebuildTrayMenuFromServices));

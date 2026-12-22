@@ -36,6 +36,15 @@ public abstract class ServiceListRow : ViewModelBase
     /// <summary>Тег типа строки: "service" / "group" (вспомогательный для триггеров XAML).</summary>
     public abstract string GroupTag { get; }
 
+    /// <summary>Количество прямых зависимостей службы (issue #221; для группы — 0).</summary>
+    public abstract int DependenciesCount { get; }
+
+    /// <summary>Текст колонки «К-во зависимостей» (для службы — число или «—» при 0; для группы — пусто).</summary>
+    public abstract string DependenciesCountText { get; }
+
+    /// <summary>Подсказка со списком имён зависимостей (пусто при 0 зависимостях или для группы).</summary>
+    public abstract string DependenciesTooltip { get; }
+
     /// <summary>
     /// Временно отключена строка в меню управления службами (issue #37): галочка
     /// «Временно отключить» в окне «Управление службами». При включении служба (или
@@ -61,6 +70,8 @@ public sealed class ServiceInfoRow : ServiceListRow
     private string _statusText = string.Empty;
     private string _statusColorHex = ServiceStatusDisplay.ColorHex(ServiceStatus.Unknown);
     private bool _isBusy;
+    private int _dependenciesCount;
+    private string _dependenciesTooltip = string.Empty;
 
     public ServiceInfoRow(ServiceInfo info) => Update(info);
 
@@ -109,6 +120,29 @@ public sealed class ServiceInfoRow : ServiceListRow
 
     /// <inheritdoc />
     public override string GroupTag => "service";
+
+    /// <inheritdoc />
+    public override int DependenciesCount => _dependenciesCount;
+
+    /// <inheritdoc />
+    public override string DependenciesCountText => _dependenciesCount > 0 ? _dependenciesCount.ToString() : "—";
+
+    /// <inheritdoc />
+    public override string DependenciesTooltip => _dependenciesTooltip;
+
+    /// <summary>Обновляет отображение зависимостей службы (issue #221).</summary>
+    public void UpdateDependencies(IReadOnlyList<string>? dependencies)
+    {
+        var count = dependencies?.Count ?? 0;
+        var tooltip = dependencies is { Count: > 0 }
+            ? string.Join(Environment.NewLine, dependencies)
+            : string.Empty;
+        _dependenciesCount = count;
+        _dependenciesTooltip = tooltip;
+        OnPropertyChanged(nameof(DependenciesCount));
+        OnPropertyChanged(nameof(DependenciesCountText));
+        OnPropertyChanged(nameof(DependenciesTooltip));
+    }
 
     /// <summary>Обновляет строку по данным службы (статус, возможности, тексты).</summary>
     public void Update(ServiceInfo info)
@@ -242,6 +276,15 @@ public sealed class ServiceGroupRow : ServiceListRow
     /// <inheritdoc />
     public override string GroupTag => "group";
 
+    /// <inheritdoc />
+    public override int DependenciesCount => 0;
+
+    /// <inheritdoc />
+    public override string DependenciesCountText => string.Empty;
+
+    /// <inheritdoc />
+    public override string DependenciesTooltip => string.Empty;
+
     /// <summary>
     /// Пересчитывает статус группы по статусам членов (issue #11, итерация 2):
     /// все Running → AllRunning; хотя бы один Running → Partial; иначе None;
@@ -350,6 +393,9 @@ public sealed class ServicesWindowViewModel : ViewModelBase
     /// <summary>Группы, временно отключённые в меню управления службами (issue #37): группа скрывается целиком вместе с членами.</summary>
     private readonly HashSet<string> _temporarilyDisabledGroups = new(StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>Рабочий образ зависимостей служб из хранилища (issue #221).</summary>
+    private Dictionary<string, List<string>> _dependencies = new(StringComparer.OrdinalIgnoreCase);
+
     /// <summary>
     /// Колбэк сохранения набора свёрнутых групп (окно пишет его в <see cref="Models.AppSettings.CollapsedServiceGroups"/>);
     /// null — тесты/отсутствие персистентности.
@@ -393,12 +439,15 @@ public sealed class ServicesWindowViewModel : ViewModelBase
     private ICommand? _restartGroupCommand;
     private ICommand? _addGroupCommand;
     private ICommand? _editGroupCommand;
+    private ICommand? _editServiceDependenciesCommand;
+    private ICommand? _editSelectedCommand;
     private ICommand? _deleteGroupCommand;
     private ICommand? _expandAllCommand;
     private ICommand? _collapseAllCommand;
     private ICommand? _moveToGroupCommand;
 
     private Func<ServiceGroup?, IReadOnlyList<string>, ServiceGroup?>? _groupEditorProvider;
+    private Func<string, string, IReadOnlyList<string>, IReadOnlyList<string>, IReadOnlyDictionary<string, List<string>>, IReadOnlyList<string>?>? _serviceDependenciesEditorProvider;
     private Func<string, string?>? _groupPickerProvider;
 
     /// <param name="services">Платформенный сервис управления службами.</param>
@@ -557,6 +606,12 @@ public sealed class ServicesWindowViewModel : ViewModelBase
     /// <summary>Можно ли изменить выбранную группу (провайдер установлен и выбрана группа).</summary>
     public bool CanEditGroup { get; private set; }
 
+    /// <summary>Можно ли редактировать зависимости выбранной службы (issue #221).</summary>
+    public bool CanEditServiceDependencies { get; private set; }
+
+    /// <summary>Можно ли редактировать выбранную строку (группу или зависимости службы, issue #221).</summary>
+    public bool CanEditSelected { get; private set; }
+
     /// <summary>Можно ли удалить выбранную группу.</summary>
     public bool CanDeleteGroup { get; private set; }
 
@@ -584,6 +639,23 @@ public sealed class ServicesWindowViewModel : ViewModelBase
             if (_groupEditorProvider == value)
                 return;
             _groupEditorProvider = value;
+            RefreshCommandStates();
+        }
+    }
+
+    /// <summary>
+    /// Провайдер окна редактирования зависимостей службы (issue #221):
+    /// вход — (serviceName, displayName, currentDependencies, allServices, allDependencies);
+    /// выход — новый список зависимостей или null при отмене.
+    /// </summary>
+    public Func<string, string, IReadOnlyList<string>, IReadOnlyList<string>, IReadOnlyDictionary<string, List<string>>, IReadOnlyList<string>?>? ServiceDependenciesEditorProvider
+    {
+        get => _serviceDependenciesEditorProvider;
+        set
+        {
+            if (_serviceDependenciesEditorProvider == value)
+                return;
+            _serviceDependenciesEditorProvider = value;
             RefreshCommandStates();
         }
     }
@@ -674,6 +746,12 @@ public sealed class ServicesWindowViewModel : ViewModelBase
     /// <summary>«Изменить группу» — выбранную группу.</summary>
     public ICommand EditGroupCommand => _editGroupCommand ??= new RelayCommand(async () => await EditGroupAsync());
 
+    /// <summary>«Зависимости…» — редактирование зависимостей выбранной службы (issue #221).</summary>
+    public ICommand EditServiceDependenciesCommand => _editServiceDependenciesCommand ??= new RelayCommand(async () => await EditServiceDependenciesAsync());
+
+    /// <summary>Объединённая команда правки: для группы — «Изменить группу», для службы — «Зависимости…» (issue #221).</summary>
+    public ICommand EditSelectedCommand => _editSelectedCommand ??= new RelayCommand(async () => await EditSelectedAsync());
+
     /// <summary>«Удалить группу» — выбранную группу (с подтверждением).</summary>
     public ICommand DeleteGroupCommand => _deleteGroupCommand ??= new RelayCommand(async () => await DeleteGroupAsync());
 
@@ -736,10 +814,11 @@ public sealed class ServicesWindowViewModel : ViewModelBase
             Groups = data.Groups.Select(g => new ServiceGroup { Name = g.Name, Services = g.Services.ToList() }).ToList(),
             Order = RebuildOrderForServices(data, merged)
         };
-        // Флаги временного отключения (issue #37) сохраняются при «Настроить»;
-        // «мёртвые» ссылки (служба снята из списка) вычистит Normalize при Save.
+        // Флаги временного отключения (issue #37) и зависимости служб (issue #221)
+        // сохраняются при «Настроить»; «мёртвые» ссылки вычистит Normalize при Save.
         newData.TemporarilyDisabledServices = data.TemporarilyDisabledServices;
         newData.TemporarilyDisabledGroups = data.TemporarilyDisabledGroups;
+        newData.Dependencies = CloneDependencies(data.Dependencies);
         _store.Save(newData);
         await RebuildRowsAsync(_store.Load());
 
@@ -921,6 +1000,7 @@ public sealed class ServicesWindowViewModel : ViewModelBase
                             _temporarilyDisabledGroups.Add(name);
                     }
                 }
+                _dependencies = CloneDependencies(data.Dependencies);
                 var selectedKey = SelectedRowKey();
                 Rows.Clear();
                 foreach (var key in order)
@@ -945,6 +1025,7 @@ public sealed class ServicesWindowViewModel : ViewModelBase
                             foreach (var child in groupRow.Children)
                             {
                                 child.IsTemporarilyDisabled = _temporarilyDisabledServices.Contains(child.ServiceName);
+                                child.UpdateDependencies(data.GetDependencies(child.ServiceName));
                                 child.PropertyChanged += OnRowTemporarilyDisabledChanged;
                             }
                             Rows.Add(groupRow);
@@ -954,6 +1035,7 @@ public sealed class ServicesWindowViewModel : ViewModelBase
                     {
                         var serviceRow = new ServiceInfoRow(info);
                         serviceRow.IsTemporarilyDisabled = _temporarilyDisabledServices.Contains(serviceRow.ServiceName);
+                        serviceRow.UpdateDependencies(data.GetDependencies(serviceRow.ServiceName));
                         serviceRow.PropertyChanged += OnRowTemporarilyDisabledChanged;
                         Rows.Add(serviceRow);
                     }
@@ -1017,13 +1099,18 @@ public sealed class ServicesWindowViewModel : ViewModelBase
         var failures = new List<string>();
         try
         {
-            var snapshot = targets.Select(r => (Row: r, Name: r.ServiceName)).ToList();
+            var displayNames = AllServiceRows()
+                .GroupBy(r => r.ServiceName, StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(g => g.Key, g => g.First().DisplayName, StringComparer.OrdinalIgnoreCase);
+            var requestedNames = targets.Select(r => r.ServiceName).ToList();
+            var dependencies = CloneDependencies(_store.Load().Dependencies);
             await Task.Run(() =>
             {
-                foreach (var (row, serviceName) in snapshot)
+                var execResult = ServiceDependencyResolver.Execute(
+                    _services, action, requestedNames, dependencies, _platform);
+                foreach (var failedName in execResult.FailedServices.Concat(execResult.SkippedByDependency))
                 {
-                    if (!ExecuteOnService(action, serviceName))
-                        failures.Add(row.DisplayName);
+                    failures.Add(displayNames.TryGetValue(failedName, out var disp) ? disp : failedName);
                 }
             });
         }
@@ -1076,13 +1163,13 @@ public sealed class ServicesWindowViewModel : ViewModelBase
         try
         {
             var snapshot = targets.ToList();
+            var dependencies = CloneDependencies(_store.Load().Dependencies);
             await Task.Run(() =>
             {
-                foreach (var serviceName in snapshot)
-                {
-                    if (!ExecuteOnService(action, serviceName))
-                        failures.Add(serviceName);
-                }
+                var execResult = ServiceDependencyResolver.Execute(
+                    _services, action, snapshot, dependencies, _platform);
+                failures.AddRange(execResult.FailedServices);
+                failures.AddRange(execResult.SkippedByDependency);
             });
         }
         finally
@@ -1272,6 +1359,54 @@ public sealed class ServicesWindowViewModel : ViewModelBase
             .FirstOrDefault(g => string.Equals(g.Name, newGroup.Name, StringComparison.OrdinalIgnoreCase));
         if (renamedRow is not null)
             renamedRow.IsExpanded = wasExpanded;
+    }
+
+    /// <summary>
+    /// Объединённое редактирование выбранной строки (issue #221): для группы —
+    /// <see cref="EditGroupAsync"/>, для службы — <see cref="EditServiceDependenciesAsync"/>.
+    /// </summary>
+    public async Task EditSelectedAsync()
+    {
+        if (SelectedRow is ServiceGroupRow)
+            await EditGroupAsync();
+        else if (SelectedRow is ServiceInfoRow)
+            await EditServiceDependenciesAsync();
+    }
+
+    /// <summary>
+    /// «Зависимости…» (issue #221): открывает диалог редактирования зависимостей выбранной
+    /// службы через <see cref="ServiceDependenciesEditorProvider"/> и сохраняет результат.
+    /// </summary>
+    public async Task EditServiceDependenciesAsync()
+    {
+        if (ServiceDependenciesEditorProvider is not { } provider)
+            return;
+        if (SelectedRow is not ServiceInfoRow row)
+            return;
+
+        var data = _store.Load();
+        var allServices = data.Services
+            .Concat(data.Groups.SelectMany(g => g.Services))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        var currentDeps = data.GetDependencies(row.ServiceName);
+        var edited = provider.Invoke(row.ServiceName, row.DisplayName, currentDeps, allServices, data.Dependencies);
+        if (edited is null)
+            return;
+
+        var updatedDeps = CloneDependencies(data.Dependencies);
+        updatedDeps.Remove(row.ServiceName);
+        var cleaned = edited
+            .Select(n => (n ?? string.Empty).Trim())
+            .Where(n => n.Length > 0 && !string.Equals(n, row.ServiceName, StringComparison.OrdinalIgnoreCase))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        if (cleaned.Count > 0)
+            updatedDeps[row.ServiceName] = cleaned;
+
+        data.Dependencies = updatedDeps;
+        _store.Save(data);
+        await RebuildRowsAsync(_store.Load());
     }
 
     /// <summary>
@@ -1535,7 +1670,21 @@ public sealed class ServicesWindowViewModel : ViewModelBase
         // Save вычистит «мёртвые» ссылки (службу удалили, группу переименовали).
         data.TemporarilyDisabledServices = _temporarilyDisabledServices.ToList();
         data.TemporarilyDisabledGroups = _temporarilyDisabledGroups.ToList();
+        data.Dependencies = CloneDependencies(_dependencies);
         return data;
+    }
+
+    private static Dictionary<string, List<string>> CloneDependencies(IReadOnlyDictionary<string, List<string>>? source)
+    {
+        var copy = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
+        if (source is null)
+            return copy;
+        foreach (var pair in source)
+        {
+            if (!string.IsNullOrWhiteSpace(pair.Key) && pair.Value is not null)
+                copy[pair.Key] = pair.Value.ToList();
+        }
+        return copy;
     }
 
     /// <summary>Статус службы из кэша последнего опроса (Unknown, если службы нет в кэше).</summary>
@@ -1617,8 +1766,10 @@ public sealed class ServicesWindowViewModel : ViewModelBase
         CanStopAll = ServiceActionAvailability.CanExecuteAny(infos, ServiceAction.Stop, _platform);
         CanRestartAll = ServiceActionAvailability.CanExecuteAny(infos, ServiceAction.Restart, _platform);
 
-        // Управление группами.
+        // Управление группами и зависимостями (issue #221).
         CanEditGroup = GroupEditorProvider is not null && row is ServiceGroupRow;
+        CanEditServiceDependencies = ServiceDependenciesEditorProvider is not null && row is ServiceInfoRow;
+        CanEditSelected = CanEditGroup || CanEditServiceDependencies;
         CanDeleteGroup = row is ServiceGroupRow;
 
         // «Перенести в группу»: для строки-службы, если есть куда переносить (есть
@@ -1651,6 +1802,8 @@ public sealed class ServicesWindowViewModel : ViewModelBase
         OnPropertyChanged(nameof(CanMoveDown));
         OnPropertyChanged(nameof(CanAddGroup));
         OnPropertyChanged(nameof(CanEditGroup));
+        OnPropertyChanged(nameof(CanEditServiceDependencies));
+        OnPropertyChanged(nameof(CanEditSelected));
         OnPropertyChanged(nameof(CanDeleteGroup));
         OnPropertyChanged(nameof(CanMoveToGroup));
         OnPropertyChanged(nameof(CanExpandAllGroups));

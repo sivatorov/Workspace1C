@@ -92,6 +92,9 @@ namespace Workspace1C
             // открывает модальное окно группы и возвращает готовую группу или null.
             _vm.GroupEditorProvider = ShowGroupEditor;
 
+            // Редактирование зависимостей службы (issue #221).
+            _vm.ServiceDependenciesEditorProvider = ShowServiceDependenciesEditor;
+
             // «Перенести в группу» (issue #11, 1.0.0.14): диалог выбора группы.
             _vm.GroupPickerProvider = ShowGroupPicker;
 
@@ -127,6 +130,22 @@ namespace Workspace1C
             return window.ShowDialog() == true ? window.Result : null;
         }
 
+        /// <summary>«Зависимости…» (issue #221): модальный редактор зависимостей службы.</summary>
+        private IReadOnlyList<string>? ShowServiceDependenciesEditor(
+            string serviceName,
+            string displayName,
+            IReadOnlyList<string> currentDependencies,
+            IReadOnlyList<string> allServices,
+            IReadOnlyDictionary<string, List<string>> allDependencies)
+        {
+            var window = new ServiceDependenciesEditWindow(
+                serviceName, displayName, currentDependencies, allServices, allDependencies)
+            {
+                Owner = this
+            };
+            return window.ShowDialog() == true ? window.Result : null;
+        }
+
         /// <summary>
         /// «Перенести в группу» (issue #11, 1.0.0.14): диалог выбора группы для службы.
         /// null — отмена; «» (пусто) — «Без группы» (корневой список); иначе — имя группы.
@@ -155,7 +174,7 @@ namespace Workspace1C
         // Группы служб (issue #11, итерация 2): кнопки «Добавить/Изменить/Удалить группу».
         private void OnAddGroup_Click(object sender, RoutedEventArgs e) => _vm.AddGroupCommand.Execute(null);
 
-        private void OnEditGroup_Click(object sender, RoutedEventArgs e) => _vm.EditGroupCommand.Execute(null);
+        private void OnEditSelected_Click(object sender, RoutedEventArgs e) => _vm.EditSelectedCommand.Execute(null);
 
         private void OnDeleteGroup_Click(object sender, RoutedEventArgs e) => _vm.DeleteGroupCommand.Execute(null);
 
@@ -346,7 +365,8 @@ namespace Workspace1C
                 menu.Items.Add(new Separator());
                 menu.Items.Add(CommandItem("Services.Restart", "⟲", "@InfoBrush", _vm.RestartCommand));
                 menu.Items.Add(new Separator());
-                // «Перенести в группу» (issue #11, 1.0.0.14): только для службы.
+                // «Зависимости…» (issue #221) и «Перенести в группу» (issue #11): только для службы.
+                menu.Items.Add(CommandItem("Services.Dependencies.MenuItem", "IconEdit", "@PurpleAccentBrush", _vm.EditServiceDependenciesCommand));
                 menu.Items.Add(CommandItem("Services.MoveToGroup", "IconSwap", "@InfoBrush", _vm.MoveToGroupCommand));
                 menu.Items.Add(new Separator());
                 menu.Items.Add(CommandItem("Services.MoveUp", "IconArrowUp", "@InfoBrush", _vm.MoveUpCommand));

@@ -118,8 +118,8 @@
                 <Path Data="{DynamicResource IconPackage}" Width="16" Height="16" Stretch="Uniform" Fill="{DynamicResource PurpleAccentBrush}" VerticalAlignment="Center"/>
             </Button>
             <Button x:Name="EditGroupButton" Style="{StaticResource IconButton}"
-                    ToolTip="{loc:Loc Services.GroupEditHint}" IsEnabled="{Binding CanEditGroup}"
-                    Click="OnEditGroup_Click">
+                    ToolTip="{loc:Loc Services.EditHint}" IsEnabled="{Binding CanEditSelected}"
+                    Click="OnEditSelected_Click">
                 <Path Data="{DynamicResource IconEdit}" Width="16" Height="16" Stretch="Uniform" Fill="{DynamicResource PurpleAccentBrush}" VerticalAlignment="Center"/>
             </Button>
             <!-- «Перенести в группу» (issue #11, 1.0.0.14): рядом с кнопкой правки. -->
@@ -203,73 +203,130 @@
                    Foreground="{DynamicResource TextSecondaryBrush}"
                    Text="{Binding StatusText}" TextWrapping="Wrap"/>
 
-        <!-- Список служб — иерархический (issue #11, 1.0.0.14): службы вне групп —
-             корневые строки, группы — папки, внутри которых службы, как базы внутри
-             групп в основном окне. Заполняет остаток окна. -->
+        <!-- Заголовки колонок таблицы служб (issue #221):
+             1) Служба, 2) К-во зависимостей, 3) Статус, 4) Временное отключение. -->
+        <Border DockPanel.Dock="Top"
+                Background="{DynamicResource ItemHoverBrush}"
+                BorderBrush="{DynamicResource BorderBrush}"
+                BorderThickness="1,1,1,0"
+                Padding="36,6,8,6">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="140"/>
+                    <ColumnDefinition Width="130"/>
+                    <ColumnDefinition Width="160"/>
+                </Grid.ColumnDefinitions>
+                <TextBlock Grid.Column="0" Text="{loc:Loc Services.Column.Service}"
+                           FontWeight="SemiBold" FontSize="12" VerticalAlignment="Center"/>
+                <TextBlock Grid.Column="1" Text="{loc:Loc Services.Column.Dependencies}"
+                           FontWeight="SemiBold" FontSize="12" VerticalAlignment="Center"
+                           HorizontalAlignment="Center"/>
+                <TextBlock Grid.Column="2" Text="{loc:Loc Services.Column.Status}"
+                           FontWeight="SemiBold" FontSize="12" VerticalAlignment="Center"/>
+                <TextBlock Grid.Column="3" Text="{loc:Loc Services.Column.TempDisable}"
+                           FontWeight="SemiBold" FontSize="12" VerticalAlignment="Center"
+                           HorizontalAlignment="Center"/>
+            </Grid>
+        </Border>
+
+        <!-- Список служб — иерархическая таблица (issue #11, #221): службы вне групп —
+             корневые строки, группы — папки, внутри которых службы. Заполняет остаток окна. -->
         <TreeView x:Name="ServicesList" ItemsSource="{Binding Rows}"
                   SelectedItemChanged="OnServicesList_SelectedItemChanged"
                   ContextMenuOpening="OnServicesList_ContextMenuOpening"
                   BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
-                  Background="{DynamicResource CardBackgroundBrush}">
+                  Background="{DynamicResource CardBackgroundBrush}"
+                  ScrollViewer.HorizontalScrollBarVisibility="Disabled">
             <TreeView.ItemContainerStyle>
-                <Style TargetType="TreeViewItem">
-                    <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}"/>
+                <Style TargetType="TreeViewItem" BasedOn="{StaticResource ModernTreeViewItem}">
+                    <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay, FallbackValue=False}"/>
                     <Setter Property="MinHeight" Value="26"/>
                     <Setter Property="FontSize" Value="13"/>
-                    <Setter Property="Padding" Value="8,2"/>
+                    <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
                     <Setter Property="VerticalContentAlignment" Value="Center"/>
                 </Style>
             </TreeView.ItemContainerStyle>
             <TreeView.Resources>
-                <!-- Папка-группа: кружок статуса + иконка-папка + имя + статус;
+                <!-- Папка-группа: 4 колонки (Служба | пусто | Статус | Временное отключение);
                      дети — службы группы (ItemsSource на Children). -->
                 <HierarchicalDataTemplate DataType="{x:Type vm:ServiceGroupRow}" ItemsSource="{Binding Children}">
-                    <!-- Нижний отступ строки-папки (замечание 7OH 19.10): без него высота
-                         строки группы чуть меньше высоты обычной строки службы. -->
-                    <Grid Margin="0,0,0,2">
+                    <Grid Margin="0,0,0,2" HorizontalAlignment="Stretch">
                         <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto"/>
-                            <ColumnDefinition Width="Auto"/>
                             <ColumnDefinition Width="*"/>
-                            <ColumnDefinition Width="Auto"/>
-                            <!-- Галочка «Временно отключить» (issue #37). -->
-                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="140"/>
+                            <ColumnDefinition Width="130"/>
+                            <ColumnDefinition Width="160"/>
                         </Grid.ColumnDefinitions>
-                        <Ellipse Grid.Column="0" Width="9" Height="9" Margin="0,0,8,0"
-                                 VerticalAlignment="Center"
-                                 Fill="{Binding StatusColorHex, Converter={StaticResource BrushFromHex}}"/>
-                        <Path Data="{DynamicResource IconPackage}" Width="16" Height="16" Stretch="Uniform" Fill="{DynamicResource PurpleAccentBrush}" Margin="0,0,6,0" VerticalAlignment="Center" Grid.Column="1"/>
-                        <TextBlock Grid.Column="2" Text="{Binding DisplayName}"
-                                   VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
-                        <TextBlock Grid.Column="3" Text="{Binding StatusText}"
+                        <Grid Grid.Column="0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <Ellipse Grid.Column="0" Width="9" Height="9" Margin="0,0,8,0"
+                                     VerticalAlignment="Center"
+                                     Fill="{Binding StatusColorHex, Converter={StaticResource BrushFromHex}}"/>
+                            <Path Grid.Column="1" Data="{DynamicResource IconPackage}" Width="16" Height="16"
+                                  Stretch="Uniform" Fill="{DynamicResource PurpleAccentBrush}"
+                                  Margin="0,0,6,0" VerticalAlignment="Center"/>
+                            <TextBlock Grid.Column="2" Text="{Binding DisplayName}"
+                                       VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                        </Grid>
+                        <TextBlock Grid.Column="1" Text="{Binding DependenciesCountText}"
+                                   VerticalAlignment="Center" HorizontalAlignment="Center"
+                                   FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                        <TextBlock Grid.Column="2" Text="{Binding StatusText}"
                                    VerticalAlignment="Center" FontSize="12"
                                    Foreground="{DynamicResource TextSecondaryBrush}"
-                                   Margin="12,0,0,0"/>
-                        <CheckBox Grid.Column="4" Margin="14,0,0,0" VerticalAlignment="Center"
+                                   TextTrimming="CharacterEllipsis"/>
+                        <CheckBox Grid.Column="3" VerticalAlignment="Center" HorizontalAlignment="Center"
                                   IsChecked="{Binding IsTemporarilyDisabled, Mode=TwoWay}"
                                   ToolTip="{loc:Loc Services.TemporarilyDisable}"/>
                     </Grid>
                 </HierarchicalDataTemplate>
-                <!-- Служба (корневая или внутри группы). -->
+                <!-- Служба (корневая или внутри группы): 4 колонки. -->
                 <DataTemplate DataType="{x:Type vm:ServiceInfoRow}">
-                    <Grid>
+                    <Grid HorizontalAlignment="Stretch">
                         <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto"/>
                             <ColumnDefinition Width="*"/>
-                            <ColumnDefinition Width="Auto"/>
-                            <!-- Галочка «Временно отключить» (issue #37). -->
-                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="140"/>
+                            <ColumnDefinition Width="130"/>
+                            <ColumnDefinition Width="160"/>
                         </Grid.ColumnDefinitions>
-                        <Ellipse Grid.Column="0" Width="9" Height="9" Margin="0,0,8,0"
-                                 VerticalAlignment="Center"
-                                 Fill="{Binding StatusColorHex, Converter={StaticResource BrushFromHex}}"/>
-                        <TextBlock Grid.Column="1" Text="{Binding DisplayName}"
-                                   VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                        <Grid Grid.Column="0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <Ellipse Grid.Column="0" Width="9" Height="9" Margin="0,0,8,0"
+                                     VerticalAlignment="Center"
+                                     Fill="{Binding StatusColorHex, Converter={StaticResource BrushFromHex}}"/>
+                            <TextBlock Grid.Column="1" Text="{Binding DisplayName}"
+                                       VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                        </Grid>
+                        <TextBlock Grid.Column="1" Text="{Binding DependenciesCountText}"
+                                   VerticalAlignment="Center" HorizontalAlignment="Center"
+                                   FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}">
+                            <TextBlock.ToolTip>
+                                <ToolTip Content="{Binding DependenciesTooltip}">
+                                    <ToolTip.Style>
+                                        <Style TargetType="ToolTip">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding DependenciesTooltip}" Value="">
+                                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </ToolTip.Style>
+                                </ToolTip>
+                            </TextBlock.ToolTip>
+                        </TextBlock>
                         <TextBlock Grid.Column="2" Text="{Binding StatusText}"
                                    VerticalAlignment="Center" FontSize="12"
                                    Foreground="{DynamicResource TextSecondaryBrush}"
-                                   Margin="12,0,0,0"/>
-                        <CheckBox Grid.Column="3" Margin="14,0,0,0" VerticalAlignment="Center"
+                                   TextTrimming="CharacterEllipsis"/>
+                        <CheckBox Grid.Column="3" VerticalAlignment="Center" HorizontalAlignment="Center"
                                   IsChecked="{Binding IsTemporarilyDisabled, Mode=TwoWay}"
                                   ToolTip="{loc:Loc Services.TemporarilyDisable}"/>
                     </Grid>

@@ -265,6 +265,32 @@ public sealed class ServiceStoreData
     public List<string> TemporarilyDisabledGroups { get; set; } = new();
 
     /// <summary>
+    /// Зависимости служб (issue #221): ключ — имя службы, значение — список имён служб,
+    /// от которых она зависит (в порядке запуска, заданном пользователем).
+    /// Обратная совместимость: старый формат <c>services.json</c> без поля читается
+    /// как пустой словарь (зависимостей нет).
+    /// </summary>
+    public Dictionary<string, List<string>> Dependencies { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Возвращает список прямых зависимостей службы (сравнение имени без учёта регистра).
+    /// Если зависимостей нет — пустой список.
+    /// </summary>
+    public IReadOnlyList<string> GetDependencies(string serviceName)
+    {
+        if (string.IsNullOrWhiteSpace(serviceName) || Dependencies is null)
+            return Array.Empty<string>();
+        if (Dependencies.TryGetValue(serviceName, out var list) && list is not null)
+            return list;
+        foreach (var pair in Dependencies)
+        {
+            if (string.Equals(pair.Key, serviceName, StringComparison.OrdinalIgnoreCase) && pair.Value is not null)
+                return pair.Value;
+        }
+        return Array.Empty<string>();
+    }
+
+    /// <summary>
     /// Контейнер из старого формата (итерация 1): массив имён служб — службы
     /// без групп. Используется при миграции <c>services.json</c> и в тестах.
     /// </summary>
@@ -328,11 +354,16 @@ public sealed class ServiceStoreData
         // может быть и в корневом списке, и членом группы — допускаются обе (галочка
         // работает и для строк внутри папки). Старый формат services.json без полей
         // даёт пустые списки — «ничего не отключено».
+        var allServices = result.Services.Concat(result.Groups.SelectMany(g => g.Services)).ToList();
         result.TemporarilyDisabledServices = NormalizeDisabled(
             source.TemporarilyDisabledServices,
-            result.Services.Concat(result.Groups.SelectMany(g => g.Services)).ToList());
+            allServices);
         result.TemporarilyDisabledGroups = NormalizeDisabled(
             source.TemporarilyDisabledGroups, result.Groups.Select(g => g.Name).ToList());
+        // Зависимости служб (issue #221): слияние ключей без учёта регистра, Trim,
+        // удаление пустых/самозависимостей/дубликатов/отсутствующих служб; пустые списки
+        // не хранятся.
+        result.Dependencies = NormalizeDependencies(source.Dependencies, allServices);
         return result;
     }
 
@@ -488,6 +519,59 @@ public sealed class ServiceStoreData
                 Services = members
             });
         }
+        return result;
+    }
+
+    /// <summary>
+    /// Нормализует словарь зависимостей служб (issue #221):
+    /// удаляет пустые имена, службы отсутствующие в списке (<paramref name="allowed"/> —
+    /// корневые + все члены групп), самозависимости и дубликаты (с сохранением порядка),
+    /// объединяет ключи без учёта регистра; пустые списки не хранит.
+    /// </summary>
+    private static Dictionary<string, List<string>> NormalizeDependencies(
+        IDictionary<string, List<string>>? source,
+        IReadOnlyList<string> allowed)
+    {
+        var result = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
+        if (source is null || allowed.Count == 0)
+            return result;
+
+        var canonical = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var name in allowed)
+        {
+            if (!string.IsNullOrWhiteSpace(name) && !canonical.ContainsKey(name))
+                canonical[name] = name;
+        }
+
+        foreach (var pair in source)
+        {
+            var rawKey = (pair.Key ?? string.Empty).Trim();
+            if (rawKey.Length == 0 || !canonical.TryGetValue(rawKey, out var canonicalKey))
+                continue;
+            if (pair.Value is null || pair.Value.Count == 0)
+                continue;
+
+            if (!result.TryGetValue(canonicalKey, out var merged))
+                merged = new List<string>();
+
+            var seen = new HashSet<string>(merged, StringComparer.OrdinalIgnoreCase);
+            foreach (var rawDep in pair.Value)
+            {
+                var dep = (rawDep ?? string.Empty).Trim();
+                if (dep.Length == 0)
+                    continue;
+                if (!canonical.TryGetValue(dep, out var canonicalDep))
+                    continue;
+                if (string.Equals(canonicalKey, canonicalDep, StringComparison.OrdinalIgnoreCase))
+                    continue;
+                if (seen.Add(canonicalDep))
+                    merged.Add(canonicalDep);
+            }
+
+            if (merged.Count > 0)
+                result[canonicalKey] = merged;
+        }
+
         return result;
     }
 }

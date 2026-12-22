@@ -173,6 +173,64 @@ public sealed class ServicesStoreTests
         Assert.Equal(new[] { "g" }, normalized.TemporarilyDisabledGroups);
     }
 
+    // ===================== Зависимости служб (issue #221) =====================
+
+    [Fact]
+    public void Save_ThenLoad_RoundTripsDependencies()
+    {
+        using var tmp = TempDir();
+        var store = new ServicesStore(directoryOverride: tmp.Path);
+        var data = new ServiceStoreData
+        {
+            Services = { "srv-db", "srv-app" },
+            Groups = { new ServiceGroup { Name = "grp", Services = { "srv-ras" } } },
+            Dependencies = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["srv-app"] = new() { "srv-db", "srv-ras" }
+            }
+        };
+
+        store.Save(data);
+
+        var loaded = store.Load();
+        Assert.Equal(new[] { "srv-db", "srv-ras" }, loaded.GetDependencies("srv-app"));
+        Assert.Equal(new[] { "srv-db", "srv-ras" }, loaded.GetDependencies("SRV-APP"));
+        Assert.Empty(loaded.GetDependencies("srv-db"));
+    }
+
+    [Fact]
+    public void Normalize_Dependencies_CleansMissingSelfDuplicatesMergesCaseAndDropsEmpty()
+    {
+        var source = new ServiceStoreData
+        {
+            Services = { "Db", "App" },
+            Groups = { new ServiceGroup { Name = "g", Services = { "Ras" } } },
+            Dependencies = new Dictionary<string, List<string>>(StringComparer.Ordinal)
+            {
+                ["app"] = new() { "  db  ", "app", "gone", "DB", "ras", "" },
+                ["APP"] = new() { "ras", "db" },
+                ["Db"] = new() { "Db", "missing" },
+                ["ghost"] = new() { "Db" }
+            }
+        };
+
+        var normalized = ServiceStoreData.Normalize(source);
+
+        Assert.Single(normalized.Dependencies);
+        Assert.Equal(new[] { "Db", "Ras" }, normalized.GetDependencies("App"));
+        Assert.False(normalized.Dependencies.ContainsKey("Db"));
+        Assert.False(normalized.Dependencies.ContainsKey("ghost"));
+    }
+
+    [Fact]
+    public void Normalize_LegacyFormatWithoutDependencies_ProducesEmptyDependencies()
+    {
+        var normalized = ServiceStoreData.Normalize(ServiceStoreData.FromLegacy(new[] { "srv-a" }));
+
+        Assert.NotNull(normalized.Dependencies);
+        Assert.Empty(normalized.Dependencies);
+    }
+
     private static TempDirectory TempDir() => new();
 
     private sealed class TempDirectory : IDisposable

@@ -4,6 +4,17 @@
 > не записываются. При расхождении журнала с фактическим состоянием GitHub/Git
 > доверяем сервисам и правим журнал.
 
+## Цикл 1.0.2.26 (в работе) — #221: Зависимости служб и табличный вид окна служб — DONE — 2026-12-22
+
+- **Статус #221:** **DONE** (код, тесты, сборки Windows WPF и Linux Avalonia, документация; версия `1.0.2.25` не поднималась, без push/тегов).
+- **Реализация:**
+  - `Workspace1C/Services/ServiceModels.cs`: добавлено `ServiceStoreData.Dependencies` (`Dictionary<string, List<string>>`, `OrdinalIgnoreCase`), `GetDependencies(string)` и нормализация в `ServiceStoreData.Normalize(...)` с обратной совместимостью.
+  - `Workspace1C/Services/ServiceDependencyResolver.cs` (новый): `BuildStartPlan`, `BuildStopPlan`, `WouldCreateCycle`, `GetAvailableDependencies`, `Execute` (`ServiceExecutionResult` с `FailedServices` и `SkippedByDependency`).
+  - `Workspace1C/ViewModels/ServiceDependenciesEditViewModel.cs` (новый) и `Workspace1C/ViewModels/ServicesWindowViewModel.cs`: свойства строк (`DependenciesCount`, `DependenciesCountText`, `DependenciesTooltip`), `ServiceDependenciesEditorProvider`, `EditServiceDependenciesCommand`/`CanEditServiceDependencies`, объединённые `EditSelectedCommand`/`CanEditSelected` (с сохранением `EditGroupCommand`/`CanEditGroup`), сохранение `Dependencies` и исполнение через `ServiceDependencyResolver.Execute`.
+  - Интеграция резолвера во все точки запуска/остановки: `Views/MainWindow.Tray.cs`, `Views/MainWindow.Avalonia.Tray.cs`, `Views/ServerMonitorWindow.xaml.cs`, `Views/ServerMonitorWindow.Avalonia.cs`.
+  - UI (WPF + Avalonia) и локализация: `Views/ServiceDependenciesEditWindow.xaml`, `Views/ServiceDependenciesEditWindow.xaml.cs`, `Views/ServiceDependenciesEditWindow.Avalonia.cs`, `Workspace1C.csproj` (Linux-секция), табличный вид с 4 колонками и контекстный пункт «Зависимости…» в `Views/ServicesWindow.xaml`, `Views/ServicesWindow.xaml.cs`, `Views/ServicesWindow.Avalonia.cs`; ключи локализации в `Localization/Languages/ru.json` и `en.json`.
+- **Проверки:** Windows WPF Release (`net10.0-windows`, `win-x64`) — **0 ошибок** (50 предсуществующих предупреждений); Linux Avalonia Release (`net10.0`, `linux-x64`, `-p:ForceLinux=true`) — **0 ошибок** (53 предсуществующих предупреждения); целевые тесты `Workspace1C.Tests` (`ServiceDependency|ServiceDependencies|ServicesStore|ServicesWindowViewModel|ServiceGroupEdit|ServicesGroupViewModel|ServicesRights|ServiceActionAvailability|ServiceTrayMenu|LocalizationCoverageServices|Issue147ButtonIconForeground`, Release) — **216/216 пройдено, 0 провалено**.
+
 ## Цикл 1.0.2.26 (в работе) — #220: ПРО «Дополнительные отчёты и обработки БСП» — DONE — 2026-12-22
 
 - **Статус #220:** **DONE** (код, тесты, сборки Windows WPF и Linux Avalonia, документация; версия `1.0.2.25` не поднималась, без push/тегов).
