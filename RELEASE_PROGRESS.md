@@ -4,6 +4,21 @@
 > не записываются. При расхождении журнала с фактическим состоянием GitHub/Git
 > доверяем сервисам и правим журнал.
 
+## Цикл 1.0.2.26 (ЗАВЕРШЁН / PUBLISHED) — 2026-12-22
+
+- **Версия:** `1.0.2.25 → 1.0.2.26` (плановое увеличение ровно один раз; `BUILD = 26 ∈ [1..99]`, автокоррекция п.9.2 не требовалась). Синхронизирована в `Workspace1C.csproj`, `README.md`, `CHANGELOG.md`, `docs/_telegram_msg_v1.0.2.26.txt`, теге `v1.0.2.26` и GitHub Release.
+- **Обработка Issues (5 открытых):**
+  - Реализовано: **5** (`#217`, `#218`, `#219`, `#220`, `#221`). Пропущено: 0. Заблокировано: 0. Требует уточнения: 0.
+- **Сборки и тесты:**
+  - Локально: Windows WPF Release (с ПРО) — 0 ошибок; Linux Avalonia Release (`-p:ForceLinux=true`, с ПРО) — 0 ошибок; `Workspace1C.Tests` — **9910/9910** (9907 в песочнице + 3 sandbox-теста вне песочницы); `Workspace1C.Pro.Tests` — **342/342** (341 в песочнице + 1 sandbox-тест вне песочницы).
+  - Релизный CI (run `51090176239`, все 4 джоба `success`): Windows single-file `Workspace1C.exe` (85 935 937 Б, `uploaded`), Linux single-file `Workspace1C-linux-x64` (54 213 669 Б, `uploaded`, смок-тест пройден).
+- **Публикация GitHub:**
+  - `Workspace1C.Pro`: коммиты `3e22da0` (#220), `2c77061` (#219) запушены в `main`.
+  - `Workspace1C`: коммиты `b5969d2a` (#218), `441fff5b` (#220), `c5cded37` (#221), `e69b995e` (#219), `c214fc2c` (#217), `933df959` (release) запушены в `main`; тег `v1.0.2.26`; GitHub Release `Workspace 1C 1.0.2.26` (`draft=false`, `prerelease=false`): https://github.com/sivatorov/Workspace1C/releases/tag/v1.0.2.26.
+- **Комментарии в Issues (5 шт., все 5 Issues остались OPEN):**
+  - `#217` (`issuecomment-7956061008`), `#218` (`issuecomment-7956061712`), `#219` (`issuecomment-7956062441`), `#220` (`issuecomment-7956063185`), `#221` (`issuecomment-7956063953`).
+- **Telegram (`-1004425443528`):** **PUBLISHED** — отправлена ровно одна новость из `docs/_telegram_msg_v1.0.2.26.txt` (`Telegram HTTP 200`, `"ok":true`). Повторно не отправлять.
+
 ## Цикл 1.0.2.26 (в работе) — #217: Серверы 1С — растяжение таблиц, горизонтальный скролл и retry при Broken pipe — DONE — 2026-12-22
 
 - **Статус #217:** **DONE** (код, тесты, сборки Windows WPF и Linux Avalonia, документация; версия `1.0.2.25` не поднималась, без push/тегов).
