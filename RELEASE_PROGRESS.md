@@ -4,6 +4,18 @@
 > не записываются. При расхождении журнала с фактическим состоянием GitHub/Git
 > доверяем сервисам и правим журнал.
 
+## Цикл 1.0.2.26 (в работе) — #219: ПРО «AI-ассистент администратора» — DONE — 2026-12-22
+
+- **Статус #219:** **DONE** (код, тесты, сборки Windows WPF и Linux Avalonia с `PRO_MODULES`, документация; версия `1.0.2.25` не поднималась, без push/тегов).
+- **Реализация (`Workspace1C.Pro`):**
+  - `src/AiAssistant/AssistantWindowState.cs` (новый): чистая логика клавиш `AssistantInputKeys.ResolveEnterAction` (`Enter`/`Shift+Enter`/`Ctrl+Enter`) и сохранения/валидации геометрии окна `AssistantWindowGeometry.Resolve`/`CaptureToSettings` с проверкой попадания координат в видимые мониторы.
+  - `src/AiAssistant/AiAssistantModels.cs`: поля `SendOnEnter`, `WindowLeft`/`WindowTop`/`WindowWidth`/`WindowHeight`/`WindowState`, `HistoryPanelWidth`/`InputPanelHeight` в `AssistantSettings`; модель элемента истории `AssistantPromptHistoryItem` с `BuildPreview`.
+  - `src/AiAssistant/AiAssistantViewModel.cs`: свойства `SendOnEnter` (немедленное сохранение в `ai_assistant.json`), `SendOnEnterHint`, `PromptHistory`, `SelectedPromptHistory`, `HasPromptHistory`, вычисление `TranscriptCharOffset`/`TranscriptLength`, методы `UseSelectedPrompt`, `GetSelectedPromptText`, `ReportPromptCopied`, `ResolveWindowGeometry`, `SaveWindowGeometry`; сохранение истории в `ai_assistant_history.json` и при ошибках отправки.
+  - `src/AiAssistant/AiAssistantModule.cs`: немодальное открытие `Show()` (синглтон `_openWindow`, активация/разворачивание при повторном вызове, закрытие при закрытии `MainWindow`, обнуление ссылки в `Closed`), новые ключи локализации RU/EN.
+  - `src/AiAssistant/AiAssistantWindow.cs` (WPF) и `src/AiAssistant/AiAssistantWindow.Avalonia.cs` (Avalonia): паритетная компоновка с вертикальным `GridSplitter` (левая панель «История запросов» + «Вставить»/«Копировать» + прокрутка/выделение в журнале по клику), горизонтальным `GridSplitter` (большое многострочное моноширинное поле ввода 150 DIP), чекбоксом `SendOnEnter` + подсказкой и сохранением/восстановлением геометрии окна.
+  - `tests/Workspace1C.Pro.Tests/AiAssistantTests.cs`: тесты на историю запросов и персистентность, `SendOnEnter`, `AssistantInputKeysTests`, `AssistantWindowGeometryTests`, `AiAssistantWindowContractTests`.
+- **Проверки:** Windows WPF Release (с `PRO_MODULES`) — **0 ошибок** (50 предсуществующих предупреждений); Linux Avalonia Release (`-p:ForceLinux=true`, с `PRO_MODULES`) — **0 ошибок** (53 предсуществующих предупреждения); `Workspace1C.Pro.Tests` (`FullyQualifiedName~Assistant`, Release) — **65/65 пройдено**; полный прогон `Workspace1C.Pro.Tests` (Release) — **342/342 пройдено, 0 провалено**.
+
 ## Цикл 1.0.2.26 (в работе) — #221: Зависимости служб и табличный вид окна служб — DONE — 2026-12-22
 
 - **Статус #221:** **DONE** (код, тесты, сборки Windows WPF и Linux Avalonia, документация; версия `1.0.2.25` не поднималась, без push/тегов).
