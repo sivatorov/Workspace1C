@@ -62,11 +62,15 @@ public sealed class ComScriptResult
 /// приложение, а по таймауту процесс просто завершается.
 /// </para>
 /// <para>
-/// Протокол. Текст скрипта передаётся ключом <c>-EncodedCommand</c> (на него не
-/// действует политика выполнения скриптов), а запрос со строкой подключения и паролями —
-/// через stdin в Base64 (командная строка процесса видна другим процессам). Ответ —
-/// строка <c>W1CRES &lt;Base64(UTF-8 JSON)&gt;</c> в stdout, поэтому кодовая страница
-/// консоли значения не имеет. Члены объектов 1С вызываются через
+/// Протокол (issue #220). Командная строка процесса содержит только стандартные ключи
+/// <c>-NoLogo -NoProfile -NonInteractive -Command -</c> — без <c>-EncodedCommand</c> и
+/// <c>-ExecutionPolicy Bypass</c>, на которые срабатывают эвристики антивирусов (убивая и
+/// помещая в карантин исполняемый файл приложения) и которые ограничены лимитом длины
+/// командной строки Windows (~30 КБ). Текст скрипта и JSON-запрос со строкой подключения и
+/// паролями передаются строго через анонимный канал stdin в чистом 7-битном ASCII
+/// (не-ASCII строковые литералы выносятся в JSON-таблицу с <c>\uXXXX</c>-экранированием,
+/// чтобы не зависеть от OEM-кодировки консоли Windows). Ответ — строка
+/// <c>W1CRES &lt;Base64(UTF-8 JSON)&gt;</c> в stdout. Члены объектов 1С вызываются через
 /// <c>IDispatch</c> (<c>InvokeMember</c>): у объектов 1С нет библиотеки типов, и обычный
 /// синтаксис PowerShell их свойств не видит.
 /// </para>
@@ -115,6 +119,18 @@ Out-R $r
 }catch{Out-R @{ok=$false;code='op';error=(Err $_)}}
 ";
 
+    /// <summary>Запуск в режиме <c>-Command -</c>: <c>$req</c> уже прочитан из stdin.</summary>
+    private const string MainStdinBody = @"try{
+$cn=$null;$le='';$used=''
+foreach($p in $req.progIds){try{$cn=New-Object -ComObject $p;$used=$p;break}catch{$le=Err $_}}
+if($null -eq $cn){Out-R @{ok=$false;code='noprogid';error=$le};exit 0}
+try{$c=M $cn 'Connect' ([string]$req.connect)}catch{Out-R @{ok=$false;code='connect';error=(Err $_);progId=$used};exit 0}
+$r=Invoke-Op $c $req
+if($null -eq $r){$r=@{}}
+$r.ok=$true;$r.progId=$used
+Out-R $r
+}catch{Out-R @{ok=$false;code='op';error=(Err $_)}}";
+
     /// <summary>Полный текст скрипта из тела операции (функции <c>Invoke-Op</c> и помощников).</summary>
     public static string BuildScript(string operationBody) =>
         Prelude + (operationBody ?? string.Empty) + Main;
@@ -124,10 +140,11 @@ Out-R $r
         Convert.ToBase64String(Encoding.Unicode.GetBytes(script ?? string.Empty));
 
     /// <summary>
-    /// Тело запроса для stdin: Base64 от UTF-8 JSON со списком ProgID, строкой подключения
-    /// и параметрами операции.
+    /// JSON-запрос со списком ProgID, строкой подключения и параметрами операции.
+    /// Сериализатор по умолчанию экранирует все не-ASCII символы как <c>\uXXXX</c> и переводы
+    /// строк как <c>\r</c>/<c>\n</c>, поэтому результат — всегда одна строка чистого ASCII.
     /// </summary>
-    public static string BuildRequest(IReadOnlyList<string> progIds, string connectString,
+    public static string BuildRequestJson(IReadOnlyList<string> progIds, string connectString,
         IReadOnlyDictionary<string, object?> parameters)
     {
         var payload = new Dictionary<string, object?>(StringComparer.Ordinal)
@@ -140,8 +157,154 @@ Out-R $r
             foreach (var pair in parameters)
                 payload[pair.Key] = pair.Value;
         }
-        var json = JsonSerializer.Serialize(payload);
-        return Convert.ToBase64String(Encoding.UTF8.GetBytes(json));
+        return JsonSerializer.Serialize(payload);
+    }
+
+    /// <summary>
+    /// Тело запроса: Base64 от UTF-8 JSON со списком ProgID, строкой подключения
+    /// и параметрами операции.
+    /// </summary>
+    public static string BuildRequest(IReadOnlyList<string> progIds, string connectString,
+        IReadOnlyDictionary<string, object?> parameters) =>
+        Convert.ToBase64String(Encoding.UTF8.GetBytes(BuildRequestJson(progIds, connectString, parameters)));
+
+    /// <summary>
+    /// Преобразует PowerShell-скрипт в чистый 7-битный ASCII для передачи через stdin
+    /// (<c>-Command -</c>) независимо от OEM-кодировки консоли Windows (CP866/CP437/CP850):
+    /// все одинарные строковые литералы <c>'...'</c>, содержащие символы &gt; 0x7F, выносятся
+    /// в JSON-таблицу <c>$script:__w1cS</c> с <c>\uXXXX</c>-экранированием, а не-ASCII
+    /// комментарии очищаются.
+    /// </summary>
+    public static string EscapeNonAsciiStrings(string script)
+    {
+        if (string.IsNullOrEmpty(script))
+            return string.Empty;
+
+        var hasNonAscii = false;
+        for (var k = 0; k < script.Length; k++)
+        {
+            if (script[k] > 0x7F)
+            {
+                hasNonAscii = true;
+                break;
+            }
+        }
+        if (!hasNonAscii)
+            return script;
+
+        var table = new List<string>();
+        var indexByValue = new Dictionary<string, int>(StringComparer.Ordinal);
+        var sb = new StringBuilder(script.Length + 64);
+
+        var i = 0;
+        var len = script.Length;
+        while (i < len)
+        {
+            var ch = script[i];
+            if (ch == '\'')
+            {
+                // Одинарная строка PowerShell: '' — экранированная кавычка.
+                var start = i++;
+                var literal = new StringBuilder();
+                var literalHasNonAscii = false;
+                while (i < len)
+                {
+                    if (script[i] == '\'')
+                    {
+                        if (i + 1 < len && script[i + 1] == '\'')
+                        {
+                            literal.Append('\'');
+                            i += 2;
+                            continue;
+                        }
+                        i++;
+                        break;
+                    }
+                    if (script[i] > 0x7F)
+                        literalHasNonAscii = true;
+                    literal.Append(script[i]);
+                    i++;
+                }
+
+                if (literalHasNonAscii)
+                {
+                    var value = literal.ToString();
+                    if (!indexByValue.TryGetValue(value, out var idx))
+                    {
+                        idx = table.Count;
+                        indexByValue[value] = idx;
+                        table.Add(value);
+                    }
+                    sb.Append("($script:__w1cS[").Append(idx).Append("])");
+                }
+                else
+                {
+                    sb.Append(script, start, i - start);
+                }
+                continue;
+            }
+
+            if (ch == '"')
+            {
+                // Двойная строка PowerShell: ` — экранирующий символ.
+                sb.Append(ch);
+                i++;
+                while (i < len)
+                {
+                    var c = script[i++];
+                    if (c == '`' && i < len)
+                    {
+                        sb.Append(c);
+                        sb.Append(script[i++]);
+                        continue;
+                    }
+                    sb.Append(c > 0x7F ? '?' : c);
+                    if (c == '"')
+                        break;
+                }
+                continue;
+            }
+
+            if (ch == '#')
+            {
+                // Комментарий до конца строки: не-ASCII символы заменяем, чтобы не портить поток.
+                while (i < len && script[i] != '\r' && script[i] != '\n')
+                {
+                    var c = script[i++];
+                    sb.Append(c > 0x7F ? ' ' : c);
+                }
+                continue;
+            }
+
+            sb.Append(ch > 0x7F ? '?' : ch);
+            i++;
+        }
+
+        if (table.Count == 0)
+            return sb.ToString();
+
+        var tableJson = JsonSerializer.Serialize(table);
+        return "$script:__w1cS=@(@'\n" + tableJson + "\n'@|ConvertFrom-Json)\n" + sb;
+    }
+
+    /// <summary>
+    /// Собирает полный чистый ASCII-скрипт для передачи в Windows PowerShell 5.1 через
+    /// <c>-Command -</c> (stdin): обёртка <c>&amp; { ... }</c>, прелюдия, тело операции,
+    /// JSON-запрос (с <c>\uXXXX</c>-экранированием) и диспетчеризация. Завершается пустой
+    /// строкой, чтобы хост <c>-Command -</c> сразу выполнил блок.
+    /// </summary>
+    public static string BuildStdinScript(string operationBody, IReadOnlyList<string> progIds,
+        string connectString, IReadOnlyDictionary<string, object?> parameters)
+    {
+        var escapedBody = EscapeNonAsciiStrings(Prelude + (operationBody ?? string.Empty));
+        var requestJson = BuildRequestJson(progIds, connectString, parameters);
+        return "& {\n"
+            + escapedBody.Replace("\r\n", "\n") + "\n"
+            + "$req=@'\n"
+            + requestJson + "\n"
+            + "'@|ConvertFrom-Json\n"
+            + MainStdinBody.Replace("\r\n", "\n") + "\n"
+            + "}\n\n";
     }
 
     /// <summary>
@@ -281,19 +444,31 @@ Out-R $r
     public static string HostDescription(bool x86) => "PowerShell 5.1 " + (x86 ? "x86" : "x64");
 
     /// <summary>
-    /// Аргументы процесса PowerShell. Вынесено отдельным методом, чтобы тесты могли
-    /// проверить главное свойство протокола: строка подключения и пароль передаются только
-    /// через stdin и не попадают в командную строку процесса (issue #154).
+    /// Аргументы процесса PowerShell в безопасном режиме stdin (<c>-Command -</c>, issue #220):
+    /// без <c>-EncodedCommand</c> и без <c>-ExecutionPolicy Bypass</c>, поэтому не срабатывают
+    /// поведенческие эвристики антивирусов и нет лимита длины командной строки Windows.
+    /// Строка подключения и пароль передаются исключительно через анонимный канал stdin.
+    /// </summary>
+    public static IReadOnlyList<string> BuildStdinArguments() => new[]
+    {
+        "-NoLogo",
+        "-NoProfile",
+        "-NonInteractive",
+        "-Command",
+        "-"
+    };
+
+    /// <summary>
+    /// Устаревшие аргументы <c>-EncodedCommand</c> (сохранены для совместимости API;
+    /// <see cref="RunAsync"/> использует <see cref="BuildStdinArguments"/>).
     /// </summary>
     public static IReadOnlyList<string> BuildArguments(string encodedCommand) => new[]
     {
         "-NoLogo",
         "-NoProfile",
         "-NonInteractive",
-        "-ExecutionPolicy",
-        "Bypass",
-        "-EncodedCommand",
-        encodedCommand ?? string.Empty
+        "-Command",
+        "-"
     };
 
     /// <summary>
@@ -307,24 +482,20 @@ Out-R $r
         if (!OperatingSystem.IsWindows())
             return ComScriptResult.Fail("platform", LocalizationManager.T("ComScript.WindowsOnly"));
 
-        var script = BuildScript(operationBody);
-        var encoded = EncodeCommand(script);
-        if (encoded.Length > MaxEncodedCommandLength)
-            return ComScriptResult.Fail("protocol", "Script too long");
-        var request = BuildRequest(progIds, connectString, parameters);
+        var stdinScript = BuildStdinScript(operationBody, progIds, connectString, parameters);
         var secretList = secrets?.ToList() ?? new List<string?>();
 
-        var first = await RunOnceAsync(PowerShellPath(false), x86: false, encoded, request, secretList, timeout, ct).ConfigureAwait(false);
+        var first = await RunOnceAsync(PowerShellPath(false), x86: false, stdinScript, secretList, timeout, ct).ConfigureAwait(false);
         if (first.Success || first.Code != "noprogid" || !Environment.Is64BitOperatingSystem)
             return first;
-        var second = await RunOnceAsync(PowerShellPath(true), x86: true, encoded, request, secretList, timeout, ct).ConfigureAwait(false);
+        var second = await RunOnceAsync(PowerShellPath(true), x86: true, stdinScript, secretList, timeout, ct).ConfigureAwait(false);
         return second.Code == "noprogid"
             ? ComScriptResult.Fail("noprogid", LocalizationManager.T("ComScript.NoConnector")
                 + (string.IsNullOrWhiteSpace(second.Error) ? string.Empty : " " + second.Error)).WithHost(second.Host)
             : second;
     }
 
-    private static async Task<ComScriptResult> RunOnceAsync(string exe, bool x86, string encoded, string request,
+    private static async Task<ComScriptResult> RunOnceAsync(string exe, bool x86, string stdinScript,
         List<string?> secrets, TimeSpan timeout, CancellationToken ct)
     {
         var host = HostDescription(x86);
@@ -339,10 +510,11 @@ Out-R $r
             RedirectStandardInput = true,
             RedirectStandardOutput = true,
             RedirectStandardError = true,
+            StandardInputEncoding = Encoding.ASCII,
             StandardOutputEncoding = Encoding.UTF8,
             StandardErrorEncoding = Encoding.UTF8
         };
-        foreach (var argument in BuildArguments(encoded))
+        foreach (var argument in BuildStdinArguments())
             psi.ArgumentList.Add(argument);
 
         Process process;
@@ -361,7 +533,7 @@ Out-R $r
             var stderrTask = process.StandardError.ReadToEndAsync();
             try
             {
-                await process.StandardInput.WriteAsync(request).ConfigureAwait(false);
+                await process.StandardInput.WriteAsync(stdinScript).ConfigureAwait(false);
                 process.StandardInput.Close();
             }
             catch (IOException)

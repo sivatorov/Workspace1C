@@ -4,6 +4,18 @@
 > не записываются. При расхождении журнала с фактическим состоянием GitHub/Git
 > доверяем сервисам и правим журнал.
 
+## Цикл 1.0.2.26 (в работе) — #220: ПРО «Дополнительные отчёты и обработки БСП» — DONE — 2026-12-22
+
+- **Статус #220:** **DONE** (код, тесты, сборки Windows WPF и Linux Avalonia, документация; версия `1.0.2.25` не поднималась, без push/тегов).
+- **Первопричина:**
+  1. `ComScriptRunner` запускал `powershell.exe -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -EncodedCommand <Base64>`. Для `BspReportsScripts.OperationBody` (9 698 символов — монолитный скрипт со всеми 6 операциями, `WriteAllText`, `CreateDirectory`, `Get-Content`, `Base64Value`) закодированная командная строка составляла **~29 869 символов** (LF на CI) — на границе лимита Windows и прямо по поведенческой эвристике антивирусов/EDR (`Behavior:Win32/PowShellEncCmd` / `PDM:Trojan.Win32.Generic`), из-за чего антивирус немедленно убивал и помещал в карантин (удалял с диска) неподписанный `Workspace1C.exe` («программа не просто падает, ОНА САМОУНИЧТОЖАЕТСЯ»).
+  2. На Windows-чекауте (CRLF) длина `-EncodedCommand` достигала **30 352 символов > `MaxEncodedCommandLength` (30 000)** и падала с ошибкой `Script too long`.
+  3. Дополнительно: в `BspReportsScripts` перечисления 1С (`Вид`, `Публикация`) приводились через `[string]$v` вместо `M $c 'String' $v`, а кнопки в WPF/Avalonia использовали незащищённые `async void`-лямбды.
+- **Исправление:**
+  - `Workspace1C/Services/ComScriptRunner.cs`: переход на `powershell.exe -NoLogo -NoProfile -NonInteractive -Command -` (`BuildStdinArguments`, `BuildStdinScript`, `EscapeNonAsciiStrings`, `BuildRequestJson`) — без `-EncodedCommand`, без `-ExecutionPolicy Bypass`, без лимита 30 КБ, без временных файлов и без секретов в командной строке; чистый 7-битный ASCII в `stdin` (устойчиво к OEM-кодировкам Windows).
+  - `Workspace1C.Pro/src/BspReports/`: компактный read-only `ReadOperationBody` для «Обновить» (`list`/`published`) и `GetOperationBody` в `BspReportsScripts.cs` + `BspReportsService.cs`, чтение enum через `Str-Val` (`M $c 'String' $v`), защита `RunSafeAsync` в `BspReportsWindow.cs` (WPF) и `BspReportsWindow.Avalonia.cs` (Linux), `ReportError` в `BspReportsViewModel.cs`.
+- **Проверки:** Windows WPF Release (с PRO_MODULES) — **0 ошибок**; Linux Avalonia Release (`-p:ForceLinux=true`, с PRO_MODULES) — **0 ошибок**; `Workspace1C.Tests` (`Issue154|InfobaseUsers|ScheduledJobs|V100149`) — **108/108**; `Workspace1C.Pro.Tests` (`BspReportsTests`) — **12/12** (включая реальный PowerShell 5.1; общий прогон Pro.Tests: 320/321, единственное падение — несвязанный `AutoTestRunnerTests.Timeout_MarksResultTimedOut` в песочнице).
+
 ## Цикл 1.0.2.25 (ЗАВЕРШЁН) — #217: семантика драга колонок «без растяжения» — 2026-12-21
 
 - Статус: **ЗАВЕРШЁН** (ЭТАПЫ 1–17 выполнены 2026-12-21; версия 1.0.2.24 → **1.0.2.25** поднята на

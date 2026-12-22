@@ -176,30 +176,52 @@ public sealed class Issue154ComPowerShellFallbackTests
     [Fact]
     public void PowerShellArguments_DoNotContainConnectionStringOrPassword()
     {
-#if !LINUX
-        var script = ComScriptRunner.BuildScript(ComConfigInfoPowerShell.OperationBody);
-        var encoded = ComScriptRunner.EncodeCommand(script);
-        Assert.True(encoded.Length < ComScriptRunner.MaxEncodedCommandLength,
-            $"encoded length {encoded.Length}");
-
-        var arguments = ComScriptRunner.BuildArguments(encoded);
-        Assert.Contains("-EncodedCommand", arguments);
+        var arguments = ComScriptRunner.BuildStdinArguments();
+        Assert.Contains("-Command", arguments);
+        Assert.Contains("-", arguments);
+        // Issue #220: без -EncodedCommand и -ExecutionPolicy Bypass (антивирусные эвристики и лимит 30 КБ).
+        Assert.DoesNotContain("-EncodedCommand", arguments);
+        Assert.DoesNotContain("-ExecutionPolicy", arguments);
+        Assert.DoesNotContain("Bypass", arguments);
         Assert.DoesNotContain(arguments, a => a.Contains("Pwd=", StringComparison.Ordinal));
         Assert.DoesNotContain(arguments, a => a.Contains("S3cr3t!", StringComparison.Ordinal));
 
-        // Текст скрипта виден в командной строке процесса, поэтому пароля там быть не должно.
-        var decodedScript = Encoding.Unicode.GetString(Convert.FromBase64String(encoded));
-        Assert.DoesNotContain("Pwd=", decodedScript, StringComparison.Ordinal);
-        Assert.DoesNotContain("S3cr3t!", decodedScript, StringComparison.Ordinal);
-        Assert.Contains("function Invoke-Op", decodedScript, StringComparison.Ordinal);
-        Assert.Contains("'Metadata'", decodedScript, StringComparison.Ordinal);
-        Assert.Contains("'Version'", decodedScript, StringComparison.Ordinal);
-#else
-        // На Linux безопасный путь не компилируется (WINDOWS-only); проверяем, что протокол
-        // запроса всё равно не кладёт пароль в аргументы.
-        var arguments = ComScriptRunner.BuildArguments("encoded");
-        Assert.DoesNotContain(arguments, a => a.Contains("Pwd=", StringComparison.Ordinal));
+        var legacyArguments = ComScriptRunner.BuildArguments("encoded");
+        Assert.DoesNotContain("-EncodedCommand", legacyArguments);
+        Assert.DoesNotContain("-ExecutionPolicy", legacyArguments);
+        Assert.DoesNotContain(legacyArguments, a => a.Contains("Pwd=", StringComparison.Ordinal));
+
+#if !LINUX
+        var stdinScript = ComScriptRunner.BuildStdinScript(
+            ComConfigInfoPowerShell.OperationBody,
+            new[] { "V85.COMConnector" },
+            "File=\"C:\\Базы\\Бух\";Usr=\"Админ\";Pwd=\"S3cr3t!\";",
+            new Dictionary<string, object?> { ["op"] = "config" });
+        Assert.All(stdinScript, ch => Assert.True(ch <= 0x7F, $"Non-ASCII char U+{(int)ch:X4} in stdin script"));
+        Assert.Contains("function Invoke-Op", stdinScript, StringComparison.Ordinal);
+        Assert.Contains("'Metadata'", stdinScript, StringComparison.Ordinal);
+        Assert.Contains("'Version'", stdinScript, StringComparison.Ordinal);
 #endif
+    }
+
+    [Fact]
+    public void EscapeNonAsciiStrings_ConvertsCyrillicToPureAsciiJsonTable()
+    {
+        var input = "function Test { $a='ДополнительныеОтчетыИОбработки'; $b='Операция ''список'''; return $a+$b }";
+        var escaped = ComScriptRunner.EscapeNonAsciiStrings(input);
+
+        Assert.All(escaped, ch => Assert.True(ch <= 0x7F, $"Non-ASCII char U+{(int)ch:X4}"));
+        Assert.Contains("$script:__w1cS=@(@'", escaped, StringComparison.Ordinal);
+        Assert.Contains("($script:__w1cS[0])", escaped, StringComparison.Ordinal);
+        Assert.Contains("($script:__w1cS[1])", escaped, StringComparison.Ordinal);
+        Assert.DoesNotContain("ДополнительныеОтчетыИОбработки", escaped, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void EscapeNonAsciiStrings_PureAscii_ReturnsUnchanged()
+    {
+        const string ascii = "function Invoke-Op($c,$q){return @{ok=$true}}";
+        Assert.Equal(ascii, ComScriptRunner.EscapeNonAsciiStrings(ascii));
     }
 
     [Fact]
