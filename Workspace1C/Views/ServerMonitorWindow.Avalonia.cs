@@ -618,11 +618,14 @@ namespace Workspace1C
                 LocalizationManager.T("ServerMonitor.Licenses.ColumnsSourceHint"));
             // Ширины колонок: отрицательные — «звёздные» (1 / -w), положительные — пиксели.
             var inUseWidths = new[] { -1.3, -1.3, -1.0, -1.8, 80d, 90d, 90d };
-            // Issue #217 (217.2): без жёсткой fixedHeight — таблица заполняет свою *-строку.
+            // Issue #217 (217.2 + follow-up после 1.0.2.26): без жёсткой fixedHeight — таблица
+            // заполняет свою *-строку и подключена к единому механизму колонок (BuildSortableTable).
             var inUseTable = BuildLicenseList(
                 _vm.LicensedSessions,
                 new[] { "User", "InfobaseName", "Host", "LicenseDescription", "LicensesUsedText", "MaxLicensesText", "AppId" },
-                inUseWidths);
+                inUseWidths,
+                minWidths: new[] { 100d, 130d, 90d, 160d, 70d, 80d, 80d },
+                tabKey: ServerMonitorColumnWidthsStore.LicensedSessionsKey);
 
             var installedTitle = new TextBlock
             {
@@ -639,22 +642,24 @@ namespace Workspace1C
             // чрезмерно широкими и сжимали остальные колонки — сужены до −1.25/−0.65,
             // освободившееся место отдано «Владельцу» (−1.1 → −1.4).
             var installedWidths = new[] { -1.25, -0.65, 110d, 90d, -1.4, 100d, 80d };
-            // Issue #217 (217.2): убрана жёсткая fixedHeight — высота панели изменяется
-            // GridSplitter'ом (таблица заполняет свою *-строку).
+            // Issue #217 (217.2 + follow-up после 1.0.2.26): убрана жёсткая fixedHeight — высота
+            // панели изменяется GridSplitter'ом, колонки подключены к единому механизму.
             var installedTable = BuildLicenseList(
                 _vm.InstalledLicenses,
                 new[] { "SerialNumber", "Module", "Type", "Version", "Owner", "ExpiryDate", "LicenseCount" },
                 installedWidths,
-                rowTooltipPath: "RawDetails");
+                rowTooltipPath: "RawDetails",
+                minWidths: new[] { 150d, 90d, 90d, 80d, 110d, 100d, 70d },
+                tabKey: ServerMonitorColumnWidthsStore.InstalledLicensesKey);
 
             // Issue #217 (217.2): Grid со GridSplitter — высота панели «Установленные
             // программные лицензии» изменяется перетаскиванием. Верхняя («Занятые») — 2*,
             // нижняя («Установленные») — 1*: по умолчанию нижняя компактнее.
             // Issue #83 (v1.0.1.25): заголовок «Установленные…» стоит НАД своей таблицей.
-            var installedSection = new DockPanel { LastChildFill = true };
+            var root = new DockPanel { LastChildFill = true };
             DockPanel.SetDock(installedTitle, Dock.Top);
-            installedSection.Children.Add(installedTitle);
-            installedSection.Children.Add(installedTable);
+            root.Children.Add(installedTitle);
+            root.Children.Add(installedTable);
 
             var grid = new Grid { Margin = new Thickness(0, 8, 0, 0) };
             grid.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
@@ -677,25 +682,28 @@ namespace Workspace1C
             Grid.SetRow(inUseTitle, 1);
             Grid.SetRow(inUseTable, 2);
             Grid.SetRow(splitter, 3);
-            Grid.SetRow(installedSection, 4);
+            Grid.SetRow(root, 4);
             grid.Children.Add(headerPanel);
             grid.Children.Add(inUseTitle);
             grid.Children.Add(inUseTable);
             grid.Children.Add(splitter);
-            grid.Children.Add(installedSection);
+            grid.Children.Add(root);
             return grid;
         }
 
-        /// <summary>Таблица лицензий: строка-заголовок + ListBox со строками-Grid.</summary>
+        /// <summary>Таблица лицензий: единый механизм колонок с остальными вкладками (issue #217).</summary>
         private Control BuildLicenseList<T>(
             ObservableCollection<T> items, IReadOnlyList<string> propertyPaths,
-            IReadOnlyList<double> widths, double fixedHeight = 0, string? rowTooltipPath = null)
+            IReadOnlyList<double> widths, double fixedHeight = 0, string? rowTooltipPath = null,
+            IReadOnlyList<double>? minWidths = null, string? tabKey = null)
         {
-            var headerCells = propertyPaths.Select(p =>
+            var columns = new List<TableColumn>(propertyPaths.Count);
+            for (var i = 0; i < propertyPaths.Count; i++)
             {
-                // Значения T/ProgamLicense отображаются напрямую; лицензионные строки
+                var p = propertyPaths[i];
+                // Значения T/ProgramLicense отображаются напрямую; лицензионные строки
                 // сеансов локализованы в модели строки. Заголовки — по ключам локализации.
-                return p switch
+                var header = p switch
                 {
                     "User" => LocalizationManager.T("ServerMonitor.Licenses.Columns.User"),
                     "InfobaseName" => LocalizationManager.T("ServerMonitor.Licenses.Columns.Infobase"),
@@ -715,7 +723,13 @@ namespace Workspace1C
                     "LicenseCount" => LocalizationManager.T("ServerMonitor.Licenses.Columns.Users"),
                     _ => p
                 };
-            }).ToList();
+                var rawWidth = i < widths.Count ? widths[i] : 100d;
+                var gridLength = rawWidth < 0 ? Star(-rawWidth) : Px(rawWidth);
+                var minWidth = minWidths is not null && i < minWidths.Count
+                    ? minWidths[i]
+                    : ServerMonitorColumnWidthsStore.AbsoluteMinWidth;
+                columns.Add(new TableColumn(header, p, p, gridLength, minWidth));
+            }
 
             // Issue #83 (v1.0.1.27): кликабельные колонки «Серийный номер» (окно деталей)
             // и «Модуль» (открыть папку с файлом лицензии) — только для таблицы
@@ -735,42 +749,33 @@ namespace Workspace1C
                 ? new[] { serialIndex, moduleIndex }.Where(i => i >= 0).ToList()
                 : Array.Empty<int>();
 
-            var list = new ListBox
-            {
-                ItemsSource = items,
-                Margin = new Thickness(0, 0, 0, 4),
-                FontSize = ThemeManager.FontSizeBody
-            };
+            var table = BuildSortableTable(
+                items,
+                columns,
+                item =>
+                {
+                    var row = LicenseRow(
+                        propertyPaths.Select(p => FormatCell(item, p)).ToList(),
+                        widths,
+                        header: false,
+                        clickableColumns,
+                        i => OnLicenseCellClick(item, i, serialIndex, moduleIndex));
+                    // Issue #83 (v1.0.1.26): тултип строки — выжимка файла *.lic (RawDetails).
+                    if (rowTooltipPath is not null)
+                    {
+                        var tooltip = item?.GetType().GetProperty(rowTooltipPath)?.GetValue(item) as string;
+                        if (!string.IsNullOrEmpty(tooltip))
+                            ToolTip.SetTip(row, tooltip);
+                    }
+                    return row;
+                },
+                multiSelect: true,
+                tabKey: tabKey);
+
             // Разная высота двух таблиц задаётся вызывающим кодом (по умолчанию — авто).
             if (fixedHeight > 0)
-                list.Height = fixedHeight;
-            list.ItemTemplate = new FuncDataTemplate<object>((item, _) =>
-            {
-                var row = LicenseRow(
-                    propertyPaths.Select(p => FormatCell(item, p)).ToList(),
-                    widths,
-                    header: false,
-                    clickableColumns,
-                    i => OnLicenseCellClick(item, i, serialIndex, moduleIndex));
-                // Issue #83 (v1.0.1.26): тултип строки — выжимка файла *.lic (RawDetails).
-                if (rowTooltipPath is not null)
-                {
-                    var tooltip = item?.GetType().GetProperty(rowTooltipPath)?.GetValue(item) as string;
-                    if (!string.IsNullOrEmpty(tooltip))
-                        ToolTip.SetTip(row, tooltip);
-                }
-                return row;
-            });
-
-            var headerRow = LicenseRow(headerCells, widths, header: true);
-            // Issue #217 (217.2): DockPanel — заголовок сверху, список заполняет остаток
-            // (нужно для изменяемой по высоте панели лицензий).
-            var root = new DockPanel { LastChildFill = true };
-            DockPanel.SetDock(headerRow, Dock.Top);
-            root.Children.Add(headerRow);
-            root.Children.Add(list);
-            // issue #205, пожелание 1: постоянная рамка таблицы лицензий (паритет с WPF).
-            return ApplyPermanentTableBorder(root);
+                table.Height = fixedHeight;
+            return table;
         }
 
         /// <summary>Значение ячейки таблицы лицензий (по пути свойства или текст года).</summary>
@@ -1413,19 +1418,22 @@ namespace Workspace1C
         }
 
         /// <summary>
-        /// Минимальная ширина контента таблицы (issue #75): сумма фактических ширин колонок;
+        /// Минимальная ширина контента таблицы (issue #75/#217): сумма фактических ширин колонок;
         /// для гибких (звёздных) берётся их MinWidth — заголовок и стрелка сортировки не
-        /// обрезаются, при узком окне появляется горизонтальная прокрутка.
+        /// обрезаются, при узком окне (в т.ч. на пустой таблице с 0 строк) появляется
+        /// горизонтальная прокрутка.
         /// </summary>
         private static double ComputeContentMinWidth(IReadOnlyList<TableColumn> columns, IReadOnlyList<GridLength> widths)
         {
-            double sum = 0;
+            var effective = new double[columns.Count];
             for (var i = 0; i < columns.Count; i++)
             {
                 var width = widths[i];
-                sum += width.IsStar || width.Value <= 0 ? columns[i].MinWidth : Math.Max(width.Value, columns[i].MinWidth);
+                effective[i] = width.IsStar || width.Value <= 0
+                    ? columns[i].MinWidth
+                    : Math.Max(width.Value, columns[i].MinWidth);
             }
-            return sum;
+            return ServerMonitorColumnWidthsStore.ComputeTotalColumnsWidth(effective);
         }
 
         private static object? GetSortValue(object item, string path)

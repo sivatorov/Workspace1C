@@ -172,6 +172,32 @@ public sealed class ServerMonitorColumnWidthsTests
         Assert.Contains(ServerMonitorColumnWidthsStore.ConnectionsKey, ServerMonitorColumnWidthsStore.TabKeys);
         Assert.Contains(ServerMonitorColumnWidthsStore.LocksKey, ServerMonitorColumnWidthsStore.TabKeys);
         Assert.Contains(ServerMonitorColumnWidthsStore.ProcessesKey, ServerMonitorColumnWidthsStore.TabKeys);
+        Assert.Contains(ServerMonitorColumnWidthsStore.LicensedSessionsKey, ServerMonitorColumnWidthsStore.TabKeys);
+        Assert.Contains(ServerMonitorColumnWidthsStore.InstalledLicensesKey, ServerMonitorColumnWidthsStore.TabKeys);
+    }
+
+    // ===================== Суммарная ширина колонок для пустых таблиц (issue #217) =====================
+
+    [Fact]
+    public void ComputeTotalColumnsWidth_SumsValidPositiveWidths()
+    {
+        var total = ServerMonitorColumnWidthsStore.ComputeTotalColumnsWidth(new[] { 100.0, 150.5, 80.0 });
+        Assert.Equal(330.5, total, 3);
+    }
+
+    [Fact]
+    public void ComputeTotalColumnsWidth_NullOrEmpty_ReturnsZero()
+    {
+        Assert.Equal(0.0, ServerMonitorColumnWidthsStore.ComputeTotalColumnsWidth(null), 3);
+        Assert.Equal(0.0, ServerMonitorColumnWidthsStore.ComputeTotalColumnsWidth(Array.Empty<double>()), 3);
+    }
+
+    [Fact]
+    public void ComputeTotalColumnsWidth_IgnoresInvalidValues()
+    {
+        var total = ServerMonitorColumnWidthsStore.ComputeTotalColumnsWidth(
+            new[] { 120.0, double.NaN, double.PositiveInfinity, 0.0, -50.0, 80.0 });
+        Assert.Equal(200.0, total, 3);
     }
 
     // ===================== Перетаскивание границы как в 1С (issue #75, 1.0.0.96) =====================

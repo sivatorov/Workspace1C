@@ -45,12 +45,19 @@ public static class ServerMonitorColumnWidthsStore
     /// <summary>Ключ вкладки «Рабочие процессы».</summary>
     public const string ProcessesKey = "Processes";
 
+    /// <summary>Ключ таблицы «Занятые лицензии» вкладки «Лицензии» (issue #217).</summary>
+    public const string LicensedSessionsKey = "LicensedSessions";
+
+    /// <summary>Ключ таблицы «Установленные программные лицензии» вкладки «Лицензии» (issue #217).</summary>
+    public const string InstalledLicensesKey = "InstalledLicenses";
+
     /// <summary>
-    /// Ключи вкладок в порядке их следования в окне (используется тестами для аудита).
+    /// Ключи таблиц вкладок в порядке их следования в окне (используется тестами для аудита).
     /// </summary>
     public static readonly IReadOnlyList<string> TabKeys = new[]
     {
-        SessionsKey, ConnectionsKey, LocksKey, ProcessesKey
+        SessionsKey, ConnectionsKey, LocksKey, ProcessesKey,
+        LicensedSessionsKey, InstalledLicensesKey
     };
 
     /// <summary>Средняя ширина одного символа заголовка, px (для базового шрифта 13).</summary>
@@ -111,6 +118,27 @@ public static class ServerMonitorColumnWidthsStore
             result[i] = Math.Max(value, min);
         }
         return result;
+    }
+
+    /// <summary>
+    /// Суммарная ширина видимых колонок таблицы, px (issue #217): используется для
+    /// синхронизации <c>MinWidth</c> контейнера строк (<c>ItemsPresenter</c> в WPF /
+    /// контента <c>ScrollViewer</c> в Avalonia), чтобы при отсутствии строк
+    /// (<c>Items.Count == 0</c>) горизонтальный скроллбар всё равно появлялся, если
+    /// колонки выходят за правый край области просмотра, и скрывался, если помещаются.
+    /// Некорректные значения (NaN/бесконечность/≤ 0) игнорируются.
+    /// </summary>
+    public static double ComputeTotalColumnsWidth(IReadOnlyList<double>? widths)
+    {
+        if (widths is null || widths.Count == 0)
+            return 0.0;
+        var sum = 0.0;
+        for (var i = 0; i < widths.Count; i++)
+        {
+            if (IsValid(widths[i]))
+                sum += widths[i];
+        }
+        return Math.Max(0.0, sum);
     }
 
     /// <summary>Ширина корректна для сохранения/применения (не NaN, не бесконечность, не ≤ 0).</summary>

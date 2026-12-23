@@ -101,6 +101,122 @@ public sealed class Issue217TableLayoutTests
         Assert.Contains("HorizontalScrollBarVisibility = ScrollBarVisibility.Auto", code, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void Wpf_LicensesGrids_ConnectedToUnifiedColumnMechanism()
+    {
+        // issue #217 (follow-up после 1.0.2.26): обе таблицы вкладки «Лицензии»
+        // подключены к тому же единому механизму колонок, что и остальные вкладки.
+        var code = ReadProjectFile(Path.Combine("Workspace1C", "Views", "ServerMonitorWindow.xaml.cs"));
+
+        Assert.Contains("ApplySavedWidths(LicensedSessionsGrid, ServerMonitorColumnWidthsStore.LicensedSessionsKey);", code, StringComparison.Ordinal);
+        Assert.Contains("ApplySavedWidths(InstalledLicensesGrid, ServerMonitorColumnWidthsStore.InstalledLicensesKey);", code, StringComparison.Ordinal);
+        Assert.Contains("AttachColumnWidthTracking(LicensedSessionsGrid, ServerMonitorColumnWidthsStore.LicensedSessionsKey);", code, StringComparison.Ordinal);
+        Assert.Contains("AttachColumnWidthTracking(InstalledLicensesGrid, ServerMonitorColumnWidthsStore.InstalledLicensesKey);", code, StringComparison.Ordinal);
+        Assert.Contains("CaptureColumnWidths(LicensedSessionsGrid, ServerMonitorColumnWidthsStore.LicensedSessionsKey);", code, StringComparison.Ordinal);
+        Assert.Contains("CaptureColumnWidths(InstalledLicensesGrid, ServerMonitorColumnWidthsStore.InstalledLicensesKey);", code, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Avalonia_LicensesGrids_ConnectedToUnifiedColumnMechanism()
+    {
+        // issue #217 (follow-up после 1.0.2.26): в Avalonia обе таблицы вкладки «Лицензии»
+        // используют BuildSortableTable и ключи LicensedSessionsKey/InstalledLicensesKey.
+        var code = ReadProjectFile(Path.Combine("Workspace1C", "Views", "ServerMonitorWindow.Avalonia.cs"));
+
+        Assert.Contains("tabKey: ServerMonitorColumnWidthsStore.LicensedSessionsKey", code, StringComparison.Ordinal);
+        Assert.Contains("tabKey: ServerMonitorColumnWidthsStore.InstalledLicensesKey", code, StringComparison.Ordinal);
+
+        var listStart = code.IndexOf("private Control BuildLicenseList<T>(", StringComparison.Ordinal);
+        Assert.True(listStart >= 0, "Метод BuildLicenseList не найден в ServerMonitorWindow.Avalonia.cs.");
+        var listEnd = code.IndexOf("private static string FormatCell(", listStart, StringComparison.Ordinal);
+        Assert.True(listEnd > listStart, "Конец BuildLicenseList не найден.");
+        var listBody = code.Substring(listStart, listEnd - listStart);
+
+        Assert.Contains("BuildSortableTable(", listBody, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Wpf_EmptyGridScrollExtent_SyncedWithTotalColumnsWidth()
+    {
+        // issue #217 (follow-up после 1.0.2.26): при Items.Count == 0 ItemsPresenter внутри
+        // DG_ScrollViewer синхронизируется с суммой ширин видимых колонок.
+        var code = ReadProjectFile(Path.Combine("Workspace1C", "Views", "ServerMonitorWindow.xaml.cs"));
+
+        Assert.Contains("internal static void SyncEmptyGridScrollExtent(DataGrid grid)", code, StringComparison.Ordinal);
+        Assert.Contains("FindVisualChild<ItemsPresenter>(scrollViewer)", code, StringComparison.Ordinal);
+        Assert.Contains("itemsPresenter.MinWidth = targetWidth;", code, StringComparison.Ordinal);
+        Assert.Contains("ServerMonitorColumnWidthsStore.ComputeTotalColumnsWidth(widths)", code, StringComparison.Ordinal);
+        Assert.Contains("grid.SizeChanged += (_, _) => SyncEmptyGridScrollExtent(grid);", code, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Avalonia_EmptyGridScrollExtent_UsesComputeTotalColumnsWidth()
+    {
+        var code = ReadProjectFile(Path.Combine("Workspace1C", "Views", "ServerMonitorWindow.Avalonia.cs"));
+
+        Assert.Contains("ServerMonitorColumnWidthsStore.ComputeTotalColumnsWidth(effective)", code, StringComparison.Ordinal);
+        Assert.Contains("tableLayout.MinWidth = Math.Max(contentMinWidth, tableScroll.Viewport.Width);", code, StringComparison.Ordinal);
+    }
+
+#if !LINUX
+    [Fact]
+    public void Wpf_ComputeGridColumnsTotalWidth_TracksVisibleColumns_AndResizesOnEmptyGrid()
+    {
+        Exception? threadEx = null;
+        double initialTotal = 0;
+        double expandedTotal = 0;
+        double shrunkTotal = 0;
+
+        var thread = new System.Threading.Thread(() =>
+        {
+            try
+            {
+                var grid = new System.Windows.Controls.DataGrid();
+                grid.Columns.Add(new System.Windows.Controls.DataGridTextColumn
+                {
+                    Width = new System.Windows.Controls.DataGridLength(120),
+                    MinWidth = 80
+                });
+                grid.Columns.Add(new System.Windows.Controls.DataGridTextColumn
+                {
+                    Width = new System.Windows.Controls.DataGridLength(200),
+                    MinWidth = 100
+                });
+                grid.Columns.Add(new System.Windows.Controls.DataGridTextColumn
+                {
+                    Width = new System.Windows.Controls.DataGridLength(150),
+                    MinWidth = 90,
+                    Visibility = System.Windows.Visibility.Collapsed
+                });
+
+                // Пустая таблица (Items.Count == 0): сумма считается по видимым колонкам.
+                Assert.Empty(grid.Items);
+                initialTotal = ServerMonitorWindow.ComputeGridColumnsTotalWidth(grid);
+
+                // Расширяем колонку за правый край (имитация drag).
+                grid.Columns[1].Width = new System.Windows.Controls.DataGridLength(450);
+                expandedTotal = ServerMonitorWindow.ComputeGridColumnsTotalWidth(grid);
+
+                // Сужаем колонку обратно.
+                grid.Columns[1].Width = new System.Windows.Controls.DataGridLength(110);
+                shrunkTotal = ServerMonitorWindow.ComputeGridColumnsTotalWidth(grid);
+            }
+            catch (Exception ex)
+            {
+                threadEx = ex;
+            }
+        });
+        thread.SetApartmentState(System.Threading.ApartmentState.STA);
+        thread.Start();
+        thread.Join();
+
+        Assert.Null(threadEx);
+        Assert.Equal(320.0, initialTotal, 3);
+        Assert.Equal(570.0, expandedTotal, 3);
+        Assert.Equal(230.0, shrunkTotal, 3);
+    }
+#endif
+
     private static string FindRepoRoot()
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);

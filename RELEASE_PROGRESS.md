@@ -13,9 +13,19 @@
 | # | Название | Последний комм. | Статус | Вариант |
 |---|----------|-----------------|--------|---------|
 | 219 | PRO AI-ассистент админстратора | RafaIS 2026-12-23T06:09:43Z | DONE | Б |
-| 217 | окно Серверы 1С - ошибки интерфейса | 7OH 2026-12-22T17:01:33Z | READY | Б |
+| 217 | окно Серверы 1С - ошибки интерфейса | 7OH 2026-12-22T17:01:33Z | DONE | Б |
 | 220 | PRO - Дополнительные отчеты и обработки | sivatorov 2026-12-22T15:08:09Z | SKIPPED | — |
 | 218 | Выбор платформы для запуска | sivatorov 2026-12-22T15:08:07Z | SKIPPED | — |
+
+## Цикл 1.0.2.27 (в работе) — #217: Серверы 1С — единое поведение колонок «Лицензии» и горизонтальный скролл пустых таблиц — DONE — 2026-12-23
+
+- **Статус #217:** **DONE** (код, тесты, сборка Windows WPF Release с `PRO_MODULES`, документация; версия `1.0.2.26` не поднималась, без push/тегов).
+- **Реализация:**
+  - `Workspace1C/Services/ServerMonitorColumnWidthsStore.cs`: добавлены ключи `LicensedSessionsKey` (`"LicensedSessions"`) и `InstalledLicensesKey` (`"InstalledLicenses"`) в `TabKeys`, а также чистая функция `ComputeTotalColumnsWidth(IReadOnlyList<double>?)`.
+  - `Workspace1C/Views/ServerMonitorWindow.xaml.cs`: таблицы `LicensedSessionsGrid` и `InstalledLicensesGrid` подключены к `ApplySavedColumnWidths`, `AttachColumnWidthTracking` и `CaptureAllColumnWidths`; добавлены `ComputeGridColumnsTotalWidth(DataGrid)` и `SyncEmptyGridScrollExtent(DataGrid)` (синхронизация `ItemsPresenter.MinWidth` внутри `DG_ScrollViewer` с суммой ширин видимых колонок при `ApplyColumnLayout`, `Loaded`, `SizeChanged`, `LayoutUpdated` и `header.SizeChanged`).
+  - `Workspace1C/Views/ServerMonitorWindow.Avalonia.cs`: `BuildLicenseList` переведён на `BuildSortableTable` с ключами `LicensedSessionsKey`/`InstalledLicensesKey` и `MinWidth` колонок (сохранены кликабельные «Серийный номер»/«Модуль», тултип `RawDetails` и `GridSplitter`); `ComputeContentMinWidth` переведён на `ServerMonitorColumnWidthsStore.ComputeTotalColumnsWidth`.
+  - Тесты: расширены `Issue217TableLayoutTests` (инварианты подключения лицензий и синхронизации пустых таблиц в WPF + Avalonia + STA-тест `Wpf_ComputeGridColumnsTotalWidth_TracksVisibleColumns_AndResizesOnEmptyGrid`) и `ServerMonitorColumnWidthsTests` (`AllTabKeys_Present`, `ComputeTotalColumnsWidth_*`).
+- **Проверки:** Windows WPF Release (`--no-restore`, с `PRO_MODULES`) — **0 ошибок**; `Workspace1C.Tests` (`Issue217|Issue75|ServerMonitor|Issue83|Release100159`, Release) — **402/402 пройдено, 0 провалено**.
 
 ## Цикл 1.0.2.27 (в работе) — #219: ПРО «AI-ассистент администратора» (карточка истории и разделители сообщений) — DONE — 2026-12-23
 

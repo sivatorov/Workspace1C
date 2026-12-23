@@ -451,6 +451,10 @@ namespace Workspace1C
             ApplySavedWidths(ConnectionsGrid, ServerMonitorColumnWidthsStore.ConnectionsKey);
             ApplySavedWidths(LocksGrid, ServerMonitorColumnWidthsStore.LocksKey);
             ApplySavedWidths(ProcessesGrid, ServerMonitorColumnWidthsStore.ProcessesKey);
+            // issue #217 (follow-up после 1.0.2.26): обе таблицы вкладки «Лицензии»
+            // подключены к тому же единому механизму колонок, что и остальные вкладки.
+            ApplySavedWidths(LicensedSessionsGrid, ServerMonitorColumnWidthsStore.LicensedSessionsKey);
+            ApplySavedWidths(InstalledLicensesGrid, ServerMonitorColumnWidthsStore.InstalledLicensesKey);
         }
 
         private void ApplySavedWidths(DataGrid grid, string tabKey)
@@ -536,6 +540,61 @@ namespace Workspace1C
             {
                 _applyingColumnLayout = false;
             }
+            // issue #217: синхронизируем горизонтальный Extent пустой таблицы с суммой ширин колонок.
+            SyncEmptyGridScrollExtent(grid);
+        }
+
+        /// <summary>
+        /// Вычисляет суммарную ширину видимых колонок <see cref="DataGrid"/> (issue #217):
+        /// для пиксельных колонок берётся заданная ширина (актуальна сразу в момент drag
+        /// без задержки на следующий проход компоновки), иначе <c>ActualWidth</c> /
+        /// <c>Width.DisplayValue</c> / <c>MinWidth</c>.
+        /// </summary>
+        internal static double ComputeGridColumnsTotalWidth(DataGrid grid)
+        {
+            if (grid is null || grid.Columns.Count == 0)
+                return 0.0;
+            var widths = new double[grid.Columns.Count];
+            for (var i = 0; i < grid.Columns.Count; i++)
+            {
+                var col = grid.Columns[i];
+                if (col.Visibility != Visibility.Visible)
+                    continue;
+                var w = col.Width.IsAbsolute && ServerMonitorColumnWidthsStore.IsValid(col.Width.Value)
+                    ? Math.Max(col.Width.Value, col.MinWidth > 0 ? col.MinWidth : 0.0)
+                    : col.ActualWidth;
+                if (!ServerMonitorColumnWidthsStore.IsValid(w))
+                    w = col.Width.DisplayValue;
+                if (!ServerMonitorColumnWidthsStore.IsValid(w))
+                    w = col.MinWidth;
+                widths[i] = w;
+            }
+            return ServerMonitorColumnWidthsStore.ComputeTotalColumnsWidth(widths);
+        }
+
+        /// <summary>
+        /// Синхронизирует <c>ItemsPresenter.MinWidth</c> внутри <c>DG_ScrollViewer</c>
+        /// с суммой ширин видимых колонок (issue #217): у стандартного WPF <c>DataGrid</c>
+        /// при <c>Items.Count == 0</c> ширина <c>ItemsPresenter</c> равна 0, поэтому
+        /// <c>DG_ScrollViewer</c> считает <c>ScrollableWidth == 0</c> и скрывает
+        /// горизонтальный скроллбар, даже если колонки выходят за правый край.
+        /// Обновление <c>MinWidth</c> до актуальной суммы ширин колонок гарантирует
+        /// появление скроллбара при переполнении и его исчезновение при сужении колонок
+        /// независимо от числа строк.
+        /// </summary>
+        internal static void SyncEmptyGridScrollExtent(DataGrid grid)
+        {
+            if (grid is null)
+                return;
+            var scrollViewer = FindVisualChild<ScrollViewer>(grid);
+            if (scrollViewer is null)
+                return;
+            var itemsPresenter = FindVisualChild<ItemsPresenter>(scrollViewer);
+            if (itemsPresenter is null)
+                return;
+            var targetWidth = ComputeGridColumnsTotalWidth(grid);
+            if (Math.Abs(itemsPresenter.MinWidth - targetWidth) > 0.5)
+                itemsPresenter.MinWidth = targetWidth;
         }
 
         /// <summary>
@@ -550,6 +609,10 @@ namespace Workspace1C
             AttachColumnWidthTracking(ConnectionsGrid, ServerMonitorColumnWidthsStore.ConnectionsKey);
             AttachColumnWidthTracking(LocksGrid, ServerMonitorColumnWidthsStore.LocksKey);
             AttachColumnWidthTracking(ProcessesGrid, ServerMonitorColumnWidthsStore.ProcessesKey);
+            // issue #217 (follow-up после 1.0.2.26): обе таблицы вкладки «Лицензии»
+            // подключены к тому же единому перехвату перетаскивания и отслеживанию ширин.
+            AttachColumnWidthTracking(LicensedSessionsGrid, ServerMonitorColumnWidthsStore.LicensedSessionsKey);
+            AttachColumnWidthTracking(InstalledLicensesGrid, ServerMonitorColumnWidthsStore.InstalledLicensesKey);
         }
 
         private void AttachColumnWidthTracking(DataGrid grid, string tabKey)
@@ -560,15 +623,21 @@ namespace Workspace1C
             // вкладок — прежний перехват на заголовках через генератор контейнеров
             // в реальном приложении не срабатывал (см. AttachGridColumnDrag).
             AttachGridColumnDrag(grid, tabKey);
-            // issue #217 (цикл 1.0.2.25): пересчёт компоновки по SizeChanged УБРАН — колонки
-            // пиксельные и НЕ растягиваются при изменении ширины окна; ширина таблицы не
-            // «прыгает» и не переключает режим на пороге.
+            // issue #217: при изменении размера таблицы синхронизируем только MinWidth
+            // ItemsPresenter для корректного горизонтального скроллбара на пустой таблице
+            // (компоновка колонок при этом НЕ пересчитывается — колонки пиксельные).
+            grid.SizeChanged += (_, _) => SyncEmptyGridScrollExtent(grid);
             grid.Loaded += (_, _) =>
             {
+                SyncEmptyGridScrollExtent(grid);
                 // Заголовки материализуются после первичной компоновки — обрабатываем
                 // по низкому приоритету диспетчера, когда визуальное дерево стабильно.
                 Dispatcher.BeginInvoke(
-                    new Action(() => AttachHeaderWidthTracking(grid, tabKey)),
+                    new Action(() =>
+                    {
+                        AttachHeaderWidthTracking(grid, tabKey);
+                        SyncEmptyGridScrollExtent(grid);
+                    }),
                     System.Windows.Threading.DispatcherPriority.ApplicationIdle);
 
                 // issue #75 (комментарий 7OH «Нет — не работает. Всё по-старому»):
@@ -579,6 +648,7 @@ namespace Workspace1C
                 void OnGridLayoutUpdated(object? _, EventArgs __)
                 {
                     AttachHeaderWidthTracking(grid, tabKey);
+                    SyncEmptyGridScrollExtent(grid);
                 }
                 grid.LayoutUpdated -= OnGridLayoutUpdated;
                 grid.LayoutUpdated += OnGridLayoutUpdated;
@@ -782,7 +852,11 @@ namespace Workspace1C
         {
             if (!_trackedColumnHeaders.Add(header))
                 return;
-            header.SizeChanged += (_, _) => CaptureColumnWidths(grid, tabKey);
+            header.SizeChanged += (_, _) =>
+            {
+                CaptureColumnWidths(grid, tabKey);
+                SyncEmptyGridScrollExtent(grid);
+            };
         }
 
         /// <summary>
@@ -917,13 +991,15 @@ namespace Workspace1C
                 grid.Columns.Select(c => c.ActualWidth).ToArray(), starSpec);
         }
 
-        /// <summary>Фиксирует фактические ширины всех четырёх вкладок перед сохранением (issue #75).</summary>
+        /// <summary>Фиксирует фактические ширины всех таблиц вкладок перед сохранением (issue #75/#217).</summary>
         private void CaptureAllColumnWidths()
         {
             CaptureColumnWidths(SessionsGrid, ServerMonitorColumnWidthsStore.SessionsKey);
             CaptureColumnWidths(ConnectionsGrid, ServerMonitorColumnWidthsStore.ConnectionsKey);
             CaptureColumnWidths(LocksGrid, ServerMonitorColumnWidthsStore.LocksKey);
             CaptureColumnWidths(ProcessesGrid, ServerMonitorColumnWidthsStore.ProcessesKey);
+            CaptureColumnWidths(LicensedSessionsGrid, ServerMonitorColumnWidthsStore.LicensedSessionsKey);
+            CaptureColumnWidths(InstalledLicensesGrid, ServerMonitorColumnWidthsStore.InstalledLicensesKey);
         }
 
         /// <summary>
