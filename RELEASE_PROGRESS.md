@@ -4,6 +4,28 @@
 > не записываются. При расхождении журнала с фактическим состоянием GitHub/Git
 > доверяем сервисам и правим журнал.
 
+## Текущий цикл 1.0.2.27 (В РАБОТЕ) — реестр — 2026-12-23
+
+- **Исходная версия:** `1.0.2.26` (`csproj`, `README`, `CHANGELOG`, тег `v1.0.2.26`, GitHub Release Latest совпадают; `BUILD = 26 ∈ [1..99]`).
+- **Планируемая версия:** `1.0.2.27` (плановое увеличение BUILD 26 → 27 один раз на ЭТАПЕ 10).
+- **Открытых Issues:** 4 (`#221` закрыт владельцем). Порядок обработки: `#219` → `#217`.
+
+| # | Название | Последний комм. | Статус | Вариант |
+|---|----------|-----------------|--------|---------|
+| 219 | PRO AI-ассистент админстратора | RafaIS 2026-12-23T06:09:43Z | DONE | Б |
+| 217 | окно Серверы 1С - ошибки интерфейса | 7OH 2026-12-22T17:01:33Z | READY | Б |
+| 220 | PRO - Дополнительные отчеты и обработки | sivatorov 2026-12-22T15:08:09Z | SKIPPED | — |
+| 218 | Выбор платформы для запуска | sivatorov 2026-12-22T15:08:07Z | SKIPPED | — |
+
+## Цикл 1.0.2.27 (в работе) — #219: ПРО «AI-ассистент администратора» (карточка истории и разделители сообщений) — DONE — 2026-12-23
+
+- **Статус #219:** **DONE** (код, тесты, сборка Windows WPF Release с `PRO_MODULES`, документация; версия `1.0.2.26` не поднималась, без push/тегов).
+- **Реализация (`Workspace1C.Pro`):**
+  - `src/AiAssistant/AiAssistantWindow.cs` (WPF) и `src/AiAssistant/AiAssistantWindow.Avalonia.cs` (Avalonia): левый блок «История запросов» (заголовок + `ListBox` + «Вставить»/«Копировать») обёрнут в карточку `Border` (`CornerRadius=6`, `Padding=8`, `CardBackgroundBrush`, `CardBorderBrush`); `ListBox` использует `ContentBackgroundBrush` и `BorderBrushColor`; журнал диалога `_transcript` обёрнут в карточку `Border` (`CornerRadius=6`, `CardBackgroundBrush`, `CardBorderBrush`); разделители `GridSplitter` переведены с несуществующего ключа `BorderBrush` на `BorderBrushColor`.
+  - `src/AiAssistant/AiAssistantViewModel.cs`: добавлен `ExchangeSeparator` (`────────────────────────────────────────`); в `RefreshTranscript()` между сообщениями вставляется пустая строка, а перед каждым новым сообщением пользователя (кроме первого) — линия-разделитель с пустыми строками вокруг; точность `TranscriptCharOffset` и `TranscriptLength` в `PromptHistory` сохранена.
+  - `tests/Workspace1C.Pro.Tests/AiAssistantTests.cs`: добавлены `Transcript_SeparatesMessagesAndExchanges_AndKeepsPromptOffsetsExact` и `Window_BothPlatformsWrapHistoryAndTranscriptInThemedBorderCards` (WPF + Avalonia).
+- **Проверки:** Windows WPF Release (`--no-restore`, с `PRO_MODULES`) — **0 ошибок** (50 предсуществующих предупреждений); `Workspace1C.Pro.Tests` (`FullyQualifiedName~Assistant`, Release) — **68/68 пройдено, 0 провалено**.
+
 ## Цикл 1.0.2.26 (ЗАВЕРШЁН / PUBLISHED) — 2026-12-22
 
 - **Версия:** `1.0.2.25 → 1.0.2.26` (плановое увеличение ровно один раз; `BUILD = 26 ∈ [1..99]`, автокоррекция п.9.2 не требовалась). Синхронизирована в `Workspace1C.csproj`, `README.md`, `CHANGELOG.md`, `docs/_telegram_msg_v1.0.2.26.txt`, теге `v1.0.2.26` и GitHub Release.

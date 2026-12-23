@@ -15,6 +15,13 @@
 
 Следующий выпуск пока не начат.
 
+## [1.0.2.27] — 2026-12-23
+
+- #219 — ПРО: «AI-ассистент администратора» (follow-up после 1.0.2.26) ([issue #219](https://github.com/sivatorov/Workspace1C/issues/219)):
+  - **Визуальное выделение блока «История запросов» и области диалога.** Весь левый блок истории (заголовок, список запросов и кнопки «Вставить» / «Копировать») обёрнут в карточку `Border` со скруглением (`CornerRadius="6"`), внутренним отступом (`Padding="8"`), тематическим фоном `CardBackgroundBrush` и контрастной рамкой `CardBorderBrush`; сам список запросов использует `ContentBackgroundBrush` и `BorderBrushColor` для чёткого контраста в тёмной и светлой темах. Область журнала диалога (`Transcript`) также оформлена в карточку `Border` (`CardBackgroundBrush` + `CardBorderBrush`, `CornerRadius="6"`), а разделители `GridSplitter` переведены на существующий ключ темы `BorderBrushColor`.
+  - **Разделители сообщений в ленте диалога.** В `AiAssistantViewModel.RefreshTranscript()` между сообщениями добавляется пустая строка, а между обменами (перед каждым новым сообщением пользователя `Вы (...)`, кроме первого) — тонкая линия-разделитель `────────────────────────────────────────` (`ExchangeSeparator`) с пустыми строками вокруг. Точность `TranscriptCharOffset` и `TranscriptLength` в `PromptHistory` полностью сохранена — клик по элементу истории по-прежнему выделяет и прокручивает к соответствующему запросу.
+  - **Что изменено.** `Workspace1C.Pro/src/AiAssistant/`: `AiAssistantViewModel.cs`, `AiAssistantWindow.cs` (WPF), `AiAssistantWindow.Avalonia.cs` (Linux Avalonia); тесты в `Workspace1C.Pro/tests/Workspace1C.Pro.Tests/AiAssistantTests.cs` (68/68 по модулю). Обе оболочки — Windows (WPF) и Linux (Avalonia 11).
+
 ## [1.0.2.26] — 2026-12-22
 
 - #217 — Окно «Серверы 1С» — ошибки интерфейса (follow-up после 1.0.2.25) ([issue #217](https://github.com/sivatorov/Workspace1C/issues/217)):
