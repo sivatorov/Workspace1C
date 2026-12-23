@@ -1,6 +1,6 @@
 # Workspace 1C
 
-![Версия](https://img.shields.io/badge/Версия-1.0.2.26-1F6FEB) ![.NET](https://img.shields.io/badge/.NET-10-512BD4) ![Windows/WPF](https://img.shields.io/badge/Windows-WPF-4B8BBE) ![Linux/Avalonia](https://img.shields.io/badge/Linux-Avalonia%2011-8B5CF6) ![Лицензия](https://img.shields.io/badge/Лицензия-Open%20Source-success) [![Telegram](https://img.shields.io/badge/Telegram-@Workspace1C-26A5E4?logo=telegram&logoColor=white)](https://t.me/Workspace1C)
+![Версия](https://img.shields.io/badge/Версия-1.0.2.27-1F6FEB) ![.NET](https://img.shields.io/badge/.NET-10-512BD4) ![Windows/WPF](https://img.shields.io/badge/Windows-WPF-4B8BBE) ![Linux/Avalonia](https://img.shields.io/badge/Linux-Avalonia%2011-8B5CF6) ![Лицензия](https://img.shields.io/badge/Лицензия-Open%20Source-success) [![Telegram](https://img.shields.io/badge/Telegram-@Workspace1C-26A5E4?logo=telegram&logoColor=white)](https://t.me/Workspace1C)
 
 > **Кроссплатформенное десктопное приложение на .NET для управления информационными базами 1С:Предприятие 8.3**, заменяющее стандартный список баз 1С современным интерфейсом. Одна кодовая база собирается под обе ОС: **WPF** на Windows и **Avalonia 11** на Linux.
 
@@ -8,7 +8,14 @@
 
 **Workspace 1C** — новое название программы «Управление конфигурациями 1С». Возможности
 сохранены полностью, нумерация версий начата заново с **1.0.0.0** (последняя версия под
-прежним названием — 0.3.12.70); актуальная версия — **1.0.2.26**.
+прежним названием — 0.3.12.70); актуальная версия — **1.0.2.27**.
+
+### Что нового в 1.0.2.27
+
+- #217 — Окно «Серверы 1С»: вкладка **«Лицензии»** (обе таблицы — «Занятые» и «Установленные программные лицензии») переведена на тот же единый механизм колонок, что и остальные вкладки (блоковый сдвиг без модификатора, смежная пара с `Ctrl`, сохранение и восстановление ширин). Исправлено отсутствие **горизонтального скроллбара в пустых таблицах** (`Items.Count == 0`): теперь прокрутка доступна всегда, когда суммарная ширина колонок превышает видимую область, даже при отсутствии строк (WPF и Avalonia).
+- #219 — ПРО «AI-ассистент администратора»: левый блок **«История запросов»** и область журнала диалога визуально выделены в тематические карточки `Border` (работает в светлой и тёмной темах), исправлена кисть `GridSplitter`; в ленте диалога добавлены пустые строки между сообщениями и линия-разделитель между обменами (с сохранением точного позиционирования при клике по истории).
+
+[Скачать для Windows и Linux](https://github.com/sivatorov/Workspace1C/releases/tag/v1.0.2.27) — Workspace1C.exe и Workspace1C-linux-x64.
 
 ### Что нового в 1.0.2.26
 
