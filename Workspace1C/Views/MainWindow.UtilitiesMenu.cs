@@ -455,6 +455,12 @@ public partial class MainWindow
                 item.Command = _viewModel.InfobaseUsersCommand; break;
             case UtilitiesMenuCommandKind.InfobaseScheduledJobs:
                 item.Command = _viewModel.ScheduledJobsCommand; break;
+            case UtilitiesMenuCommandKind.InfobaseAccessAudit:
+                item.Command = _viewModel.InfobaseAccessAuditCommand; break;
+            case UtilitiesMenuCommandKind.ServerCheck:
+                item.Command = _viewModel.ServerCheckCommand; break;
+            case UtilitiesMenuCommandKind.DiskUsage:
+                item.Command = _viewModel.DiskUsageCommand; break;
             case UtilitiesMenuCommandKind.CollectDiagnostics:
                 // «Собрать диагностику» (issue #99): тот же сбор ZIP, что и на вкладке
                 // «О программе» настроек, без открытия окна настроек.

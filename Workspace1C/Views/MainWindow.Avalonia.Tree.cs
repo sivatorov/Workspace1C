@@ -3213,6 +3213,12 @@ namespace Workspace1C
                     item.Command = _vm!.InfobaseUsersCommand; break;
                 case UtilitiesMenuCommandKind.InfobaseScheduledJobs:
                     item.Command = _vm!.ScheduledJobsCommand; break;
+                case UtilitiesMenuCommandKind.InfobaseAccessAudit:
+                    item.Command = _vm!.InfobaseAccessAuditCommand; break;
+                case UtilitiesMenuCommandKind.ServerCheck:
+                    item.Command = _vm!.ServerCheckCommand; break;
+                case UtilitiesMenuCommandKind.DiskUsage:
+                    item.Command = _vm!.DiskUsageCommand; break;
                 case UtilitiesMenuCommandKind.RepositoryBatchUpdate:
                     item.Command = _vm!.RepositoryBatchUpdateCommand; break;
                 case UtilitiesMenuCommandKind.RepositoryBrowser:

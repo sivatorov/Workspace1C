@@ -59,10 +59,10 @@
          поэтому AssemblyVersion/FileVersion/Version ограничены 4 частями, а точная
          пользовательская версия «0.3.1.1» задаётся через InformationalVersion
          и выводится в заголовок окна. -->
-    <Version>1.0.2.27</Version>
-    <AssemblyVersion>1.0.2.27</AssemblyVersion>
-    <FileVersion>1.0.2.27</FileVersion>
-    <InformationalVersion>1.0.2.27</InformationalVersion>
+    <Version>1.0.2.30</Version>
+    <AssemblyVersion>1.0.2.30</AssemblyVersion>
+    <FileVersion>1.0.2.30</FileVersion>
+    <InformationalVersion>1.0.2.30</InformationalVersion>
     <!-- RID/SelfContained только при publish, чтобы обычный dotnet run/build не ломался -->
     <PublishReadyToRun>false</PublishReadyToRun>
     <DebugType>embedded</DebugType>
@@ -708,6 +708,16 @@
     <Compile Include="ViewModels\GitVersioningViewModel.cs" />
     <Compile Include="ViewModels\ExtensionsViewModel.cs" />
     <Compile Include="ViewModels\InfobaseUsersViewModel.cs" />
+    <!-- ViewModel окна «Аудит паролей и входов» (2.x, бесплатная редакция): чистый .NET
+         без WPF-зависимостей, используется обеими платформами — на Linux подключается
+         явно (имя не совпадает с глобом *.Avalonia.cs). -->
+    <Compile Include="ViewModels\InfobaseAccessAuditViewModel.cs" />
+    <!-- ViewModel окна «Экспресс-проверка базы и сервера» (2.x, бесплатная редакция):
+         чистый .NET без WPF-зависимостей, обе платформы — на Linux подключается явно. -->
+    <Compile Include="ViewModels\ServerCheckViewModel.cs" />
+    <!-- ViewModel окна «Что заняло диск» (2.x, бесплатная редакция): чистый .NET без
+         WPF-зависимостей, обе платформы — на Linux подключается явно. -->
+    <Compile Include="ViewModels\DiskUsageViewModel.cs" />
     <Compile Include="ViewModels\ScheduledJobsViewModel.cs" />
     <Compile Include="ViewModels\UsageStatisticsRowViewModel.cs" />
     <!-- Анализ технологического журнала (1.0.0.86, п.4): чистая ViewModel окна анализа

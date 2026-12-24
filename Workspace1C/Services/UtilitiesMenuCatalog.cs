@@ -168,6 +168,20 @@ public enum UtilitiesMenuCommandKind
     /// <summary>Регламентные задания информационных баз (1.0.0.85).</summary>
     InfobaseScheduledJobs,
 
+    /// <summary>Аудит паролей и входов (2.x, бесплатная редакция): пользователи без
+    /// пароля, администраторы, доступные из списка выбора, отключённые и давно не
+    /// входившие. Только чтение, через COM-коннектор (Windows).</summary>
+    InfobaseAccessAudit,
+
+    /// <summary>Экспресс-проверка базы и сервера (2.x, бесплатная редакция): версии
+    /// платформы, службы и порты, свободное место, давность копий, публикации; HTML-отчёт.</summary>
+    ServerCheck,
+
+    /// <summary>Что заняло диск (2.x, бесплатная редакция): снимки размеров кэша 1С,
+    /// журналов регистрации, копий, временных файлов и базы; сравнение с прошлым снимком.
+    /// Только чтение — ничего не удаляет.</summary>
+    DiskUsage,
+
     /// <summary>Сбор архива диагностики (ZIP с журналами) — issue #99: быстрый доступ
     /// из «Утилиты» → «Информация», без открытия окна настроек.</summary>
     CollectDiagnostics,
@@ -362,6 +376,9 @@ public static class UtilitiesMenuCatalog
     /// <summary>Подгруппа «Инструменты» → расширения, пользователи, Git, хранилище.</summary>
     public const string GroupDevelopment = "Development";
 
+    /// <summary>Подгруппа «Инструменты» → администрирование безопасности пользователей ИБ.</summary>
+    public const string GroupAdministration = "Administration";
+
     /// <summary>Подгруппа «Инструменты» → сервисы редакции ПРО.</summary>
     public const string GroupProServices = "ProServices";
 
@@ -454,6 +471,7 @@ public static class UtilitiesMenuCatalog
         GroupJournals => "Utilities.Submenu.Journals",
         GroupBaseLists => "Utilities.Submenu.BaseLists",
         GroupDevelopment => "Utilities.Submenu.Development",
+        GroupAdministration => "Utilities.Submenu.Administration",
         GroupProServices => "Utilities.Submenu.ProServices",
         GroupPro => "Utilities.Submenu.Pro",
         GroupUpdates => "Utilities.Submenu.Updates",
@@ -511,6 +529,7 @@ public static class UtilitiesMenuCatalog
         GroupJournals => "History",
         GroupBaseLists => "Database",
         GroupDevelopment => "SourceBranch",
+        GroupAdministration => "IconUsers",
         GroupProServices => "Star",
         GroupPro => "Star",
         GroupUpdates => "Update",
@@ -540,6 +559,7 @@ public static class UtilitiesMenuCatalog
         GroupJournals => "IconHistory",
         GroupBaseLists => "IconDatabase",
         GroupDevelopment => "IconCloudDownload",
+        GroupAdministration => "IconUsers",
         GroupProServices => "IconStar",
         GroupPro => "IconStar",
         GroupUpdates => "IconUpdate",
@@ -568,6 +588,7 @@ public static class UtilitiesMenuCatalog
         GroupJournals => "#EF4444",
         GroupBaseLists => "#3B82F6",
         GroupDevelopment => "#8B5CF6",
+        GroupAdministration => "#EF4444",
         GroupProServices => "#F59E0B",
         GroupPro => "#F59E0B",
         GroupUpdates => "#3B82F6",
@@ -841,6 +862,7 @@ public static class UtilitiesMenuCatalog
                      GroupUtilities, GroupServers, GroupMaintenance, GroupTools, GroupMore,
                      GroupBackups, GroupSchedule, GroupDiagnostics, GroupProcesses,
                      GroupCompare, GroupJournals, GroupBaseLists, GroupDevelopment,
+                     GroupAdministration,
                      GroupProServices, GroupUpdates, GroupApp, GroupHelp,
                      GroupLockOptions, GroupInformation, GroupOperations, GroupNewItems
                  })
@@ -971,6 +993,22 @@ public static class UtilitiesMenuCatalog
             // «Регламентные задания ИБ» (1.0.0.85): список, включение/выключение через COM.
             new("InfobaseScheduledJobs", "Jobs.MenuItem", GroupDevelopment,
                 "CalendarClock", "IconScheduler", "#F59E0B", UtilitiesMenuCommandKind.InfobaseScheduledJobs,
+                isNew: true),
+            // «Аудит паролей и входов» (2.x, бесплатная редакция): читающий аудит
+            // пользователей ИБ (без пароля, администраторы, доступные из списка выбора,
+            // отключённые, давно не входившие). Отдельная подгруппа «Администрирование».
+            new("InfobaseAccessAudit", "AccessAudit.MenuItem", GroupAdministration,
+                "IconUsers", "IconUsers", "#EF4444", UtilitiesMenuCommandKind.InfobaseAccessAudit,
+                isNew: true),
+            // «Экспресс-проверка базы и сервера» (2.x, бесплатная редакция): один прогон
+            // по выбранной базе (платформа, службы, порты, диск, копии, публикации) и HTML-отчёт.
+            new("ServerCheck", "ServerCheck.MenuItem", GroupAdministration,
+                "IconMonitoring", "IconMonitoring", "#0EA5E9", UtilitiesMenuCommandKind.ServerCheck,
+                isNew: true),
+            // «Что заняло диск» (2.x, бесплатная редакция): снимки размеров кэша,
+            // журналов, копий и временных файлов, сравнение с прошлым снимком. Только чтение.
+            new("DiskUsage", "DiskUsage.MenuItem", GroupAdministration,
+                "IconDatabase", "IconDatabase", "#F59E0B", UtilitiesMenuCommandKind.DiskUsage,
                 isNew: true),
             // «Версионирование конфигурации в Git (1.0.0.69)».
             new("GitVersioning", "Git.MenuItem", GroupDevelopment,
@@ -1216,6 +1254,13 @@ public static class UtilitiesMenuLayouts
                     Item("GitVersioning"),
                     Item("RepositoryBrowser"),
                     Item("RepositoryBatchUpdate")
+                }),
+                Separator(),
+                Group(UtilitiesMenuCatalog.GroupAdministration, new List<UtilitiesMenuNode>
+                {
+                    Item("InfobaseAccessAudit"),
+                    Item("ServerCheck"),
+                    Item("DiskUsage")
                 }),
                 Separator(),
                 Group(UtilitiesMenuCatalog.GroupProServices, new List<UtilitiesMenuNode>

@@ -72,6 +72,60 @@ public partial class MainViewModel
         window.ShowDialog();
     }
 
+    // ======================= Аудит паролей и входов (2.x, бесплатная редакция) =======================
+
+    private ICommand? _infobaseAccessAuditCommand;
+
+    /// <summary>Команда «Аудит паролей и входов…»: читающий аудит пользователей через COM.</summary>
+    public ICommand InfobaseAccessAuditCommand =>
+        _infobaseAccessAuditCommand ??= new RelayCommand(_ => ExecuteInfobaseAccessAudit());
+
+    private void ExecuteInfobaseAccessAudit()
+    {
+        var vm = new InfobaseAccessAuditViewModel(Infobases.ToList(), SelectedInfobase);
+        var window = new InfobaseAccessAuditWindow(vm)
+        {
+            Owner = System.Windows.Application.Current.MainWindow
+        };
+        window.ShowDialog();
+    }
+
+    // ======================= Экспресс-проверка базы и сервера (2.x, бесплатная редакция) =======================
+
+    private ICommand? _serverCheckCommand;
+
+    /// <summary>Команда «Экспресс-проверка базы и сервера…»: один прогон проверок и HTML-отчёт.</summary>
+    public ICommand ServerCheckCommand =>
+        _serverCheckCommand ??= new RelayCommand(_ => ExecuteServerCheck());
+
+    private void ExecuteServerCheck()
+    {
+        var vm = new ServerCheckViewModel(Infobases.ToList(), SelectedInfobase);
+        var window = new ServerCheckWindow(vm)
+        {
+            Owner = System.Windows.Application.Current.MainWindow
+        };
+        window.ShowDialog();
+    }
+
+    // ======================= Что заняло диск (2.x, бесплатная редакция) =======================
+
+    private ICommand? _diskUsageCommand;
+
+    /// <summary>Команда «Что заняло диск…»: снимки размеров и сравнение с прошлым снимком.</summary>
+    public ICommand DiskUsageCommand =>
+        _diskUsageCommand ??= new RelayCommand(_ => ExecuteDiskUsage());
+
+    private void ExecuteDiskUsage()
+    {
+        var vm = new DiskUsageViewModel(Infobases.ToList(), SelectedInfobase);
+        var window = new DiskUsageWindow(vm)
+        {
+            Owner = System.Windows.Application.Current.MainWindow
+        };
+        window.ShowDialog();
+    }
+
     // ======================= Регламентные задания ИБ (1.0.0.85) =======================
 
     private ICommand? _scheduledJobsCommand;

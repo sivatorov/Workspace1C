@@ -62,6 +62,51 @@ public partial class MainViewModel
         window.ShowDialogSync(OwnerWindow());
     }
 
+    // ======================= Аудит паролей и входов (2.x, бесплатная редакция) =======================
+
+    private System.Windows.Input.ICommand? _infobaseAccessAuditCommand;
+
+    /// <summary>Команда «Аудит паролей и входов…» (на Linux операции недоступны — нет COM).</summary>
+    public System.Windows.Input.ICommand InfobaseAccessAuditCommand =>
+        _infobaseAccessAuditCommand ??= new RelayCommand(_ => ExecuteInfobaseAccessAudit());
+
+    private void ExecuteInfobaseAccessAudit()
+    {
+        var vm = new InfobaseAccessAuditViewModel(_allInfobases.ToList(), SelectedInfobase);
+        var window = new Workspace1C.InfobaseAccessAuditWindow(vm);
+        window.ShowDialogSync(OwnerWindow());
+    }
+
+    // ======================= Экспресс-проверка базы и сервера (2.x, бесплатная редакция) =======================
+
+    private System.Windows.Input.ICommand? _serverCheckCommand;
+
+    /// <summary>Команда «Экспресс-проверка базы и сервера…».</summary>
+    public System.Windows.Input.ICommand ServerCheckCommand =>
+        _serverCheckCommand ??= new RelayCommand(_ => ExecuteServerCheck());
+
+    private void ExecuteServerCheck()
+    {
+        var vm = new ServerCheckViewModel(_allInfobases.ToList(), SelectedInfobase);
+        var window = new Workspace1C.ServerCheckWindow(vm);
+        window.ShowDialogSync(OwnerWindow());
+    }
+
+    // ======================= Что заняло диск (2.x, бесплатная редакция) =======================
+
+    private System.Windows.Input.ICommand? _diskUsageCommand;
+
+    /// <summary>Команда «Что заняло диск…»: снимки размеров и сравнение с прошлым снимком.</summary>
+    public System.Windows.Input.ICommand DiskUsageCommand =>
+        _diskUsageCommand ??= new RelayCommand(_ => ExecuteDiskUsage());
+
+    private void ExecuteDiskUsage()
+    {
+        var vm = new DiskUsageViewModel(_allInfobases.ToList(), SelectedInfobase);
+        var window = new Workspace1C.DiskUsageWindow(vm);
+        window.ShowDialogSync(OwnerWindow());
+    }
+
     // ======================= Регламентные задания ИБ (1.0.0.85) =======================
 
     private System.Windows.Input.ICommand? _scheduledJobsCommand;
