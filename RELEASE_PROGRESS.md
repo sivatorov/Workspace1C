@@ -4,7 +4,7 @@
 > не записываются. При расхождении журнала с фактическим состоянием GitHub/Git
 > доверяем сервисам и правим журнал.
 
-## Цикл 1.0.2.30 (в работе) — 2026-12-24
+## Цикл 1.0.2.30 (ЗАВЕРШЁН / PUBLISHED) — 2026-12-24
 
 - **Исходная версия:** `1.0.2.27` (последний опубликованный тег `v1.0.2.27`).
 - **Итоговая версия:** `1.0.2.30` (BUILD 27 → 30; промежуточные 1.0.2.28/1.0.2.29 вCHANGELOG
@@ -22,9 +22,17 @@
     тесты `DiskUsageTests`/`DiskUsageViewModelTests`/`DiskUsageLocalizationTests` (33).
 - **Проверки до выпуска:** Windows WPF Release — 0 ошибок; Linux Avalonia Release
   (`-p:ForceLinux=true`) — 0 ошибок; `Workspace1C.Tests` — **10014/10014** пройдено.
-- **Публикация (после подтверждения владельца):** один релизный коммит на пакет в `main`,
-  тег `v1.0.2.30`, CI-сборки Windows/Linux single-file, GitHub Release, Telegram из
-  `docs/_telegram_msg_v1.0.2.30.txt` (1070 символов, UTF-8 без BOM).
+- **Публикация:**
+  - `Workspace1C`: релизный коммит `0fcd59b8` (один коммит на пакет по решению владельца)
+    запушен в `main`; тег `v1.0.2.30`; CI run `51499899275` — все 4 джоба `success`:
+    - Windows: `Workspace1C.exe` (single-file, `uploaded`).
+    - Linux: `Workspace1C-linux-x64` (single-file, `uploaded`, смок-тест пройден).
+  - GitHub Release `Workspace 1C 1.0.2.30` (`draft=false`, `prerelease=false`):
+    https://github.com/sivatorov/Workspace1C/releases/tag/v1.0.2.30 — текст из секции
+    CHANGELOG `[1.0.2.30]`.
+  - Telegram (`-1004425443528`): **PUBLISHED** — отправлена ровно одна новость из
+    `docs/_telegram_msg_v1.0.2.30.txt` (1068 символов, `Telegram HTTP 200`, `"ok":true`;
+    повторно не отправлять).
 
 ## Цикл 1.0.2.27 (ЗАВЕРШЁН / PUBLISHED) — 2026-12-23
 
