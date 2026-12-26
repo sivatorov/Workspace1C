@@ -4636,6 +4636,9 @@
     "Alerts.ProcessMemory": "{0}: worker process {1}, PID {2} uses {3} MB (threshold {4})",
     "Alerts.WaitingLocks": "{0}: {1} waiting locks (threshold {2})",
     "Alerts.EventLogErrors": "“{0}”: {1} new errors in the event log since {2}",
+    "Alerts.EventLogErrorGrouped": "“{0}”: {1} (×{2} since {3})",
+    "Alerts.EventLogErrorSingle": "“{0}”: {1} (since {2})",
+    "Alerts.EventLogErrorsMore": "“{0}”: and {1} more error types ({2} total since {3})",
     "Alerts.DiskForecast": "Drive “{0}”: copies will run out of space in about {1} days (range {2}–{3}, until ~{4}); copy growth ≈ {5}/day.",
 
     "Schedule.Kind.DbmsBackup": "DBMS backup",

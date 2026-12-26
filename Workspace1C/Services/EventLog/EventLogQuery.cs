@@ -166,6 +166,17 @@ public static class EventLogQueryService
     public static int? CountErrors(JournalLocation location, DateTime from, DateTime to, int limit = 10000,
         CancellationToken ct = default)
     {
+        var entries = ReadErrors(location, from, to, limit, ct);
+        return entries?.Count;
+    }
+
+    /// <summary>
+    /// Записи ошибок журнала регистрации за период (для группировки повторов в оповещениях).
+    /// При недоступном журнале или ошибке чтения возвращает null.
+    /// </summary>
+    public static IReadOnlyList<EventLogEntry>? ReadErrors(JournalLocation location, DateTime from, DateTime to,
+        int limit = 1000, CancellationToken ct = default)
+    {
         if (location is null || !location.IsValid)
             return null;
         var query = new EventLogQuery
@@ -179,7 +190,7 @@ public static class EventLogQueryService
             MaxRows = limit
         };
         var result = Query(location, query, ct);
-        return result.Error is null ? result.Entries.Count : null;
+        return result.Error is null ? result.Entries : null;
     }
 }
 

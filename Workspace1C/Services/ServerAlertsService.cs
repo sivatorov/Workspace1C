@@ -211,9 +211,7 @@ public sealed class ServerAlertsService : IDisposable
                 var ib = all.FirstOrDefault(b => b.Id == watch.InfobaseId);
                 if (ib is null)
                     continue;
-                var text = CheckEventLog(ib, watch);
-                if (text is not null)
-                    alerts.Add(($"eventlog:{ib.Id}:{DateTime.Now:yyyyMMddHHmm}", text));
+                alerts.AddRange(CheckEventLog(ib, watch));
             }
 
             // п.7 «История размеров и прогноз диска» (1.0.0.89): дневные снимки размеров
@@ -381,23 +379,24 @@ public sealed class ServerAlertsService : IDisposable
         return result;
     }
 
-    /// <summary>Новые ошибки журнала регистрации базы с прошлой проверки.</summary>
-    private string? CheckEventLog(Infobase ib, EventLogWatch watch)
+    /// <summary>
+    /// Новые ошибки журнала регистрации базы с прошлой проверки: одинаковые ошибки
+    /// сворачиваются в одно оповещение со счётчиком и стабильным ключом подавления повторов.
+    /// </summary>
+    private IReadOnlyList<(string Key, string Text)> CheckEventLog(Infobase ib, EventLogWatch watch)
     {
         var now = DateTime.Now;
         if (!_eventLogChecked.TryGetValue(ib.Id, out var since))
         {
             // Первая проверка после запуска — только с текущего момента, без «старых» ошибок.
             _eventLogChecked[ib.Id] = now;
-            return null;
+            return Array.Empty<(string, string)>();
         }
         _eventLogChecked[ib.Id] = now;
         var location = LgdJournalLocator.Resolve(ib);
-        var count = EventLogQueryService.CountErrors(location, since, now, 1000);
-        if (count is null || count.Value < Math.Max(1, watch.MinErrors))
-            return null;
-        return string.Format(LocalizationManager.T("Alerts.EventLogErrors"), ib.Name, count.Value,
-            since.ToString("HH:mm", CultureInfo.InvariantCulture));
+        var errors = EventLogQueryService.ReadErrors(location, since, now, 1000);
+        return EventLogErrorGrouper.BuildGroupedAlerts(
+            ib.Id, ib.Name, errors, watch.MinErrors, since);
     }
 
     // ---- п.7 «История размеров баз и прогноз диска» (1.0.0.89) ----
