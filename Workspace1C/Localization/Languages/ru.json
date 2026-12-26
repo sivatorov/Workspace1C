@@ -4635,6 +4635,9 @@
     "Alerts.ProcessMemory": "{0}: рабочий процесс {1}, PID {2} занимает {3} МБ (порог {4})",
     "Alerts.WaitingLocks": "{0}: ожидающих блокировок {1} (порог {2})",
     "Alerts.EventLogErrors": "«{0}»: в журнале регистрации {1} новых ошибок с {2}",
+    "Alerts.EventLogErrorGrouped": "«{0}»: {1} (×{2} с {3})",
+    "Alerts.EventLogErrorSingle": "«{0}»: {1} (с {2})",
+    "Alerts.EventLogErrorsMore": "«{0}»: и ещё {1} видов ошибок (всего {2} с {3})",
     "Alerts.DiskForecast": "Диск «{0}»: копии закончат место примерно через {1} дней (диапазон {2}–{3}, до ~{4}); рост копий ≈ {5}/день.",
 
     "Schedule.Kind.DbmsBackup": "Копия средствами СУБД",
