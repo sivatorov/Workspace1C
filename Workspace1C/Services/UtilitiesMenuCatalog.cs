@@ -182,6 +182,10 @@ public enum UtilitiesMenuCommandKind
     /// Только чтение — ничего не удаляет.</summary>
     DiskUsage,
 
+    /// <summary>Права пользователя (2.x, бесплатная редакция): роли пользователей ИБ,
+    /// сравнение ролей двух пользователей и экспорт CSV. Только чтение, через COM (Windows).</summary>
+    UserRights,
+
     /// <summary>Сбор архива диагностики (ZIP с журналами) — issue #99: быстрый доступ
     /// из «Утилиты» → «Информация», без открытия окна настроек.</summary>
     CollectDiagnostics,
@@ -231,11 +235,14 @@ public sealed class UtilitiesMenuItem
     /// <param name="hotkeyKey">Имя свойства MainViewModel с хоткеем (или null).</param>
     /// <param name="linuxOnly">Пункт есть только в меню Avalonia/Linux.</param>
     /// <param name="isNew">Признак «новинка»: при сохранённой компоновке попадает в «Новинки программы».</param>
+    /// <param name="requiredFeature">Функция редакции ПРО (или null).</param>
+    /// <param name="windowsOnly">Пункт доступен только в Windows (например, требует COM-коннектор 1С) и скрывается на Linux.</param>
     public UtilitiesMenuItem(string id, string textKey, string defaultGroup,
         string wpfIconKind, string avaloniaIconKey, string iconColor,
         UtilitiesMenuCommandKind commandKind, string? hotkeyKey = null,
         bool linuxOnly = false, bool isNew = false,
-        Licensing.ProFeature? requiredFeature = null)
+        Licensing.ProFeature? requiredFeature = null,
+        bool windowsOnly = false)
     {
         RequiredFeature = requiredFeature;
         Id = id;
@@ -247,6 +254,7 @@ public sealed class UtilitiesMenuItem
         CommandKind = commandKind;
         HotkeyKey = hotkeyKey;
         LinuxOnly = linuxOnly;
+        WindowsOnly = windowsOnly;
         IsNew = isNew;
     }
 
@@ -276,6 +284,9 @@ public sealed class UtilitiesMenuItem
 
     /// <summary>Пункт есть только в меню Avalonia/Linux.</summary>
     public bool LinuxOnly { get; }
+
+    /// <summary>Пункт доступен только в Windows (COM-коннектор и т.п.) и скрывается на Linux.</summary>
+    public bool WindowsOnly { get; }
 
     /// <summary>Признак «новинка» (для подменю «Новинки программы»).</summary>
     public bool IsNew { get; }
@@ -311,12 +322,18 @@ public sealed class UtilitiesMenuItem
 
     /// <summary>
     /// Подсказка пункта: для закрытых новых 2.x-функций — «требуется ключ»
-    /// (<c>Pro.RequiredFormat</c>), иначе null (подсказка не задаётся).
+    /// (<c>Pro.RequiredFormat</c>); для пунктов <see cref="WindowsOnly"/> — пометка
+    /// «только Windows» (<c>ComScript.WindowsOnly</c>); иначе null.
     /// </summary>
-    public string? DisplayToolTip() => RequiresProKey
-        ? string.Format(Localization.LocalizationManager.T("Pro.RequiredFormat"),
-            Localization.LocalizationManager.T(TextKey))
-        : null;
+    public string? DisplayToolTip()
+    {
+        if (RequiresProKey)
+            return string.Format(Localization.LocalizationManager.T("Pro.RequiredFormat"),
+                Localization.LocalizationManager.T(TextKey));
+        if (WindowsOnly)
+            return Localization.LocalizationManager.T("ComScript.WindowsOnly");
+        return null;
+    }
 }
 
 /// <summary>
@@ -996,10 +1013,10 @@ public static class UtilitiesMenuCatalog
                 isNew: true),
             // «Аудит паролей и входов» (2.x, бесплатная редакция): читающий аудит
             // пользователей ИБ (без пароля, администраторы, доступные из списка выбора,
-            // отключённые, давно не входившие). Отдельная подгруппа «Администрирование».
+            // отключённые, давно не входившие). Только Windows (COM-коннектор).
             new("InfobaseAccessAudit", "AccessAudit.MenuItem", GroupAdministration,
                 "IconUsers", "IconUsers", "#EF4444", UtilitiesMenuCommandKind.InfobaseAccessAudit,
-                isNew: true),
+                isNew: true, windowsOnly: true),
             // «Экспресс-проверка базы и сервера» (2.x, бесплатная редакция): один прогон
             // по выбранной базе (платформа, службы, порты, диск, копии, публикации) и HTML-отчёт.
             new("ServerCheck", "ServerCheck.MenuItem", GroupAdministration,
@@ -1010,6 +1027,11 @@ public static class UtilitiesMenuCatalog
             new("DiskUsage", "DiskUsage.MenuItem", GroupAdministration,
                 "IconDatabase", "IconDatabase", "#F59E0B", UtilitiesMenuCommandKind.DiskUsage,
                 isNew: true),
+            // «Права пользователя» (2.x, бесплатная редакция): роли и группы доступа БСП,
+            // сравнение двух пользователей и экспорт CSV. Только чтение, только Windows (COM).
+            new("UserRights", "UserRights.MenuItem", GroupAdministration,
+                "IconShield", "IconShield", "#8B5CF6", UtilitiesMenuCommandKind.UserRights,
+                isNew: true, windowsOnly: true),
             // «Версионирование конфигурации в Git (1.0.0.69)».
             new("GitVersioning", "Git.MenuItem", GroupDevelopment,
                 "IconMerge", "IconMerge", "#F97316", UtilitiesMenuCommandKind.GitVersioning,
@@ -1260,7 +1282,8 @@ public static class UtilitiesMenuLayouts
                 {
                     Item("InfobaseAccessAudit"),
                     Item("ServerCheck"),
-                    Item("DiskUsage")
+                    Item("DiskUsage"),
+                    Item("UserRights")
                 }),
                 Separator(),
                 Group(UtilitiesMenuCatalog.GroupProServices, new List<UtilitiesMenuNode>

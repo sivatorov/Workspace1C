@@ -1407,9 +1407,11 @@ namespace Workspace1C
         private Button? BuildSectionItemButton(UtilitiesSectionButton section, UtilitiesMenuNode? node)
         {
             var catalogItem = UtilitiesMenuCatalog.Find(section.ItemId);
-            // LinuxOnly-пункты показываем только на Linux (R10): на Windows-сборке
-            // Avalonia кнопка была бы нерабочей.
-            if (catalogItem is null || (catalogItem.LinuxOnly && !OperatingSystem.IsLinux()))
+            // LinuxOnly-пункты показываем только на Linux, WindowsOnly — только на Windows
+            // (на Linux скрываем пункты, требующие COM-коннектор 1С).
+            if (catalogItem is null
+                || (catalogItem.LinuxOnly && !OperatingSystem.IsLinux())
+                || (catalogItem.WindowsOnly && !OperatingSystem.IsWindows()))
                 return null;
 
             var itemNode = node ?? new UtilitiesMenuNode

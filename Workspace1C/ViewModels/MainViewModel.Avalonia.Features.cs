@@ -107,6 +107,21 @@ public partial class MainViewModel
         window.ShowDialogSync(OwnerWindow());
     }
 
+    // ======================= Права пользователя (2.x, бесплатная редакция) =======================
+
+    private System.Windows.Input.ICommand? _userRightsCommand;
+
+    /// <summary>Команда «Права пользователя…» (на Linux операции недоступны — нет COM).</summary>
+    public System.Windows.Input.ICommand UserRightsCommand =>
+        _userRightsCommand ??= new RelayCommand(_ => ExecuteUserRights());
+
+    private void ExecuteUserRights()
+    {
+        var vm = new UserRightsViewModel(_allInfobases.ToList(), SelectedInfobase);
+        var window = new Workspace1C.UserRightsWindow(vm);
+        window.ShowDialogSync(OwnerWindow());
+    }
+
     // ======================= Регламентные задания ИБ (1.0.0.85) =======================
 
     private System.Windows.Input.ICommand? _scheduledJobsCommand;
