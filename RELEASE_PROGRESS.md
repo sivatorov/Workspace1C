@@ -4,6 +4,35 @@
 > не записываются. При расхождении журнала с фактическим состоянием GitHub/Git
 > доверяем сервисам и правим журнал.
 
+## Цикл 1.0.2.31 (ЗАВЕРШЁН / PUBLISHED) — 2026-12-26
+
+- **Исходная версия:** `1.0.2.30` (тег `v1.0.2.30`).
+- **Итоговая версия:** `1.0.2.31` (BUILD 30 → 31).
+- **Содержание пакета (бесплатная редакция, завершение пп. 4–5):**
+  - **F4 «Права пользователя»** (ветка `feat/user-rights`, только Windows): чтение ролей и
+    групп доступа БСП (`Справочник.ГруппыДоступа` + `СоставыГруппПользователей`, fallback
+    при отсутствии БСП), сравнение двух пользователей по ролям и группам, экспорт CSV;
+    тесты `UserRightsComparerTests`, `UserRightsViewModelTests`, `UserRightsLocalizationTests`.
+  - **Скрытие COM-инструментов на Linux (`WindowsOnly`)**: пункты «Аудит паролей и входов»
+    и «Права пользователя» помечены `windowsOnly: true` в `UtilitiesMenuCatalog` и скрываются
+    в меню Avalonia на Linux.
+  - **F5 «Повторы ошибок в оповещениях»** (ветка `feat/alert-error-grouping`, Windows и Linux):
+    `EventLogErrorGrouper` сворачивает одинаковые ошибки ЖР в одно оповещение со счётчиком
+    `(×N)` и стабильным ключом подавления повторов по нормализованной сигнатуре; тесты
+    `EventLogErrorGrouperTests`.
+- **Проверки до выпуска:** локальные однофайловые сборки Windows Release (`Workspace1C.exe`,
+  82.3 МБ, `proModules=true`) и Linux Release (`Workspace1C`, 52.1 МБ, `PRO_MODULES`),
+  Community Edition (`-p:CommunityEdition=true`) — 0 ошибок; целевые тесты — 231/231 + 12/12.
+- **Публикация:**
+  - `Workspace1C`: релизный коммит `1396e7a7` запушен в `main`; тег `v1.0.2.31`; CI run
+    `51959271026` — все 4 джоба `success`:
+    - Windows: `Workspace1C.exe` (86 003 907 Б, `uploaded`).
+    - Linux: `Workspace1C-linux-x64` (54 284 773 Б, `uploaded`, смок-тест пройден).
+  - GitHub Release `Workspace 1C 1.0.2.31` (`draft=false`, `prerelease=false`):
+    https://github.com/sivatorov/Workspace1C/releases/tag/v1.0.2.31
+  - Telegram (`-1004425443528`): **PUBLISHED** — отправлена новость из
+    `docs/_telegram_msg_v1.0.2.31.txt` (979 символов, `Telegram HTTP 200`, `"ok":true`).
+
 ## Цикл 1.0.2.30 (ЗАВЕРШЁН / PUBLISHED) — 2026-12-24
 
 - **Исходная версия:** `1.0.2.27` (последний опубликованный тег `v1.0.2.27`).
