@@ -3030,7 +3030,7 @@ namespace Workspace1C
         private MenuItem? CreateAvaloniaItem(UtilitiesMenuNode node)
         {
             var catalogItem = UtilitiesMenuCatalog.Find(node.ItemId);
-            if (catalogItem is null)
+            if (catalogItem is null || (catalogItem.WindowsOnly && !OperatingSystem.IsWindows()))
                 return null;
 
             var item = new MenuItem { Header = catalogItem.DisplayText() };
@@ -3219,6 +3219,8 @@ namespace Workspace1C
                     item.Command = _vm!.ServerCheckCommand; break;
                 case UtilitiesMenuCommandKind.DiskUsage:
                     item.Command = _vm!.DiskUsageCommand; break;
+                case UtilitiesMenuCommandKind.UserRights:
+                    item.Command = _vm!.UserRightsCommand; break;
                 case UtilitiesMenuCommandKind.RepositoryBatchUpdate:
                     item.Command = _vm!.RepositoryBatchUpdateCommand; break;
                 case UtilitiesMenuCommandKind.RepositoryBrowser:

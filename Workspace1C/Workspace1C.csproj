@@ -718,6 +718,9 @@
     <!-- ViewModel окна «Что заняло диск» (2.x, бесплатная редакция): чистый .NET без
          WPF-зависимостей, обе платформы — на Linux подключается явно. -->
     <Compile Include="ViewModels\DiskUsageViewModel.cs" />
+    <!-- ViewModel окна «Права пользователя» (2.x, бесплатная редакция): чистый .NET без
+         WPF-зависимостей, обе платформы — на Linux подключается явно. -->
+    <Compile Include="ViewModels\UserRightsViewModel.cs" />
     <Compile Include="ViewModels\ScheduledJobsViewModel.cs" />
     <Compile Include="ViewModels\UsageStatisticsRowViewModel.cs" />
     <!-- Анализ технологического журнала (1.0.0.86, п.4): чистая ViewModel окна анализа

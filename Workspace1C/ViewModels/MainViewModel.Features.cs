@@ -126,6 +126,24 @@ public partial class MainViewModel
         window.ShowDialog();
     }
 
+    // ======================= Права пользователя (2.x, бесплатная редакция) =======================
+
+    private ICommand? _userRightsCommand;
+
+    /// <summary>Команда «Права пользователя…»: роли пользователей через COM и сравнение двух пользователей.</summary>
+    public ICommand UserRightsCommand =>
+        _userRightsCommand ??= new RelayCommand(_ => ExecuteUserRights());
+
+    private void ExecuteUserRights()
+    {
+        var vm = new UserRightsViewModel(Infobases.ToList(), SelectedInfobase);
+        var window = new UserRightsWindow(vm)
+        {
+            Owner = System.Windows.Application.Current.MainWindow
+        };
+        window.ShowDialog();
+    }
+
     // ======================= Регламентные задания ИБ (1.0.0.85) =======================
 
     private ICommand? _scheduledJobsCommand;

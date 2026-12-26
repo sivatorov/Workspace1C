@@ -461,6 +461,8 @@ public partial class MainWindow
                 item.Command = _viewModel.ServerCheckCommand; break;
             case UtilitiesMenuCommandKind.DiskUsage:
                 item.Command = _viewModel.DiskUsageCommand; break;
+            case UtilitiesMenuCommandKind.UserRights:
+                item.Command = _viewModel.UserRightsCommand; break;
             case UtilitiesMenuCommandKind.CollectDiagnostics:
                 // «Собрать диагностику» (issue #99): тот же сбор ZIP, что и на вкладке
                 // «О программе» настроек, без открытия окна настроек.
