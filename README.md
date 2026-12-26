@@ -1,6 +1,6 @@
 # Workspace 1C
 
-![Версия](https://img.shields.io/badge/Версия-1.0.2.30-1F6FEB) ![.NET](https://img.shields.io/badge/.NET-10-512BD4) ![Windows/WPF](https://img.shields.io/badge/Windows-WPF-4B8BBE) ![Linux/Avalonia](https://img.shields.io/badge/Linux-Avalonia%2011-8B5CF6) ![Лицензия](https://img.shields.io/badge/Лицензия-Open%20Source-success) [![Telegram](https://img.shields.io/badge/Telegram-@Workspace1C-26A5E4?logo=telegram&logoColor=white)](https://t.me/Workspace1C)
+![Версия](https://img.shields.io/badge/Версия-1.0.2.31-1F6FEB) ![.NET](https://img.shields.io/badge/.NET-10-512BD4) ![Windows/WPF](https://img.shields.io/badge/Windows-WPF-4B8BBE) ![Linux/Avalonia](https://img.shields.io/badge/Linux-Avalonia%2011-8B5CF6) ![Лицензия](https://img.shields.io/badge/Лицензия-Open%20Source-success) [![Telegram](https://img.shields.io/badge/Telegram-@Workspace1C-26A5E4?logo=telegram&logoColor=white)](https://t.me/Workspace1C)
 
 > **Кроссплатформенное десктопное приложение на .NET для управления информационными базами 1С:Предприятие 8.3**, заменяющее стандартный список баз 1С современным интерфейсом. Одна кодовая база собирается под обе ОС: **WPF** на Windows и **Avalonia 11** на Linux.
 
@@ -8,7 +8,23 @@
 
 **Workspace 1C** — новое название программы «Управление конфигурациями 1С». Возможности
 сохранены полностью, нумерация версий начата заново с **1.0.0.0** (последняя версия под
-прежним названием — 0.3.12.70); актуальная версия — **1.0.2.30**.
+прежним названием — 0.3.12.70); актуальная версия — **1.0.2.31**.
+
+### Что нового в 1.0.2.31
+
+- **Права пользователя** (пункт 4 бесплатной редакции, только Windows): просмотр ролей и
+  групп доступа БСП пользователей выбранных баз (только чтение через COM-коннектор, пароли
+  не читаются и не изменяются), поиск по пользователю/роли/группе, сравнение двух
+  пользователей (общие / только у A / только у B) и экспорт CSV. Пункт меню: «Утилиты →
+  Инструменты → Администрирование → Права пользователя…».
+- **Скрытие COM-инструментов на Linux**: пункты «Аудит паролей и входов» и «Права
+  пользователя» помечены как «только Windows» и скрываются в меню на Linux.
+- **Повторы ошибок в оповещениях** (пункт 5 бесплатной редакции, Windows и Linux):
+  одинаковые ошибки журнала регистрации сворачиваются в одно оповещение со счётчиком
+  `(×N)` и стабильным подавлением повторов по сигнатуре ошибки (нормализация GUID,
+  дат/времени и длинных чисел).
+
+[Скачать для Windows и Linux](https://github.com/sivatorov/Workspace1C/releases/tag/v1.0.2.31) — Workspace1C.exe и Workspace1C-linux-x64.
 
 ### Что нового в 1.0.2.30
 
