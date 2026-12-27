@@ -110,8 +110,8 @@ try{
 $req=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String([Console]::In.ReadToEnd().Trim()))|ConvertFrom-Json
 $cn=$null;$le='';$used=''
 foreach($p in $req.progIds){try{$cn=New-Object -ComObject $p;$used=$p;break}catch{$le=Err $_}}
-if($null -eq $cn){Out-R @{ok=$false;code='noprogid';error=$le};exit 0}
-try{$c=M $cn 'Connect' ([string]$req.connect)}catch{Out-R @{ok=$false;code='connect';error=(Err $_);progId=$used};exit 0}
+if($null -eq $cn){Out-R @{ok=$false;code='noprogid';error=$le};return}
+try{$c=M $cn 'Connect' ([string]$req.connect)}catch{Out-R @{ok=$false;code='connect';error=(Err $_);progId=$used};return}
 $r=Invoke-Op $c $req
 if($null -eq $r){$r=@{}}
 $r.ok=$true;$r.progId=$used
@@ -123,8 +123,8 @@ Out-R $r
     private const string MainStdinBody = @"try{
 $cn=$null;$le='';$used=''
 foreach($p in $req.progIds){try{$cn=New-Object -ComObject $p;$used=$p;break}catch{$le=Err $_}}
-if($null -eq $cn){Out-R @{ok=$false;code='noprogid';error=$le};exit 0}
-try{$c=M $cn 'Connect' ([string]$req.connect)}catch{Out-R @{ok=$false;code='connect';error=(Err $_);progId=$used};exit 0}
+if($null -eq $cn){Out-R @{ok=$false;code='noprogid';error=$le};return}
+try{$c=M $cn 'Connect' ([string]$req.connect)}catch{Out-R @{ok=$false;code='connect';error=(Err $_);progId=$used};return}
 $r=Invoke-Op $c $req
 if($null -eq $r){$r=@{}}
 $r.ok=$true;$r.progId=$used
