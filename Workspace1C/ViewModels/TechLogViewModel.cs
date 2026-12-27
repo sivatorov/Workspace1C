@@ -13,7 +13,8 @@ public sealed class TechLogViewModel : ViewModelBase
 {
     private static readonly TechLogTemplate[] Templates =
     {
-        TechLogTemplate.Exceptions, TechLogTemplate.Locks, TechLogTemplate.SlowQueries, TechLogTemplate.SlowCalls
+        TechLogTemplate.Exceptions, TechLogTemplate.Locks, TechLogTemplate.SlowQueries,
+        TechLogTemplate.SlowCalls, TechLogTemplate.MemoryLeaks
     };
 
     private int _templateIndex;
@@ -34,6 +35,7 @@ public sealed class TechLogViewModel : ViewModelBase
             LocalizationManager.T("TechLog.Template.Locks"),
             LocalizationManager.T("TechLog.Template.SlowQueries"),
             LocalizationManager.T("TechLog.Template.SlowCalls"),
+            LocalizationManager.T("TechLog.Template.MemoryLeaks")
         };
         RefreshStatus();
     }
@@ -68,9 +70,14 @@ public sealed class TechLogViewModel : ViewModelBase
         set
         {
             if (SetProperty(ref _logDirectory, value ?? string.Empty))
+            {
                 OnPropertyChanged(nameof(PreviewXml));
+                OnPropertyChanged(nameof(DiskSpaceWarningText));
+            }
         }
     }
+
+    public string DiskSpaceWarningText => TechLogService.CheckDiskSpaceWarning(_logDirectory) ?? string.Empty;
 
     public string HistoryText
     {

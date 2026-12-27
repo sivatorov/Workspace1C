@@ -5380,6 +5380,8 @@
     "LaunchPreset.TestClient": "Тест-клиент",
     "LaunchPreset.NoDialogs": "Без диалогов",
     "LaunchPreset.NoHwLic": "Без HASP",
-    "LaunchPreset.Execute": "Запуск .epf"
+    "LaunchPreset.Execute": "Запуск .epf",
+    "TechLog.Template.MemoryLeaks": "Утечки памяти rphost (MEM / LEAKS / ATTN)",
+    "TechLog.DiskSpaceWarning": "Внимание: на диске {0} свободно {1} (рекомендуется не менее {2})"
   }
 }

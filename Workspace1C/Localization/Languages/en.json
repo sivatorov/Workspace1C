@@ -5381,6 +5381,8 @@
     "LaunchPreset.TestClient": "TestClient",
     "LaunchPreset.NoDialogs": "No dialogs",
     "LaunchPreset.NoHwLic": "No HASP",
-    "LaunchPreset.Execute": "Run .epf"
+    "LaunchPreset.Execute": "Run .epf",
+    "TechLog.Template.MemoryLeaks": "Memory leaks rphost (MEM / LEAKS / ATTN)",
+    "TechLog.DiskSpaceWarning": "Warning: drive {0} has {1} free (recommended >= {2})"
   }
 }

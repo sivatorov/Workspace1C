@@ -19,7 +19,10 @@ public enum TechLogTemplate
     SlowQueries,
 
     /// <summary>Долгие серверные вызовы (CALL, SCALL).</summary>
-    SlowCalls
+    SlowCalls,
+
+    /// <summary>Утечки памяти и пики потребления rphost (MEM, LEAKS, ATTN).</summary>
+    MemoryLeaks
 }
 
 /// <summary>
@@ -64,13 +67,24 @@ public static class TechLogService
         ? @"C:\1C_TechLog"
         : "/var/log/1c/techlog";
 
-    /// <summary>XML настройки технологического журнала для шаблона.</summary>
-    /// <param name="template">Шаблон.</param>
-    /// <param name="logDirectory">Каталог логов (создаётся платформой).</param>
-    /// <param name="historyHours">Срок хранения логов, часов (1…720).</param>
-    /// <param name="thresholdMs">Порог длительности для «долгих» шаблонов, мс.</param>
+    /// <summary>XML настройки технологического журнала для одного шаблона.</summary>
     public static string BuildXml(TechLogTemplate template, string logDirectory, int historyHours, int thresholdMs)
+        => BuildXml(new[] { template }, logDirectory, historyHours, thresholdMs);
+
+    /// <summary>
+    /// XML настройки технологического журнала для одного или нескольких комбинированных
+    /// сценариев (без дублирования одинаковых блоков event).
+    /// </summary>
+    public static string BuildXml(
+        IEnumerable<TechLogTemplate> templates,
+        string logDirectory,
+        int historyHours,
+        int thresholdMs)
     {
+        var list = (templates ?? Array.Empty<TechLogTemplate>()).Distinct().ToList();
+        if (list.Count == 0)
+            list.Add(TechLogTemplate.Exceptions);
+
         var history = Math.Clamp(historyHours, 1, 720).ToString(CultureInfo.InvariantCulture);
         // Длительность в технологическом журнале 8.3 — в микросекундах.
         var threshold = (Math.Max(1, thresholdMs) * 1000L).ToString(CultureInfo.InvariantCulture);
@@ -78,13 +92,17 @@ public static class TechLogService
 
         var sb = new StringBuilder();
         sb.AppendLine("<?xml version=\"1.0\" encoding=\"UTF-8\"?>");
-        sb.AppendLine("<!-- Создано Workspace 1C: шаблон " + template + ", " +
+        sb.AppendLine("<!-- Создано Workspace 1C: шаблоны " + string.Join(", ", list) + ", " +
                       DateTime.Now.ToString("dd.MM.yyyy HH:mm", CultureInfo.InvariantCulture) + " -->");
         sb.AppendLine("<config xmlns=\"http://v8.1c.ru/v8/tech-log\">");
         sb.AppendLine($"  <log location=\"{location}\" history=\"{history}\">");
 
+        var emitted = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         void Event(string name, bool withDuration)
         {
+            var key = name + (withDuration ? ":dur" : "");
+            if (!emitted.Add(key))
+                return;
             sb.AppendLine("    <event>");
             sb.AppendLine($"      <eq property=\"name\" value=\"{name}\"/>");
             if (withDuration)
@@ -92,30 +110,69 @@ public static class TechLogService
             sb.AppendLine("    </event>");
         }
 
-        switch (template)
+        foreach (var template in list)
         {
-            case TechLogTemplate.Locks:
-                Event("TLOCK", false);
-                Event("TTIMEOUT", false);
-                Event("TDEADLOCK", false);
-                break;
-            case TechLogTemplate.SlowQueries:
-                foreach (var name in new[] { "DBMSSQL", "DBPOSTGRS", "DBORACLE", "DB2", "DBV8DBENG" })
-                    Event(name, true);
-                break;
-            case TechLogTemplate.SlowCalls:
-                Event("CALL", true);
-                Event("SCALL", true);
-                break;
-            default:
-                Event("EXCP", false);
-                break;
+            switch (template)
+            {
+                case TechLogTemplate.Locks:
+                    Event("TLOCK", false);
+                    Event("TTIMEOUT", false);
+                    Event("TDEADLOCK", false);
+                    break;
+                case TechLogTemplate.SlowQueries:
+                    foreach (var name in new[] { "DBMSSQL", "DBPOSTGRS", "DBORACLE", "DB2", "DBV8DBENG" })
+                        Event(name, true);
+                    break;
+                case TechLogTemplate.SlowCalls:
+                    Event("CALL", true);
+                    Event("SCALL", true);
+                    break;
+                case TechLogTemplate.MemoryLeaks:
+                    Event("MEM", false);
+                    Event("LEAKS", false);
+                    Event("ATTN", false);
+                    break;
+                default:
+                    Event("EXCP", false);
+                    break;
+            }
         }
 
         sb.AppendLine("    <property name=\"all\"/>");
         sb.AppendLine("  </log>");
         sb.AppendLine("</config>");
         return sb.ToString();
+    }
+
+    /// <summary>
+    /// Проверяет свободное место на диске каталога ТЖ (по умолчанию порог 5 ГБ).
+    /// Возвращает текст предупреждения или null, если места достаточно.
+    /// </summary>
+    public static string? CheckDiskSpaceWarning(
+        string? logDirectory,
+        long minFreeBytes = 5L * 1024 * 1024 * 1024,
+        Func<string, DiskFreeInfo?>? driveResolver = null)
+    {
+        if (string.IsNullOrWhiteSpace(logDirectory))
+            return null;
+        try
+        {
+            var resolver = driveResolver ?? DiskFreeSpaceHelper.DefaultDriveResolver;
+            var info = resolver(logDirectory);
+            if (info is null || info.FreeBytes >= minFreeBytes)
+                return null;
+            var fmt = LocalizationManager.T("TechLog.DiskSpaceWarning");
+            if (string.IsNullOrWhiteSpace(fmt) || string.Equals(fmt, "TechLog.DiskSpaceWarning", StringComparison.Ordinal))
+                fmt = "Low free space on {0}: {1} free (recommended >= {2}).";
+            return string.Format(fmt,
+                SizeSnapshotCollector.ResolveDriveName(logDirectory),
+                DiskFreeSpaceHelper.FormatBytes(info.FreeBytes),
+                DiskFreeSpaceHelper.FormatBytes(minFreeBytes));
+        }
+        catch
+        {
+            return null;
+        }
     }
 
     /// <summary>Текущий logcfg.xml или пустая строка.</summary>
