@@ -170,7 +170,14 @@ public enum ProFeature
     /// Монитор здоровья базы: упавшие регламентные задания, очереди планов обмена,
     /// прогноз проблем по трендам и история снимков. Реализуется модулем ПРО BaseHealthMonitor.
     /// </summary>
-    BaseHealthMonitor
+    BaseHealthMonitor,
+
+    /// <summary>
+    /// Архив журнала регистрации: локальная индексированная база SQLite с быстрым
+    /// поиском и пакетной выгрузкой во внешние системы (ClickHouse или Grafana Loki).
+    /// Реализуется модулем ПРО EventLogArchive.
+    /// </summary>
+    EventLogArchive
 }
 
 /// <summary>Метаданные функций ПРО: ключи локализации названий.</summary>

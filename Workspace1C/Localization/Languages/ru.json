@@ -5276,6 +5276,7 @@
     "Pro.Feature.SecretScanner": "Поиск секретов в коде (XML-выгрузка)",
     "Pro.Feature.BulkUsers": "Массовые пользователи ИБ",
     "Pro.Feature.BaseHealthMonitor": "Монитор здоровья базы",
+    "Pro.Feature.EventLogArchive": "Архив журнала регистрации (ClickHouse / Loki)",
     "TestDeploy.AnonymizeAfterDeploy": "Обезличить персональные данные после развёртывания (ПРО)",
     "TestDeploy.ConfigureAnonymize": "Правила…",
     "TestDeploy.Step.Anonymize": "Шаг 8: обезличивание персональных данных в тестовой копии…",
