@@ -47,28 +47,29 @@ package/linux/out/
 package/linux/deb/staging/
 package/linux/deb/out/
 
-## ��������� ������ / ��������� �����
+## Артефакты сборки / временные файлы
 build_out.txt
 .tmp/
 release_notes_*.md
- 
-# �������᪨�/�६���� 䠩�� ����� 
-analysis_issues*.md 
-selected_issues*.md 
-issues_fresh.md 
-issues_full.json 
-open_issues_full.json 
-_uncommitted.diff 
-cred_input.txt 
-rel_out.txt 
+rel_notes_*.md
+
+# Аналитические и временные файлы задач
+analysis_issues*.md
+selected_issues*.md
+issues_fresh.md
+issues_full.json
+open_issues_full.json
+_uncommitted.diff
+cred_input.txt
+rel_out.txt
 PREFLIGHT.md
-_analysis/ 
+_analysis/
 Workspace1C/Views/Workspace1C_linux.code-workspace
 
-# ���������� ���� �������\
+# Внутренние планы и артефакты релизов
 plans/
-release-artifacts/  
-.gh_headers 
+release-artifacts/
+.gh_headers
 
 # Publish build artifacts - do not commit
 publish/
@@ -78,47 +79,23 @@ publish/*.log
 publish/_payload.json
 publish/_fetch_debug.txt
 
-# --- Временные/служебные файлы в корне (root-only) ---
+# Временные/служебные файлы (корень и подкаталоги)
 /.tmp_*
-/_tmp_*
-/_plan_next_release.md
-/_prerelease_notes_*
-/_analyze_*.ps1
-/_build_*.ps1
-/_build_*.log
-/_build_*.txt
-/_collect_*.ps1
-/_fetch_*.ps1
-/_post_*.ps1
-/_ocr_*.ps1
-/_print_*.ps1
-/_send_*.ps1
-/_publish_*
-/_commit_msg_*.txt
-/_telegram_*.txt
-/_telegram_*.md
-/_issue*
-/_issues_*
-/_rel_*
-/_release_*
-/_test_*.txt
-/_tag*.txt
+/_*
 /plan-*.md
 /plan-*.txt
 /ui-audit-report-*.md
 /notes.md
 /build_linux_out.txt
 /27_conf.zip
-/_27conf_extracted/
-/_issue*_diag_*/
 /browser_issue41.png
 /diag_issue*.md
 /screenshots/_issue*
 /screenshots/issue101_variants.html
- 
-# Release build artifacts (relnotes_tmp/buildNNN) - never committed 
-relnotes_tmp/build*/ 
+docs/_*
+Workspace1C/_*.log
+Workspace1C.Tests/_*.log
 
-# local scratch data (never commit)
+# Local scratch data (never commit)
 .tmpdata/
 relnotes_tmp/
