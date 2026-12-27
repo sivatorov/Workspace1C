@@ -1,4 +1,5 @@
 using System.Net.Http;
+using System.Reflection;
 using System.Text.Json;
 using System.Xml.Linq;
 using Workspace1C.Models;
@@ -7,9 +8,9 @@ namespace Workspace1C.Services;
 
 /// <summary>
 /// Проверка наличия новых версий приложения через GitHub Releases API.
-/// Кроссплатформенный: имя искомого asset выбирается по текущей ОС (Windows —
-/// self-contained single-file «Workspace1C.exe», Linux — «Workspace1C-linux-x64»,
-/// см. release.yml). Имена asset'ов согласованы с публикацией релизов (issue #89).
+/// Кроссплатформенный: имя искомого asset выбирается по текущей ОС и режиму
+/// развёртывания (полная self-contained сборка или облегчённая framework-dependent
+/// «-lite», см. AssemblyMetadata "DeploymentMode" в Workspace1C.csproj и release.yml).
 /// </summary>
 public class GitHubReleaseService
 {
@@ -20,25 +21,54 @@ public class GitHubReleaseService
     private const string AtomUrl = "https://github.com/sivatorov/Workspace1C/releases.atom";
 
 #if WINDOWS
-    /// <summary>Имя Windows-сборки (self-contained exe), на которую указывает прямая ссылка загрузки.</summary>
-    private const string AssetName = "Workspace1C.exe";
+    internal const string FullAssetName = "Workspace1C.exe";
+    internal const string LiteAssetName = "Workspace1C-lite.exe";
 #else
-    /// <summary>Имя Linux-сборки (self-contained single-file ELF, см. release.yml: Workspace1C-linux-x64).</summary>
-    private const string AssetName = "Workspace1C-linux-x64";
+    internal const string FullAssetName = "Workspace1C-linux-x64";
+    internal const string LiteAssetName = "Workspace1C-linux-x64-lite";
 #endif
 
     /// <summary>
-    /// Отображаемое имя скачиваемого ассета текущей платформы (issue #89): используется
-    /// сервисом обновления для записи в менеджер фоновых загрузок, чтобы в индикаторе
-    /// главного окна пользователь видел реальное имя файла своей платформы
-    /// («Workspace1C-linux-x64» на Linux), а не захардкоженное «Workspace1C.exe»,
-    /// которое выглядело как загрузка Windows-версии.
+    /// true, если текущий экземпляр приложения собран как облегчённый
+    /// framework-dependent (без встроенного .NET Runtime). Определяется по
+    /// метаданным сборки (<c>DeploymentMode=framework-dependent</c>), а при их
+    /// отсутствии — по суффиксу «-lite» в имени запущенного файла.
     /// </summary>
-    internal static string AssetDisplayName => AssetName;
+    internal static bool IsFrameworkDependentBuild { get; } = DetectFrameworkDependentBuild();
+
+    private static bool DetectFrameworkDependentBuild()
+    {
+        var meta = typeof(GitHubReleaseService).Assembly
+            .GetCustomAttributes<AssemblyMetadataAttribute>()
+            .FirstOrDefault(a => string.Equals(a.Key, "DeploymentMode", StringComparison.OrdinalIgnoreCase))
+            ?.Value;
+        if (string.Equals(meta, "framework-dependent", StringComparison.OrdinalIgnoreCase))
+            return true;
+        if (string.Equals(meta, "self-contained", StringComparison.OrdinalIgnoreCase))
+            return false;
+
+        var procPath = Environment.ProcessPath;
+        if (!string.IsNullOrWhiteSpace(procPath))
+        {
+            var fileName = System.IO.Path.GetFileName(procPath);
+            if (fileName.Contains("-lite", StringComparison.OrdinalIgnoreCase))
+                return true;
+        }
+        return false;
+    }
+
+    internal static string GetExpectedAssetName(bool isLite) => isLite ? LiteAssetName : FullAssetName;
+
+    /// <summary>
+    /// Отображаемое имя скачиваемого ассета текущей платформы и редакции сборки
+    /// («Workspace1C.exe» / «Workspace1C-lite.exe» на Windows,
+    /// «Workspace1C-linux-x64» / «Workspace1C-linux-x64-lite» на Linux).
+    /// </summary>
+    internal static string AssetDisplayName => GetExpectedAssetName(IsFrameworkDependentBuild);
 
     /// <summary>Шаблон прямой ссылки на asset release в GitHub Releases (без нормализации тега).</summary>
-    private const string DownloadUrlTemplate =
-        "https://github.com/sivatorov/Workspace1C/releases/download/{0}/" + AssetName;
+    private const string DownloadUrlBaseTemplate =
+        "https://github.com/sivatorov/Workspace1C/releases/download/{0}/{1}";
 
     /// <summary>Namespace Atom-ленты GitHub.</summary>
     private static readonly XNamespace AtomNs = XNamespace.Get("http://www.w3.org/2005/Atom");
@@ -195,20 +225,23 @@ public class GitHubReleaseService
     /// итоговый URL проверяется через <see cref="Uri.TryCreate(string, UriKind, out Uri)"/>.
     /// Возвращает null, если тег пуст или из него не удалось собрать валидную ссылку.
     /// </summary>
-    private static string? BuildDownloadUrl(string tag)
+    internal static string? BuildDownloadUrl(string tag, bool isLite)
     {
         if (string.IsNullOrWhiteSpace(tag))
             return null;
 
         var url = string.Format(
             System.Globalization.CultureInfo.InvariantCulture,
-            DownloadUrlTemplate,
-            Uri.EscapeDataString(tag));
+            DownloadUrlBaseTemplate,
+            Uri.EscapeDataString(tag),
+            GetExpectedAssetName(isLite));
 
         return Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps
             ? url
             : null;
     }
+
+    private static string? BuildDownloadUrl(string tag) => BuildDownloadUrl(tag, IsFrameworkDependentBuild);
 
     /// <summary>
     /// Приводит текстовое содержимое <c><content></c> ленты к читаемому виду:
@@ -352,18 +385,23 @@ public class GitHubReleaseService
     /// </para>
     /// </summary>
     internal static (string Url, long Size) FindAsset(JsonElement root)
+        => FindAsset(root, IsFrameworkDependentBuild);
+
+    internal static (string Url, long Size) FindAsset(JsonElement root, bool isLite)
     {
         if (!root.TryGetProperty("assets", out var assets) || assets.ValueKind != JsonValueKind.Array)
             return (string.Empty, 0);
 
-        // Проход 1: точное совпадение имени (bare-exe / bare-бинарь) — высший приоритет.
+        var primaryName = GetExpectedAssetName(isLite);
+
+        // Проход 1: точное совпадение имени текущей сборки (полной или -lite) — высший приоритет.
         foreach (var asset in assets.EnumerateArray())
         {
             if (asset.ValueKind != JsonValueKind.Object)
                 continue;
 
             var name = GetString(asset, "name");
-            if (string.IsNullOrEmpty(name) || !IsExactAssetName(name))
+            if (string.IsNullOrEmpty(name) || !string.Equals(name.Trim(), primaryName, StringComparison.OrdinalIgnoreCase))
                 continue;
 
             if (TryGetAssetDownload(asset, out var result))
@@ -373,8 +411,30 @@ public class GitHubReleaseService
             }
         }
 
-        // Проход 2: прочие ассеты по признакам платформы (ZIP-архивы исключены —
-        // issue #358: zip с exe внутри не должен попадать в автообновление).
+        // Проход 2 (резервный для lite): если в старом релизе нет -lite файла,
+        // откатываемся на точную полную сборку, чтобы lite-пользователь не остался без обновления.
+        if (isLite)
+        {
+            foreach (var asset in assets.EnumerateArray())
+            {
+                if (asset.ValueKind != JsonValueKind.Object)
+                    continue;
+
+                var name = GetString(asset, "name");
+                if (string.IsNullOrEmpty(name) || !string.Equals(name.Trim(), FullAssetName, StringComparison.OrdinalIgnoreCase))
+                    continue;
+
+                if (TryGetAssetDownload(asset, out var result))
+                {
+                    LogSelectedAsset(asset, name, exact: false);
+                    return result;
+                }
+            }
+        }
+
+        // Проход 3: прочие ассеты по признакам платформы (ZIP-архивы исключены;
+        // для полной сборки также исключаются ассеты с «-lite», чтобы не перевести
+        // автономного пользователя на framework-dependent).
         foreach (var asset in assets.EnumerateArray())
         {
             if (asset.ValueKind != JsonValueKind.Object)
@@ -382,6 +442,8 @@ public class GitHubReleaseService
 
             var name = GetString(asset, "name");
             if (string.IsNullOrEmpty(name) || !IsPlatformAsset(name))
+                continue;
+            if (!isLite && name.Contains("-lite", StringComparison.OrdinalIgnoreCase))
                 continue;
 
             if (TryGetAssetDownload(asset, out var result))
@@ -413,7 +475,7 @@ public class GitHubReleaseService
 
     /// <summary>Проверяет, совпадает ли имя ассета с точным именем сборки текущей платформы.</summary>
     private static bool IsExactAssetName(string name) =>
-        string.Equals(name.Trim(), AssetName, StringComparison.OrdinalIgnoreCase);
+        string.Equals(name.Trim(), AssetDisplayName, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
     /// Извлекает из ассета ссылку на скачивание и размер. Возвращает false, если ссылки нет.

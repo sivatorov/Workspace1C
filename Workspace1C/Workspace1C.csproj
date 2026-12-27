@@ -80,6 +80,12 @@
     <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
     <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
   </PropertyGroup>
+  <!-- Метка режима развёртывания в метаданных сборки: автообновление скачивает
+       облегчённую (-lite) сборку для framework-dependent и полную для self-contained. -->
+  <ItemGroup>
+    <AssemblyMetadata Include="DeploymentMode" Value="framework-dependent" Condition="'$(SelfContained)' == 'false'" />
+    <AssemblyMetadata Include="DeploymentMode" Value="self-contained" Condition="'$(SelfContained)' != 'false'" />
+  </ItemGroup>
   <PropertyGroup Condition="'$(Configuration)' == 'Release' and '$(BuildLinux)' != 'true' and $([MSBuild]::IsOSPlatform('Windows'))">
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
   </PropertyGroup>

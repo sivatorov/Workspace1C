@@ -935,7 +935,7 @@ public sealed class UpdateService : IAppUpdateService
         // ни второго индикатора. Прогресс публикуется через ReportProgress (см.
         // ReportToBackgroundManager), исход фиксируется в DownloadNewExeCoreAsync.
         var (entry, isNew) = BackgroundDownloadManager.Default.StartIfNew(
-            $"app-update:{versionKey}", "Workspace1C.exe", dest);
+            $"app-update:{versionKey}", GitHubReleaseService.AssetDisplayName, dest);
         if (!isNew)
             return (null, true);
         _downloadEntryId = entry.Id;
