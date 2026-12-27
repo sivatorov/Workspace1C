@@ -186,6 +186,12 @@ public enum UtilitiesMenuCommandKind
     /// сравнение ролей двух пользователей и экспорт CSV. Только чтение, через COM (Windows).</summary>
     UserRights,
 
+    /// <summary>Экспорт командного профиля (группы, теги, иконки и цвета баз без паролей).</summary>
+    TeamProfileExport,
+
+    /// <summary>Импорт командного профиля (группы, теги, иконки и цвета баз без паролей).</summary>
+    TeamProfileImport,
+
     /// <summary>Сбор архива диагностики (ZIP с журналами) — issue #99: быстрый доступ
     /// из «Утилиты» → «Информация», без открытия окна настроек.</summary>
     CollectDiagnostics,
@@ -1027,6 +1033,10 @@ public static class UtilitiesMenuCatalog
             new("DiskUsage", "DiskUsage.MenuItem", GroupAdministration,
                 "IconDatabase", "IconDatabase", "#F59E0B", UtilitiesMenuCommandKind.DiskUsage,
                 isNew: true),
+            new("TeamProfileExport", "TeamProfile.ExportMenuItem", GroupAdministration,
+                "IconExport", "IconExport", "#10B981", UtilitiesMenuCommandKind.TeamProfileExport),
+            new("TeamProfileImport", "TeamProfile.ImportMenuItem", GroupAdministration,
+                "IconImport", "IconImport", "#3B82F6", UtilitiesMenuCommandKind.TeamProfileImport),
             // «Права пользователя» (2.x, бесплатная редакция): роли и группы доступа БСП,
             // сравнение двух пользователей и экспорт CSV. Только чтение, только Windows (COM).
             new("UserRights", "UserRights.MenuItem", GroupAdministration,
@@ -1283,7 +1293,10 @@ public static class UtilitiesMenuLayouts
                     Item("InfobaseAccessAudit"),
                     Item("ServerCheck"),
                     Item("DiskUsage"),
-                    Item("UserRights")
+                    Item("UserRights"),
+                    Separator(),
+                    Item("TeamProfileExport"),
+                    Item("TeamProfileImport")
                 }),
                 Separator(),
                 Group(UtilitiesMenuCatalog.GroupProServices, new List<UtilitiesMenuNode>

@@ -1,0 +1,165 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Windows.Input;
+using Workspace1C.Localization;
+using Workspace1C.Models;
+using Workspace1C.Services;
+
+namespace Workspace1C.ViewModels;
+
+/// <summary>
+/// Экспорт/импорт командного профиля оформления (группы, теги, иконки баз — без паролей)
+/// и компактный статус-индикатор (мини-дашборд) главного окна.
+/// Общий код для Windows (WPF) и Linux (Avalonia).
+/// </summary>
+public partial class MainViewModel
+{
+    private ICommand? _exportTeamProfileCommand;
+    private ICommand? _importTeamProfileCommand;
+    private ICommand? _refreshDashboardStatusCommand;
+    private string _dashboardSummaryText = string.Empty;
+    private bool _dashboardHasWarnings;
+    private bool _showDashboardStrip = true;
+
+    public ICommand ExportTeamProfileCommand =>
+        _exportTeamProfileCommand ??= new RelayCommand(_ => ExecuteExportTeamProfile());
+
+    public ICommand ImportTeamProfileCommand =>
+        _importTeamProfileCommand ??= new RelayCommand(_ => ExecuteImportTeamProfile());
+
+    public ICommand RefreshDashboardStatusCommand =>
+        _refreshDashboardStatusCommand ??= new RelayCommand(_ => RefreshDashboardStatus());
+
+    public bool ShowDashboardStrip
+    {
+        get => _showDashboardStrip;
+        set
+        {
+            if (_showDashboardStrip == value)
+                return;
+            _showDashboardStrip = value;
+            OnPropertyChanged();
+            SaveDashboardStripSetting(value);
+        }
+    }
+
+    public string DashboardSummaryText
+    {
+        get
+        {
+            if (string.IsNullOrEmpty(_dashboardSummaryText))
+                RefreshDashboardStatus();
+            return _dashboardSummaryText;
+        }
+        private set
+        {
+            if (string.Equals(_dashboardSummaryText, value, StringComparison.Ordinal))
+                return;
+            _dashboardSummaryText = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public bool DashboardHasWarnings
+    {
+        get => _dashboardHasWarnings;
+        private set
+        {
+            if (_dashboardHasWarnings == value)
+                return;
+            _dashboardHasWarnings = value;
+            OnPropertyChanged();
+        }
+    }
+
+    /// <summary>Обновляет компактную сводку состояния окружения (базы, запущенные, бэкапы, диск).</summary>
+    public void RefreshDashboardStatus()
+    {
+        try
+        {
+            var scenarios = BackupScenarioStore.Load();
+            var snap = DashboardStatusService.Evaluate(Infobases, scenarios);
+            DashboardHasWarnings = snap.HasWarnings;
+            DashboardSummaryText = DashboardStatusService.FormatCompactSummary(snap);
+        }
+        catch
+        {
+            // Ошибка обновления мини-дашборда не должна мешать работе окна.
+        }
+    }
+
+    private void ExecuteExportTeamProfile()
+    {
+        var dialogs = AppServices.TryGetService<IDialogService>();
+        if (dialogs is null)
+            return;
+
+        var fileName = $"workspace1c-team-profile-{DateTime.Now:yyyyMMdd}.json";
+        var path = dialogs.SaveFileDialog(
+            LocalizationManager.T("TeamProfile.ExportTitle"),
+            fileName,
+            LocalizationManager.T("TeamProfile.JsonFilter"));
+        if (string.IsNullOrWhiteSpace(path))
+            return;
+
+        try
+        {
+            TeamProfileSyncService.ExportToFile(path, Infobases, Groups);
+            dialogs.ShowInfo(
+                string.Format(LocalizationManager.T("TeamProfile.ExportSuccess"), path),
+                LocalizationManager.T("TeamProfile.ExportTitle"));
+        }
+        catch (Exception ex)
+        {
+            dialogs.ShowWarning(
+                string.Format(LocalizationManager.T("TeamProfile.Error"), ex.Message),
+                LocalizationManager.T("TeamProfile.ExportTitle"));
+        }
+    }
+
+    private void ExecuteImportTeamProfile()
+    {
+        var dialogs = AppServices.TryGetService<IDialogService>();
+        if (dialogs is null)
+            return;
+
+        var path = dialogs.OpenFileDialog(
+            LocalizationManager.T("TeamProfile.ImportTitle"),
+            LocalizationManager.T("TeamProfile.JsonFilter"));
+        if (string.IsNullOrWhiteSpace(path))
+            return;
+
+        try
+        {
+            var result = TeamProfileSyncService.ImportFromFile(path, Infobases, Groups);
+            OnTeamProfileImported();
+            dialogs.ShowInfo(
+                string.Format(LocalizationManager.T("TeamProfile.ImportSuccess"),
+                    result.UpdatedBases, result.UpdatedGroups, result.UnmatchedBases),
+                LocalizationManager.T("TeamProfile.ImportTitle"));
+        }
+        catch (Exception ex)
+        {
+            dialogs.ShowWarning(
+                string.Format(LocalizationManager.T("TeamProfile.Error"), ex.Message),
+                LocalizationManager.T("TeamProfile.ImportTitle"));
+        }
+    }
+
+    private static void SaveDashboardStripSetting(bool show)
+    {
+        try
+        {
+            var settings = SettingsStore.Load();
+            settings.ShowDashboardStrip = show;
+            SettingsStore.Save(settings);
+        }
+        catch
+        {
+            // ignore
+        }
+    }
+
+    partial void OnTeamProfileImported();
+}

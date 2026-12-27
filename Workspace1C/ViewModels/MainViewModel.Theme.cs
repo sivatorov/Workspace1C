@@ -874,6 +874,15 @@ public partial class MainViewModel : ViewModelBase
         RebuildGroupTree();
     }
 
+    partial void OnTeamProfileImported()
+    {
+        Save();
+        _listFilter.Invalidate();
+        InfobasesView?.Refresh();
+        RebuildGroupTree();
+        RefreshDashboardStatus();
+    }
+
     private IReadOnlyList<Infobase> GetVisibleForCurrentMode()
     {
         switch (_listViewMode)

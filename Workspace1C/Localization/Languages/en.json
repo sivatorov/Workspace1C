@@ -5362,6 +5362,19 @@
     "DiskUsage.Item.AllCacheRoots": "All 1C cache roots",
     "DiskUsage.Item.AllDatabases": "All file infobases",
     "DiskUsage.Item.AllJournals": "All event logs",
-    "DiskUsage.Item.AllCopies": "All backup directories"
+    "DiskUsage.Item.AllCopies": "All backup directories",
+    "TeamProfile.ExportMenuItem": "Export team profile (no passwords)…",
+    "TeamProfile.ImportMenuItem": "Import team profile…",
+    "TeamProfile.ExportTitle": "Export Team Profile",
+    "TeamProfile.ImportTitle": "Import Team Profile",
+    "TeamProfile.JsonFilter": "Team Profile JSON (*.json)|*.json",
+    "TeamProfile.ExportSuccess": "Team profile (groups, tags, base icons & colors, no passwords) saved:\n{0}",
+    "TeamProfile.ImportSuccess": "Team profile applied.\nUpdated bases: {0}\nUpdated groups: {1}\nNot found locally: {2}",
+    "TeamProfile.Error": "Team profile error: {0}",
+    "Dashboard.BasesCount": "Bases: {0}",
+    "Dashboard.RunningCount": "Running: {0}",
+    "Dashboard.StaleBackups": "Stale backups: {0}",
+    "Dashboard.LowDisk": "Low disk ({0}): {1}",
+    "Dashboard.RefreshTooltip": "Click to refresh environment summary (bases, running sessions, backups, disk)"
   }
 }

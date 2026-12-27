@@ -5361,6 +5361,19 @@
     "DiskUsage.Item.AllCacheRoots": "Весь кэш 1С (все корни)",
     "DiskUsage.Item.AllDatabases": "Все файловые базы",
     "DiskUsage.Item.AllJournals": "Все журналы регистрации",
-    "DiskUsage.Item.AllCopies": "Все каталоги резервных копий"
+    "DiskUsage.Item.AllCopies": "Все каталоги резервных копий",
+    "TeamProfile.ExportMenuItem": "Экспорт командного профиля (без паролей)…",
+    "TeamProfile.ImportMenuItem": "Импорт командного профиля…",
+    "TeamProfile.ExportTitle": "Экспорт командного профиля",
+    "TeamProfile.ImportTitle": "Импорт командного профиля",
+    "TeamProfile.JsonFilter": "Командный профиль JSON (*.json)|*.json",
+    "TeamProfile.ExportSuccess": "Командный профиль (группы, теги, иконки и цвета баз без паролей) сохранён:\n{0}",
+    "TeamProfile.ImportSuccess": "Командный профиль применён.\nОбновлено баз: {0}\nОбновлено групп: {1}\nНе найдено локально: {2}",
+    "TeamProfile.Error": "Ошибка работы с командным профилем: {0}",
+    "Dashboard.BasesCount": "Баз: {0}",
+    "Dashboard.RunningCount": "Запущено: {0}",
+    "Dashboard.StaleBackups": "Без свежих копий: {0}",
+    "Dashboard.LowDisk": "Мало места ({0}): {1}",
+    "Dashboard.RefreshTooltip": "Нажмите, чтобы обновить сводку состояния (базы, запущенные сеансы, копии, диск)"
   }
 }

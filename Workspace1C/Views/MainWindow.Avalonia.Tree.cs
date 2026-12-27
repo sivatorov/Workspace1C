@@ -3233,6 +3233,10 @@ namespace Workspace1C
                     item.Command = _vm!.ServerCheckCommand; break;
                 case UtilitiesMenuCommandKind.DiskUsage:
                     item.Command = _vm!.DiskUsageCommand; break;
+                case UtilitiesMenuCommandKind.TeamProfileExport:
+                    item.Command = _vm!.ExportTeamProfileCommand; break;
+                case UtilitiesMenuCommandKind.TeamProfileImport:
+                    item.Command = _vm!.ImportTeamProfileCommand; break;
                 case UtilitiesMenuCommandKind.UserRights:
                     item.Command = _vm!.UserRightsCommand; break;
                 case UtilitiesMenuCommandKind.RepositoryBatchUpdate:

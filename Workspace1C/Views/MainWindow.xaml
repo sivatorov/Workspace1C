@@ -4099,13 +4099,33 @@
                      прижаты вправо. -->
                 <Grid Grid.Column="0" Margin="0,0,8,0" ClipToBounds="True">
                     <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
                         <ColumnDefinition Width="*"/>
                         <ColumnDefinition Width="Auto"/>
                         <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
+                    <!-- Компактный мини-дашборд состояния окружения (базы / запущенные / копии / диск) -->
+                    <Button Grid.Column="0"
+                            Command="{Binding RefreshDashboardStatusCommand}"
+                            Visibility="{Binding ShowDashboardStrip, Converter={StaticResource BoolToVis}}"
+                            Background="#1EFFFFFF" BorderThickness="0"
+                            Padding="8,2" Margin="0,0,10,0" Cursor="Hand" Focusable="False"
+                            VerticalAlignment="Center"
+                            ToolTip="{loc:Loc Dashboard.RefreshTooltip}">
+                        <Button.Template>
+                            <ControlTemplate TargetType="Button">
+                                <Border CornerRadius="6" Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}">
+                                    <ContentPresenter VerticalAlignment="Center"/>
+                                </Border>
+                            </ControlTemplate>
+                        </Button.Template>
+                        <TextBlock Text="{Binding DashboardSummaryText}"
+                                   Foreground="{DynamicResource SidebarTextBrush}"
+                                   FontSize="11.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                    </Button>
                     <!-- ИД базы (issue #110): двойной клик по строке состояния копирует ИД
                          выделенной базы; в контекстном меню — явный пункт. -->
-                    <TextBlock Grid.Column="0" Text="{Binding StatusBarInfo}"
+                    <TextBlock Grid.Column="1" Text="{Binding StatusBarInfo}"
                                Foreground="{DynamicResource SidebarTextBrush}" FontSize="12"
                                TextTrimming="CharacterEllipsis" MinWidth="0" VerticalAlignment="Center"
                                ToolTip="{Binding StatusBarInfo}">
@@ -4134,7 +4154,7 @@
                     <!-- Итог синхронизации (issue #168): информационная надпись слева от
                          всех кнопок. Ширина ограничена, полный текст — в подсказке,
                          поэтому появление сводки не сдвигает версию и кнопки. -->
-                    <TextBlock Grid.Column="1" Text="{Binding SyncMessage}"
+                    <TextBlock Grid.Column="2" Text="{Binding SyncMessage}"
                                Foreground="{DynamicResource SidebarTextBrush}" FontSize="12"
                                VerticalAlignment="Center" Margin="16,0,0,0"
                                MaxWidth="260" TextTrimming="CharacterEllipsis"
@@ -4144,7 +4164,7 @@
                          Кнопка отмены вынесена отдельно (колонка 1), чтобы не растягивать
                          левую группу. Клик по тексту: если качаются файлы из разных окон —
                          выбор нужного окна (ContextMenu над индикатором, issue #359). -->
-                    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0"
+                    <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0"
                                 Visibility="{Binding HasActiveDownloads, Converter={StaticResource BoolToVis}}">
                         <Button Click="OnDownloadsIndicatorClick"
                                 Style="{x:Null}" Background="Transparent" BorderThickness="0"

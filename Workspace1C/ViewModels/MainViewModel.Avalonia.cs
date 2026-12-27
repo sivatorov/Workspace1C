@@ -1763,6 +1763,13 @@ public partial class MainViewModel : ViewModelBase
     /// </summary>
     partial void OnConnectionTypeFilterChanged() => ApplyFilter();
 
+    partial void OnTeamProfileImported()
+    {
+        SaveAll();
+        ApplyFilter();
+        RefreshDashboardStatus();
+    }
+
     private bool MatchesSearchTagFilter(Infobase ib)
     {
         // Приватная база заблокированного профиля не проходит ни один фильтр (0.3.9.85).
