@@ -41,6 +41,7 @@ $Root       = $PSScriptRoot
 $Project    = Join-Path $Root 'Workspace1C.csproj'
 $Dist       = if ($FrameworkDependent) { Join-Path $Root "dist\$RID-lite" } else { Join-Path $Root "dist\$RID" }
 $SelfContainedArg = if ($FrameworkDependent) { 'false' } else { 'true' }
+$CompressionArg   = if ($FrameworkDependent) { 'false' } else { 'true' }
 
 # На Windows выбирается TFM net10.0-windows (WPF), поэтому проверяем ОС.
 if ($env:OS -ne 'Windows_NT') {
@@ -101,7 +102,7 @@ dotnet publish $Project `
     @buildProps `
     -p:PublishSingleFile=true `
     -p:IncludeNativeLibrariesForSelfExtract=true `
-    -p:EnableCompressionInSingleFile=true `
+    -p:EnableCompressionInSingleFile=$CompressionArg `
     -p:PublishReadyToRun=false `
     -o $Dist
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

@@ -51,9 +51,11 @@ FRAMEWORK_DEPENDENT="${FRAMEWORK_DEPENDENT:-0}"
 if [[ "$FRAMEWORK_DEPENDENT" == "1" ]]; then
   DIST="$ROOT/dist/${RID}-lite"
   SELF_CONTAINED="false"
+  COMPRESSION="false"
 else
   DIST="$ROOT/dist/$RID"
   SELF_CONTAINED="true"
+  COMPRESSION="true"
 fi
 FORCE_LINUX="${FORCE_LINUX:-0}"
 # Модули ПРО обязательны; публичная редакция — только явно ALLOW_COMMUNITY=1.
@@ -151,7 +153,7 @@ dotnet publish "$PROJECT" \
   $BUILD_PROPS \
   -p:PublishSingleFile=true \
   -p:IncludeNativeLibrariesForSelfExtract=true \
-  -p:EnableCompressionInSingleFile=true \
+  -p:EnableCompressionInSingleFile="$COMPRESSION" \
   -p:PublishReadyToRun=false \
   -o "$DIST"
 
