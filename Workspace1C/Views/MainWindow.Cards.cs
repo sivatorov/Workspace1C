@@ -1262,6 +1262,22 @@ public partial class MainWindow
         }
     }
 
+    private void OnConnTypeChip_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button btn && btn.ContextMenu is { } menu)
+        {
+            menu.PlacementTarget = btn;
+            menu.Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom;
+            menu.IsOpen = true;
+        }
+    }
+
+    private void OnConnTypeReset_Click(object sender, RoutedEventArgs e)
+    {
+        if (DataContext is MainViewModel vm)
+            vm.ConnectionTypeFilter = MainViewModel.ConnFilterAll;
+    }
+
     private static SolidColorBrush ParseFrozenBrush(string hex)
     {
         try

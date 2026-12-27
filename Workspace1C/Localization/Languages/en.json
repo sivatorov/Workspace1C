@@ -5391,6 +5391,11 @@
     "Settings.ConfigIconRules.Add": "Add",
     "Settings.ConfigIconRules.Empty": "No custom rules — built-in auto-matching is used.",
     "Settings.ConfigIconRules.RemoveTooltip": "Remove rule",
+    "Main.QuickAction.Cache": "Cache",
+    "Main.QuickAction.Backup": "Backup",
+    "Main.QuickAction.Folder": "Folder",
+    "Main.QuickAction.Edit": "Edit",
+    "Main.FilterResetTooltip": "Reset type filter",
     "DiskUsage.PathHint": "Double-click a row or click «Open folder» to open the directory"
   }
 }

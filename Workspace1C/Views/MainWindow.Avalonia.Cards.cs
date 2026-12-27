@@ -63,9 +63,9 @@ public partial class MainWindow
     {
         var outer = new Border
         {
-            CornerRadius = new CornerRadius(8),
+            CornerRadius = new CornerRadius(7),
             Padding = new Thickness(2),
-            Margin = new Thickness(0, 0, 6, 0),
+            Margin = new Thickness(0, 0, 4, 0),
             BorderThickness = new Thickness(1),
             VerticalAlignment = VerticalAlignment.Center
         };
@@ -84,31 +84,144 @@ public partial class MainWindow
             LocalizationManager.T("Main.ViewCardsTooltip"),
             isCardsButton: true));
         outer.Child = stack;
+        return outer;
+    }
 
-        var connOuter = new Border
+    /// <summary>Компактный выпадающий чип фильтра типа подключения внутри поля поиска (Концепт 4, #229).</summary>
+    private Control BuildSearchConnTypeChip()
+    {
+        var label = new TextBlock
         {
-            CornerRadius = new CornerRadius(8),
-            Padding = new Thickness(2),
-            Margin = new Thickness(0, 0, 6, 0),
-            BorderThickness = new Thickness(1),
+            FontSize = 11.5,
+            FontWeight = FontWeight.SemiBold,
             VerticalAlignment = VerticalAlignment.Center
         };
-        ThemeBrushes.Bind(connOuter, Border.BackgroundProperty, "ContentBackgroundColorBrush");
-        ThemeBrushes.Bind(connOuter, Border.BorderBrushProperty, "BorderColorBrush");
-
-        var connStack = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2 };
-        connStack.Children.Add(BuildConnFilterPill(MainViewModel.ConnFilterAll, "Main.FilterAllTypes", "Main.FilterAllTypesTooltip"));
-        connStack.Children.Add(BuildConnFilterPill(MainViewModel.ConnFilterFile, "Main.FilterFile", "Main.FilterFileTooltip"));
-        connStack.Children.Add(BuildConnFilterPill(MainViewModel.ConnFilterServer, "Main.FilterServer", "Main.FilterServerTooltip"));
-        connStack.Children.Add(BuildConnFilterPill(MainViewModel.ConnFilterWeb, "Main.FilterWeb", "Main.FilterWebTooltip"));
-        connOuter.Child = connStack;
-
-        return new StackPanel
+        var chevron = new ShapePath
         {
-            Orientation = Orientation.Horizontal,
-            VerticalAlignment = VerticalAlignment.Center,
-            Children = { outer, connOuter }
+            Data = Geometry.Parse(PathChevronDown),
+            Width = 12,
+            Height = 12,
+            Stretch = Stretch.Uniform,
+            Margin = new Thickness(2, 0, 0, 0),
+            VerticalAlignment = VerticalAlignment.Center
         };
+        var chipBtn = new Button
+        {
+            Background = Brushes.Transparent,
+            BorderThickness = new Thickness(0),
+            Padding = new Thickness(6, 2),
+            Cursor = new Cursor(StandardCursorType.Hand),
+            Focusable = false,
+            Content = new StackPanel
+            {
+                Orientation = Orientation.Horizontal,
+                VerticalAlignment = VerticalAlignment.Center,
+                Children = { label, chevron }
+            }
+        };
+        ToolTip.SetTip(chipBtn, LocalizationManager.T("Main.FilterAllTypesTooltip"));
+
+        var resetIcon = new ShapePath
+        {
+            Data = Geometry.Parse("M19,6.41L17.59,5L12,10.59L6.41,5L5,6.41L10.59,12L5,17.59L6.41,19L12,13.41L17.59,19L19,17.59L13.41,12L19,6.41Z"),
+            Width = 9,
+            Height = 9,
+            Stretch = Stretch.Uniform,
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        var resetBtn = new Button
+        {
+            Background = Brushes.Transparent,
+            BorderThickness = new Thickness(0),
+            Padding = new Thickness(2, 2, 5, 2),
+            Cursor = new Cursor(StandardCursorType.Hand),
+            Focusable = false,
+            Content = resetIcon
+        };
+        ToolTip.SetTip(resetBtn, LocalizationManager.T("Main.FilterResetTooltip"));
+        resetBtn.Click += (_, _) =>
+        {
+            if (_vm is not null)
+                _vm.ConnectionTypeFilter = MainViewModel.ConnFilterAll;
+        };
+
+        var outer = new Border
+        {
+            CornerRadius = new CornerRadius(6),
+            Padding = new Thickness(2, 1),
+            Margin = new Thickness(4, 0, 2, 0),
+            BorderThickness = new Thickness(1),
+            VerticalAlignment = VerticalAlignment.Center,
+            Child = new StackPanel
+            {
+                Orientation = Orientation.Horizontal,
+                VerticalAlignment = VerticalAlignment.Center,
+                Children = { chipBtn, resetBtn }
+            }
+        };
+
+        void ApplyVisual()
+        {
+            var active = _vm is not null && _vm.HasActiveConnectionTypeFilter;
+            label.Text = _vm?.ConnectionTypeFilterLabel ?? LocalizationManager.T("Main.FilterAllTypes");
+            resetBtn.IsVisible = active;
+            if (active)
+            {
+                outer.Background = ResolveAvaloniaBrush("AccentBrush", Brushes.SteelBlue);
+                outer.BorderBrush = ResolveAvaloniaBrush("AccentBrush", Brushes.SteelBlue);
+                var fg = ResolveAvaloniaBrush("TextOnAccentBrush", Brushes.White);
+                label.Foreground = fg;
+                chevron.Fill = fg;
+                resetIcon.Fill = fg;
+            }
+            else
+            {
+                outer.Background = ResolveAvaloniaBrush("ContentBackgroundColorBrush", Brushes.Transparent);
+                outer.BorderBrush = ResolveAvaloniaBrush("BorderColorBrush", Brushes.Gray);
+                var fg = ResolveAvaloniaBrush("TextSecondaryColorBrush", Brushes.Gray);
+                label.Foreground = fg;
+                chevron.Fill = fg;
+                resetIcon.Fill = fg;
+            }
+        }
+
+        chipBtn.Click += (_, _) =>
+        {
+            if (_vm is null) return;
+            var menu = new ContextMenu();
+            void AddItem(string filterValue, string labelKey)
+            {
+                var isCur = string.Equals(_vm.ConnectionTypeFilter, filterValue, StringComparison.Ordinal);
+                var mi = new MenuItem { Header = (isCur ? "✓ " : "   ") + LocalizationManager.T(labelKey) };
+                mi.Click += (_, _) => _vm.ConnectionTypeFilter = filterValue;
+                menu.Items.Add(mi);
+            }
+            AddItem(MainViewModel.ConnFilterAll, "Main.FilterAllTypes");
+            AddItem(MainViewModel.ConnFilterFile, "Main.FilterFile");
+            AddItem(MainViewModel.ConnFilterServer, "Main.FilterServer");
+            AddItem(MainViewModel.ConnFilterWeb, "Main.FilterWeb");
+            menu.Open(chipBtn);
+        };
+
+        if (_vm is not null)
+        {
+            PropertyChangedEventHandler handler = (_, e) =>
+            {
+                if (e.PropertyName is nameof(MainViewModel.ConnectionTypeFilter)
+                    or nameof(MainViewModel.HasActiveConnectionTypeFilter)
+                    or nameof(MainViewModel.ConnectionTypeFilterLabel))
+                    ApplyVisual();
+            };
+            _vm.PropertyChanged += handler;
+            outer.DetachedFromVisualTree += (_, _) => _vm.PropertyChanged -= handler;
+        }
+
+        EventHandler themeHandler = (_, _) => ApplyVisual();
+        ThemeManager.ThemeChanged += themeHandler;
+        outer.DetachedFromVisualTree += (_, _) => ThemeManager.ThemeChanged -= themeHandler;
+
+        ApplyVisual();
+        return outer;
     }
 
     private Button BuildConnFilterPill(string filterValue, string labelKey, string tooltipKey)
@@ -176,33 +289,20 @@ public partial class MainWindow
         var icon = new ShapePath
         {
             Data = Geometry.Parse(iconPath),
-            Width = 14,
-            Height = 14,
+            Width = 15,
+            Height = 15,
             Stretch = Stretch.Uniform,
-            VerticalAlignment = VerticalAlignment.Center
-        };
-        var label = new TextBlock
-        {
-            Text = text,
-            FontSize = 12,
-            FontWeight = FontWeight.SemiBold,
             VerticalAlignment = VerticalAlignment.Center
         };
 
         var btn = new Button
         {
-            Padding = new Thickness(8, 4),
-            CornerRadius = new CornerRadius(6),
+            Padding = new Thickness(6, 4),
+            CornerRadius = new CornerRadius(5),
             BorderThickness = new Thickness(0),
             Cursor = new Cursor(StandardCursorType.Hand),
             Focusable = false,
-            Content = new StackPanel
-            {
-                Orientation = Orientation.Horizontal,
-                Spacing = 5,
-                VerticalAlignment = VerticalAlignment.Center,
-                Children = { icon, label }
-            }
+            Content = icon
         };
         ToolTip.SetTip(btn, tooltip);
 
@@ -212,16 +312,14 @@ public partial class MainWindow
             if (active)
             {
                 btn.Background = ResolveAvaloniaBrush("AccentBrush", Brushes.Gold);
-                var fg = ResolveAvaloniaBrush("PrimaryDarkBrush", Brushes.Black);
+                var fg = ResolveAvaloniaBrush("TextOnAccentBrush", Brushes.White);
                 icon.Fill = fg;
-                label.Foreground = fg;
             }
             else
             {
                 btn.Background = Brushes.Transparent;
                 var fg = ResolveAvaloniaBrush("TextSecondaryColorBrush", Brushes.Gray);
                 icon.Fill = fg;
-                label.Foreground = fg;
             }
         }
 

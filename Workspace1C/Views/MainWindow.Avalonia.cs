@@ -1193,9 +1193,6 @@ namespace Workspace1C
                 ItemSpacing = 2
             };
 
-            // Переключатель вида списка: Таблица / Карточки.
-            panel.Children.Add(BuildViewModeSwitch());
-
             // Развернуть и свернуть группы, сортировка групп, показ тегов в строках.
             panel.Children.Add(BuildGroupToolbar());
             panel.Children.Add(CommandPanelSeparator());
@@ -1241,6 +1238,9 @@ namespace Workspace1C
             panel.Children.Add(BuildSectionButtons());
 
             panel.Children.Add(CommandPanelSeparator());
+
+            // Компактный иконочный переключатель вида: Таблица / Карточки (Концепт 5, #229).
+            panel.Children.Add(BuildViewModeSwitch());
 
             // Issue #146: быстрые кнопки темы и компактного режима возвращены на панель
             // (ранее были только в «Ещё» → «Блокировка»). Команды общие с меню.
@@ -1927,6 +1927,7 @@ namespace Workspace1C
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
             var searchIcon = IconHelper.MakeIcon("IconSearch", UiMetrics.IconControl, "TextSecondaryBrush");
             searchIcon.Margin = new Thickness(2, 0, 6, 0);
@@ -1978,6 +1979,11 @@ namespace Workspace1C
             grid.Children.Add(_searchBox);
             Grid.SetColumn(_searchBox, 1);
 
+            // Встроенный чип фильтра типа подключения (Концепт 4, #229).
+            var connChip = BuildSearchConnTypeChip();
+            grid.Children.Add(connChip);
+            Grid.SetColumn(connChip, 2);
+
             var clearBtn = new Button
             {
                 // Крестик очистки поиска в разметке 12 (MainWindow.xaml:220).
@@ -1991,7 +1997,7 @@ namespace Workspace1C
             UiAutomation.SetNameFromTip(clearBtn);
             clearBtn.Bind(Button.CommandProperty, new Binding("ClearSearchCommand"));
             grid.Children.Add(clearBtn);
-            Grid.SetColumn(clearBtn, 2);
+            Grid.SetColumn(clearBtn, 3);
 
             border.Child = grid;
 

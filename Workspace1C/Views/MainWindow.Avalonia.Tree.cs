@@ -1730,6 +1730,64 @@ namespace Workspace1C
 
             panel.Children.Add(launchEnterpriseBlock);
             panel.Children.Add(launchConfiguratorBlock);
+
+            // Популярные быстрые команды по выбранной базе (стиль Концепта 1):
+            // Кэш, Бэкап, Папка, Править.
+            var quickActionsGrid = new Grid
+            {
+                ColumnDefinitions = new ColumnDefinitions("*,4,*,4,*,4,*"),
+                Margin = new Thickness(0, 4, 0, 6)
+            };
+            quickActionsGrid.Bind(Control.IsVisibleProperty, new Binding("ShowRightPanelDetails"));
+            quickActionsGrid.Bind(Control.IsEnabledProperty, new Binding("IsInfobaseSelected"));
+
+            Button BuildQuickActionTile(string iconKey, string labelKey, string commandPath, string tooltipKey, string? iconBrushKey, bool passSelectedBase = false)
+            {
+                var tileIcon = IconHelper.MakeIcon(iconKey, UiMetrics.Scaled(16), iconBrushKey ?? "TextSecondaryBrush");
+                tileIcon.HorizontalAlignment = HorizontalAlignment.Center;
+                var tileLabel = new TextBlock
+                {
+                    Text = LocalizationManager.T(labelKey),
+                    FontSize = UiMetrics.ScaledFont(10.5),
+                    HorizontalAlignment = HorizontalAlignment.Center,
+                    TextTrimming = TextTrimming.CharacterEllipsis
+                };
+                ThemeBrushes.Bind(tileLabel, TextBlock.ForegroundProperty, "TextPrimaryColorBrush");
+                var tileBtn = new Button
+                {
+                    Padding = new Thickness(4, 7),
+                    HorizontalAlignment = HorizontalAlignment.Stretch,
+                    HorizontalContentAlignment = HorizontalAlignment.Center,
+                    Cursor = new Cursor(StandardCursorType.Hand),
+                    Content = new StackPanel
+                    {
+                        Spacing = 3,
+                        HorizontalAlignment = HorizontalAlignment.Center,
+                        Children = { tileIcon, tileLabel }
+                    }
+                };
+                tileBtn.Styled(Themes.ControlThemes.SecondaryButton);
+                ToolTip.SetTip(tileBtn, LocalizationManager.T(tooltipKey));
+                tileBtn.Bind(Button.CommandProperty, new Binding(commandPath));
+                if (passSelectedBase)
+                    tileBtn.Bind(Button.CommandParameterProperty, new Binding("SelectedInfobase"));
+                return tileBtn;
+            }
+
+            var qaCache = BuildQuickActionTile("IconBroom", "Main.QuickAction.Cache", "ClearCacheCommand", "Main.ClearCacheTooltip", "@WarningBrush", passSelectedBase: true);
+            var qaBackup = BuildQuickActionTile("IconBackup", "Main.QuickAction.Backup", "ShowBackupScenariosCommand", "Backup.ScenariosTitle", "@InfoBrush");
+            var qaFolder = BuildQuickActionTile("IconFolderOpen", "Main.QuickAction.Folder", "OpenInfobaseFolderCommand", "Main.OpenFolder", "@AccentBrush");
+            var qaEdit = BuildQuickActionTile("IconEdit", "Main.QuickAction.Edit", "EditInfobaseCommand", "Main.EditBaseTooltip", "TextSecondaryBrush");
+            Grid.SetColumn(qaCache, 0);
+            Grid.SetColumn(qaBackup, 2);
+            Grid.SetColumn(qaFolder, 4);
+            Grid.SetColumn(qaEdit, 6);
+            quickActionsGrid.Children.Add(qaCache);
+            quickActionsGrid.Children.Add(qaBackup);
+            quickActionsGrid.Children.Add(qaFolder);
+            quickActionsGrid.Children.Add(qaEdit);
+            panel.Children.Add(quickActionsGrid);
+
             // Группа «Мои программы» (issue #91): свои программы под кнопками запуска
             // конфигуратора; скрыта, если программ нет.
             panel.Children.Add(BuildCustomProgramsBlock());

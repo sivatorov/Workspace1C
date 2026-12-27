@@ -1,5 +1,6 @@
 using System;
 using System.Windows.Input;
+using Workspace1C.Localization;
 using Workspace1C.Models;
 
 namespace Workspace1C.ViewModels;
@@ -36,9 +37,21 @@ public partial class MainViewModel
             OnPropertyChanged(nameof(IsConnFilterFile));
             OnPropertyChanged(nameof(IsConnFilterServer));
             OnPropertyChanged(nameof(IsConnFilterWeb));
+            OnPropertyChanged(nameof(HasActiveConnectionTypeFilter));
+            OnPropertyChanged(nameof(ConnectionTypeFilterLabel));
             OnConnectionTypeFilterChanged();
         }
     }
+
+    public bool HasActiveConnectionTypeFilter => !IsConnFilterAll;
+
+    public string ConnectionTypeFilterLabel => _connectionTypeFilter switch
+    {
+        ConnFilterFile => LocalizationManager.T("Main.FilterFile"),
+        ConnFilterServer => LocalizationManager.T("Main.FilterServer"),
+        ConnFilterWeb => LocalizationManager.T("Main.FilterWeb"),
+        _ => LocalizationManager.T("Main.FilterAllTypes")
+    };
 
     public bool IsConnFilterAll
     {
