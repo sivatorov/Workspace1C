@@ -112,10 +112,25 @@ public partial class MainViewModel : ViewModelBase
         ShowFavoritesCommand = new RelayCommand(() => IsListModeFavorites = true);
         ShowRecentCommand = new RelayCommand(() => IsListModeRecent = true);
         ShowRunningCommand = new RelayCommand(() => IsListModeRunning = true);
-        LaunchEnterpriseCommand = new RelayCommand(_ => Launch(_launchVm.LaunchCommand, LaunchKind.Enterprise), _ => SelectedInfobase is not null);
+        // Issue #224: команды запуска из колонки «Действия» передают Infobase в CommandParameter —
+        // учитываем параметр, чтобы клик по кнопке работал и на невыделенной строке.
+        LaunchEnterpriseCommand = new RelayCommand(
+            p =>
+            {
+                if (p is Infobase target && !ReferenceEquals(SelectedInfobase, target))
+                    SelectedInfobase = target;
+                Launch(_launchVm.LaunchCommand, LaunchKind.Enterprise);
+            },
+            p => (p as Infobase ?? SelectedInfobase) is not null);
         // Issue #180: для базы на веб-сервере Конфигуратор недоступен (как в штатном стартере 1С).
-        LaunchConfiguratorCommand = new RelayCommand(_ => Launch(_launchVm.LaunchCommand, LaunchKind.Configurator),
-            _ => ConfiguratorAvailability.IsConfiguratorAvailable(SelectedInfobase));
+        LaunchConfiguratorCommand = new RelayCommand(
+            p =>
+            {
+                if (p is Infobase target && !ReferenceEquals(SelectedInfobase, target))
+                    SelectedInfobase = target;
+                Launch(_launchVm.LaunchCommand, LaunchKind.Configurator);
+            },
+            p => ConfiguratorAvailability.IsConfiguratorAvailable(p as Infobase ?? SelectedInfobase));
         LaunchEnterpriseWithParamsCommand = new RelayCommand(_ => LaunchWithParams(LaunchKind.Enterprise), _ => SelectedInfobase is not null);
         LaunchEnterpriseWithAuthCommand = new RelayCommand(_ => LaunchWithAuth(LaunchKind.Enterprise), _ => SelectedInfobase is not null);
         // Issue #180: все варианты запуска Конфигуратора недоступны для веб-базы.

@@ -1106,10 +1106,10 @@ namespace Workspace1C
         {
             var slot = new Panel
             {
-                Width = UiMetrics.Scaled(20),
-                Height = UiMetrics.Scaled(18)
+                Width = UiMetrics.Scaled(22),
+                Height = UiMetrics.Scaled(22)
             };
-            // Кнопка уже выровнена по левому краю и центру вертикали (RowActionButton).
+            // Кнопка уже выровнена по центру слота (RowActionButton).
             slot.Children.Add(button);
             return slot;
         }
@@ -1274,14 +1274,20 @@ namespace Workspace1C
             {
                 Content = chip,
                 Margin = new Thickness(1, 0),
+                Padding = new Thickness(0),
+                Width = UiMetrics.Scaled(20),
+                Height = UiMetrics.Scaled(20),
                 MinWidth = 0,
                 MinHeight = 0,
-                // Issue #121: кнопки выровнены по левому краю колонки «Действия».
-                HorizontalAlignment = HorizontalAlignment.Left,
+                HorizontalAlignment = HorizontalAlignment.Center,
                 VerticalAlignment = VerticalAlignment.Center,
+                HorizontalContentAlignment = HorizontalAlignment.Center,
+                VerticalContentAlignment = VerticalAlignment.Center,
                 CommandParameter = ib
             };
-            button.Styled(Themes.ControlThemes.IconButton);
+            // Issue #224: для чипов-кружков в колонке «Действия» используется компактная
+            // тема RowActionChipButton (без 32×32 подложки IconButton, перекрывавшей соседей).
+            button.Styled(Themes.ControlThemes.RowActionChipButton);
             ToolTip.SetTip(button, tooltip);
             UiAutomation.SetNameFromTip(button);
             // Команда живёт во вьюмодели, а контекстом строки служит сама база.
