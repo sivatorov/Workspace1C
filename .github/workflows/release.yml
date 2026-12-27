@@ -145,10 +145,12 @@ jobs:
           Write-Host "HasProModules=$has"
           if ($has -ne 'true') { throw "HasProModules=${has}: модули ПРО не найдены — релиз с ПРО невозможен." }
 
-      - name: Сборка Windows single-file
+      - name: Сборка Windows single-file (полная и облегчённая без .NET)
         working-directory: Workspace1C
         shell: pwsh
-        run: ./build-windows-single-file.ps1 -Configuration Release
+        run: |
+          ./build-windows-single-file.ps1 -Configuration Release
+          ./build-windows-single-file.ps1 -Configuration Release -FrameworkDependent
 
       # Токен задан, но приватный репозиторий мог не скачаться или не найтись —
       # проверяем по самому бинарю, что модули ПРО действительно вошли в сборку.
@@ -200,17 +202,20 @@ jobs:
             }
           }
 
-      - name: Подготовка asset'а
+      - name: Подготовка asset'ов
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force dist/release | Out-Null
           Copy-Item "Workspace1C/dist/win-x64/Workspace1C.exe" dist/release/Workspace1C.exe
+          Copy-Item "Workspace1C/dist/win-x64-lite/Workspace1C.exe" dist/release/Workspace1C-lite.exe
           Get-ChildItem dist/release
 
       - uses: actions/upload-artifact@v4
         with:
           name: windows
-          path: dist/release/Workspace1C.exe
+          path: |
+            dist/release/Workspace1C.exe
+            dist/release/Workspace1C-lite.exe
           if-no-files-found: error
 
   linux:
@@ -266,11 +271,13 @@ jobs:
             exit 1
           fi
 
-      # На реальном Linux скрипт собирает net10.0 + Avalonia (linux-x64),
-      # выдаёт dist/linux-x64/Workspace1C — один исполняемый файл.
-      - name: Сборка Linux single-file
+      # На реальном Linux скрипт собирает net10.0 + Avalonia (linux-x64):
+      # полную (self-contained) и облегчённую (framework-dependent, без .NET Runtime).
+      - name: Сборка Linux single-file (полная и облегчённая без .NET)
         working-directory: Workspace1C
-        run: ./build-linux-single-file.sh Release
+        run: |
+          ./build-linux-single-file.sh Release
+          FRAMEWORK_DEPENDENT=1 ./build-linux-single-file.sh Release
 
       - name: Проверка версии Linux-сборки
         if: inputs.build_only
@@ -316,17 +323,20 @@ jobs:
             exit 1
           fi
 
-      - name: Подготовка asset'а
+      - name: Подготовка asset'ов
         run: |
           mkdir -p dist/release
           cp "Workspace1C/dist/linux-x64/Workspace1C" dist/release/Workspace1C-linux-x64
-          chmod +x dist/release/Workspace1C-linux-x64
+          cp "Workspace1C/dist/linux-x64-lite/Workspace1C" dist/release/Workspace1C-linux-x64-lite
+          chmod +x dist/release/Workspace1C-linux-x64 dist/release/Workspace1C-linux-x64-lite
           ls -lh dist/release
 
       - uses: actions/upload-artifact@v4
         with:
           name: linux
-          path: dist/release/Workspace1C-linux-x64
+          path: |
+            dist/release/Workspace1C-linux-x64
+            dist/release/Workspace1C-linux-x64-lite
           if-no-files-found: error
 
   release:
@@ -384,7 +394,9 @@ jobs:
           body_path: dist/notes.md
           files: |
             dist/release/Workspace1C.exe
+            dist/release/Workspace1C-lite.exe
             dist/release/Workspace1C-linux-x64
+            dist/release/Workspace1C-linux-x64-lite
           # Перезаписываем одноимённые asset'ы при повторном прогоне
           # (в action-gh-release@v2 параметр называется overwrite_files).
           overwrite_files: true

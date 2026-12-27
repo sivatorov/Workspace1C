@@ -14,6 +14,7 @@
   .\build-windows-single-file.ps1 -Configuration Debug   # другой конфиг
   .\build-windows-single-file.ps1 -RID win-arm64         # другой RID
   .\build-windows-single-file.ps1 -AllowCommunity        # публичная сборка без ПРО
+  .\build-windows-single-file.ps1 -FrameworkDependent    # облегчённая сборка без .NET Runtime внутри (требует .NET 10 Desktop Runtime)
 
   Основная программа выпускается С модулями ПРО: они вкомпилированы в бинарь, а
   доступ к функциям 2.x закрывает лицензия (активация ключа — без перезапуска).
@@ -29,14 +30,17 @@ param(
     [string]$Configuration = 'Release',
     [string]$RID = 'win-x64',
     # Явно разрешить публичную сборку без модулей ПРО (по умолчанию модули обязательны).
-    [switch]$AllowCommunity
+    [switch]$AllowCommunity,
+    # Сборка без встроенного .NET Runtime (меньше размер, требует установленный .NET 10 Desktop Runtime).
+    [switch]$FrameworkDependent
 )
 
 $ErrorActionPreference = 'Stop'
 
 $Root       = $PSScriptRoot
 $Project    = Join-Path $Root 'Workspace1C.csproj'
-$Dist       = Join-Path $Root "dist\$RID"
+$Dist       = if ($FrameworkDependent) { Join-Path $Root "dist\$RID-lite" } else { Join-Path $Root "dist\$RID" }
+$SelfContainedArg = if ($FrameworkDependent) { 'false' } else { 'true' }
 
 # На Windows выбирается TFM net10.0-windows (WPF), поэтому проверяем ОС.
 if ($env:OS -ne 'Windows_NT') {
@@ -88,12 +92,12 @@ if ($env:SKIP_PUBLISH -eq '1') {
     exit 0
 }
 
-Write-Host "==> Publish (self-contained single-file)" -ForegroundColor Cyan
+Write-Host "==> Publish ($(if ($FrameworkDependent) { 'framework-dependent single-file (lite)' } else { 'self-contained single-file' }))" -ForegroundColor Cyan
 if (Test-Path $Dist) { Remove-Item $Dist -Recurse -Force }
 dotnet publish $Project `
     -c $Configuration `
     -r $RID `
-    --self-contained true `
+    --self-contained $SelfContainedArg `
     @buildProps `
     -p:PublishSingleFile=true `
     -p:IncludeNativeLibrariesForSelfExtract=true `

@@ -19,6 +19,7 @@
 #   ./build-linux-single-file.sh Debug      # другой конфиг
 #   RID=linux-arm64 ./build-linux-single-file.sh   # другой RID
 #   ALLOW_COMMUNITY=1 ./build-linux-single-file.sh # публичная сборка без ПРО
+#   FRAMEWORK_DEPENDENT=1 ./build-linux-single-file.sh # облегчённая сборка без .NET Runtime (требует .NET 10 Runtime)
 #   ProSourceDir=/path/to/Workspace1C.Pro/src/ ./build-linux-single-file.sh # явный путь к ПРО
 #
 # Основная программа выпускается С модулями ПРО: они вкомпилированы в бинарь, а
@@ -46,7 +47,14 @@ ROOT="$(cd "$(dirname "$0")" && pwd)"
 PROJECT="$ROOT/Workspace1C.csproj"
 CONFIG="${1:-Release}"
 RID="${RID:-linux-x64}"
-DIST="$ROOT/dist/$RID"
+FRAMEWORK_DEPENDENT="${FRAMEWORK_DEPENDENT:-0}"
+if [[ "$FRAMEWORK_DEPENDENT" == "1" ]]; then
+  DIST="$ROOT/dist/${RID}-lite"
+  SELF_CONTAINED="false"
+else
+  DIST="$ROOT/dist/$RID"
+  SELF_CONTAINED="true"
+fi
 FORCE_LINUX="${FORCE_LINUX:-0}"
 # Модули ПРО обязательны; публичная редакция — только явно ALLOW_COMMUNITY=1.
 if [[ "${ALLOW_COMMUNITY:-0}" == "1" ]]; then
@@ -130,12 +138,16 @@ if [[ "${SKIP_PUBLISH:-0}" == "1" ]]; then
   exit 0
 fi
 
-echo "==> Publish (self-contained single-file)"
+if [[ "$FRAMEWORK_DEPENDENT" == "1" ]]; then
+  echo "==> Publish (framework-dependent single-file, lite)"
+else
+  echo "==> Publish (self-contained single-file)"
+fi
 rm -rf "$DIST"
 dotnet publish "$PROJECT" \
   -c "$CONFIG" \
   -r "$RID" \
-  --self-contained true \
+  --self-contained "$SELF_CONTAINED" \
   $BUILD_PROPS \
   -p:PublishSingleFile=true \
   -p:IncludeNativeLibrariesForSelfExtract=true \

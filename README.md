@@ -132,9 +132,15 @@
 ## Установка и сборка из исходного кода
 
 ### Готовые однофайловые сборки (рекомендуется)
-Скачайте последний релиз со страницы [**GitHub Releases**](https://github.com/sivatorov/Workspace1C/releases/latest) — установка .NET не требуется:
+Скачайте последний релиз со страницы [**GitHub Releases**](https://github.com/sivatorov/Workspace1C/releases/latest):
+
+**Полная сборка (со встроенным .NET 10 — установка .NET не требуется):**
 - **Windows x64:** `Workspace1C.exe` (Windows 10 / 11)
 - **Linux x64:** `Workspace1C-linux-x64` (Ubuntu LTS, Debian, ALT Linux, Astra Linux; требуется GTK3, `xdg-utils`)
+
+**Облегчённая сборка (без .NET внутри — значительно меньше размер, требуется установленный `.NET 10 Runtime`):**
+- **Windows x64:** `Workspace1C-lite.exe` (требуется [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0))
+- **Linux x64:** `Workspace1C-linux-x64-lite` (требуется `.NET 10 Runtime`)
 
 ### Сборка из исходников (`.NET 10 SDK`)
 ```bash
