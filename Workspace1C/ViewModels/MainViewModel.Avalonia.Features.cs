@@ -102,7 +102,10 @@ public partial class MainViewModel
 
     private void ExecuteDiskUsage()
     {
-        var vm = new DiskUsageViewModel(_allInfobases.ToList(), SelectedInfobase);
+        var vm = new DiskUsageViewModel(_allInfobases.ToList(), SelectedInfobase)
+        {
+            OpenCacheCleanRequested = ib => OpenCacheClean(OneCCacheKind.All, ib)
+        };
         var window = new Workspace1C.DiskUsageWindow(vm);
         window.ShowDialogSync(OwnerWindow());
     }

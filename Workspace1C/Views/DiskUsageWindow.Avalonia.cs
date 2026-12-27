@@ -42,11 +42,20 @@ namespace Workspace1C
             };
 
             // ---- Слева: базы ----
-            var left = AvaloniaUi.Rows(0, -1);
+            var left = AvaloniaUi.Rows(0, 0, -1);
             AvaloniaUi.Place(left, AvaloniaUi.Section("DiskUsage.Bases"), 0);
+            var scanAllCheck = new CheckBox
+            {
+                Content = LocalizationManager.T("DiskUsage.ScanAllBases"),
+                Margin = new Thickness(0, 0, 0, 8)
+            };
+            scanAllCheck.Bind(Avalonia.Controls.Primitives.ToggleButton.IsCheckedProperty,
+                new Avalonia.Data.Binding(nameof(DiskUsageViewModel.ScanAllBases)) { Mode = Avalonia.Data.BindingMode.TwoWay });
+            AvaloniaUi.Place(left, scanAllCheck, 1);
             var bases = new ListBox { ItemsSource = _vm.Targets };
             bases.Bind(Avalonia.Controls.Primitives.SelectingItemsControl.SelectedItemProperty,
                 new Avalonia.Data.Binding(nameof(DiskUsageViewModel.SelectedTarget)) { Mode = Avalonia.Data.BindingMode.TwoWay });
+            bases.Bind(IsEnabledProperty, new Avalonia.Data.Binding(nameof(DiskUsageViewModel.IsSingleBaseSelectionEnabled)));
             bases.ItemTemplate = new FuncDataTemplate<ExtensionTargetRow>((_, _) =>
                 AvaloniaUi.CellBound(nameof(ExtensionTargetRow.Name), 0, bold: true));
             Opened += (_, _) =>
@@ -54,7 +63,7 @@ namespace Workspace1C
                 if (_vm.SelectedTarget is not null)
                     bases.ScrollIntoView(_vm.SelectedTarget);
             };
-            AvaloniaUi.Place(left, bases, 1);
+            AvaloniaUi.Place(left, bases, 2);
             AvaloniaUi.Place(root, left, 0, 0);
 
             // ---- Справа ----
@@ -96,13 +105,15 @@ namespace Workspace1C
             run.Bind(IsEnabledProperty, new Avalonia.Data.Binding(nameof(DiskUsageViewModel.CanRun)));
             var openFolder = AvaloniaUi.Button("DiskUsage.OpenFolder", (_, _) => OnOpenFolder(), 150);
             openFolder.Bind(IsEnabledProperty, new Avalonia.Data.Binding(nameof(DiskUsageViewModel.CanOpenFolder)));
+            var cleanCache = AvaloniaUi.Button("DiskUsage.OpenCacheClean", (_, _) => _vm.RequestOpenCacheClean(), 165);
+            cleanCache.Bind(IsEnabledProperty, new Avalonia.Data.Binding(nameof(DiskUsageViewModel.CanOpenCacheClean)));
             var export = AvaloniaUi.Button("DiskUsage.ExportCsv", (_, _) => OnExport(), 160);
             export.Bind(IsEnabledProperty, new Avalonia.Data.Binding(nameof(DiskUsageViewModel.CanExport)));
             var cancel = AvaloniaUi.Button("Common.Cancel", (_, _) => _vm.Cancel(), 110);
             cancel.Bind(IsEnabledProperty, new Avalonia.Data.Binding(nameof(DiskUsageViewModel.IsBusy)));
             var close = AvaloniaUi.Button("Common.Close", (_, _) => Close(), 110);
             close.IsCancel = true;
-            var bottom = AvaloniaUi.ButtonRow(run, openFolder, export, cancel, close);
+            var bottom = AvaloniaUi.ButtonRow(run, openFolder, cleanCache, export, cancel, close);
             bottom.HorizontalAlignment = HorizontalAlignment.Right;
             bottom.Margin = new Thickness(0, 12, 0, 0);
             AvaloniaUi.Place(root, bottom, 1, 0, 3);

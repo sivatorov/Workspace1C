@@ -28,11 +28,15 @@ public sealed class DiskUsageViewModel : ViewModelBase
 
     private ExtensionTargetRow? _selectedTarget;
     private DiskUsageRow? _selectedRow;
+    private bool _scanAllBases;
     private bool _isBusy;
     private bool _hasResult;
 
     private string _summaryText = string.Empty;
     private string _previousText = string.Empty;
+
+    /// <summary>Колбэк для кнопки «Очистка кэша…» (открывает окно очистки кэша для выбранной базы).</summary>
+    public Action<Infobase?>? OpenCacheCleanRequested { get; set; }
 
     public DiskUsageViewModel(IEnumerable<Infobase> infobases, Infobase? selected = null)
         : this(infobases, selected, null)
@@ -74,8 +78,36 @@ public sealed class DiskUsageViewModel : ViewModelBase
     public ExtensionTargetRow? SelectedTarget
     {
         get => _selectedTarget;
-        set => SetProperty(ref _selectedTarget, value);
+        set
+        {
+            if (SetProperty(ref _selectedTarget, value))
+            {
+                OnPropertyChanged(nameof(CanRun));
+                OnPropertyChanged(nameof(CanOpenCacheClean));
+            }
+        }
     }
+
+    /// <summary>Режим сканирования: true — «Вся система / все базы», false — только выбранная база.</summary>
+    public bool ScanAllBases
+    {
+        get => _scanAllBases;
+        set
+        {
+            if (SetProperty(ref _scanAllBases, value))
+            {
+                OnPropertyChanged(nameof(CanRun));
+                OnPropertyChanged(nameof(IsSingleBaseSelectionEnabled));
+            }
+        }
+    }
+
+    public bool IsSingleBaseSelectionEnabled => !_scanAllBases && !_isBusy;
+
+    public bool CanOpenCacheClean => !_isBusy && OpenCacheCleanRequested is not null;
+
+    public void RequestOpenCacheClean()
+        => OpenCacheCleanRequested?.Invoke(_scanAllBases ? null : _selectedTarget?.Infobase);
 
     public DiskUsageRow? SelectedRow
     {
@@ -147,13 +179,15 @@ public sealed class DiskUsageViewModel : ViewModelBase
             {
                 OnPropertyChanged(nameof(IsIdle));
                 OnPropertyChanged(nameof(CanRun));
+                OnPropertyChanged(nameof(CanOpenCacheClean));
+                OnPropertyChanged(nameof(IsSingleBaseSelectionEnabled));
             }
         }
     }
 
     public bool IsIdle => !_isBusy;
 
-    public bool CanRun => !_isBusy && _selectedTarget is not null;
+    public bool CanRun => !_isBusy && (_scanAllBases || _selectedTarget is not null);
 
     public bool CanExport => !_isBusy && _hasResult;
 
@@ -179,11 +213,12 @@ public sealed class DiskUsageViewModel : ViewModelBase
         return _cts.Token;
     }
 
-    /// <summary>Выполняет замер по выбранной базе.</summary>
+    /// <summary>Выполняет замер по выбранной базе или по всей системе (если включён режим <see cref="ScanAllBases"/>).</summary>
     public async Task RunAsync()
     {
-        if (IsBusy || _selectedTarget is null)
+        if (IsBusy || (!_scanAllBases && _selectedTarget is null))
             return;
+        var scanAll = _scanAllBases;
         var target = _selectedTarget;
         var token = BeginOperation();
         try
@@ -193,7 +228,8 @@ public sealed class DiskUsageViewModel : ViewModelBase
             HasResult = false;
             SummaryText = string.Empty;
             PreviousText = string.Empty;
-            AppendLog(string.Format(LocalizationManager.T("DiskUsage.LogStart"), target.Name));
+            var targetLabel = scanAll ? LocalizationManager.T("DiskUsage.AllBasesLabel") : target!.Name;
+            AppendLog(string.Format(LocalizationManager.T("DiskUsage.LogStart"), targetLabel));
 
             var progress = new Progress<DiskUsageProgress>(p =>
                 AppendLog(string.Format(LocalizationManager.T("DiskUsage.LogProgress"),
@@ -202,7 +238,9 @@ public sealed class DiskUsageViewModel : ViewModelBase
             DiskUsageSnapshot snapshot;
             try
             {
-                snapshot = await _runner(target.Infobase, progress, token).ConfigureAwait(true);
+                snapshot = scanAll
+                    ? await DiskUsageCollector.CollectAllAsync(_allTargets.Select(t => t.Infobase).ToList(), progress, token).ConfigureAwait(true)
+                    : await _runner(target!.Infobase, progress, token).ConfigureAwait(true);
             }
             catch (OperationCanceledException)
             {

@@ -33,18 +33,28 @@ namespace Workspace1C
             root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
 
             // ---- Слева: базы ----
-            var left = WpfUi.Rows(0, -1);
+            var left = WpfUi.Rows(0, 0, -1);
             left.Children.Add(WpfUi.Section("DiskUsage.Bases"));
+            var scanAllCheck = new CheckBox
+            {
+                Content = LocalizationManager.T("DiskUsage.ScanAllBases"),
+                Margin = new Thickness(0, 0, 0, 8),
+                VerticalContentAlignment = VerticalAlignment.Center
+            };
+            scanAllCheck.SetBinding(System.Windows.Controls.Primitives.ToggleButton.IsCheckedProperty,
+                new Binding(nameof(DiskUsageViewModel.ScanAllBases)) { Mode = BindingMode.TwoWay });
+            WpfUi.Place(left, scanAllCheck, 1);
             var bases = WpfUi.Grid(_vm.Targets);
             bases.Columns.Add(WpfUi.Column("Extensions.ColBase", nameof(ExtensionTargetRow.Name), new DataGridLength(1, DataGridLengthUnitType.Star)));
             bases.SetBinding(System.Windows.Controls.Primitives.Selector.SelectedItemProperty,
                 new Binding(nameof(DiskUsageViewModel.SelectedTarget)) { Mode = BindingMode.TwoWay });
+            bases.SetBinding(IsEnabledProperty, new Binding(nameof(DiskUsageViewModel.IsSingleBaseSelectionEnabled)));
             Loaded += (_, _) =>
             {
                 if (_vm.SelectedTarget is not null)
                     bases.ScrollIntoView(_vm.SelectedTarget);
             };
-            WpfUi.Place(left, bases, 1);
+            WpfUi.Place(left, bases, 2);
             WpfUi.Place(root, left, 0, 0);
 
             // ---- Справа ----
@@ -87,13 +97,15 @@ namespace Workspace1C
             run.SetBinding(IsEnabledProperty, new Binding(nameof(DiskUsageViewModel.CanRun)));
             var openFolder = WpfUi.Button("DiskUsage.OpenFolder", (_, _) => OnOpenFolder(), 150);
             openFolder.SetBinding(IsEnabledProperty, new Binding(nameof(DiskUsageViewModel.CanOpenFolder)));
+            var cleanCache = WpfUi.Button("DiskUsage.OpenCacheClean", (_, _) => _vm.RequestOpenCacheClean(), 165);
+            cleanCache.SetBinding(IsEnabledProperty, new Binding(nameof(DiskUsageViewModel.CanOpenCacheClean)));
             var export = WpfUi.Button("DiskUsage.ExportCsv", (_, _) => OnExport(), 160);
             export.SetBinding(IsEnabledProperty, new Binding(nameof(DiskUsageViewModel.CanExport)));
             var cancel = WpfUi.Button("Common.Cancel", (_, _) => _vm.Cancel(), 110);
             cancel.SetBinding(IsEnabledProperty, new Binding(nameof(DiskUsageViewModel.IsBusy)));
             var close = WpfUi.Button("Common.Close", (_, _) => Close(), 110);
             close.IsCancel = true;
-            var bottom = WpfUi.ButtonRow(run, openFolder, export, cancel, close);
+            var bottom = WpfUi.ButtonRow(run, openFolder, cleanCache, export, cancel, close);
             bottom.HorizontalAlignment = HorizontalAlignment.Right;
             bottom.Margin = new Thickness(0, 12, 0, 0);
             WpfUi.Place(root, bottom, 1, 0, 3);

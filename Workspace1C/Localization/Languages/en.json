@@ -5355,6 +5355,13 @@
     "Main.FilterServer": "Server",
     "Main.FilterServerTooltip": "Show client-server infobases only",
     "Main.FilterWeb": "Web",
-    "Main.FilterWebTooltip": "Show web infobases only"
+    "Main.FilterWebTooltip": "Show web infobases only",
+    "DiskUsage.ScanAllBases": "Entire system / all bases",
+    "DiskUsage.AllBasesLabel": "Entire system / all bases",
+    "DiskUsage.OpenCacheClean": "Clean cache…",
+    "DiskUsage.Item.AllCacheRoots": "All 1C cache roots",
+    "DiskUsage.Item.AllDatabases": "All file infobases",
+    "DiskUsage.Item.AllJournals": "All event logs",
+    "DiskUsage.Item.AllCopies": "All backup directories"
   }
 }

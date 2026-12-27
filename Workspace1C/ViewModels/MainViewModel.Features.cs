@@ -118,7 +118,10 @@ public partial class MainViewModel
 
     private void ExecuteDiskUsage()
     {
-        var vm = new DiskUsageViewModel(Infobases.ToList(), SelectedInfobase);
+        var vm = new DiskUsageViewModel(Infobases.ToList(), SelectedInfobase)
+        {
+            OpenCacheCleanRequested = ib => OpenCacheClean(OneCCacheKind.All, ib)
+        };
         var window = new DiskUsageWindow(vm)
         {
             Owner = System.Windows.Application.Current.MainWindow

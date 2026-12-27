@@ -69,6 +69,185 @@ public static class DiskUsageCollector
     /// <summary>Ключ строки самой базы.</summary>
     public const string DatabaseKey = "database";
 
+    /// <summary>Идентификатор сводного снимка «Вся система / все базы».</summary>
+    public const string AllBasesSnapshotId = "__all_bases__";
+
+    /// <summary>
+    /// Собирает сводный снимок «Что заняло диск» по всей системе и всем файловым базам
+    /// без двойного учёта каталогов. Только чтение — ничего не удаляет.
+    /// </summary>
+    public static Task<DiskUsageSnapshot> CollectAllAsync(
+        IReadOnlyList<Infobase> infobases,
+        IProgress<DiskUsageProgress>? progress,
+        CancellationToken ct,
+        DiskUsageCollectorOptions? options = null)
+    {
+        return Task.Run(() => CollectAll(infobases, progress, ct, options), ct);
+    }
+
+    /// <summary>Синхронная часть сводного сбора по всей системе и всем базам.</summary>
+    public static DiskUsageSnapshot CollectAll(
+        IReadOnlyList<Infobase> infobases,
+        IProgress<DiskUsageProgress>? progress,
+        CancellationToken ct,
+        DiskUsageCollectorOptions? options = null)
+    {
+        options ??= new DiskUsageCollectorOptions();
+        var list = infobases ?? Array.Empty<Infobase>();
+
+        var cacheRootsTotal = options.CacheRootsTotalProvider ?? (() => OneCCacheCleaner.GetRootTotalSize(OneCCacheKind.All));
+        var tempDirectory = options.TempDirectoryProvider ?? (() => Path.GetTempPath());
+        var directorySize = options.DirectorySizeProvider ?? SizeSnapshotCollector.MeasureDirectorySize;
+        var driveResolver = options.DriveResolver ?? DiskFreeSpaceHelper.DefaultDriveResolver;
+
+        var snapshot = new DiskUsageSnapshot
+        {
+            InfobaseId = AllBasesSnapshotId,
+            InfobaseName = "All",
+            TakenAtUtc = DateTime.UtcNow
+        };
+
+        const int total = 6;
+        int index = 0;
+
+        // 1. Все корни кэша 1С
+        index++;
+        ct.ThrowIfCancellationRequested();
+        var cacheBytes = SafeMeasure(() => cacheRootsTotal());
+        var cachePath = ResolveFirstExistingPath(() => OneCCacheCleaner.GetCacheRoots(OneCCacheKind.All));
+        snapshot.Items.Add(new DiskUsageItem
+        {
+            Section = DiskUsageSection.Cache,
+            Key = CacheRootsKey,
+            Label = "DiskUsage.Item.AllCacheRoots",
+            Path = cachePath,
+            Bytes = cacheBytes
+        });
+        progress?.Report(new DiskUsageProgress(index, total, CacheRootsKey));
+
+        // 2. Все файловые базы (дедупликация каталогов)
+        index++;
+        ct.ThrowIfCancellationRequested();
+        var dbDirs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var ib in list)
+        {
+            if (ib?.Connection?.Type == ConnectionType.File
+                && !string.IsNullOrWhiteSpace(ib.Connection.FilePath)
+                && Directory.Exists(ib.Connection.FilePath))
+            {
+                dbDirs.Add(Path.GetFullPath(ib.Connection.FilePath).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
+            }
+        }
+        long dbTotal = 0;
+        string firstDbPath = string.Empty;
+        foreach (var dir in dbDirs)
+        {
+            ct.ThrowIfCancellationRequested();
+            if (firstDbPath.Length == 0) firstDbPath = dir;
+            dbTotal += SafeMeasure(() => directorySize(dir)) ?? 0;
+        }
+        snapshot.Items.Add(new DiskUsageItem
+        {
+            Section = DiskUsageSection.Database,
+            Key = DatabaseKey,
+            Label = "DiskUsage.Item.AllDatabases",
+            Path = firstDbPath,
+            Bytes = dbDirs.Count > 0 ? dbTotal : 0
+        });
+        progress?.Report(new DiskUsageProgress(index, total, DatabaseKey));
+
+        // 3. Все журналы регистрации файловых баз (дедупликация)
+        index++;
+        ct.ThrowIfCancellationRequested();
+        var logDirs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var ib in list)
+        {
+            if (ib is null) continue;
+            var logDir = EventLogReader.ResolveEventLogDirectory(ib);
+            if (!string.IsNullOrWhiteSpace(logDir) && Directory.Exists(logDir))
+                logDirs.Add(Path.GetFullPath(logDir).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
+        }
+        long logTotal = 0;
+        string firstLogPath = string.Empty;
+        foreach (var dir in logDirs)
+        {
+            ct.ThrowIfCancellationRequested();
+            if (firstLogPath.Length == 0) firstLogPath = dir;
+            logTotal += SafeMeasure(() => directorySize(dir)) ?? 0;
+        }
+        snapshot.Items.Add(new DiskUsageItem
+        {
+            Section = DiskUsageSection.Journal,
+            Key = JournalKey,
+            Label = "DiskUsage.Item.AllJournals",
+            Path = firstLogPath,
+            Bytes = logDirs.Count > 0 ? logTotal : 0
+        });
+        progress?.Report(new DiskUsageProgress(index, total, JournalKey));
+
+        // 4. Все каталоги резервных копий (из настроек и сценариев, дедупликация)
+        index++;
+        ct.ThrowIfCancellationRequested();
+        var copyDirs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var settings = options.Settings ?? SettingsStore.Load();
+        var scenarios = options.Scenarios ?? BackupScenarioStore.Load();
+        if (settings?.BackupTargetDirectories is not null)
+        {
+            foreach (var d in settings.BackupTargetDirectories)
+                if (!string.IsNullOrWhiteSpace(d) && Directory.Exists(d))
+                    copyDirs.Add(Path.GetFullPath(d).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
+        }
+        if (scenarios is not null)
+        {
+            foreach (var s in scenarios)
+                if (!string.IsNullOrWhiteSpace(s.TargetDirectory) && Directory.Exists(s.TargetDirectory))
+                    copyDirs.Add(Path.GetFullPath(s.TargetDirectory).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
+        }
+        long copyTotal = 0;
+        string firstCopyPath = string.Empty;
+        foreach (var dir in copyDirs)
+        {
+            ct.ThrowIfCancellationRequested();
+            if (firstCopyPath.Length == 0) firstCopyPath = dir;
+            copyTotal += SafeMeasure(() => directorySize(dir)) ?? 0;
+        }
+        snapshot.Items.Add(new DiskUsageItem
+        {
+            Section = DiskUsageSection.Copies,
+            Key = CopiesKey,
+            Label = "DiskUsage.Item.AllCopies",
+            Path = firstCopyPath,
+            Bytes = copyDirs.Count > 0 ? copyTotal : null,
+            Note = copyDirs.Count == 0 ? "DiskUsage.Note.CopiesNotConfigured" : null
+        });
+        progress?.Report(new DiskUsageProgress(index, total, CopiesKey));
+
+        // 5-6. Временные файлы
+        var tempDir = tempDirectory();
+        var tempItems = BuildTempItems(tempDir, directorySize);
+        foreach (var item in tempItems)
+        {
+            index++;
+            ct.ThrowIfCancellationRequested();
+            snapshot.Items.Add(item);
+            progress?.Report(new DiskUsageProgress(index, total, item.Key));
+        }
+
+        // Свободное место на системном диске / диске кэша
+        var probePath = !string.IsNullOrWhiteSpace(cachePath) ? cachePath : (tempDir ?? string.Empty);
+        if (!string.IsNullOrWhiteSpace(probePath))
+        {
+            var info = driveResolver(probePath);
+            if (info is not null)
+            {
+                snapshot.DriveName = info.DriveName;
+                snapshot.DriveFreeBytes = info.FreeBytes;
+            }
+        }
+
+        return snapshot;
+    }
+
     /// <summary>
     /// Собирает снимок «Что заняло диск» по базе. Прогресс сообщается по каждой
     /// измеренной строке (индекс, всего, подпись-ключ). Ошибки отдельной строки

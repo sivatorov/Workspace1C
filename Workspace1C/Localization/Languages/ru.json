@@ -5354,6 +5354,13 @@
     "Main.FilterServer": "Серверные",
     "Main.FilterServerTooltip": "Показать только клиент-серверные базы",
     "Main.FilterWeb": "Веб",
-    "Main.FilterWebTooltip": "Показать только веб-базы"
+    "Main.FilterWebTooltip": "Показать только веб-базы",
+    "DiskUsage.ScanAllBases": "Вся система / все базы",
+    "DiskUsage.AllBasesLabel": "Вся система / все базы",
+    "DiskUsage.OpenCacheClean": "Очистка кэша…",
+    "DiskUsage.Item.AllCacheRoots": "Весь кэш 1С (все корни)",
+    "DiskUsage.Item.AllDatabases": "Все файловые базы",
+    "DiskUsage.Item.AllJournals": "Все журналы регистрации",
+    "DiskUsage.Item.AllCopies": "Все каталоги резервных копий"
   }
 }
