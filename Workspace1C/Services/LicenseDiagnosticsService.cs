@@ -137,7 +137,7 @@ public static class LicenseDiagnosticsService
 
         return (sessions ?? Array.Empty<RacSessionInfo>())
             .Where(s => s is not null && !string.IsNullOrWhiteSpace(s.LicType))
-            .GroupBy(s => string.IsNullOrWhiteSpace(s.UserName) ? "(unknown)" : s.UserName.Trim(), StringComparer.OrdinalIgnoreCase)
+            .GroupBy(s => string.IsNullOrWhiteSpace(s.User) ? "(unknown)" : s.User.Trim(), StringComparer.OrdinalIgnoreCase)
             .Select(g =>
             {
                 int totalLic = g.Sum(s => Math.Max(1, s.Licenses));

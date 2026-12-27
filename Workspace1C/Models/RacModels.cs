@@ -147,6 +147,9 @@ public sealed class RacSessionInfo
     /// <summary>Длительность работы процесса СУБД для сеанса, мс (колонка «db-proc-duration»).</summary>
     public long DbProcDuration { get; set; }
 
+    /// <summary>Идентификатор/информация процесса СУБД (колонка «db-proc-info»).</summary>
+    public string DbProcInfo { get; set; } = string.Empty;
+
     /// <summary>Общая длительность сеанса, мс (колонка «duration-all»).</summary>
     public long DurationAll { get; set; }
 
