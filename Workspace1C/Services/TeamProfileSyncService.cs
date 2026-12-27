@@ -57,7 +57,7 @@ public static class TeamProfileSyncService
             {
                 Id = string.IsNullOrWhiteSpace(ib.Id) ? null : ib.Id,
                 Name = ib.Name,
-                Folder = string.IsNullOrWhiteSpace(ib.Folder) ? null : ib.Folder,
+                Folder = string.IsNullOrWhiteSpace(ib.Group) ? null : ib.Group,
                 Icon = string.IsNullOrWhiteSpace(ib.Icon) ? null : ib.Icon,
                 IconColor = string.IsNullOrWhiteSpace(ib.IconColor) ? null : ib.IconColor,
                 Description = string.IsNullOrWhiteSpace(ib.Description) ? null : ib.Description,
@@ -194,9 +194,9 @@ public static class TeamProfileSyncService
                     target.IconColor = entry.IconColor;
                     changed = true;
                 }
-                if (!string.IsNullOrWhiteSpace(entry.Folder) && !string.Equals(target.Folder, entry.Folder, StringComparison.Ordinal))
+                if (!string.IsNullOrWhiteSpace(entry.Folder) && !string.Equals(target.Group, entry.Folder, StringComparison.Ordinal))
                 {
-                    target.Folder = entry.Folder;
+                    target.Group = entry.Folder;
                     changed = true;
                 }
                 if (!string.IsNullOrWhiteSpace(entry.Description) && string.IsNullOrWhiteSpace(target.Description))

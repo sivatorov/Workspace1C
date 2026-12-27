@@ -85,8 +85,8 @@ public partial class MainViewModel
         return norm switch
         {
             ConnFilterFile => type == ConnectionType.File,
-            ConnFilterServer => type == ConnectionType.Server,
-            ConnFilterWeb => type == ConnectionType.Web,
+            ConnFilterServer => type == ConnectionType.ClientServer,
+            ConnFilterWeb => type == ConnectionType.WebServer,
             _ => true
         };
     }

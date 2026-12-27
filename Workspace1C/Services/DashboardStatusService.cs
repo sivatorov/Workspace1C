@@ -38,10 +38,17 @@ public static class DashboardStatusService
             var resolveLatest = latestBackupUtcResolver ?? FindLatestBackupFileUtc;
             foreach (var s in scenarios)
             {
-                if (s is null || string.IsNullOrWhiteSpace(s.TargetDirectory))
+                if (s?.TargetDirectories is null || s.TargetDirectories.Count == 0)
                     continue;
-                var lastOk = resolveLatest(s.TargetDirectory);
-                if (lastOk is null || lastOk.Value.ToUniversalTime() < cutoff)
+                DateTime? newest = null;
+                foreach (var dir in s.TargetDirectories)
+                {
+                    if (string.IsNullOrWhiteSpace(dir)) continue;
+                    var dt = resolveLatest(dir);
+                    if (dt.HasValue && (newest is null || dt.Value > newest.Value))
+                        newest = dt.Value;
+                }
+                if (newest is null || newest.Value.ToUniversalTime() < cutoff)
                     staleBackups++;
             }
         }
@@ -60,7 +67,7 @@ public static class DashboardStatusService
             if (info is not null)
             {
                 lowestFree = info.FreeBytes;
-                lowestDrive = info.DriveName;
+                lowestDrive = SizeSnapshotCollector.ResolveDriveName(probe);
                 if (info.FreeBytes < lowDiskThresholdBytes)
                     lowDiskWarnings = 1;
             }
@@ -77,21 +84,29 @@ public static class DashboardStatusService
     {
         var parts = new List<string>
         {
-            string.Format(LocalizationManager.T("Dashboard.BasesCount"), s.TotalBases),
-            string.Format(LocalizationManager.T("Dashboard.RunningCount"), s.RunningBases)
+            FormatLocalized("Dashboard.BasesCount", "Bases: {0}", s.TotalBases),
+            FormatLocalized("Dashboard.RunningCount", "Running: {0}", s.RunningBases)
         };
 
         if (s.StaleBackupScenarios > 0)
-            parts.Add(string.Format(LocalizationManager.T("Dashboard.StaleBackups"), s.StaleBackupScenarios));
+            parts.Add(FormatLocalized("Dashboard.StaleBackups", "Stale backups: {0}", s.StaleBackupScenarios));
 
         if (s.LowDiskWarnings > 0 && s.LowestFreeBytes.HasValue)
         {
-            parts.Add(string.Format(LocalizationManager.T("Dashboard.LowDisk"),
+            parts.Add(FormatLocalized("Dashboard.LowDisk", "Low disk ({0}): {1}",
                 s.LowestDriveName ?? string.Empty,
                 DiskFreeSpaceHelper.FormatBytes(s.LowestFreeBytes.Value)));
         }
 
         return string.Join("  ·  ", parts);
+    }
+
+    private static string FormatLocalized(string key, string fallbackFormat, params object[] args)
+    {
+        var fmt = LocalizationManager.T(key);
+        if (string.IsNullOrWhiteSpace(fmt) || string.Equals(fmt, key, StringComparison.Ordinal))
+            fmt = fallbackFormat;
+        return string.Format(fmt, args);
     }
 
     private static DateTime? FindLatestBackupFileUtc(string directory)

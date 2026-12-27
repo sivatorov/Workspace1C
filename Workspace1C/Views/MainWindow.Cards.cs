@@ -134,10 +134,10 @@ public partial class MainWindow
         if (e.PropertyName is nameof(MainViewModel.IsCardsView)
             or nameof(MainViewModel.IsTableView))
         {
-            if (CardsScrollViewer is not null)
+            if (CardsViewScroll is not null)
             {
                 if (!_cardsVm.IsCardsView)
-                    _savedCardsScrollOffset = CardsScrollViewer.VerticalOffset;
+                    _savedCardsScrollOffset = CardsViewScroll.VerticalOffset;
             }
             if (ListVerticalBar is not null && _cardsVm.IsCardsView)
                 ListVerticalBar.Visibility = Visibility.Collapsed;
@@ -295,8 +295,8 @@ public partial class MainWindow
         if (CardsRootPanel is null || _cardsVm is null || !_cardsVm.IsCardsView)
             return;
 
-        if (CardsScrollViewer is not null && CardsScrollViewer.VerticalOffset > 0)
-            _savedCardsScrollOffset = CardsScrollViewer.VerticalOffset;
+        if (CardsViewScroll is not null && CardsViewScroll.VerticalOffset > 0)
+            _savedCardsScrollOffset = CardsViewScroll.VerticalOffset;
 
         DetachObservedCardGroups();
         DetachObservedCardBases();
@@ -331,11 +331,11 @@ public partial class MainWindow
 
         UpdateCardSelectionVisuals();
 
-        if (CardsScrollViewer is not null && _savedCardsScrollOffset > 0)
+        if (CardsViewScroll is not null && _savedCardsScrollOffset > 0)
         {
             var offsetToRestore = _savedCardsScrollOffset;
             Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(() =>
-                CardsScrollViewer?.ScrollToVerticalOffset(offsetToRestore)));
+                CardsViewScroll?.ScrollToVerticalOffset(offsetToRestore)));
         }
     }
 

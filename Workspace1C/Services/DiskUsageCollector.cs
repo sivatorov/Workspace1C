@@ -162,9 +162,11 @@ public static class DiskUsageCollector
         var logDirs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var ib in list)
         {
-            if (ib is null) continue;
-            var logDir = EventLogReader.ResolveEventLogDirectory(ib);
-            if (!string.IsNullOrWhiteSpace(logDir) && Directory.Exists(logDir))
+            if (ib?.Connection?.Type != ConnectionType.File) continue;
+            var baseDir = InfobaseMaintenanceService.GetFileBaseDirectory(ib);
+            if (string.IsNullOrWhiteSpace(baseDir)) continue;
+            var logDir = Path.Combine(baseDir, LgdJournalLocator.LogDirectoryName);
+            if (Directory.Exists(logDir))
                 logDirs.Add(Path.GetFullPath(logDir).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
         }
         long logTotal = 0;
@@ -177,7 +179,7 @@ public static class DiskUsageCollector
         }
         snapshot.Items.Add(new DiskUsageItem
         {
-            Section = DiskUsageSection.Journal,
+            Section = DiskUsageSection.Journals,
             Key = JournalKey,
             Label = "DiskUsage.Item.AllJournals",
             Path = firstLogPath,
@@ -189,8 +191,8 @@ public static class DiskUsageCollector
         index++;
         ct.ThrowIfCancellationRequested();
         var copyDirs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        var settings = options.Settings ?? SettingsStore.Load();
-        var scenarios = options.Scenarios ?? BackupScenarioStore.Load();
+        var settings = options.Settings;
+        var scenarios = options.Scenarios ?? AppServices.TryGetService<IBackupScenarioStore>()?.LoadAll();
         if (settings?.BackupTargetDirectories is not null)
         {
             foreach (var d in settings.BackupTargetDirectories)
@@ -200,8 +202,12 @@ public static class DiskUsageCollector
         if (scenarios is not null)
         {
             foreach (var s in scenarios)
-                if (!string.IsNullOrWhiteSpace(s.TargetDirectory) && Directory.Exists(s.TargetDirectory))
-                    copyDirs.Add(Path.GetFullPath(s.TargetDirectory).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
+            {
+                if (s?.TargetDirectories is null) continue;
+                foreach (var d in s.TargetDirectories)
+                    if (!string.IsNullOrWhiteSpace(d) && Directory.Exists(d))
+                        copyDirs.Add(Path.GetFullPath(d).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
+            }
         }
         long copyTotal = 0;
         string firstCopyPath = string.Empty;
@@ -237,12 +243,8 @@ public static class DiskUsageCollector
         var probePath = !string.IsNullOrWhiteSpace(cachePath) ? cachePath : (tempDir ?? string.Empty);
         if (!string.IsNullOrWhiteSpace(probePath))
         {
-            var info = driveResolver(probePath);
-            if (info is not null)
-            {
-                snapshot.DriveName = info.DriveName;
-                snapshot.DriveFreeBytes = info.FreeBytes;
-            }
+            snapshot.DriveName = SizeSnapshotCollector.ResolveDriveName(probePath);
+            snapshot.DriveFreeBytes = SizeSnapshotCollector.MeasureDriveFree(probePath, driveResolver);
         }
 
         return snapshot;

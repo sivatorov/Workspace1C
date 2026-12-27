@@ -51,14 +51,14 @@ public static class IbcmdRunner
     /// Запускает <c>ibcmd</c> с переданными аргументами асинхронно, с таймаутом и отменой.
     /// Пароли не пишутся в stdout/stderr.
     /// </summary>
-    public static async Task<IbcmdResult> RunAsync(
+    public static async Task<IbcmdRunResult> RunAsync(
         string ibcmdPath,
         IReadOnlyList<string> arguments,
         TimeSpan? timeout = null,
         CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(ibcmdPath) || !File.Exists(ibcmdPath))
-            return new IbcmdResult(-1, string.Empty, "ibcmd executable not found.", false);
+            return new IbcmdRunResult(-1, string.Empty, "ibcmd executable not found.", false);
 
         var psi = new ProcessStartInfo
         {
@@ -78,11 +78,11 @@ public static class IbcmdRunner
         try
         {
             if (!process.Start())
-                return new IbcmdResult(-1, string.Empty, "Failed to start ibcmd process.", false);
+                return new IbcmdRunResult(-1, string.Empty, "Failed to start ibcmd process.", false);
         }
         catch (Exception ex)
         {
-            return new IbcmdResult(-1, string.Empty, ex.Message, false);
+            return new IbcmdRunResult(-1, string.Empty, ex.Message, false);
         }
 
         using var timeoutCts = new CancellationTokenSource(timeout ?? DefaultTimeout);
@@ -100,12 +100,12 @@ public static class IbcmdRunner
             try { if (!process.HasExited) process.Kill(entireProcessTree: true); } catch { }
             if (ct.IsCancellationRequested)
                 throw;
-            return new IbcmdResult(-1, string.Empty, "ibcmd timed out.", TimedOut: true);
+            return new IbcmdRunResult(-1, string.Empty, "ibcmd timed out.", TimedOut: true);
         }
 
         var stdout = await stdOutTask.ConfigureAwait(false);
         var stderr = await stdErrTask.ConfigureAwait(false);
-        return new IbcmdResult(process.ExitCode, stdout, stderr, TimedOut: false);
+        return new IbcmdRunResult(process.ExitCode, stdout, stderr, TimedOut: false);
     }
 
     /// <summary>Читает список пользователей файловой ИБ через <c>ibcmd infobase user list</c>.</summary>
@@ -283,7 +283,7 @@ public static class IbcmdRunner
            || value == "1";
 }
 
-public readonly record struct IbcmdResult(
+public readonly record struct IbcmdRunResult(
     int ExitCode,
     string StdOut,
     string StdErr,

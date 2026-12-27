@@ -78,7 +78,7 @@ public partial class MainViewModel
     {
         try
         {
-            var scenarios = BackupScenarioStore.Load();
+            var scenarios = AppServices.TryGetService<IBackupScenarioStore>()?.LoadAll();
             var snap = DashboardStatusService.Evaluate(Infobases, scenarios);
             DashboardHasWarnings = snap.HasWarnings;
             DashboardSummaryText = DashboardStatusService.FormatCompactSummary(snap);
@@ -147,13 +147,11 @@ public partial class MainViewModel
         }
     }
 
-    private static void SaveDashboardStripSetting(bool show)
+    private void SaveDashboardStripSetting(bool show)
     {
         try
         {
-            var settings = SettingsStore.Load();
-            settings.ShowDashboardStrip = show;
-            SettingsStore.Save(settings);
+            OnDashboardStripChanged(show);
         }
         catch
         {
@@ -161,5 +159,6 @@ public partial class MainViewModel
         }
     }
 
+    partial void OnDashboardStripChanged(bool show);
     partial void OnTeamProfileImported();
 }
