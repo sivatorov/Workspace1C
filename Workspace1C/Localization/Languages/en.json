@@ -5276,6 +5276,7 @@
     "Pro.Feature.EpfInspector": "External .epf/.erf pre-launch inspector",
     "Pro.Feature.SecretScanner": "Code secret scanner (XML dump)",
     "Pro.Feature.BulkUsers": "Bulk infobase users",
+    "Pro.Feature.BaseHealthMonitor": "Infobase health monitor",
     "TestDeploy.AnonymizeAfterDeploy": "Anonymize personal data after deploy (PRO)",
     "TestDeploy.ConfigureAnonymize": "Rules…",
     "TestDeploy.Step.Anonymize": "Step 8: anonymizing personal data in the test copy…",
