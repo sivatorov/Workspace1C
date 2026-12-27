@@ -5298,6 +5298,9 @@
     "Pro.License.WhatProHeader": "What the PRO key unlocks",
     "Pro.License.WhatPro": "The key unlocks the new 2.x features: maintenance pipelines, multi-infobase query console, environment comparison, automated tests, performance trends, audit log and S3 backups. In the official build they work right after activation — no restart required.",
     "Pro.License.WhatFreeHeader": "What stays free",
-    "Pro.License.WhatFree": "The 1.x public core is free without a key: monitoring and alerts, Telegram bot commands, MCP server, infobase migration between clusters, the test environment and bulk .cf loading. Anything not listed as PRO is always available."
+    "Pro.License.WhatFree": "The 1.x public core is free without a key: monitoring and alerts, Telegram bot commands, MCP server, infobase migration between clusters, the test environment and bulk .cf loading. Anything not listed as PRO is always available.",
+    "DiskUsage.ColPath": "Path",
+    "DiskUsage.OpenFolder": "Open folder",
+    "DiskUsage.FolderNotFound": "Folder not found: {0}"
   }
 }

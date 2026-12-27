@@ -27,6 +27,7 @@ public sealed class DiskUsageViewModel : ViewModelBase
     private CancellationTokenSource? _cts;
 
     private ExtensionTargetRow? _selectedTarget;
+    private DiskUsageRow? _selectedRow;
     private bool _isBusy;
     private bool _hasResult;
 
@@ -74,6 +75,53 @@ public sealed class DiskUsageViewModel : ViewModelBase
     {
         get => _selectedTarget;
         set => SetProperty(ref _selectedTarget, value);
+    }
+
+    public DiskUsageRow? SelectedRow
+    {
+        get => _selectedRow;
+        set
+        {
+            if (SetProperty(ref _selectedRow, value))
+                OnPropertyChanged(nameof(CanOpenFolder));
+        }
+    }
+
+    public bool CanOpenFolder => !string.IsNullOrWhiteSpace(_selectedRow?.Path);
+
+    /// <summary>Открывает каталог выбранной строки в файловом менеджере (только просмотр, ничего не удаляет).</summary>
+    public bool TryOpenSelectedFolder(out string? error)
+    {
+        error = null;
+        var path = _selectedRow?.Path;
+        if (string.IsNullOrWhiteSpace(path))
+            return false;
+
+        var dir = System.IO.Directory.Exists(path)
+            ? path
+            : (System.IO.File.Exists(path) ? System.IO.Path.GetDirectoryName(path) : null);
+        if (string.IsNullOrWhiteSpace(dir) || !System.IO.Directory.Exists(dir))
+        {
+            error = string.Format(LocalizationManager.T("DiskUsage.FolderNotFound"), path);
+            return false;
+        }
+
+        try
+        {
+            var psi = new System.Diagnostics.ProcessStartInfo
+            {
+                FileName = OperatingSystem.IsWindows() ? "explorer.exe" : "xdg-open",
+                Arguments = OperatingSystem.IsWindows() ? $"\"{dir}\"" : $"\"{dir}\"",
+                UseShellExecute = OperatingSystem.IsWindows()
+            };
+            System.Diagnostics.Process.Start(psi);
+            return true;
+        }
+        catch (Exception ex)
+        {
+            error = ex.Message;
+            return false;
+        }
     }
 
     public string SummaryText { get => _summaryText; private set => SetProperty(ref _summaryText, value ?? string.Empty); }

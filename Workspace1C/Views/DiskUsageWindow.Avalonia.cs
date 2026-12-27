@@ -18,7 +18,7 @@ namespace Workspace1C
     /// </summary>
     public sealed class DiskUsageWindow : ModalWindowBase
     {
-        private static readonly double[] ResultColumns = { -1, -1.4, -0.8, -0.8, -0.9, -0.8 };
+        private static readonly double[] ResultColumns = { -0.9, -1.2, -0.7, -0.7, -0.8, -0.7, -1.5 };
 
         private readonly DiskUsageViewModel _vm;
 
@@ -49,6 +49,11 @@ namespace Workspace1C
                 new Avalonia.Data.Binding(nameof(DiskUsageViewModel.SelectedTarget)) { Mode = Avalonia.Data.BindingMode.TwoWay });
             bases.ItemTemplate = new FuncDataTemplate<ExtensionTargetRow>((_, _) =>
                 AvaloniaUi.CellBound(nameof(ExtensionTargetRow.Name), 0, bold: true));
+            Opened += (_, _) =>
+            {
+                if (_vm.SelectedTarget is not null)
+                    bases.ScrollIntoView(_vm.SelectedTarget);
+            };
             AvaloniaUi.Place(left, bases, 1);
             AvaloniaUi.Place(root, left, 0, 0);
 
@@ -69,9 +74,12 @@ namespace Workspace1C
             AvaloniaUi.Place(resultsPanel, AvaloniaUi.Header(new[]
             {
                 "DiskUsage.ColSection", "DiskUsage.ColItem", "DiskUsage.ColSize",
-                "DiskUsage.ColPrevious", "DiskUsage.ColDelta", "DiskUsage.ColChange"
+                "DiskUsage.ColPrevious", "DiskUsage.ColDelta", "DiskUsage.ColChange", "DiskUsage.ColPath"
             }, ResultColumns), 1);
             var rows = new ListBox { ItemsSource = _vm.Rows };
+            rows.Bind(Avalonia.Controls.Primitives.SelectingItemsControl.SelectedItemProperty,
+                new Avalonia.Data.Binding(nameof(DiskUsageViewModel.SelectedRow)) { Mode = Avalonia.Data.BindingMode.TwoWay });
+            rows.DoubleTapped += (_, _) => OnOpenFolder();
             rows.ItemTemplate = new FuncDataTemplate<DiskUsageRow>((_, _) => BuildResultRow());
             AvaloniaUi.Place(resultsPanel, rows, 2);
             var summary = AvaloniaUi.BoundText(nameof(DiskUsageViewModel.SummaryText), 13, secondary: false);
@@ -86,13 +94,15 @@ namespace Workspace1C
             // ---- Низ ----
             var run = AvaloniaUi.Button("DiskUsage.Run", async (_, _) => await _vm.RunAsync(), 180, accent: true);
             run.Bind(IsEnabledProperty, new Avalonia.Data.Binding(nameof(DiskUsageViewModel.CanRun)));
+            var openFolder = AvaloniaUi.Button("DiskUsage.OpenFolder", (_, _) => OnOpenFolder(), 150);
+            openFolder.Bind(IsEnabledProperty, new Avalonia.Data.Binding(nameof(DiskUsageViewModel.CanOpenFolder)));
             var export = AvaloniaUi.Button("DiskUsage.ExportCsv", (_, _) => OnExport(), 160);
             export.Bind(IsEnabledProperty, new Avalonia.Data.Binding(nameof(DiskUsageViewModel.CanExport)));
             var cancel = AvaloniaUi.Button("Common.Cancel", (_, _) => _vm.Cancel(), 110);
             cancel.Bind(IsEnabledProperty, new Avalonia.Data.Binding(nameof(DiskUsageViewModel.IsBusy)));
             var close = AvaloniaUi.Button("Common.Close", (_, _) => Close(), 110);
             close.IsCancel = true;
-            var bottom = AvaloniaUi.ButtonRow(run, export, cancel, close);
+            var bottom = AvaloniaUi.ButtonRow(run, openFolder, export, cancel, close);
             bottom.HorizontalAlignment = HorizontalAlignment.Right;
             bottom.Margin = new Thickness(0, 12, 0, 0);
             AvaloniaUi.Place(root, bottom, 1, 0, 3);
@@ -110,10 +120,17 @@ namespace Workspace1C
             grid.Children.Add(AvaloniaUi.CellBound(nameof(DiskUsageRow.PreviousText), 3));
             grid.Children.Add(AvaloniaUi.CellBound(nameof(DiskUsageRow.DeltaText), 4));
             grid.Children.Add(AvaloniaUi.CellBound(nameof(DiskUsageRow.ChangeText), 5));
+            grid.Children.Add(AvaloniaUi.CellBound(nameof(DiskUsageRow.Path), 6));
             return grid;
         }
 
         private static IDialogService Dialogs => AppServices.GetRequiredService<IDialogService>();
+
+        private void OnOpenFolder()
+        {
+            if (!_vm.TryOpenSelectedFolder(out var err) && !string.IsNullOrWhiteSpace(err))
+                Dialogs.ShowWarning(err, Title ?? LocalizationManager.T("DiskUsage.Title"));
+        }
 
         private void OnExport()
         {

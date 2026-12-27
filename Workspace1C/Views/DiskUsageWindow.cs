@@ -39,6 +39,11 @@ namespace Workspace1C
             bases.Columns.Add(WpfUi.Column("Extensions.ColBase", nameof(ExtensionTargetRow.Name), new DataGridLength(1, DataGridLengthUnitType.Star)));
             bases.SetBinding(System.Windows.Controls.Primitives.Selector.SelectedItemProperty,
                 new Binding(nameof(DiskUsageViewModel.SelectedTarget)) { Mode = BindingMode.TwoWay });
+            Loaded += (_, _) =>
+            {
+                if (_vm.SelectedTarget is not null)
+                    bases.ScrollIntoView(_vm.SelectedTarget);
+            };
             WpfUi.Place(left, bases, 1);
             WpfUi.Place(root, left, 0, 0);
 
@@ -63,6 +68,10 @@ namespace Workspace1C
             grid.Columns.Add(WpfUi.Column("DiskUsage.ColPrevious", nameof(DiskUsageRow.PreviousText), new DataGridLength(0.8, DataGridLengthUnitType.Star)));
             grid.Columns.Add(WpfUi.Column("DiskUsage.ColDelta", nameof(DiskUsageRow.DeltaText), new DataGridLength(0.9, DataGridLengthUnitType.Star)));
             grid.Columns.Add(WpfUi.Column("DiskUsage.ColChange", nameof(DiskUsageRow.ChangeText), new DataGridLength(0.8, DataGridLengthUnitType.Star)));
+            grid.Columns.Add(WpfUi.Column("DiskUsage.ColPath", nameof(DiskUsageRow.Path), new DataGridLength(1.6, DataGridLengthUnitType.Star)));
+            grid.SetBinding(System.Windows.Controls.Primitives.Selector.SelectedItemProperty,
+                new Binding(nameof(DiskUsageViewModel.SelectedRow)) { Mode = BindingMode.TwoWay });
+            grid.MouseDoubleClick += (_, _) => OnOpenFolder();
             WpfUi.Place(resultsPanel, grid, 1);
             var summary = WpfUi.BoundText(nameof(DiskUsageViewModel.SummaryText), 13, secondary: false);
             summary.TextWrapping = TextWrapping.Wrap;
@@ -76,13 +85,15 @@ namespace Workspace1C
             // ---- Низ ----
             var run = WpfUi.Button("DiskUsage.Run", async (_, _) => await _vm.RunAsync(), 180, accent: true);
             run.SetBinding(IsEnabledProperty, new Binding(nameof(DiskUsageViewModel.CanRun)));
+            var openFolder = WpfUi.Button("DiskUsage.OpenFolder", (_, _) => OnOpenFolder(), 150);
+            openFolder.SetBinding(IsEnabledProperty, new Binding(nameof(DiskUsageViewModel.CanOpenFolder)));
             var export = WpfUi.Button("DiskUsage.ExportCsv", (_, _) => OnExport(), 160);
             export.SetBinding(IsEnabledProperty, new Binding(nameof(DiskUsageViewModel.CanExport)));
             var cancel = WpfUi.Button("Common.Cancel", (_, _) => _vm.Cancel(), 110);
             cancel.SetBinding(IsEnabledProperty, new Binding(nameof(DiskUsageViewModel.IsBusy)));
             var close = WpfUi.Button("Common.Close", (_, _) => Close(), 110);
             close.IsCancel = true;
-            var bottom = WpfUi.ButtonRow(run, export, cancel, close);
+            var bottom = WpfUi.ButtonRow(run, openFolder, export, cancel, close);
             bottom.HorizontalAlignment = HorizontalAlignment.Right;
             bottom.Margin = new Thickness(0, 12, 0, 0);
             WpfUi.Place(root, bottom, 1, 0, 3);
@@ -92,6 +103,12 @@ namespace Workspace1C
         }
 
         private static IDialogService Dialogs => AppServices.GetRequiredService<IDialogService>();
+
+        private void OnOpenFolder()
+        {
+            if (!_vm.TryOpenSelectedFolder(out var err) && !string.IsNullOrWhiteSpace(err))
+                Dialogs.ShowWarning(err, Title);
+        }
 
         private void OnExport()
         {

@@ -110,15 +110,18 @@ public static class DiskUsageCollector
         var total = 7; // все строки собираются подряд; прогресс — по факту измерения
         var index = 0;
 
-        // ---- Кэш 1С: база + прочие корни ----
+        // ---- Кэш 1С: база + прочие корни (без двойного учёта базы, issue #223) ----
         index++;
         ct.ThrowIfCancellationRequested();
+        var ibCacheBytes = SafeMeasure(() => cacheSize(infobase));
+        var ibCachePath = ResolveFirstExistingPath(() => OneCCacheCleaner.EnumerateCacheDirectories(infobase, OneCCacheKind.All));
         snapshot.Items.Add(new DiskUsageItem
         {
             Section = DiskUsageSection.Cache,
             Key = CacheIbKey,
             Label = "DiskUsage.Item.CacheIb",
-            Bytes = SafeMeasure(() => cacheSize(infobase)),
+            Path = ibCachePath,
+            Bytes = ibCacheBytes,
             AccessDenied = false,
             Note = null
         });
@@ -127,12 +130,18 @@ public static class DiskUsageCollector
         index++;
         ct.ThrowIfCancellationRequested();
         var rootsTotal = SafeMeasure(() => cacheRootsTotal());
+        // Вычитаем кэш выбранной базы из общих корней, чтобы не суммировать его дважды.
+        long? otherRootsBytes = rootsTotal.HasValue
+            ? Math.Max(0L, rootsTotal.Value - (ibCacheBytes ?? 0L))
+            : null;
+        var cacheRootPath = ResolveFirstExistingPath(() => OneCCacheCleaner.GetCacheRoots(OneCCacheKind.All));
         snapshot.Items.Add(new DiskUsageItem
         {
             Section = DiskUsageSection.Cache,
             Key = CacheRootsKey,
             Label = "DiskUsage.Item.CacheRoots",
-            Bytes = rootsTotal
+            Path = cacheRootPath,
+            Bytes = otherRootsBytes
         });
         progress?.Report(new DiskUsageProgress(index, total, CacheRootsKey));
 
@@ -330,6 +339,20 @@ public static class DiskUsageCollector
     {
         try { return measure(); }
         catch { return null; }
+    }
+
+    private static string ResolveFirstExistingPath(Func<IEnumerable<string>> source)
+    {
+        try
+        {
+            foreach (var p in source())
+            {
+                if (!string.IsNullOrWhiteSpace(p) && Directory.Exists(p))
+                    return p;
+            }
+        }
+        catch { }
+        return string.Empty;
     }
 }
 
