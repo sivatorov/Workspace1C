@@ -1020,7 +1020,7 @@ public static class OneCCacheCleaner
     /// (1cv8\<версия>\<имя>) — включая вложенные каталоги версий глубже одного уровня
     /// (issue #109а: обход поддерева версий рекурсивно).
     /// </summary>
-    private static IEnumerable<string> EnumerateCacheDirectories(Infobase infobase, OneCCacheKind kind)
+    internal static IEnumerable<string> EnumerateCacheDirectories(Infobase infobase, OneCCacheKind kind)
     {
         var names = GetCacheNames(infobase).ToList();
         if (names.Count == 0)
