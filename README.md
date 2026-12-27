@@ -1,6 +1,6 @@
 # Workspace 1C
 
-![Версия](https://img.shields.io/badge/Версия-1.0.2.34-1F6FEB) ![.NET](https://img.shields.io/badge/.NET-10-512BD4) ![Windows/WPF](https://img.shields.io/badge/Windows-WPF-4B8BBE) ![Linux/Avalonia](https://img.shields.io/badge/Linux-Avalonia%2011-8B5CF6) ![Лицензия](https://img.shields.io/badge/Лицензия-Open%20Source-success) [![Telegram](https://img.shields.io/badge/Telegram-@Workspace1C-26A5E4?logo=telegram&logoColor=white)](https://t.me/Workspace1C)
+![Версия](https://img.shields.io/badge/Версия-1.0.2.35-1F6FEB) ![.NET](https://img.shields.io/badge/.NET-10-512BD4) ![Windows/WPF](https://img.shields.io/badge/Windows-WPF-4B8BBE) ![Linux/Avalonia](https://img.shields.io/badge/Linux-Avalonia%2011-8B5CF6) ![Лицензия](https://img.shields.io/badge/Лицензия-Open%20Source-success) [![Telegram](https://img.shields.io/badge/Telegram-@Workspace1C-26A5E4?logo=telegram&logoColor=white)](https://t.me/Workspace1C)
 
 > **Кроссплатформенное десктопное приложение на .NET для управления информационными базами 1С:Предприятие 8.3**, заменяющее стандартный список баз 1С современным интерфейсом. Одна кодовая база собирается под обе ОС: **WPF** на Windows и **Avalonia 11** на Linux.
 
@@ -8,7 +8,14 @@
 
 **Workspace 1C** — новое название программы «Управление конфигурациями 1С». Возможности
 сохранены полностью, нумерация версий начата заново с **1.0.0.0** (последняя версия под
-прежним названием — 0.3.12.70); актуальная версия — **1.0.2.34**.
+прежним названием — 0.3.12.70); актуальная версия — **1.0.2.35**.
+
+### Что нового в 1.0.2.35
+
+- **Бесплатная редакция:** умный поиск баз без учёта раскладки RU↔EN и пресеты параметров запуска; расширенный конструктор `logcfg.xml` (утечки памяти `MEM`/`LEAKS`, мульти-сценарии, контроль места на диске); read-only анализатор `1CV8Clst.lst`/`1CV8Reg.lst` (CSV/Markdown без вывода паролей); диагностика лицензий (`.lic`, `nethasp.ini`, HASP 475, зависшие сеансы); безопасный сервис `chdbfl` с обязательным автобэкапом `1Cv8.1CD`.
+- **Редакция ПРО (`Workspace1C.Pro`):** монитор блокировок PostgreSQL/MS SQL со связкой к `rac`, анализ «раздутых» баз с HTML-отчётом, «Стерилизатор» тестовой копии, анализатор конфликтов расширений (`&Перед`/`&После`/`&Вместо`) по XML-выгрузке (Windows + Linux) и корпоративная синхронизация Team Hub.
+
+[Скачать для Windows и Linux](https://github.com/sivatorov/Workspace1C/releases/tag/v1.0.2.35) — Workspace1C.exe и Workspace1C-linux-x64.
 
 ### Что нового в 1.0.2.34
 
