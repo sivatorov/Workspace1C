@@ -593,8 +593,32 @@ namespace Workspace1C
             if (itemsPresenter is null)
                 return;
             var targetWidth = ComputeGridColumnsTotalWidth(grid);
+            var isEmpty = grid.Items.Count == 0;
+            // Issue #217: при CanContentScroll=true WPF DataGrid делегирует ExtentWidth
+            // в DataGridRowsPresenter (IScrollInfo), который при 0 строках всегда отдаёт 0
+            // и игнорирует ItemsPresenter.MinWidth. Для пустой таблицы отключаем
+            // CanContentScroll, чтобы ScrollViewer мерил ItemsPresenter.MinWidth и рисовал
+            // рабочий горизонтальный скроллбар; при появлении строк виртуализация возвращается.
+            var wantCanContentScroll = !isEmpty;
+            var changed = false;
+            if (scrollViewer.CanContentScroll != wantCanContentScroll)
+            {
+                scrollViewer.CanContentScroll = wantCanContentScroll;
+                changed = true;
+            }
             if (Math.Abs(itemsPresenter.MinWidth - targetWidth) > 0.5)
+            {
                 itemsPresenter.MinWidth = targetWidth;
+                changed = true;
+            }
+            var targetMinHeight = isEmpty ? 1.0 : 0.0;
+            if (Math.Abs(itemsPresenter.MinHeight - targetMinHeight) > 0.1)
+            {
+                itemsPresenter.MinHeight = targetMinHeight;
+                changed = true;
+            }
+            if (changed)
+                scrollViewer.InvalidateMeasure();
         }
 
         /// <summary>
@@ -623,6 +647,11 @@ namespace Workspace1C
             // вкладок — прежний перехват на заголовках через генератор контейнеров
             // в реальном приложении не срабатывал (см. AttachGridColumnDrag).
             AttachGridColumnDrag(grid, tabKey);
+            if (grid.Items is System.Collections.Specialized.INotifyCollectionChanged ncc)
+            {
+                ncc.CollectionChanged += (_, _) =>
+                    Dispatcher.BeginInvoke(new Action(() => SyncEmptyGridScrollExtent(grid)));
+            }
             // issue #217: при изменении размера таблицы синхронизируем только MinWidth
             // ItemsPresenter для корректного горизонтального скроллбара на пустой таблице
             // (компоновка колонок при этом НЕ пересчитывается — колонки пиксельные).
