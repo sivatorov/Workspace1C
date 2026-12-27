@@ -479,6 +479,30 @@ public class TestDeployWindow : Window
         _disableJobsCheck.Unchecked += (_, _) => _vm.DisableScheduledJobs = false;
         panel.Children.Add(_disableJobsCheck);
 
+        // --- Обезличивание тестовой копии (ПРО, только Windows/COM) ---
+        if (TestDeployService.AnonymizeHook is not null)
+        {
+            var anonRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 2, 0, 2) };
+            var anonCheck = MakeCheckBox("TestDeploy.AnonymizeAfterDeploy", _vm.AnonymizeAfterDeploy);
+            anonCheck.VerticalAlignment = VerticalAlignment.Center;
+            anonCheck.Checked += (_, _) => _vm.AnonymizeAfterDeploy = true;
+            anonCheck.Unchecked += (_, _) => _vm.AnonymizeAfterDeploy = false;
+            anonRow.Children.Add(anonCheck);
+            if (TestDeployService.ConfigureAnonymizeUi is not null)
+            {
+                var cfgBtn = new Button
+                {
+                    Content = LocalizationManager.T("TestDeploy.ConfigureAnonymize"),
+                    Margin = new Thickness(8, 0, 0, 0),
+                    Padding = new Thickness(8, 2, 8, 2),
+                    VerticalAlignment = VerticalAlignment.Center
+                };
+                cfgBtn.Click += (_, _) => TestDeployService.ConfigureAnonymizeUi?.Invoke(_vm.Source);
+                anonRow.Children.Add(cfgBtn);
+            }
+            panel.Children.Add(anonRow);
+        }
+
         // --- Заголовок и цвет ---
         _changeTitleCheck = MakeCheckBox("TestDeploy.ChangeTitle", _vm.ChangeTitle);
         _changeTitleCheck.Checked += (_, _) => _vm.ChangeTitle = true;
