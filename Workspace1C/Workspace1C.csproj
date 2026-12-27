@@ -814,6 +814,7 @@
     <Compile Include="ViewModels\MainViewModel.Batch.cs" />
     <Compile Include="ViewModels\MainViewModel.QuickFilters.cs" />
     <Compile Include="ViewModels\MainViewModel.TeamAndDashboard.cs" />
+    <Compile Include="ViewModels\MainViewModel.ToolsHub.cs" />
     <!-- Пакетные операции мультивыделения (0.3.9.90, Avalonia/Linux): имя не совпадает
          с глобом *.Avalonia.cs, добавляется явно. -->
     <Compile Include="ViewModels\MainViewModel.Avalonia.BatchCommands.cs" />

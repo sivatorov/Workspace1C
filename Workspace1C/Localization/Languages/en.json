@@ -5396,6 +5396,17 @@
     "Main.QuickAction.Folder": "Folder",
     "Main.QuickAction.Edit": "Edit",
     "Main.FilterResetTooltip": "Reset type filter",
+    "Main.ToolsHubTab": "Tools & PRO",
+    "Main.ToolsHubTabTooltip": "Interactive scenarios and tools hub (Free & PRO)",
+    "ToolsHub.SearchPlaceholder": "Describe a task or search tools (e.g. slow, passwords, backup)...",
+    "ToolsHub.FilterAll": "All",
+    "ToolsHub.FilterFree": "Free",
+    "ToolsHub.FilterPro": "PRO",
+    "ToolsHub.BadgeFree": "Free",
+    "ToolsHub.BadgePro": "PRO",
+    "ToolsHub.Empty": "No tools matched your query.",
+    "ToolsHub.OpenAction": "Open →",
+    "ToolsHub.WindowsOnly": "Windows only",
     "DiskUsage.PathHint": "Double-click a row or click «Open folder» to open the directory"
   }
 }

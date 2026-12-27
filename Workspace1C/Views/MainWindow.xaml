@@ -626,6 +626,18 @@
                                                        Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}"/>
                                         </StackPanel>
                                     </RadioButton>
+                                    <!-- Интерактивная страница «Инструменты и ПРО» (Концепт 8) -->
+                                    <RadioButton GroupName="ListMode"
+                                                 IsChecked="{Binding IsListModeTools, Mode=TwoWay}"
+                                                 Style="{DynamicResource SegmentRadioButton}" Margin="4,0,0,0"
+                                                 ToolTip="{loc:Loc Main.ToolsHubTabTooltip}">
+                                        <StackPanel Orientation="Horizontal">
+                                            <materialDesign:PackIcon Kind="ToolboxOutline" Width="15" Height="15" Margin="0,0,5,0" VerticalAlignment="Center"
+                                                                     Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}"/>
+                                            <TextBlock Text="{loc:Loc Main.ToolsHubTab}" VerticalAlignment="Center"
+                                                       Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}"/>
+                                        </StackPanel>
+                                    </RadioButton>
                                 </StackPanel>
                             </Border>
 
@@ -737,6 +749,7 @@
                          Сейчас пустой каркас — в него в последующие задачи переносятся команды.
                          Занимает всю ширину левой колонки. -->
                     <Border x:Name="CommandPanelBorder" Grid.Row="2" Margin="4,0,4,0" Padding="8,6"
+                            Visibility="{Binding IsBasesListVisible, Converter={StaticResource BoolToVis}}"
                             Background="{DynamicResource CardBackgroundBrush}"
                             BorderBrush="{DynamicResource BorderBrushColor}"
                             BorderThickness="0,0,0,1">
@@ -960,7 +973,7 @@
                              правый конец не уходит за край окна. Вертикаль отключена (Disabled), иначе
                              контент мерялся бы бесконечной высотой и ломал виртуализацию дерева. -->
                         <ScrollViewer x:Name="DbListScroll" Grid.Column="0"
-                                      Visibility="{Binding IsTableView, Converter={StaticResource BoolToVis}}"
+                                      Visibility="{Binding IsTableViewVisible, Converter={StaticResource BoolToVis}}"
                                       Background="{DynamicResource CardBackgroundBrush}"
                                       HorizontalScrollBarVisibility="Auto"
                                       VerticalScrollBarVisibility="Disabled"
@@ -3122,12 +3135,22 @@
 
                         <!-- Карточный режим отображения списка информационных баз -->
                         <ScrollViewer x:Name="CardsViewScroll" Grid.Column="0" Grid.ColumnSpan="2"
-                                      Visibility="{Binding IsCardsView, Converter={StaticResource BoolToVis}}"
+                                      Visibility="{Binding IsCardsViewVisible, Converter={StaticResource BoolToVis}}"
                                       Background="{DynamicResource ContentBackgroundBrush}"
                                       HorizontalScrollBarVisibility="Disabled"
                                       VerticalScrollBarVisibility="Auto"
                                       Padding="14,12,18,14">
                             <StackPanel x:Name="CardsRootPanel" Orientation="Vertical"/>
+                        </ScrollViewer>
+
+                        <!-- Интерактивная страница «Инструменты и ПРО» (Концепт 8) -->
+                        <ScrollViewer x:Name="ToolsHubScrollViewer" Grid.Column="0" Grid.ColumnSpan="2"
+                                      Visibility="{Binding IsListModeTools, Converter={StaticResource BoolToVis}}"
+                                      Background="{DynamicResource ContentBackgroundBrush}"
+                                      HorizontalScrollBarVisibility="Disabled"
+                                      VerticalScrollBarVisibility="Auto"
+                                      Padding="14,12,18,14">
+                            <StackPanel x:Name="ToolsHubRootPanel" Orientation="Vertical"/>
                         </ScrollViewer>
                     
                 </Grid>

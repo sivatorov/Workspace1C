@@ -263,6 +263,7 @@ public partial class MainViewModel : ViewModelBase
                 return;
             OnPropertyChanged(nameof(IsCardsView));
             OnPropertyChanged(nameof(IsTableView));
+            NotifyViewModeVisibilityChanged();
             _settings.BaseListViewMode = normalized;
             SaveSettingsSilently();
         }
@@ -329,27 +330,27 @@ public partial class MainViewModel : ViewModelBase
 
     public bool IsListModeAll
     {
-        get => _listMode == "All";
-        set { if (value) SetListMode("All"); }
+        get => !_isToolsHubOpen && _listMode == "All";
+        set { if (value) { CloseToolsHub(); SetListMode("All"); } }
     }
 
     public bool IsListModeFavorites
     {
-        get => _listMode == "Favorites";
-        set { if (value) SetListMode("Favorites"); }
+        get => !_isToolsHubOpen && _listMode == "Favorites";
+        set { if (value) { CloseToolsHub(); SetListMode("Favorites"); } }
     }
 
     public bool IsListModeRecent
     {
-        get => _listMode == "Recent";
-        set { if (value) SetListMode("Recent"); }
+        get => !_isToolsHubOpen && _listMode == "Recent";
+        set { if (value) { CloseToolsHub(); SetListMode("Recent"); } }
     }
 
     /// <summary>Отбор «Только запущенные» (issue #339).</summary>
     public bool IsListModeRunning
     {
-        get => _listMode == "Running";
-        set { if (value) SetListMode("Running"); }
+        get => !_isToolsHubOpen && _listMode == "Running";
+        set { if (value) { CloseToolsHub(); SetListMode("Running"); } }
     }
 
     private void SetListMode(string mode)

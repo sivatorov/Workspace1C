@@ -1,0 +1,487 @@
+#if WINDOWS
+using System;
+using System.ComponentModel;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Shapes;
+using Workspace1C.Localization;
+using Workspace1C.Services;
+using Workspace1C.Themes;
+using Workspace1C.ViewModels;
+
+namespace Workspace1C;
+
+/// <summary>
+/// Интерактивная страница «Инструменты и ПРО» в стиле Концепта 8 (WPF):
+/// группировка инструментов по жизненным сценариям, живой поиск (с RU↔EN раскладкой),
+/// фильтр Все / Бесплатно / PRO и кликабельные карточки с запуском команд.
+/// </summary>
+public partial class MainWindow
+{
+    private bool _toolsHubInitialized;
+    private TextBox? _toolsHubSearchBox;
+    private StackPanel? _toolsHubScenariosHost;
+    private Button? _toolsFilterAllBtn;
+    private Button? _toolsFilterFreeBtn;
+    private Button? _toolsFilterProBtn;
+
+    private void InitializeToolsHub()
+    {
+        if (_toolsHubInitialized || ToolsHubRootPanel is null)
+            return;
+        _toolsHubInitialized = true;
+
+        BuildToolsHubSkeleton();
+
+        if (DataContext is MainViewModel vm)
+            vm.PropertyChanged += OnToolsHubVmPropertyChanged;
+
+        ThemeManager.ThemeChanged += OnToolsHubThemeOrLangChanged;
+        LocalizationManager.Instance.LanguageChanged += OnToolsHubLocaleChanged;
+        Closed += (_, _) =>
+        {
+            if (DataContext is MainViewModel vm2)
+                vm2.PropertyChanged -= OnToolsHubVmPropertyChanged;
+            ThemeManager.ThemeChanged -= OnToolsHubThemeOrLangChanged;
+            LocalizationManager.Instance.LanguageChanged -= OnToolsHubLocaleChanged;
+        };
+
+        RebuildToolsHubCards();
+    }
+
+    private void OnToolsHubVmPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(MainViewModel.IsListModeTools)
+            or nameof(MainViewModel.ToolsHubSearchText)
+            or nameof(MainViewModel.ToolsHubEditionFilter))
+        {
+            if (DataContext is MainViewModel vm && vm.IsListModeTools)
+            {
+                UpdateToolsHubFilterButtons();
+                RebuildToolsHubCards();
+            }
+        }
+    }
+
+    private void OnToolsHubThemeOrLangChanged(object? sender, EventArgs e)
+    {
+        if (DataContext is MainViewModel vm && vm.IsListModeTools)
+        {
+            UpdateToolsHubFilterButtons();
+            RebuildToolsHubCards();
+        }
+    }
+
+    private void OnToolsHubLocaleChanged(object? sender, EventArgs e)
+    {
+        if (ToolsHubRootPanel is null)
+            return;
+        BuildToolsHubSkeleton();
+        RebuildToolsHubCards();
+    }
+
+    private void BuildToolsHubSkeleton()
+    {
+        if (ToolsHubRootPanel is null)
+            return;
+        ToolsHubRootPanel.Children.Clear();
+
+        var vm = DataContext as MainViewModel;
+
+        // Верхняя полоса: поиск по задачам + фильтр Все / Бесплатно / PRO
+        var topGrid = new Grid { Margin = new Thickness(0, 0, 0, 14) };
+        topGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        topGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+        var searchBorder = new Border
+        {
+            CornerRadius = new CornerRadius(9),
+            BorderThickness = new Thickness(1),
+            Padding = new Thickness(10, 4, 10, 4),
+            Margin = new Thickness(0, 0, 10, 0)
+        };
+        searchBorder.SetResourceReference(Border.BackgroundProperty, "CardBackgroundBrush");
+        searchBorder.SetResourceReference(Border.BorderBrushProperty, "BorderBrushColor");
+
+        var searchInner = new Grid();
+        searchInner.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        searchInner.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        searchInner.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+        var searchIcon = new Path
+        {
+            Data = Geometry.Parse("M9.5,3A6.5,6.5 0 0,1 16,9.5C16,11.11 15.41,12.59 14.44,13.73L14.71,14H15.5L20.5,19L19,20.5L14,15.5V14.71L13.73,14.44C12.59,15.41 11.11,16 9.5,16A6.5,6.5 0 0,1 3,9.5A6.5,6.5 0 0,1 9.5,3M9.5,5C7,5 5,7 5,9.5C5,12 7,14 9.5,14C12,14 14,12 14,9.5C14,7 12,5 9.5,5Z"),
+            Width = 14,
+            Height = 14,
+            Stretch = Stretch.Uniform,
+            Margin = new Thickness(0, 0, 8, 0),
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        searchIcon.SetResourceReference(Shape.FillProperty, "TextSecondaryBrush");
+        Grid.SetColumn(searchIcon, 0);
+
+        _toolsHubSearchBox = new TextBox
+        {
+            Background = Brushes.Transparent,
+            BorderThickness = new Thickness(0),
+            FontSize = 13,
+            Padding = new Thickness(0, 5, 0, 5),
+            VerticalContentAlignment = VerticalAlignment.Center,
+            Text = vm?.ToolsHubSearchText ?? string.Empty,
+            ToolTip = LocalizationManager.T("ToolsHub.SearchPlaceholder")
+        };
+        _toolsHubSearchBox.SetResourceReference(TextBox.ForegroundProperty, "TextPrimaryBrush");
+        _toolsHubSearchBox.SetResourceReference(TextBox.CaretBrushProperty, "TextPrimaryBrush");
+        _toolsHubSearchBox.TextChanged += (_, _) =>
+        {
+            if (DataContext is MainViewModel m)
+                m.ToolsHubSearchText = _toolsHubSearchBox.Text ?? string.Empty;
+        };
+        Grid.SetColumn(_toolsHubSearchBox, 1);
+
+        var clearSearchBtn = new Button
+        {
+            Content = "×",
+            Background = Brushes.Transparent,
+            BorderThickness = new Thickness(0),
+            Padding = new Thickness(6, 0, 6, 0),
+            FontSize = 14,
+            Cursor = Cursors.Hand,
+            ToolTip = LocalizationManager.T("Main.ClearSearch")
+        };
+        clearSearchBtn.SetResourceReference(Button.ForegroundProperty, "TextSecondaryBrush");
+        clearSearchBtn.Click += (_, _) =>
+        {
+            if (_toolsHubSearchBox is not null)
+                _toolsHubSearchBox.Text = string.Empty;
+        };
+        Grid.SetColumn(clearSearchBtn, 2);
+
+        searchInner.Children.Add(searchIcon);
+        searchInner.Children.Add(_toolsHubSearchBox);
+        searchInner.Children.Add(clearSearchBtn);
+        searchBorder.Child = searchInner;
+        Grid.SetColumn(searchBorder, 0);
+
+        // Переключатель Все / Бесплатно / PRO
+        var filterHost = new Border
+        {
+            CornerRadius = new CornerRadius(9),
+            BorderThickness = new Thickness(1),
+            Padding = new Thickness(3)
+        };
+        filterHost.SetResourceReference(Border.BackgroundProperty, "CardBackgroundBrush");
+        filterHost.SetResourceReference(Border.BorderBrushProperty, "BorderBrushColor");
+
+        var filterPanel = new StackPanel { Orientation = Orientation.Horizontal };
+        _toolsFilterAllBtn = CreateToolsHubFilterButton(ToolsHubCatalog.FilterAll, "ToolsHub.FilterAll");
+        _toolsFilterFreeBtn = CreateToolsHubFilterButton(ToolsHubCatalog.FilterFree, "ToolsHub.FilterFree");
+        _toolsFilterProBtn = CreateToolsHubFilterButton(ToolsHubCatalog.FilterPro, "ToolsHub.FilterPro");
+        filterPanel.Children.Add(_toolsFilterAllBtn);
+        filterPanel.Children.Add(_toolsFilterFreeBtn);
+        filterPanel.Children.Add(_toolsFilterProBtn);
+        filterHost.Child = filterPanel;
+        Grid.SetColumn(filterHost, 1);
+
+        topGrid.Children.Add(searchBorder);
+        topGrid.Children.Add(filterHost);
+        ToolsHubRootPanel.Children.Add(topGrid);
+
+        _toolsHubScenariosHost = new StackPanel { Orientation = Orientation.Vertical };
+        ToolsHubRootPanel.Children.Add(_toolsHubScenariosHost);
+
+        UpdateToolsHubFilterButtons();
+    }
+
+    private Button CreateToolsHubFilterButton(string filterKey, string labelKey)
+    {
+        var btn = new Button
+        {
+            Content = LocalizationManager.T(labelKey),
+            Tag = filterKey,
+            Padding = new Thickness(11, 5, 11, 5),
+            Margin = new Thickness(1, 0, 1, 0),
+            BorderThickness = new Thickness(0),
+            FontSize = 12,
+            FontWeight = FontWeights.SemiBold,
+            Cursor = Cursors.Hand
+        };
+        btn.Template = CreateRoundedButtonTemplate(6);
+        btn.Click += (_, _) =>
+        {
+            if (DataContext is MainViewModel vm)
+                vm.ToolsHubEditionFilter = filterKey;
+        };
+        return btn;
+    }
+
+    private static ControlTemplate CreateRoundedButtonTemplate(double radius)
+    {
+        var tpl = new ControlTemplate(typeof(Button));
+        var border = new FrameworkElementFactory(typeof(Border));
+        border.SetValue(Border.CornerRadiusProperty, new CornerRadius(radius));
+        border.SetBinding(Border.BackgroundProperty, new System.Windows.Data.Binding("Background")
+        {
+            RelativeSource = new System.Windows.Data.RelativeSource(System.Windows.Data.RelativeSourceMode.TemplatedParent)
+        });
+        border.SetBinding(Border.PaddingProperty, new System.Windows.Data.Binding("Padding")
+        {
+            RelativeSource = new System.Windows.Data.RelativeSource(System.Windows.Data.RelativeSourceMode.TemplatedParent)
+        });
+        var cp = new FrameworkElementFactory(typeof(ContentPresenter));
+        cp.SetValue(HorizontalAlignmentProperty, HorizontalAlignment.Center);
+        cp.SetValue(VerticalAlignmentProperty, VerticalAlignment.Center);
+        border.AppendChild(cp);
+        tpl.VisualTree = border;
+        return tpl;
+    }
+
+    private void UpdateToolsHubFilterButtons()
+    {
+        var active = (DataContext as MainViewModel)?.ToolsHubEditionFilter ?? ToolsHubCatalog.FilterAll;
+        foreach (var btn in new[] { _toolsFilterAllBtn, _toolsFilterFreeBtn, _toolsFilterProBtn })
+        {
+            if (btn is null) continue;
+            var isCur = string.Equals(btn.Tag as string, active, StringComparison.OrdinalIgnoreCase);
+            if (isCur)
+            {
+                btn.SetResourceReference(Button.BackgroundProperty, "AccentBrush");
+                btn.SetResourceReference(Button.ForegroundProperty, "TextOnAccentBrush");
+            }
+            else
+            {
+                btn.Background = Brushes.Transparent;
+                btn.SetResourceReference(Button.ForegroundProperty, "TextSecondaryBrush");
+            }
+        }
+    }
+
+    private void RebuildToolsHubCards()
+    {
+        if (_toolsHubScenariosHost is null)
+            return;
+        _toolsHubScenariosHost.Children.Clear();
+
+        var vm = DataContext as MainViewModel;
+        var scenarios = ToolsHubCatalog.GetScenarios(
+            isLinux: false,
+            search: vm?.ToolsHubSearchText,
+            editionFilter: vm?.ToolsHubEditionFilter);
+
+        if (scenarios.Count == 0)
+        {
+            var empty = new TextBlock
+            {
+                Text = LocalizationManager.T("ToolsHub.Empty"),
+                FontSize = 13,
+                Margin = new Thickness(4, 16, 4, 4)
+            };
+            empty.SetResourceReference(TextBlock.ForegroundProperty, "TextSecondaryBrush");
+            _toolsHubScenariosHost.Children.Add(empty);
+            return;
+        }
+
+        var isDark = ThemeManager.CurrentFullTheme?.IsDark == true;
+
+        foreach (var scenario in scenarios)
+        {
+            var header = new StackPanel
+            {
+                Orientation = Orientation.Horizontal,
+                Margin = new Thickness(0, 6, 0, 8),
+                VerticalAlignment = VerticalAlignment.Center
+            };
+
+            var accentBrush = ParseFrozenBrush(scenario.AccentHex);
+            var hIcon = new Path
+            {
+                Data = Geometry.Parse(scenario.SvgPathData),
+                Width = 16,
+                Height = 16,
+                Stretch = Stretch.Uniform,
+                Fill = accentBrush,
+                Margin = new Thickness(0, 0, 7, 0),
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            var hTitle = new TextBlock
+            {
+                Text = scenario.GetTitle(),
+                FontSize = 14,
+                FontWeight = FontWeights.SemiBold,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            hTitle.SetResourceReference(TextBlock.ForegroundProperty, "TextPrimaryBrush");
+
+            var countBadge = new Border
+            {
+                CornerRadius = new CornerRadius(9),
+                Padding = new Thickness(7, 1, 7, 1),
+                Margin = new Thickness(8, 0, 0, 0),
+                VerticalAlignment = VerticalAlignment.Center,
+                Child = new TextBlock
+                {
+                    Text = scenario.Items.Count.ToString(),
+                    FontSize = 11,
+                    FontWeight = FontWeights.SemiBold
+                }
+            };
+            countBadge.SetResourceReference(Border.BackgroundProperty, "CardBackgroundBrush");
+            ((TextBlock)countBadge.Child).SetResourceReference(TextBlock.ForegroundProperty, "TextSecondaryBrush");
+
+            header.Children.Add(hIcon);
+            header.Children.Add(hTitle);
+            header.Children.Add(countBadge);
+            _toolsHubScenariosHost.Children.Add(header);
+
+            var wrap = new WrapPanel { Margin = new Thickness(0, 0, 0, 12) };
+            foreach (var item in scenario.Items)
+                wrap.Children.Add(BuildToolHubCard(item, isDark));
+
+            _toolsHubScenariosHost.Children.Add(wrap);
+        }
+    }
+
+    private Border BuildToolHubCard(ToolHubItem item, bool isDark)
+    {
+        var card = new Border
+        {
+            Width = 264,
+            MinHeight = 112,
+            CornerRadius = new CornerRadius(10),
+            BorderThickness = new Thickness(1),
+            Padding = new Thickness(13, 11, 13, 11),
+            Margin = new Thickness(0, 0, 10, 10),
+            Cursor = Cursors.Hand
+        };
+        card.SetResourceReference(Border.BackgroundProperty, "CardBackgroundBrush");
+        card.SetResourceReference(Border.BorderBrushProperty, "BorderBrushColor");
+
+        card.MouseEnter += (_, _) => card.SetResourceReference(Border.BorderBrushProperty, "AccentBrush");
+        card.MouseLeave += (_, _) => card.SetResourceReference(Border.BorderBrushProperty, "BorderBrushColor");
+        card.MouseLeftButtonUp += (_, _) =>
+        {
+            if (DataContext is MainViewModel vm)
+                vm.ExecuteToolHubItem(item);
+        };
+
+        var root = new Grid();
+        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+
+        // Верхняя строка: иконка + бейдж Бесплатно / PRO
+        var topRow = new Grid { Margin = new Thickness(0, 0, 0, 8) };
+        topRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        topRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        topRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+        var iconTint = ParseFrozenBrush(item.AccentHex);
+        var iconBgHex = isDark ? "#232B3A" : "#EEF2F7";
+        var iconBadge = new Border
+        {
+            Width = 30,
+            Height = 30,
+            CornerRadius = new CornerRadius(8),
+            Background = ParseFrozenBrush(iconBgHex),
+            Child = new Path
+            {
+                Data = Geometry.Parse(item.SvgPathData),
+                Width = 16,
+                Height = 16,
+                Stretch = Stretch.Uniform,
+                Fill = iconTint,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center
+            }
+        };
+        Grid.SetColumn(iconBadge, 0);
+
+        var editionBadge = new Border
+        {
+            CornerRadius = new CornerRadius(9),
+            Padding = new Thickness(8, 2, 8, 2),
+            VerticalAlignment = VerticalAlignment.Center,
+            BorderThickness = new Thickness(1),
+            Background = ParseFrozenBrush(item.IsPro
+                ? (isDark ? "#33260F" : "#FFFBEB")
+                : (isDark ? "#102E24" : "#ECFDF5")),
+            BorderBrush = ParseFrozenBrush(item.IsPro
+                ? (isDark ? "#785314" : "#FDE68A")
+                : (isDark ? "#1D6B50" : "#A7F3D0")),
+            Child = new TextBlock
+            {
+                Text = LocalizationManager.T(item.IsPro ? "ToolsHub.BadgePro" : "ToolsHub.BadgeFree"),
+                FontSize = 10.5,
+                FontWeight = FontWeights.SemiBold,
+                Foreground = ParseFrozenBrush(item.IsPro
+                    ? (isDark ? "#FBBF24" : "#B45309")
+                    : (isDark ? "#34D399" : "#047857"))
+            }
+        };
+        Grid.SetColumn(editionBadge, 2);
+
+        topRow.Children.Add(iconBadge);
+        topRow.Children.Add(editionBadge);
+        Grid.SetRow(topRow, 0);
+
+        var title = new TextBlock
+        {
+            Text = item.GetTitle(),
+            FontSize = 13,
+            FontWeight = FontWeights.SemiBold,
+            TextWrapping = TextWrapping.Wrap,
+            Margin = new Thickness(0, 0, 0, 4)
+        };
+        title.SetResourceReference(TextBlock.ForegroundProperty, "TextPrimaryBrush");
+        Grid.SetRow(title, 1);
+
+        var desc = new TextBlock
+        {
+            Text = item.GetDescription(),
+            FontSize = 11.5,
+            TextWrapping = TextWrapping.Wrap,
+            Margin = new Thickness(0, 0, 0, 8)
+        };
+        desc.SetResourceReference(TextBlock.ForegroundProperty, "TextSecondaryBrush");
+        Grid.SetRow(desc, 2);
+
+        var footer = new Grid();
+        footer.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        footer.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+        var osText = new TextBlock
+        {
+            Text = item.WindowsOnly ? LocalizationManager.T("ToolsHub.WindowsOnly") : "Windows + Linux",
+            FontSize = 10.5,
+            VerticalAlignment = VerticalAlignment.Center,
+            Opacity = 0.75
+        };
+        osText.SetResourceReference(TextBlock.ForegroundProperty, "TextSecondaryBrush");
+        Grid.SetColumn(osText, 0);
+
+        var openText = new TextBlock
+        {
+            Text = LocalizationManager.T("ToolsHub.OpenAction"),
+            FontSize = 11,
+            FontWeight = FontWeights.SemiBold,
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        openText.SetResourceReference(TextBlock.ForegroundProperty, "AccentBrush");
+        Grid.SetColumn(openText, 1);
+
+        footer.Children.Add(osText);
+        footer.Children.Add(openText);
+        Grid.SetRow(footer, 3);
+
+        root.Children.Add(topRow);
+        root.Children.Add(title);
+        root.Children.Add(desc);
+        root.Children.Add(footer);
+        card.Child = root;
+        return card;
+    }
+}
+#endif

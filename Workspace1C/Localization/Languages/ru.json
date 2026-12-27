@@ -5395,6 +5395,17 @@
     "Main.QuickAction.Folder": "Папка",
     "Main.QuickAction.Edit": "Править",
     "Main.FilterResetTooltip": "Сбросить фильтр типа",
+    "Main.ToolsHubTab": "Инструменты и ПРО",
+    "Main.ToolsHubTabTooltip": "Интерактивный каталог инструментов и сценариев (бесплатных и ПРО)",
+    "ToolsHub.SearchPlaceholder": "Опишите задачу или найдите инструмент (например: тормозит, пароли, бэкап)...",
+    "ToolsHub.FilterAll": "Все",
+    "ToolsHub.FilterFree": "Бесплатно",
+    "ToolsHub.FilterPro": "PRO",
+    "ToolsHub.BadgeFree": "Бесплатно",
+    "ToolsHub.BadgePro": "PRO",
+    "ToolsHub.Empty": "Инструменты по вашему запросу не найдены.",
+    "ToolsHub.OpenAction": "Открыть →",
+    "ToolsHub.WindowsOnly": "Только Windows",
     "DiskUsage.PathHint": "Двойной клик по строке или кнопка «Открыть папку» — открыть каталог в проводнике"
   }
 }

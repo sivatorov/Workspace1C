@@ -159,6 +159,7 @@ public partial class MainViewModel : ViewModelBase
             {
                 OnPropertyChanged(nameof(IsCardsView));
                 OnPropertyChanged(nameof(IsTableView));
+                NotifyViewModeVisibilityChanged();
                 ScheduleSaveSettings();
             }
         }
@@ -295,27 +296,27 @@ public partial class MainViewModel : ViewModelBase
 
     public bool IsListModeAll
     {
-        get => _listViewMode == ListViewMode.All;
-        set { if (value) ListViewMode = ListViewMode.All; }
+        get => !_isToolsHubOpen && _listViewMode == ListViewMode.All;
+        set { if (value) { CloseToolsHub(); ListViewMode = ListViewMode.All; } }
     }
 
     public bool IsListModeFavorites
     {
-        get => _listViewMode == ListViewMode.Favorites;
-        set { if (value) ListViewMode = ListViewMode.Favorites; }
+        get => !_isToolsHubOpen && _listViewMode == ListViewMode.Favorites;
+        set { if (value) { CloseToolsHub(); ListViewMode = ListViewMode.Favorites; } }
     }
 
     public bool IsListModeRecent
     {
-        get => _listViewMode == ListViewMode.Recent;
-        set { if (value) ListViewMode = ListViewMode.Recent; }
+        get => !_isToolsHubOpen && _listViewMode == ListViewMode.Recent;
+        set { if (value) { CloseToolsHub(); ListViewMode = ListViewMode.Recent; } }
     }
 
     /// <summary>Режим «Только запущенные» (issue #339).</summary>
     public bool IsListModeRunning
     {
-        get => _listViewMode == ListViewMode.Running;
-        set { if (value) ListViewMode = ListViewMode.Running; }
+        get => !_isToolsHubOpen && _listViewMode == ListViewMode.Running;
+        set { if (value) { CloseToolsHub(); ListViewMode = ListViewMode.Running; } }
     }
 
     /// <summary>Проверяет, выбран ли тег в фильтре.</summary>

@@ -364,7 +364,7 @@ public partial class MainWindow
         };
         _cardsScrollViewer = scroll;
         ThemeBrushes.Bind(scroll, TemplatedControl.BackgroundProperty, "ContentBackgroundColorBrush");
-        scroll.Bind(Control.IsVisibleProperty, new Binding(nameof(MainViewModel.IsCardsView)));
+        scroll.Bind(Control.IsVisibleProperty, new Binding(nameof(MainViewModel.IsCardsViewVisible)));
 
         HookCardsEventsOnce();
         ScheduleAvaloniaCardsRebuild();
