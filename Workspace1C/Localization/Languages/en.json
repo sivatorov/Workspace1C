@@ -5272,6 +5272,7 @@
     "Pro.Feature.IbasesDiagnostics": "ibases.v8i check and diagnostics",
     "Pro.Feature.BspReports": "Additional BSP reports and processings",
     "Pro.Feature.TestCopyAnonymize": "Test copy anonymization",
+    "Pro.Feature.SecurityAuditPro": "Extended security audit",
     "TestDeploy.AnonymizeAfterDeploy": "Anonymize personal data after deploy (PRO)",
     "TestDeploy.ConfigureAnonymize": "Rules…",
     "TestDeploy.Step.Anonymize": "Step 8: anonymizing personal data in the test copy…",

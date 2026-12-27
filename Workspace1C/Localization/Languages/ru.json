@@ -5271,6 +5271,7 @@
     "Pro.Feature.IbasesDiagnostics": "Проверка и диагностика ibases.v8i",
     "Pro.Feature.BspReports": "Дополнительные отчёты и обработки БСП",
     "Pro.Feature.TestCopyAnonymize": "Обезличивание тестовой копии",
+    "Pro.Feature.SecurityAuditPro": "Расширенный аудит безопасности",
     "TestDeploy.AnonymizeAfterDeploy": "Обезличить персональные данные после развёртывания (ПРО)",
     "TestDeploy.ConfigureAnonymize": "Правила…",
     "TestDeploy.Step.Anonymize": "Шаг 8: обезличивание персональных данных в тестовой копии…",
