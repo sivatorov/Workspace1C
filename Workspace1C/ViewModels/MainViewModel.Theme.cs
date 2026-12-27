@@ -841,6 +841,9 @@ public partial class MainViewModel : ViewModelBase
 
         foreach (var infobase in Infobases.Where(IsVisibleForPrivateFilter))
         {
+            if (!MatchesConnectionTypeFilter(infobase))
+                continue;
+
             // Несколько тегов: база подходит, если содержит все выбранные (AND),
             // сравнение без учёта регистра (синхронизировано с Avalonia).
             if (hasTags
@@ -864,6 +867,13 @@ public partial class MainViewModel : ViewModelBase
     /// берётся готовый кэш (не пересчитывается при переключении вкладок без изменения
     /// данных, issue #21); для остальных режимов — фильтрация+сортировка на лету.
     /// </summary>
+    partial void OnConnectionTypeFilterChanged()
+    {
+        _listFilter.Invalidate();
+        InfobasesView?.Refresh();
+        RebuildGroupTree();
+    }
+
     private IReadOnlyList<Infobase> GetVisibleForCurrentMode()
     {
         switch (_listViewMode)

@@ -738,6 +738,127 @@
                                     </RadioButton>
                                 </StackPanel>
                             </Border>
+                            <!-- Быстрый фильтр по типу подключения: Все / Файловые / Серверные / Веб -->
+                            <Border x:Name="ConnTypeFilterBorder"
+                                    CornerRadius="8" Padding="2" Margin="0,0,6,0"
+                                    Background="{DynamicResource BackgroundBrush}"
+                                    BorderBrush="{DynamicResource BorderBrushColor}"
+                                    BorderThickness="1" VerticalAlignment="Center">
+                                <StackPanel Orientation="Horizontal">
+                                    <RadioButton GroupName="ConnTypeQuickFilter"
+                                                 IsChecked="{Binding IsConnFilterAll, Mode=TwoWay}"
+                                                 ToolTip="{loc:Loc Main.FilterAllTypesTooltip}"
+                                                 Cursor="Hand" Focusable="False">
+                                        <RadioButton.Template>
+                                            <ControlTemplate TargetType="RadioButton">
+                                                <Border x:Name="Pill" CornerRadius="6" Padding="7,4" Background="Transparent">
+                                                    <TextBlock x:Name="Label" Text="{loc:Loc Main.FilterAllTypes}"
+                                                               FontSize="11.5" FontWeight="SemiBold" VerticalAlignment="Center"
+                                                               Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                                </Border>
+                                                <ControlTemplate.Triggers>
+                                                    <Trigger Property="IsChecked" Value="True">
+                                                        <Setter TargetName="Pill" Property="Background" Value="{DynamicResource AccentBrush}"/>
+                                                        <Setter TargetName="Label" Property="Foreground" Value="{DynamicResource AccentTextBrush}"/>
+                                                    </Trigger>
+                                                    <MultiTrigger>
+                                                        <MultiTrigger.Conditions>
+                                                            <Condition Property="IsChecked" Value="False"/>
+                                                            <Condition Property="IsMouseOver" Value="True"/>
+                                                        </MultiTrigger.Conditions>
+                                                        <Setter TargetName="Pill" Property="Background" Value="{DynamicResource HoverBrush}"/>
+                                                        <Setter TargetName="Label" Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
+                                                    </MultiTrigger>
+                                                </ControlTemplate.Triggers>
+                                            </ControlTemplate>
+                                        </RadioButton.Template>
+                                    </RadioButton>
+                                    <RadioButton GroupName="ConnTypeQuickFilter"
+                                                 IsChecked="{Binding IsConnFilterFile, Mode=TwoWay}"
+                                                 ToolTip="{loc:Loc Main.FilterFileTooltip}"
+                                                 Cursor="Hand" Focusable="False">
+                                        <RadioButton.Template>
+                                            <ControlTemplate TargetType="RadioButton">
+                                                <Border x:Name="Pill" CornerRadius="6" Padding="7,4" Background="Transparent">
+                                                    <TextBlock x:Name="Label" Text="{loc:Loc Main.FilterFile}"
+                                                               FontSize="11.5" FontWeight="SemiBold" VerticalAlignment="Center"
+                                                               Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                                </Border>
+                                                <ControlTemplate.Triggers>
+                                                    <Trigger Property="IsChecked" Value="True">
+                                                        <Setter TargetName="Pill" Property="Background" Value="{DynamicResource AccentBrush}"/>
+                                                        <Setter TargetName="Label" Property="Foreground" Value="{DynamicResource AccentTextBrush}"/>
+                                                    </Trigger>
+                                                    <MultiTrigger>
+                                                        <MultiTrigger.Conditions>
+                                                            <Condition Property="IsChecked" Value="False"/>
+                                                            <Condition Property="IsMouseOver" Value="True"/>
+                                                        </MultiTrigger.Conditions>
+                                                        <Setter TargetName="Pill" Property="Background" Value="{DynamicResource HoverBrush}"/>
+                                                        <Setter TargetName="Label" Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
+                                                    </MultiTrigger>
+                                                </ControlTemplate.Triggers>
+                                            </ControlTemplate>
+                                        </RadioButton.Template>
+                                    </RadioButton>
+                                    <RadioButton GroupName="ConnTypeQuickFilter"
+                                                 IsChecked="{Binding IsConnFilterServer, Mode=TwoWay}"
+                                                 ToolTip="{loc:Loc Main.FilterServerTooltip}"
+                                                 Cursor="Hand" Focusable="False">
+                                        <RadioButton.Template>
+                                            <ControlTemplate TargetType="RadioButton">
+                                                <Border x:Name="Pill" CornerRadius="6" Padding="7,4" Background="Transparent">
+                                                    <TextBlock x:Name="Label" Text="{loc:Loc Main.FilterServer}"
+                                                               FontSize="11.5" FontWeight="SemiBold" VerticalAlignment="Center"
+                                                               Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                                </Border>
+                                                <ControlTemplate.Triggers>
+                                                    <Trigger Property="IsChecked" Value="True">
+                                                        <Setter TargetName="Pill" Property="Background" Value="{DynamicResource AccentBrush}"/>
+                                                        <Setter TargetName="Label" Property="Foreground" Value="{DynamicResource AccentTextBrush}"/>
+                                                    </Trigger>
+                                                    <MultiTrigger>
+                                                        <MultiTrigger.Conditions>
+                                                            <Condition Property="IsChecked" Value="False"/>
+                                                            <Condition Property="IsMouseOver" Value="True"/>
+                                                        </MultiTrigger.Conditions>
+                                                        <Setter TargetName="Pill" Property="Background" Value="{DynamicResource HoverBrush}"/>
+                                                        <Setter TargetName="Label" Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
+                                                    </MultiTrigger>
+                                                </ControlTemplate.Triggers>
+                                            </ControlTemplate>
+                                        </RadioButton.Template>
+                                    </RadioButton>
+                                    <RadioButton GroupName="ConnTypeQuickFilter"
+                                                 IsChecked="{Binding IsConnFilterWeb, Mode=TwoWay}"
+                                                 ToolTip="{loc:Loc Main.FilterWebTooltip}"
+                                                 Cursor="Hand" Focusable="False">
+                                        <RadioButton.Template>
+                                            <ControlTemplate TargetType="RadioButton">
+                                                <Border x:Name="Pill" CornerRadius="6" Padding="7,4" Background="Transparent">
+                                                    <TextBlock x:Name="Label" Text="{loc:Loc Main.FilterWeb}"
+                                                               FontSize="11.5" FontWeight="SemiBold" VerticalAlignment="Center"
+                                                               Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                                </Border>
+                                                <ControlTemplate.Triggers>
+                                                    <Trigger Property="IsChecked" Value="True">
+                                                        <Setter TargetName="Pill" Property="Background" Value="{DynamicResource AccentBrush}"/>
+                                                        <Setter TargetName="Label" Property="Foreground" Value="{DynamicResource AccentTextBrush}"/>
+                                                    </Trigger>
+                                                    <MultiTrigger>
+                                                        <MultiTrigger.Conditions>
+                                                            <Condition Property="IsChecked" Value="False"/>
+                                                            <Condition Property="IsMouseOver" Value="True"/>
+                                                        </MultiTrigger.Conditions>
+                                                        <Setter TargetName="Pill" Property="Background" Value="{DynamicResource HoverBrush}"/>
+                                                        <Setter TargetName="Label" Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
+                                                    </MultiTrigger>
+                                                </ControlTemplate.Triggers>
+                                            </ControlTemplate>
+                                        </RadioButton.Template>
+                                    </RadioButton>
+                                </StackPanel>
+                            </Border>
                             <!-- Управление группами: развернуть/свернуть все, сортировка, отображение тегов.
                                  Видно при группировке списка (ShowExpandCollapseButtons). -->
                             <Button Command="{Binding ExpandAllGroupsCommand}"

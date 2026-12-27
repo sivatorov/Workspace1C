@@ -5346,6 +5346,14 @@
     "BaseIcon.ColorIndigo": "Индиго",
     "BaseIcon.ColorAmber": "Янтарный",
     "BaseIcon.ColorRed": "Красный",
-    "BaseIcon.ColorSlate": "Серый"
+    "BaseIcon.ColorSlate": "Серый",
+    "Main.FilterAllTypes": "Все",
+    "Main.FilterAllTypesTooltip": "Показать базы всех типов подключения",
+    "Main.FilterFile": "Файловые",
+    "Main.FilterFileTooltip": "Показать только файловые базы",
+    "Main.FilterServer": "Серверные",
+    "Main.FilterServerTooltip": "Показать только клиент-серверные базы",
+    "Main.FilterWeb": "Веб",
+    "Main.FilterWebTooltip": "Показать только веб-базы"
   }
 }

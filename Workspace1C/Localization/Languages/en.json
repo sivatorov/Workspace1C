@@ -5347,6 +5347,14 @@
     "BaseIcon.ColorIndigo": "Indigo",
     "BaseIcon.ColorAmber": "Amber",
     "BaseIcon.ColorRed": "Red",
-    "BaseIcon.ColorSlate": "Slate"
+    "BaseIcon.ColorSlate": "Slate",
+    "Main.FilterAllTypes": "All",
+    "Main.FilterAllTypesTooltip": "Show infobases of all connection types",
+    "Main.FilterFile": "File",
+    "Main.FilterFileTooltip": "Show file infobases only",
+    "Main.FilterServer": "Server",
+    "Main.FilterServerTooltip": "Show client-server infobases only",
+    "Main.FilterWeb": "Web",
+    "Main.FilterWebTooltip": "Show web infobases only"
   }
 }

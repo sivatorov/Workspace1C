@@ -47,9 +47,12 @@ public partial class MainWindow
     private const string PathCheckSmall = "M21,7L9,19L3.5,13.5L4.91,12.09L9,16.17L19.59,5.59L21,7Z";
 
     private StackPanel? _cardsRootPanel;
+    private ScrollViewer? _cardsScrollViewer;
+    private double _savedAvaloniaCardsScrollY;
     private bool _cardsRebuildScheduled;
     private bool _cardsEventsHooked;
     private readonly Dictionary<string, Border> _cardBordersByBaseId = new(StringComparer.Ordinal);
+    private readonly List<Infobase> _renderedAvaloniaCardsOrder = new();
     private readonly List<GroupNodeViewModel> _observedCardGroups = new();
     private readonly List<Infobase> _observedCardBases = new();
     private Button? _rightPanelBaseIconBtn;
@@ -81,7 +84,91 @@ public partial class MainWindow
             LocalizationManager.T("Main.ViewCardsTooltip"),
             isCardsButton: true));
         outer.Child = stack;
-        return outer;
+
+        var connOuter = new Border
+        {
+            CornerRadius = new CornerRadius(8),
+            Padding = new Thickness(2),
+            Margin = new Thickness(0, 0, 6, 0),
+            BorderThickness = new Thickness(1),
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        ThemeBrushes.Bind(connOuter, Border.BackgroundProperty, "ContentBackgroundColorBrush");
+        ThemeBrushes.Bind(connOuter, Border.BorderBrushProperty, "BorderColorBrush");
+
+        var connStack = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2 };
+        connStack.Children.Add(BuildConnFilterPill(MainViewModel.ConnFilterAll, "Main.FilterAllTypes", "Main.FilterAllTypesTooltip"));
+        connStack.Children.Add(BuildConnFilterPill(MainViewModel.ConnFilterFile, "Main.FilterFile", "Main.FilterFileTooltip"));
+        connStack.Children.Add(BuildConnFilterPill(MainViewModel.ConnFilterServer, "Main.FilterServer", "Main.FilterServerTooltip"));
+        connStack.Children.Add(BuildConnFilterPill(MainViewModel.ConnFilterWeb, "Main.FilterWeb", "Main.FilterWebTooltip"));
+        connOuter.Child = connStack;
+
+        return new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            VerticalAlignment = VerticalAlignment.Center,
+            Children = { outer, connOuter }
+        };
+    }
+
+    private Button BuildConnFilterPill(string filterValue, string labelKey, string tooltipKey)
+    {
+        var label = new TextBlock
+        {
+            Text = LocalizationManager.T(labelKey),
+            FontSize = 11.5,
+            FontWeight = FontWeight.SemiBold,
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        var btn = new Button
+        {
+            Padding = new Thickness(7, 4),
+            CornerRadius = new CornerRadius(6),
+            BorderThickness = new Thickness(0),
+            Cursor = new Cursor(StandardCursorType.Hand),
+            Focusable = false,
+            Content = label
+        };
+        ToolTip.SetTip(btn, LocalizationManager.T(tooltipKey));
+
+        void ApplyVisual()
+        {
+            var active = _vm is not null && string.Equals(_vm.ConnectionTypeFilter, filterValue, StringComparison.Ordinal);
+            if (active)
+            {
+                btn.Background = ResolveAvaloniaBrush("AccentBrush", Brushes.Gold);
+                label.Foreground = ResolveAvaloniaBrush("AccentTextBrush", Brushes.Black);
+            }
+            else
+            {
+                btn.Background = Brushes.Transparent;
+                label.Foreground = ResolveAvaloniaBrush("TextSecondaryColorBrush", Brushes.Gray);
+            }
+        }
+
+        btn.Click += (_, _) =>
+        {
+            if (_vm is not null)
+                _vm.ConnectionTypeFilter = filterValue;
+        };
+
+        if (_vm is not null)
+        {
+            PropertyChangedEventHandler handler = (_, e) =>
+            {
+                if (e.PropertyName == nameof(MainViewModel.ConnectionTypeFilter))
+                    ApplyVisual();
+            };
+            _vm.PropertyChanged += handler;
+            btn.DetachedFromVisualTree += (_, _) => _vm.PropertyChanged -= handler;
+        }
+
+        EventHandler themeHandler = (_, _) => ApplyVisual();
+        ThemeManager.ThemeChanged += themeHandler;
+        btn.DetachedFromVisualTree += (_, _) => ThemeManager.ThemeChanged -= themeHandler;
+
+        ApplyVisual();
+        return btn;
     }
 
     private Button BuildViewModePill(string iconPath, string text, string tooltip, bool isCardsButton)
@@ -177,6 +264,7 @@ public partial class MainWindow
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
             Content = _cardsRootPanel
         };
+        _cardsScrollViewer = scroll;
         ThemeBrushes.Bind(scroll, TemplatedControl.BackgroundProperty, "ContentBackgroundColorBrush");
         scroll.Bind(Control.IsVisibleProperty, new Binding(nameof(MainViewModel.IsCardsView)));
 
@@ -193,6 +281,7 @@ public partial class MainWindow
         _cardsEventsHooked = true;
         _vm.PropertyChanged += OnAvaloniaCardsVmPropertyChanged;
         _vm.GroupNodes.CollectionChanged += OnAvaloniaCardsGroupNodesChanged;
+        _vm.BatchSelectionChanged += OnAvaloniaCardsBatchSelectionChanged;
         ThemeManager.ThemeChanged += OnAvaloniaCardsThemeOrLanguageChanged;
         LocalizationManager.Instance.LanguageChanged += OnAvaloniaCardsThemeOrLanguageChanged;
 
@@ -205,10 +294,27 @@ public partial class MainWindow
             {
                 _vm.PropertyChanged -= OnAvaloniaCardsVmPropertyChanged;
                 _vm.GroupNodes.CollectionChanged -= OnAvaloniaCardsGroupNodesChanged;
+                _vm.BatchSelectionChanged -= OnAvaloniaCardsBatchSelectionChanged;
             }
             ThemeManager.ThemeChanged -= OnAvaloniaCardsThemeOrLanguageChanged;
             LocalizationManager.Instance.LanguageChanged -= OnAvaloniaCardsThemeOrLanguageChanged;
         };
+    }
+
+    private void OnAvaloniaCardsBatchSelectionChanged(object? sender, EventArgs e)
+    {
+        if (_vm?.IsCardsView == true)
+            UpdateAvaloniaCardSelectionVisuals();
+
+        if (_cardsScrollViewer is not null && _savedAvaloniaCardsScrollY > 0)
+        {
+            var y = _savedAvaloniaCardsScrollY;
+            Dispatcher.UIThread.Post(() =>
+            {
+                if (_cardsScrollViewer is not null)
+                    _cardsScrollViewer.Offset = new Vector(_cardsScrollViewer.Offset.X, y);
+            }, DispatcherPriority.Loaded);
+        }
     }
 
     private void OnAvaloniaCardsThemeOrLanguageChanged(object? sender, EventArgs e)
@@ -238,12 +344,21 @@ public partial class MainWindow
         }
 
         if (e.PropertyName is nameof(MainViewModel.IsCardsView)
-            or nameof(MainViewModel.IsTableView)
-            or nameof(MainViewModel.ShowTags)
+            or nameof(MainViewModel.IsTableView))
+        {
+            if (_cardsScrollViewer is not null && !_vm.IsCardsView)
+                _savedAvaloniaCardsScrollY = _cardsScrollViewer.Offset.Y;
+            if (_vm.IsCardsView)
+                ScheduleAvaloniaCardsRebuild();
+            return;
+        }
+
+        if (e.PropertyName is nameof(MainViewModel.ShowTags)
             or nameof(MainViewModel.CompactMode)
             or nameof(MainViewModel.GroupByGroup)
             or nameof(MainViewModel.IsListModeAll)
-            or nameof(MainViewModel.HasActiveTagFilter))
+            or nameof(MainViewModel.HasActiveTagFilter)
+            or nameof(MainViewModel.ConnectionTypeFilter))
         {
             if (_vm.IsCardsView)
                 ScheduleAvaloniaCardsRebuild();
@@ -412,9 +527,13 @@ public partial class MainWindow
         if (_cardsRootPanel is null || _vm is null || !_vm.IsCardsView)
             return;
 
+        if (_cardsScrollViewer is not null && _cardsScrollViewer.Offset.Y > 0)
+            _savedAvaloniaCardsScrollY = _cardsScrollViewer.Offset.Y;
+
         DetachObservedAvaloniaCardGroups();
         DetachObservedAvaloniaCardBases();
         _cardBordersByBaseId.Clear();
+        _renderedAvaloniaCardsOrder.Clear();
         _cardsRootPanel.Children.Clear();
 
         var isDark = string.Equals(ThemeManager.CurrentTheme, ThemeManager.DarkThemeName, StringComparison.Ordinal);
@@ -443,6 +562,16 @@ public partial class MainWindow
         }
 
         UpdateAvaloniaCardSelectionVisuals();
+
+        if (_cardsScrollViewer is not null && _savedAvaloniaCardsScrollY > 0)
+        {
+            var y = _savedAvaloniaCardsScrollY;
+            Dispatcher.UIThread.Post(() =>
+            {
+                if (_cardsScrollViewer is not null)
+                    _cardsScrollViewer.Offset = new Vector(_cardsScrollViewer.Offset.X, y);
+            }, DispatcherPriority.Loaded);
+        }
     }
 
     private int RenderAvaloniaCardGroupNode(Panel parent, GroupNodeViewModel node, int depth, bool isDark, bool compact)
@@ -628,6 +757,7 @@ public partial class MainWindow
     private Border BuildAvaloniaInfobaseCard(Infobase ib, bool isDark, bool compact)
     {
         ObserveAvaloniaCardBase(ib);
+        _renderedAvaloniaCardsOrder.Add(ib);
 
         var iconDesc = CardIconResolver.Resolve(ib);
         var cardWidth = compact ? 242.0 : 276.0;
@@ -680,6 +810,26 @@ public partial class MainWindow
         {
             if (_vm is null) return;
             var props = e.GetCurrentPoint(card).Properties;
+            if (props.IsLeftButtonPressed)
+            {
+                if ((e.KeyModifiers & KeyModifiers.Control) != 0)
+                {
+                    _vm.ToggleBatchSelection(ib, "Ctrl", _renderedAvaloniaCardsOrder, isPinnedSection: false, currentRowSectionIsPinned: false);
+                    UpdateAvaloniaCardSelectionVisuals();
+                    e.Handled = true;
+                    return;
+                }
+                if ((e.KeyModifiers & KeyModifiers.Shift) != 0)
+                {
+                    _vm.ToggleBatchSelection(ib, "Shift", _renderedAvaloniaCardsOrder, isPinnedSection: false, currentRowSectionIsPinned: false);
+                    UpdateAvaloniaCardSelectionVisuals();
+                    e.Handled = true;
+                    return;
+                }
+                if (_vm.BatchSelectedCount > 0)
+                    _vm.ClearBatchSelection();
+            }
+
             _vm.SelectedInfobase = ib;
             UpdateAvaloniaCardSelectionVisuals();
 
@@ -1261,15 +1411,20 @@ public partial class MainWindow
     private void UpdateAvaloniaCardSelectionVisuals()
     {
         var selectedId = _vm?.SelectedInfobase?.Id;
+        var batchIds = _vm?.BatchSelectedIds;
         var accent = ResolveAvaloniaBrush("AccentBrush", Brushes.Gold);
         var normal = ResolveAvaloniaBrush("BorderColorBrush", Brushes.Gray);
+        var cardBg = ResolveAvaloniaBrush("CardBackgroundBrush", Brushes.White);
+        var batchBg = ResolveAvaloniaBrush("ItemSelectedBrush", Brushes.LightYellow);
 
         foreach (var kv in _cardBordersByBaseId)
         {
             var isSelected = !string.IsNullOrEmpty(selectedId)
                 && string.Equals(kv.Key, selectedId, StringComparison.Ordinal);
-            kv.Value.BorderBrush = isSelected ? accent : normal;
-            kv.Value.BorderThickness = isSelected ? new Thickness(2) : new Thickness(1.5);
+            var isBatch = batchIds is not null && batchIds.Contains(kv.Key);
+            kv.Value.BorderBrush = (isSelected || isBatch) ? accent : normal;
+            kv.Value.Background = isBatch ? batchBg : cardBg;
+            kv.Value.BorderThickness = (isSelected || isBatch) ? new Thickness(2) : new Thickness(1.5);
         }
     }
 

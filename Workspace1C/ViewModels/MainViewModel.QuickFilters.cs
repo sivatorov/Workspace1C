@@ -1,0 +1,108 @@
+using System;
+using System.Windows.Input;
+using Workspace1C.Models;
+
+namespace Workspace1C.ViewModels;
+
+/// <summary>
+/// Быстрые фильтры списка баз по типу подключения (Все / Файловые / Серверные / Веб).
+/// Общий код для Windows (WPF) и Linux (Avalonia).
+/// </summary>
+public partial class MainViewModel
+{
+    public const string ConnFilterAll = "All";
+    public const string ConnFilterFile = "File";
+    public const string ConnFilterServer = "Server";
+    public const string ConnFilterWeb = "Web";
+
+    private string _connectionTypeFilter = ConnFilterAll;
+    private ICommand? _setConnectionTypeFilterCommand;
+
+    /// <summary>
+    /// Текущий быстрый фильтр по типу подключения:
+    /// <c>All</c>, <c>File</c>, <c>Server</c> или <c>Web</c>.
+    /// </summary>
+    public string ConnectionTypeFilter
+    {
+        get => _connectionTypeFilter;
+        set
+        {
+            var normalized = NormalizeConnectionTypeFilter(value);
+            if (string.Equals(_connectionTypeFilter, normalized, StringComparison.Ordinal))
+                return;
+            _connectionTypeFilter = normalized;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(IsConnFilterAll));
+            OnPropertyChanged(nameof(IsConnFilterFile));
+            OnPropertyChanged(nameof(IsConnFilterServer));
+            OnPropertyChanged(nameof(IsConnFilterWeb));
+            OnConnectionTypeFilterChanged();
+        }
+    }
+
+    public bool IsConnFilterAll
+    {
+        get => string.Equals(_connectionTypeFilter, ConnFilterAll, StringComparison.Ordinal);
+        set { if (value) ConnectionTypeFilter = ConnFilterAll; }
+    }
+
+    public bool IsConnFilterFile
+    {
+        get => string.Equals(_connectionTypeFilter, ConnFilterFile, StringComparison.Ordinal);
+        set { if (value) ConnectionTypeFilter = ConnFilterFile; }
+    }
+
+    public bool IsConnFilterServer
+    {
+        get => string.Equals(_connectionTypeFilter, ConnFilterServer, StringComparison.Ordinal);
+        set { if (value) ConnectionTypeFilter = ConnFilterServer; }
+    }
+
+    public bool IsConnFilterWeb
+    {
+        get => string.Equals(_connectionTypeFilter, ConnFilterWeb, StringComparison.Ordinal);
+        set { if (value) ConnectionTypeFilter = ConnFilterWeb; }
+    }
+
+    public ICommand SetConnectionTypeFilterCommand =>
+        _setConnectionTypeFilterCommand ??= new RelayCommand(p =>
+            ConnectionTypeFilter = p?.ToString() ?? ConnFilterAll);
+
+    /// <summary>Проверяет, проходит ли база активный быстрый фильтр по типу подключения.</summary>
+    public bool MatchesConnectionTypeFilter(Infobase? ib)
+        => MatchesConnectionTypeFilter(ib, _connectionTypeFilter);
+
+    /// <summary>Чистый предикат фильтрации по типу подключения (удобен для юнит-тестов).</summary>
+    public static bool MatchesConnectionTypeFilter(Infobase? ib, string? filter)
+    {
+        if (ib is null)
+            return false;
+        var norm = NormalizeConnectionTypeFilter(filter);
+        if (norm == ConnFilterAll)
+            return true;
+
+        var type = ib.Connection?.Type;
+        return norm switch
+        {
+            ConnFilterFile => type == ConnectionType.File,
+            ConnFilterServer => type == ConnectionType.Server,
+            ConnFilterWeb => type == ConnectionType.Web,
+            _ => true
+        };
+    }
+
+    public static string NormalizeConnectionTypeFilter(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+            return ConnFilterAll;
+        return value.Trim().ToLowerInvariant() switch
+        {
+            "file" => ConnFilterFile,
+            "server" => ConnFilterServer,
+            "web" => ConnFilterWeb,
+            _ => ConnFilterAll
+        };
+    }
+
+    partial void OnConnectionTypeFilterChanged();
+}

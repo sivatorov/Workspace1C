@@ -494,6 +494,8 @@ public partial class MainViewModel : ViewModelBase
             return false;
         if (_listViewMode == ListViewMode.Running && !infobase.IsRunning)
             return false;
+        if (!MatchesConnectionTypeFilter(infobase))
+            return false;
 
         if (_activeTagFilterSet.Count > 0
             && !_activeTagFilterSet.All(t =>

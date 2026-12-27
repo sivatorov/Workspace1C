@@ -33,10 +33,15 @@ public partial class MainWindow
     private MainViewModel? _cardsVm;
     private bool _cardsRebuildScheduled;
     private readonly Dictionary<string, Border> _cardBordersByBaseId = new(StringComparer.Ordinal);
+    private readonly List<Infobase> _renderedCardsOrder = new();
     private readonly List<GroupNodeViewModel> _observedCardGroups = new();
     private readonly List<Infobase> _observedCardBases = new();
     private Infobase? _observedSelectedRightPanelBase;
     private Popup? _quickIconPopup;
+    private double _savedCardsScrollOffset;
+    private Point? _cardDragStartPoint;
+    private Infobase? _cardDragBase;
+    private const string CardDragDataFormat = "Workspace1C.InfobaseCard";
 
     private void InitializeCardsView()
     {
@@ -61,6 +66,7 @@ public partial class MainWindow
                 _cardsVm.PropertyChanged -= OnCardsVmPropertyChanged;
                 _cardsVm.GroupNodes.CollectionChanged -= OnCardsGroupNodesChanged;
                 _cardsVm.ActiveTagFilters.CollectionChanged -= OnCardsGroupNodesChanged;
+                _cardsVm.BatchSelectionChanged -= OnCardsBatchSelectionChanged;
                 _cardsVm = null;
             }
         };
@@ -78,6 +84,7 @@ public partial class MainWindow
             _cardsVm.PropertyChanged -= OnCardsVmPropertyChanged;
             _cardsVm.GroupNodes.CollectionChanged -= OnCardsGroupNodesChanged;
             _cardsVm.ActiveTagFilters.CollectionChanged -= OnCardsGroupNodesChanged;
+            _cardsVm.BatchSelectionChanged -= OnCardsBatchSelectionChanged;
         }
 
         _cardsVm = vm;
@@ -86,6 +93,7 @@ public partial class MainWindow
             _cardsVm.PropertyChanged += OnCardsVmPropertyChanged;
             _cardsVm.GroupNodes.CollectionChanged += OnCardsGroupNodesChanged;
             _cardsVm.ActiveTagFilters.CollectionChanged += OnCardsGroupNodesChanged;
+            _cardsVm.BatchSelectionChanged += OnCardsBatchSelectionChanged;
             UpdateRightPanelBaseIcon();
             ScheduleCardsRebuild();
         }
@@ -104,6 +112,12 @@ public partial class MainWindow
             ScheduleCardsRebuild();
     }
 
+    private void OnCardsBatchSelectionChanged(object? sender, EventArgs e)
+    {
+        if (_cardsVm?.IsCardsView == true)
+            UpdateCardSelectionVisuals();
+    }
+
     private void OnCardsVmPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (_cardsVm is null)
@@ -118,15 +132,27 @@ public partial class MainWindow
         }
 
         if (e.PropertyName is nameof(MainViewModel.IsCardsView)
-            or nameof(MainViewModel.IsTableView)
-            or nameof(MainViewModel.ShowTags)
-            or nameof(MainViewModel.CompactMode)
-            or nameof(MainViewModel.GroupByGroup)
-            or nameof(MainViewModel.ListViewMode))
+            or nameof(MainViewModel.IsTableView))
         {
+            if (CardsScrollViewer is not null)
+            {
+                if (!_cardsVm.IsCardsView)
+                    _savedCardsScrollOffset = CardsScrollViewer.VerticalOffset;
+            }
             if (ListVerticalBar is not null && _cardsVm.IsCardsView)
                 ListVerticalBar.Visibility = Visibility.Collapsed;
 
+            if (_cardsVm.IsCardsView)
+                ScheduleCardsRebuild();
+            return;
+        }
+
+        if (e.PropertyName is nameof(MainViewModel.ShowTags)
+            or nameof(MainViewModel.CompactMode)
+            or nameof(MainViewModel.GroupByGroup)
+            or nameof(MainViewModel.ListViewMode)
+            or nameof(MainViewModel.ConnectionTypeFilter))
+        {
             if (_cardsVm.IsCardsView)
                 ScheduleCardsRebuild();
         }
@@ -269,9 +295,13 @@ public partial class MainWindow
         if (CardsRootPanel is null || _cardsVm is null || !_cardsVm.IsCardsView)
             return;
 
+        if (CardsScrollViewer is not null && CardsScrollViewer.VerticalOffset > 0)
+            _savedCardsScrollOffset = CardsScrollViewer.VerticalOffset;
+
         DetachObservedCardGroups();
         DetachObservedCardBases();
         _cardBordersByBaseId.Clear();
+        _renderedCardsOrder.Clear();
         CardsRootPanel.Children.Clear();
 
         var isDark = string.Equals(ThemeManager.CurrentTheme, ThemeManager.DarkThemeName, StringComparison.Ordinal);
@@ -300,6 +330,13 @@ public partial class MainWindow
         }
 
         UpdateCardSelectionVisuals();
+
+        if (CardsScrollViewer is not null && _savedCardsScrollOffset > 0)
+        {
+            var offsetToRestore = _savedCardsScrollOffset;
+            Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(() =>
+                CardsScrollViewer?.ScrollToVerticalOffset(offsetToRestore)));
+        }
     }
 
     private int RenderCardGroupNode(Panel parent, GroupNodeViewModel node, int depth, bool isDark, bool compact)
@@ -353,6 +390,52 @@ public partial class MainWindow
                 e.Handled = true;
             }
         };
+
+        // Drag & Drop карточек на заголовок группы (перенос базы в группу).
+        var canAcceptDrop = string.IsNullOrEmpty(node.Marker);
+        if (canAcceptDrop)
+        {
+            header.AllowDrop = true;
+            header.DragOver += (_, e) =>
+            {
+                if (e.Data.GetDataPresent(CardDragDataFormat))
+                {
+                    e.Effects = DragDropEffects.Move;
+                    header.BorderThickness = new Thickness(1.5);
+                    header.SetResourceReference(Border.BorderBrushProperty, "AccentBrush");
+                }
+                else
+                {
+                    e.Effects = DragDropEffects.None;
+                }
+                e.Handled = true;
+            };
+            header.DragLeave += (_, _) =>
+            {
+                header.BorderThickness = new Thickness(0);
+                header.BorderBrush = null;
+            };
+            header.Drop += (_, e) =>
+            {
+                header.BorderThickness = new Thickness(0);
+                header.BorderBrush = null;
+                if (e.Data.GetData(CardDragDataFormat) is Infobase dragged && _cardsVm is not null)
+                {
+                    var targetPath = node.FullPath ?? string.Empty;
+                    if (_cardsVm.BatchSelectedCount > 1 && dragged.IsBatchSelected)
+                    {
+                        foreach (var selected in _cardsVm.BatchSelectedInfobases)
+                            _cardsVm.MoveInfobaseToGroup(selected, targetPath);
+                    }
+                    else
+                    {
+                        _cardsVm.MoveInfobaseToGroup(dragged, targetPath);
+                    }
+                    ScheduleCardsRebuild();
+                }
+                e.Handled = true;
+            };
+        }
 
         var headerGrid = new Grid();
         headerGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -480,6 +563,7 @@ public partial class MainWindow
     private Border BuildInfobaseCard(Infobase ib, bool isDark, bool compact)
     {
         ObserveCardBase(ib);
+        _renderedCardsOrder.Add(ib);
 
         var iconDesc = CardIconResolver.Resolve(ib);
         var cardWidth = compact ? 242.0 : 276.0;
@@ -515,6 +599,28 @@ public partial class MainWindow
         {
             if (_cardsVm is null)
                 return;
+            _cardDragStartPoint = e.GetPosition(card);
+            _cardDragBase = ib;
+
+            var mods = Keyboard.Modifiers;
+            if ((mods & ModifierKeys.Control) != 0)
+            {
+                _cardsVm.ToggleBatchSelection(ib, "Ctrl", _renderedCardsOrder, isPinnedSection: false, currentRowSectionIsPinned: false);
+                UpdateCardSelectionVisuals();
+                e.Handled = true;
+                return;
+            }
+            if ((mods & ModifierKeys.Shift) != 0)
+            {
+                _cardsVm.ToggleBatchSelection(ib, "Shift", _renderedCardsOrder, isPinnedSection: false, currentRowSectionIsPinned: false);
+                UpdateCardSelectionVisuals();
+                e.Handled = true;
+                return;
+            }
+
+            if (_cardsVm.BatchSelectedCount > 0)
+                _cardsVm.ClearBatchSelection();
+
             _cardsVm.SelectedInfobase = ib;
             UpdateCardSelectionVisuals();
             if (e.ClickCount == 2)
@@ -523,6 +629,25 @@ public partial class MainWindow
                     _cardsVm.LaunchEnterpriseCommand.Execute(null);
                 e.Handled = true;
             }
+        };
+        card.MouseMove += (_, e) =>
+        {
+            if (e.LeftButton != MouseButtonState.Pressed || _cardDragStartPoint is null || !ReferenceEquals(_cardDragBase, ib))
+                return;
+            var pos = e.GetPosition(card);
+            if (Math.Abs(pos.X - _cardDragStartPoint.Value.X) >= SystemParameters.MinimumHorizontalDragDistance
+                || Math.Abs(pos.Y - _cardDragStartPoint.Value.Y) >= SystemParameters.MinimumVerticalDragDistance)
+            {
+                _cardDragStartPoint = null;
+                var data = new DataObject(CardDragDataFormat, ib);
+                DragDrop.DoDragDrop(card, data, DragDropEffects.Move);
+                _cardDragBase = null;
+            }
+        };
+        card.MouseLeftButtonUp += (_, _) =>
+        {
+            _cardDragStartPoint = null;
+            _cardDragBase = null;
         };
         card.MouseRightButtonDown += (_, e) =>
         {
@@ -1125,12 +1250,15 @@ public partial class MainWindow
     private void UpdateCardSelectionVisuals()
     {
         var selectedId = _cardsVm?.SelectedInfobase?.Id;
+        var batchIds = _cardsVm?.BatchSelectedIds;
         foreach (var kv in _cardBordersByBaseId)
         {
             var isSelected = !string.IsNullOrEmpty(selectedId)
                 && string.Equals(kv.Key, selectedId, StringComparison.Ordinal);
-            kv.Value.SetResourceReference(Border.BorderBrushProperty, isSelected ? "AccentBrush" : "BorderBrushColor");
-            kv.Value.BorderThickness = isSelected ? new Thickness(2) : new Thickness(1.5);
+            var isBatch = batchIds is not null && batchIds.Contains(kv.Key);
+            kv.Value.SetResourceReference(Border.BorderBrushProperty, (isSelected || isBatch) ? "AccentBrush" : "BorderBrushColor");
+            kv.Value.SetResourceReference(Border.BackgroundProperty, isBatch ? "ItemSelectedBrush" : "CardBackgroundBrush");
+            kv.Value.BorderThickness = (isSelected || isBatch) ? new Thickness(2) : new Thickness(1.5);
         }
     }
 

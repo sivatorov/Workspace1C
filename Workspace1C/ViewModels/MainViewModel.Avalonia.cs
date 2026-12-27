@@ -1761,10 +1761,15 @@ public partial class MainViewModel : ViewModelBase
     /// Фильтр по приватности, поиску и тегам (БЕЗ режима списка): общая основа для
     /// <see cref="MatchesFilter"/> и провайдеров кэша «Избранное»/«Недавние» (issue #21).
     /// </summary>
+    partial void OnConnectionTypeFilterChanged() => ApplyFilter();
+
     private bool MatchesSearchTagFilter(Infobase ib)
     {
         // Приватная база заблокированного профиля не проходит ни один фильтр (0.3.9.85).
         if (!IsVisibleForPrivateFilter(ib))
+            return false;
+
+        if (!MatchesConnectionTypeFilter(ib))
             return false;
 
         if (!string.IsNullOrWhiteSpace(SearchText))
