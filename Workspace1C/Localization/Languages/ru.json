@@ -5384,6 +5384,12 @@
     "TechLog.Template.MemoryLeaks": "Утечки памяти rphost (MEM / LEAKS / ATTN)",
     "TechLog.DiskSpaceWarning": "Внимание: на диске {0} свободно {1} (рекомендуется не менее {2})",
     "Settings.Icons.BaseIcons": "Значки баз в списке",
+    "Settings.ConfigIconRules.Title": "Соответствие конфигураций и значков",
+    "Settings.ConfigIconRules.Hint": "Задайте значок и цвет для конфигураций по названию (или его части). Правила применяются к базам с автоподбором значка; индивидуально выбранный у базы значок имеет приоритет.",
+    "Settings.ConfigIconRules.PatternPlaceholder": "Конфигурация (например: Бухгалтерия)",
+    "Settings.ConfigIconRules.Add": "Добавить",
+    "Settings.ConfigIconRules.Empty": "Пользовательские правила не заданы — используется встроенный автоподбор.",
+    "Settings.ConfigIconRules.RemoveTooltip": "Удалить правило",
     "DiskUsage.PathHint": "Двойной клик по строке или кнопка «Открыть папку» — открыть каталог в проводнике"
   }
 }

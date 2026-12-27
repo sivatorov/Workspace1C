@@ -5385,6 +5385,12 @@
     "TechLog.Template.MemoryLeaks": "Memory leaks rphost (MEM / LEAKS / ATTN)",
     "TechLog.DiskSpaceWarning": "Warning: drive {0} has {1} free (recommended >= {2})",
     "Settings.Icons.BaseIcons": "Base icons in list",
+    "Settings.ConfigIconRules.Title": "Configuration to icon mapping",
+    "Settings.ConfigIconRules.Hint": "Map configuration names (or substrings) to an icon and color. Rules apply to bases with auto icon; an explicit icon set on a base takes precedence.",
+    "Settings.ConfigIconRules.PatternPlaceholder": "Configuration (e.g. Accounting)",
+    "Settings.ConfigIconRules.Add": "Add",
+    "Settings.ConfigIconRules.Empty": "No custom rules — built-in auto-matching is used.",
+    "Settings.ConfigIconRules.RemoveTooltip": "Remove rule",
     "DiskUsage.PathHint": "Double-click a row or click «Open folder» to open the directory"
   }
 }

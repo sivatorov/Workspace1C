@@ -1564,6 +1564,197 @@ namespace Workspace1C
             foreach (var check in new[] { favoritesCheck, pinnedCheck, tagsCheck, tagPanelCheck, baseIconsCheck })
                 displayIcons.Children.Add(check);
 
+            // Соответствие конфигураций и значков (issue #231)
+            var configIconRules = _viewModel.ConfigurationIconRules
+                .Select(r => new ConfigurationIconRule { Pattern = r.Pattern, Icon = r.Icon, Color = r.Color })
+                .ToList();
+            var rulesCard = new Border
+            {
+                CornerRadius = new CornerRadius(6),
+                BorderThickness = new Thickness(1),
+                Padding = new Thickness(12),
+                Margin = new Thickness(0, 12, 0, 0)
+            };
+            ThemeBrushes.Bind(rulesCard, Border.BackgroundProperty, "CardBackgroundBrush");
+            ThemeBrushes.Bind(rulesCard, Border.BorderBrushProperty, "BorderBrushColor");
+            var rulesStack = new StackPanel { Spacing = 8 };
+            var rulesTitle = new TextBlock
+            {
+                Text = LocalizationManager.T("Settings.ConfigIconRules.Title"),
+                FontWeight = FontWeight.SemiBold,
+                FontSize = 13
+            };
+            ThemeBrushes.Bind(rulesTitle, TextBlock.ForegroundProperty, "TextPrimaryBrush");
+            rulesStack.Children.Add(rulesTitle);
+            rulesStack.Children.Add(Hint(LocalizationManager.T("Settings.ConfigIconRules.Hint"), bottom: 2));
+
+            var rulePatternInput = new AutoCompleteBox
+            {
+                Watermark = LocalizationManager.T("Settings.ConfigIconRules.PatternPlaceholder"),
+                ItemsSource = _viewModel.GetKnownConfigurationNames(),
+                FilterMode = AutoCompleteFilterMode.Contains,
+                MinimumPrefixLength = 0,
+                MinWidth = 150
+            };
+            var iconItems = CardIconResolver.Catalog
+                .Select(o => new KeyValuePair<string, string>(o.Key, LocalizationManager.T(o.LabelKey)))
+                .ToList();
+            var ruleIconCombo = new ComboBox
+            {
+                ItemsSource = iconItems.Select(x => x.Value).ToList(),
+                SelectedIndex = 0,
+                Width = 145
+            };
+            var colorItems = CardIconResolver.ColorPresets
+                .Select(c => new KeyValuePair<string, string>(c.Hex, LocalizationManager.T(c.LabelKey)))
+                .ToList();
+            var ruleColorCombo = new ComboBox
+            {
+                ItemsSource = colorItems.Select(x => x.Value).ToList(),
+                SelectedIndex = 0,
+                Width = 120
+            };
+            var addRuleBtn = new Button
+            {
+                Content = LocalizationManager.T("Settings.ConfigIconRules.Add"),
+                Padding = new Thickness(10, 4)
+            };
+            addRuleBtn.Styled(Themes.ControlThemes.SecondaryButton);
+
+            var addRuleRow = new Grid
+            {
+                ColumnDefinitions = new ColumnDefinitions("*,8,Auto,8,Auto,8,Auto")
+            };
+            Grid.SetColumn(rulePatternInput, 0);
+            Grid.SetColumn(ruleIconCombo, 2);
+            Grid.SetColumn(ruleColorCombo, 4);
+            Grid.SetColumn(addRuleBtn, 6);
+            addRuleRow.Children.Add(rulePatternInput);
+            addRuleRow.Children.Add(ruleIconCombo);
+            addRuleRow.Children.Add(ruleColorCombo);
+            addRuleRow.Children.Add(addRuleBtn);
+            rulesStack.Children.Add(addRuleRow);
+
+            var rulesListPanel = new StackPanel { Spacing = 4 };
+            void RenderAvaloniaConfigIconRules()
+            {
+                rulesListPanel.Children.Clear();
+                if (configIconRules.Count == 0)
+                {
+                    rulesListPanel.Children.Add(Hint(LocalizationManager.T("Settings.ConfigIconRules.Empty"), bottom: 0));
+                    return;
+                }
+
+                var isDark = Workspace1C.Themes.ThemeManager.CurrentFullTheme.IsDark;
+                for (var i = 0; i < configIconRules.Count; i++)
+                {
+                    var idx = i;
+                    var rule = configIconRules[i];
+                    var desc = CardIconResolver.FindByKey(rule.Icon) ?? CardIconResolver.Catalog[0].Descriptor;
+                    if (!string.IsNullOrWhiteSpace(rule.Color))
+                        desc = CardIconResolver.ApplyCustomColor(desc, rule.Color);
+
+                    var bgHex = isDark ? desc.DarkBackgroundHex : desc.LightBackgroundHex;
+                    var fgHex = isDark ? desc.DarkForegroundHex : desc.LightForegroundHex;
+
+                    var rowGrid = new Grid
+                    {
+                        ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto,Auto")
+                    };
+                    var badge = new Border
+                    {
+                        Width = 22,
+                        Height = 22,
+                        CornerRadius = new CornerRadius(5),
+                        Margin = new Thickness(0, 0, 8, 0),
+                        Background = Avalonia.Media.Brush.Parse(bgHex),
+                        Child = new Viewbox
+                        {
+                            Width = 14,
+                            Height = 14,
+                            Child = new Avalonia.Controls.Shapes.Path
+                            {
+                                Data = Avalonia.Media.Geometry.Parse(desc.SvgPathData),
+                                Fill = Avalonia.Media.Brush.Parse(fgHex)
+                            }
+                        }
+                    };
+                    Grid.SetColumn(badge, 0);
+
+                    var patternTb = new TextBlock
+                    {
+                        Text = rule.Pattern,
+                        VerticalAlignment = VerticalAlignment.Center,
+                        FontWeight = FontWeight.Medium,
+                        TextTrimming = TextTrimming.CharacterEllipsis
+                    };
+                    ThemeBrushes.Bind(patternTb, TextBlock.ForegroundProperty, "TextPrimaryBrush");
+                    Grid.SetColumn(patternTb, 1);
+
+                    var iconOpt = CardIconResolver.Catalog.FirstOrDefault(o => string.Equals(o.Key, rule.Icon, StringComparison.OrdinalIgnoreCase));
+                    var metaTb = new TextBlock
+                    {
+                        Text = iconOpt is not null ? LocalizationManager.T(iconOpt.LabelKey) : rule.Icon,
+                        VerticalAlignment = VerticalAlignment.Center,
+                        FontSize = 11.5,
+                        Margin = new Thickness(8, 0, 8, 0)
+                    };
+                    ThemeBrushes.Bind(metaTb, TextBlock.ForegroundProperty, "TextSecondaryBrush");
+                    Grid.SetColumn(metaTb, 2);
+
+                    var delBtn = new Button
+                    {
+                        Content = "×",
+                        Width = 24,
+                        Height = 24,
+                        Padding = new Thickness(0)
+                    };
+                    delBtn.Styled(Themes.ControlThemes.SecondaryButton);
+                    ToolTip.SetTip(delBtn, LocalizationManager.T("Settings.ConfigIconRules.RemoveTooltip"));
+                    delBtn.Click += (_, _) =>
+                    {
+                        if (idx >= 0 && idx < configIconRules.Count)
+                        {
+                            configIconRules.RemoveAt(idx);
+                            RenderAvaloniaConfigIconRules();
+                        }
+                    };
+                    Grid.SetColumn(delBtn, 3);
+
+                    rowGrid.Children.Add(badge);
+                    rowGrid.Children.Add(patternTb);
+                    rowGrid.Children.Add(metaTb);
+                    rowGrid.Children.Add(delBtn);
+                    rulesListPanel.Children.Add(rowGrid);
+                }
+            }
+
+            addRuleBtn.Click += (_, _) =>
+            {
+                var pattern = (rulePatternInput.Text ?? string.Empty).Trim();
+                if (string.IsNullOrEmpty(pattern))
+                    return;
+                var iconKey = ruleIconCombo.SelectedIndex >= 0 && ruleIconCombo.SelectedIndex < iconItems.Count
+                    ? iconItems[ruleIconCombo.SelectedIndex].Key
+                    : "accounting";
+                var colorHex = ruleColorCombo.SelectedIndex >= 0 && ruleColorCombo.SelectedIndex < colorItems.Count
+                    ? colorItems[ruleColorCombo.SelectedIndex].Key
+                    : string.Empty;
+                var existing = configIconRules.FindIndex(r => string.Equals(r.Pattern, pattern, StringComparison.OrdinalIgnoreCase));
+                var nextRule = new ConfigurationIconRule { Pattern = pattern, Icon = iconKey, Color = colorHex };
+                if (existing >= 0)
+                    configIconRules[existing] = nextRule;
+                else
+                    configIconRules.Add(nextRule);
+                rulePatternInput.Text = string.Empty;
+                RenderAvaloniaConfigIconRules();
+            };
+
+            RenderAvaloniaConfigIconRules();
+            rulesStack.Children.Add(rulesListPanel);
+            rulesCard.Child = rulesStack;
+            displayIcons.Children.Add(rulesCard);
+
             // Видимость и порядок колонок редактируются в одном списке: у каждой
             // строки есть флажок видимости, а порядок задаётся кнопками «Вверх»/«Вниз»
             // по выбранной строке. Так не нужно держать две раздельные группы настроек.
@@ -4325,6 +4516,7 @@ namespace Workspace1C
                     showHorizontalGridLinesCheck.IsChecked == true,
                     showVerticalGridLinesCheck.IsChecked == true);
                 _viewModel.ApplyShowBaseIcons(baseIconsCheck.IsChecked == true);
+                _viewModel.ApplyConfigurationIconRules(configIconRules);
 
                 // «Дополнение заголовка программы» (issue #28).
                 _viewModel.ApplyTitleSuffixSettings(

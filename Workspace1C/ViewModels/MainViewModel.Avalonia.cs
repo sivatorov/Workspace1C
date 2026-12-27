@@ -1189,6 +1189,12 @@ public partial class MainViewModel : ViewModelBase
             _showTagFilterPanel = _settings.ShowTagFilterPanel;
             _showBaseIcons = _settings.ShowBaseIcons;
             OnPropertyChanged(nameof(ShowBaseIcons));
+            _configurationIconRules = _settings.ConfigurationIconRules?
+                .Where(r => r is not null && !string.IsNullOrWhiteSpace(r.Pattern))
+                .Select(r => new ConfigurationIconRule { Pattern = r.Pattern.Trim(), Icon = r.Icon?.Trim() ?? string.Empty, Color = r.Color?.Trim() ?? string.Empty })
+                .ToList() ?? new List<ConfigurationIconRule>();
+            CardIconResolver.SetCustomRules(_configurationIconRules);
+            OnPropertyChanged(nameof(ConfigurationIconRules));
             _baseListViewMode = BaseListViewModes.Normalize(_settings.BaseListViewMode);
             OnPropertyChanged(nameof(BaseListViewMode));
             OnPropertyChanged(nameof(IsCardsView));
@@ -1777,6 +1783,16 @@ public partial class MainViewModel : ViewModelBase
     {
         _settings.ShowBaseIcons = show;
         SaveSettingsSilently();
+    }
+
+    partial void OnConfigurationIconRulesChanged()
+    {
+        _settings.ConfigurationIconRules = _configurationIconRules
+            .Select(r => new ConfigurationIconRule { Pattern = r.Pattern, Icon = r.Icon, Color = r.Color })
+            .ToList();
+        SaveSettingsSilently();
+        ApplyFilter();
+        OnPropertyChanged(nameof(SelectedInfobase));
     }
 
     private bool MatchesSearchTagFilter(Infobase ib)

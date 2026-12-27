@@ -340,6 +340,11 @@ public class AppSettings
     public bool ShowBaseIcons { get; set; } = true;
 
     /// <summary>
+    /// Пользовательские правила сопоставления названия конфигурации (подстроки) со значком и цветом базы (issue #231).
+    /// </summary>
+    public List<Services.ConfigurationIconRule> ConfigurationIconRules { get; set; } = new();
+
+    /// <summary>
     /// Автоперенос «1С:Стартер» в группу «Мои программы» выполнен (issue #91):
     /// при первом запуске с пустым списком <c>custom_programs.json</c> программа
     /// «1С:Стартер» с путём к родному стартеру добавляется автоматически.

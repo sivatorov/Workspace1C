@@ -79,8 +79,24 @@ public sealed record CardIconColorOption(
     string LabelKey);
 
 /// <summary>
+/// Пользовательское правило сопоставления конфигурации со значком и цветом базы (issue #231).
+/// </summary>
+public sealed class ConfigurationIconRule
+{
+    /// <summary>Подстрока названия конфигурации или имени базы (без учёта регистра).</summary>
+    public string Pattern { get; set; } = string.Empty;
+
+    /// <summary>Ключ иконки из <see cref="CardIconResolver.Catalog"/> (например "accounting", "trade").</summary>
+    public string Icon { get; set; } = string.Empty;
+
+    /// <summary>Необязательный hex-цвет (#RRGGBB) или пустая строка для цвета иконки по умолчанию.</summary>
+    public string Color { get; set; } = string.Empty;
+}
+
+/// <summary>
 /// Подбирает значок и палитру для информационной базы: сначала учитывает
 /// пользовательские <see cref="Infobase.Icon"/> и <see cref="Infobase.IconColor"/>,
+/// затем пользовательские правила соответствия конфигураций (<see cref="ConfigurationIconRule"/>),
 /// а при их отсутствии — автоматически определяет категорию по конфигурации,
 /// названию и типу подключения. Используется в WPF и Avalonia.
 /// </summary>
@@ -205,6 +221,63 @@ public static class CardIconResolver
     };
 
     private static readonly Dictionary<string, CardIconDescriptor> ByKey = BuildByKey();
+    private static volatile IReadOnlyList<ConfigurationIconRule> _customRules = Array.Empty<ConfigurationIconRule>();
+
+    public static IReadOnlyList<ConfigurationIconRule> GetCustomRules() => _customRules;
+
+    public static void SetCustomRules(IEnumerable<ConfigurationIconRule>? rules)
+    {
+        if (rules is null)
+        {
+            _customRules = Array.Empty<ConfigurationIconRule>();
+            return;
+        }
+
+        var list = new List<ConfigurationIconRule>();
+        foreach (var r in rules)
+        {
+            if (r is null || string.IsNullOrWhiteSpace(r.Pattern))
+                continue;
+            list.Add(new ConfigurationIconRule
+            {
+                Pattern = r.Pattern.Trim(),
+                Icon = r.Icon?.Trim() ?? string.Empty,
+                Color = r.Color?.Trim() ?? string.Empty
+            });
+        }
+        _customRules = list;
+    }
+
+    public static ConfigurationIconRule? MatchCustomRule(string? name, string? configName)
+    {
+        var rules = _customRules;
+        if (rules.Count == 0)
+            return null;
+
+        var cfg = configName ?? string.Empty;
+        var baseName = name ?? string.Empty;
+
+        // Сначала ищем совпадение в названии конфигурации (точнее), затем в общем тексте.
+        if (!string.IsNullOrWhiteSpace(cfg))
+        {
+            foreach (var r in rules)
+            {
+                if (cfg.Contains(r.Pattern, StringComparison.OrdinalIgnoreCase))
+                    return r;
+            }
+        }
+
+        if (!string.IsNullOrWhiteSpace(baseName))
+        {
+            foreach (var r in rules)
+            {
+                if (baseName.Contains(r.Pattern, StringComparison.OrdinalIgnoreCase))
+                    return r;
+            }
+        }
+
+        return null;
+    }
 
     private static Dictionary<string, CardIconDescriptor> BuildByKey()
     {
@@ -226,19 +299,39 @@ public static class CardIconResolver
         if (ib is null)
             return FileDesc;
 
-        var baseDesc = FindByKey(ib.Icon) ?? ResolveAuto(
-            ib.Name,
-            ib.ConfigurationName,
-            ib.Connection.Type);
+        var explicitIcon = FindByKey(ib.Icon);
+        if (explicitIcon is not null)
+        {
+            return !string.IsNullOrWhiteSpace(ib.IconColor)
+                ? ApplyCustomColor(explicitIcon, ib.IconColor)
+                : explicitIcon;
+        }
 
-        if (!string.IsNullOrWhiteSpace(ib.IconColor))
-            return ApplyCustomColor(baseDesc, ib.IconColor);
+        var rule = MatchCustomRule(ib.Name, ib.ConfigurationName);
+        var baseDesc = (rule is not null ? FindByKey(rule.Icon) : null)
+            ?? ResolveAuto(ib.Name, ib.ConfigurationName, ib.Connection.Type);
+
+        var effectiveColor = !string.IsNullOrWhiteSpace(ib.IconColor)
+            ? ib.IconColor
+            : rule?.Color;
+
+        if (!string.IsNullOrWhiteSpace(effectiveColor))
+            return ApplyCustomColor(baseDesc, effectiveColor);
 
         return baseDesc;
     }
 
     public static CardIconDescriptor Resolve(string? name, string? configName, bool isServer)
-        => ResolveAuto(name, configName, isServer ? ConnectionType.ClientServer : ConnectionType.File);
+    {
+        var rule = MatchCustomRule(name, configName);
+        var baseDesc = (rule is not null ? FindByKey(rule.Icon) : null)
+            ?? ResolveAuto(name, configName, isServer ? ConnectionType.ClientServer : ConnectionType.File);
+
+        if (rule is not null && !string.IsNullOrWhiteSpace(rule.Color))
+            return ApplyCustomColor(baseDesc, rule.Color);
+
+        return baseDesc;
+    }
 
     public static CardIconDescriptor ResolveAuto(string? name, string? configName, ConnectionType connectionType)
     {

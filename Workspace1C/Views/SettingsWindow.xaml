@@ -1044,6 +1044,46 @@
                                         <TextBlock Text="{loc:Loc Settings.Icons.BaseIcons}" VerticalAlignment="Center"/>
                                     </StackPanel>
                                 </ToggleButton>
+
+                                <!-- Соответствие конфигураций и значков (issue #231) -->
+                                <Border Background="{DynamicResource CardBackgroundBrush}"
+                                        BorderBrush="{DynamicResource BorderBrushColor}"
+                                        BorderThickness="1" CornerRadius="6"
+                                        Padding="12" Margin="0,14,0,0">
+                                    <StackPanel>
+                                        <TextBlock Text="{loc:Loc Settings.ConfigIconRules.Title}"
+                                                   FontWeight="SemiBold" FontSize="13"
+                                                   Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,4"/>
+                                        <TextBlock Text="{loc:Loc Settings.ConfigIconRules.Hint}"
+                                                   Foreground="{DynamicResource TextSecondaryBrush}" FontSize="11.5"
+                                                   TextWrapping="Wrap" Margin="0,0,0,10"/>
+                                        <Grid Margin="0,0,0,8">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" MinWidth="150"/>
+                                                <ColumnDefinition Width="8"/>
+                                                <ColumnDefinition Width="150"/>
+                                                <ColumnDefinition Width="8"/>
+                                                <ColumnDefinition Width="125"/>
+                                                <ColumnDefinition Width="8"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                            </Grid.ColumnDefinitions>
+                                            <ComboBox Grid.Column="0" x:Name="ConfigRulePatternCombo"
+                                                      IsEditable="True" Height="30"
+                                                      VerticalContentAlignment="Center"
+                                                      ToolTip="{loc:Loc Settings.ConfigIconRules.PatternPlaceholder}"/>
+                                            <ComboBox Grid.Column="2" x:Name="ConfigRuleIconCombo"
+                                                      Height="30" VerticalContentAlignment="Center"/>
+                                            <ComboBox Grid.Column="4" x:Name="ConfigRuleColorCombo"
+                                                      Height="30" VerticalContentAlignment="Center"/>
+                                            <Button Grid.Column="6" x:Name="AddConfigIconRuleButton"
+                                                    Content="{loc:Loc Settings.ConfigIconRules.Add}"
+                                                    Style="{DynamicResource SecondaryButton}"
+                                                    Height="30" Padding="12,0"
+                                                    Click="AddConfigIconRuleButton_Click"/>
+                                        </Grid>
+                                        <StackPanel x:Name="ConfigIconRulesListPanel"/>
+                                    </StackPanel>
+                                </Border>
                             </StackPanel>
                         </ScrollViewer>
                     </TabItem>

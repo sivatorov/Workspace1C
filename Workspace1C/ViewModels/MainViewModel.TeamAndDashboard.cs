@@ -22,6 +22,40 @@ public partial class MainViewModel
     private bool _dashboardHasWarnings;
     private bool _showDashboardStrip = true;
     private bool _showBaseIcons = true;
+    private List<ConfigurationIconRule> _configurationIconRules = new();
+
+    /// <summary>Пользовательские правила сопоставления конфигурации → значок и цвет (issue #231).</summary>
+    public IReadOnlyList<ConfigurationIconRule> ConfigurationIconRules => _configurationIconRules;
+
+    /// <summary>Список уникальных названий конфигураций из текущих баз для автоподсказки в Настройках.</summary>
+    public IReadOnlyList<string> GetKnownConfigurationNames()
+    {
+        return Infobases
+            .Select(b => b.ConfigurationName?.Trim())
+            .Where(s => !string.IsNullOrWhiteSpace(s))
+            .Select(s => s!)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .OrderBy(s => s, StringComparer.CurrentCultureIgnoreCase)
+            .ToList();
+    }
+
+    public void ApplyConfigurationIconRules(IEnumerable<ConfigurationIconRule>? rules)
+    {
+        _configurationIconRules = (rules ?? Array.Empty<ConfigurationIconRule>())
+            .Where(r => r is not null && !string.IsNullOrWhiteSpace(r.Pattern))
+            .Select(r => new ConfigurationIconRule
+            {
+                Pattern = r.Pattern.Trim(),
+                Icon = r.Icon?.Trim() ?? string.Empty,
+                Color = r.Color?.Trim() ?? string.Empty
+            })
+            .ToList();
+        CardIconResolver.SetCustomRules(_configurationIconRules);
+        OnPropertyChanged(nameof(ConfigurationIconRules));
+        OnConfigurationIconRulesChanged();
+    }
+
+    partial void OnConfigurationIconRulesChanged();
 
     /// <summary>Показывать цветные значки баз в списке (issue #227).</summary>
     public bool ShowBaseIcons

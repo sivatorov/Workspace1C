@@ -558,6 +558,11 @@ public partial class MainViewModel : ViewModelBase
         _showTags = settings.ShowTags;
         _showTagFilterPanel = settings.ShowTagFilterPanel;
         _showBaseIcons = settings.ShowBaseIcons;
+        _configurationIconRules = settings.ConfigurationIconRules?
+            .Where(r => r is not null && !string.IsNullOrWhiteSpace(r.Pattern))
+            .Select(r => new ConfigurationIconRule { Pattern = r.Pattern.Trim(), Icon = r.Icon?.Trim() ?? string.Empty, Color = r.Color?.Trim() ?? string.Empty })
+            .ToList() ?? new List<ConfigurationIconRule>();
+        CardIconResolver.SetCustomRules(_configurationIconRules);
         _baseListViewMode = BaseListViewModes.Normalize(settings.BaseListViewMode);
         _allowMultipleInstances = settings.AllowMultipleInstances;
         // issue #116: режим обновления (миграция из старых флагов уже выполнена

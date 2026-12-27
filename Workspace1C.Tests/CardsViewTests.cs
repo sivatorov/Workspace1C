@@ -139,4 +139,70 @@ public sealed class CardsViewTests
         var settings = new AppSettings();
         Assert.Equal(BaseListViewModes.Table, settings.BaseListViewMode);
     }
+
+    [Fact]
+    public void CardIconResolver_CustomConfigRule_OverridesAutoHeuristicAndAppliesColor()
+    {
+        try
+        {
+            CardIconResolver.SetCustomRules(new[]
+            {
+                new ConfigurationIconRule
+                {
+                    Pattern = "Альфа-Авто",
+                    Icon = "rocket",
+                    Color = "#DC2626"
+                }
+            });
+
+            var ib = new Infobase
+            {
+                Name = "Рабочая",
+                ConfigurationName = "1С-Рарус: Альфа-Авто 6",
+                Connection = new() { Type = ConnectionType.ClientServer }
+            };
+
+            var desc = CardIconResolver.Resolve(ib);
+            Assert.Equal(CardIconKind.Rocket, desc.Kind);
+            Assert.Equal("#DC2626", desc.LightForegroundHex);
+        }
+        finally
+        {
+            CardIconResolver.SetCustomRules(null);
+        }
+    }
+
+    [Fact]
+    public void CardIconResolver_ExplicitBaseIcon_TakesPrecedenceOverCustomConfigRule()
+    {
+        try
+        {
+            CardIconResolver.SetCustomRules(new[]
+            {
+                new ConfigurationIconRule
+                {
+                    Pattern = "Бухгалтерия",
+                    Icon = "rocket",
+                    Color = "#DC2626"
+                }
+            });
+
+            var ib = new Infobase
+            {
+                Name = "БП Основная",
+                ConfigurationName = "Бухгалтерия предприятия 3.0",
+                Icon = "shield",
+                IconColor = "#059669",
+                Connection = new() { Type = ConnectionType.File }
+            };
+
+            var desc = CardIconResolver.Resolve(ib);
+            Assert.Equal(CardIconKind.Shield, desc.Kind);
+            Assert.Equal("#059669", desc.LightForegroundHex);
+        }
+        finally
+        {
+            CardIconResolver.SetCustomRules(null);
+        }
+    }
 }

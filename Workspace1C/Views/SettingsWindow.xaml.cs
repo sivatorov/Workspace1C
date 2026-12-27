@@ -171,6 +171,7 @@ namespace Workspace1C
                 UtilitiesMenuEditingCheck.IsChecked = viewModel.UtilitiesMenuEditingEnabled;
             if (ShowBaseIconsCheck != null)
                 ShowBaseIconsCheck.IsChecked = viewModel.ShowBaseIcons;
+            InitializeConfigIconRulesUi();
             // Правка структуры меню трея (issue #62).
             if (TrayMenuEditingCheck != null)
                 TrayMenuEditingCheck.IsChecked = viewModel.TrayMenuEditingEnabled;
@@ -725,6 +726,7 @@ namespace Workspace1C
                 ShowHorizontalGridLinesCheck?.IsChecked ?? false,
                 ShowVerticalGridLinesCheck?.IsChecked ?? false);
             _viewModel.ApplyShowBaseIcons(ShowBaseIconsCheck?.IsChecked ?? true);
+            _viewModel.ApplyConfigurationIconRules(_configIconRules);
 
             // «Дополнение заголовка программы» (issue #28).
             _viewModel.ApplyTitleSuffixSettings(
@@ -1343,6 +1345,183 @@ namespace Workspace1C
                 GroupColorHoverTintValueText.Text = string.Format(format, _viewModel.GroupColorHoverTintPercent);
         }
 
+        // ---- Соответствие конфигураций и значков (issue #231) ----
+
+        private readonly List<ConfigurationIconRule> _configIconRules = new();
+
+        private sealed record ConfigIconComboItem(string Key, string Label)
+        {
+            public override string ToString() => Label;
+        }
+
+        private void InitializeConfigIconRulesUi()
+        {
+            _configIconRules.Clear();
+            foreach (var r in _viewModel.ConfigurationIconRules)
+                _configIconRules.Add(new ConfigurationIconRule { Pattern = r.Pattern, Icon = r.Icon, Color = r.Color });
+
+            if (ConfigRulePatternCombo is not null)
+            {
+                ConfigRulePatternCombo.Items.Clear();
+                foreach (var cfg in _viewModel.GetKnownConfigurationNames())
+                    ConfigRulePatternCombo.Items.Add(cfg);
+            }
+
+            if (ConfigRuleIconCombo is not null)
+            {
+                ConfigRuleIconCombo.Items.Clear();
+                foreach (var opt in CardIconResolver.Catalog)
+                    ConfigRuleIconCombo.Items.Add(new ConfigIconComboItem(opt.Key, LocalizationManager.T(opt.LabelKey)));
+                if (ConfigRuleIconCombo.Items.Count > 0)
+                    ConfigRuleIconCombo.SelectedIndex = 0;
+            }
+
+            if (ConfigRuleColorCombo is not null)
+            {
+                ConfigRuleColorCombo.Items.Clear();
+                foreach (var col in CardIconResolver.ColorPresets)
+                    ConfigRuleColorCombo.Items.Add(new ConfigIconComboItem(col.Hex, LocalizationManager.T(col.LabelKey)));
+                if (ConfigRuleColorCombo.Items.Count > 0)
+                    ConfigRuleColorCombo.SelectedIndex = 0;
+            }
+
+            RenderConfigIconRulesList();
+        }
+
+        private void AddConfigIconRuleButton_Click(object sender, RoutedEventArgs e)
+        {
+            var pattern = (ConfigRulePatternCombo?.Text ?? string.Empty).Trim();
+            if (string.IsNullOrEmpty(pattern))
+                return;
+
+            var iconKey = (ConfigRuleIconCombo?.SelectedItem as ConfigIconComboItem)?.Key ?? "accounting";
+            var colorHex = (ConfigRuleColorCombo?.SelectedItem as ConfigIconComboItem)?.Key ?? string.Empty;
+
+            var existing = _configIconRules.FindIndex(r => string.Equals(r.Pattern, pattern, StringComparison.OrdinalIgnoreCase));
+            var rule = new ConfigurationIconRule { Pattern = pattern, Icon = iconKey, Color = colorHex };
+            if (existing >= 0)
+                _configIconRules[existing] = rule;
+            else
+                _configIconRules.Add(rule);
+
+            if (ConfigRulePatternCombo is not null)
+                ConfigRulePatternCombo.Text = string.Empty;
+
+            RenderConfigIconRulesList();
+        }
+
+        private void RenderConfigIconRulesList()
+        {
+            if (ConfigIconRulesListPanel is null)
+                return;
+
+            ConfigIconRulesListPanel.Children.Clear();
+            if (_configIconRules.Count == 0)
+            {
+                ConfigIconRulesListPanel.Children.Add(new TextBlock
+                {
+                    Text = LocalizationManager.T("Settings.ConfigIconRules.Empty"),
+                    FontSize = 11.5,
+                    TextWrapping = TextWrapping.Wrap,
+                    Margin = new Thickness(0, 2, 0, 0)
+                }.ApplyDynamicForeground("TextSecondaryBrush"));
+                return;
+            }
+
+            var isDark = Workspace1C.Themes.ThemeManager.CurrentFullTheme.IsDark;
+            for (var i = 0; i < _configIconRules.Count; i++)
+            {
+                var idx = i;
+                var rule = _configIconRules[i];
+                var desc = CardIconResolver.FindByKey(rule.Icon) ?? CardIconResolver.Catalog[0].Descriptor;
+                if (!string.IsNullOrWhiteSpace(rule.Color))
+                    desc = CardIconResolver.ApplyCustomColor(desc, rule.Color);
+
+                var bgHex = isDark ? desc.DarkBackgroundHex : desc.LightBackgroundHex;
+                var fgHex = isDark ? desc.DarkForegroundHex : desc.LightForegroundHex;
+
+                var row = new Grid { Margin = new Thickness(0, 3, 0, 3) };
+                row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+                var badge = new Border
+                {
+                    Width = 22,
+                    Height = 22,
+                    CornerRadius = new CornerRadius(5),
+                    Margin = new Thickness(0, 0, 8, 0),
+                    Background = (Brush)new BrushConverter().ConvertFromString(bgHex)!,
+                    Child = new Viewbox
+                    {
+                        Width = 14,
+                        Height = 14,
+                        Child = new System.Windows.Shapes.Path
+                        {
+                            Data = Geometry.Parse(desc.SvgPathData),
+                            Fill = (Brush)new BrushConverter().ConvertFromString(fgHex)!
+                        }
+                    }
+                };
+                Grid.SetColumn(badge, 0);
+
+                var patternText = new TextBlock
+                {
+                    Text = rule.Pattern,
+                    VerticalAlignment = VerticalAlignment.Center,
+                    FontWeight = FontWeights.Medium,
+                    TextTrimming = TextTrimming.CharacterEllipsis
+                }.ApplyDynamicForeground("TextPrimaryBrush");
+                Grid.SetColumn(patternText, 1);
+
+                var iconOpt = CardIconResolver.Catalog.FirstOrDefault(o => string.Equals(o.Key, rule.Icon, StringComparison.OrdinalIgnoreCase));
+                var iconLabel = iconOpt is not null ? LocalizationManager.T(iconOpt.LabelKey) : rule.Icon;
+                var metaText = new TextBlock
+                {
+                    Text = iconLabel,
+                    VerticalAlignment = VerticalAlignment.Center,
+                    FontSize = 11.5,
+                    Margin = new Thickness(8, 0, 8, 0)
+                }.ApplyDynamicForeground("TextSecondaryBrush");
+                Grid.SetColumn(metaText, 2);
+
+                var removeBtn = new Button
+                {
+                    Content = "×",
+                    Width = 22,
+                    Height = 22,
+                    Padding = new Thickness(0),
+                    ToolTip = LocalizationManager.T("Settings.ConfigIconRules.RemoveTooltip")
+                };
+                removeBtn.SetResourceReference(FrameworkElement.StyleProperty, "SecondaryButton");
+                removeBtn.Click += (_, _) =>
+                {
+                    if (idx >= 0 && idx < _configIconRules.Count)
+                    {
+                        _configIconRules.RemoveAt(idx);
+                        RenderConfigIconRulesList();
+                    }
+                };
+                Grid.SetColumn(removeBtn, 3);
+
+                row.Children.Add(badge);
+                row.Children.Add(patternText);
+                row.Children.Add(metaText);
+                row.Children.Add(removeBtn);
+                ConfigIconRulesListPanel.Children.Add(row);
+            }
+        }
+
+    }
+
+    internal static class SettingsTextBlockExtensions
+    {
+        public static TextBlock ApplyDynamicForeground(this TextBlock tb, string resourceKey)
+        {
+            tb.SetResourceReference(TextBlock.ForegroundProperty, resourceKey);
+            return tb;
+        }
     }
 }
 #endif

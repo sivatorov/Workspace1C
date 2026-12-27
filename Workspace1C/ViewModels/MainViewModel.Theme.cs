@@ -888,6 +888,14 @@ public partial class MainViewModel : ViewModelBase
         SaveSettings();
     }
 
+    partial void OnConfigurationIconRulesChanged()
+    {
+        SaveSettings();
+        InfobasesView?.Refresh();
+        RebuildGroupTree();
+        OnPropertyChanged(nameof(SelectedInfobase));
+    }
+
     private IReadOnlyList<Infobase> GetVisibleForCurrentMode()
     {
         switch (_listViewMode)

@@ -700,6 +700,9 @@ public partial class MainViewModel : ViewModelBase
         s.ShowTags = _showTags;
         s.ShowTagFilterPanel = _showTagFilterPanel;
         s.ShowBaseIcons = _showBaseIcons;
+        s.ConfigurationIconRules = _configurationIconRules
+            .Select(r => new ConfigurationIconRule { Pattern = r.Pattern, Icon = r.Icon, Color = r.Color })
+            .ToList();
         s.BaseListViewMode = _baseListViewMode;
         s.TitleSuffixEnabled = _titleSuffixEnabled;
         s.TitleSuffixTemplate = _titleSuffixTemplate;

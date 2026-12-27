@@ -206,6 +206,24 @@ namespace Workspace1C.Controls
                 return;
             }
 
+            // Issue #224: обычный левый клик по активной кнопке внутри строки (кнопки
+            // колонки «Действия», звезда/булавка, кнопки группы, шеврон раскрытия) должен
+            // дойти до самой Button. Если пометить PointerPressed обработанным в Tunnel-фазе,
+            // Button.OnPointerPressed не выполнится (IsPressed останется false) и Click /
+            // Command не сработают. Выделяем строку (кроме шеврона раскрытия), но событие
+            // не гасим — сама Button погасит его в Bubble-фазе до TreeView.OnPointerPressed.
+            if (point.Properties.IsLeftButtonPressed &&
+                source.FindAncestorOfType<Button>(includeSelf: true) is { IsEffectivelyEnabled: true } clickedButton)
+            {
+                if (clickedButton is not ToggleButton { Name: "PART_ExpandCollapseChevron" })
+                {
+                    SelectRow(row);
+                    if (rowBase is not null && DataContext is MainViewModel btnVm)
+                        btnVm.ClearBatchSelection();
+                }
+                return;
+            }
+
             SelectRow(row);
             e.Handled = true;
 
