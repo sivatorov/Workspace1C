@@ -31,11 +31,17 @@ internal static class InfobaseSearch
 
     private static bool MatchesText(Infobase item, string query, Func<Infobase, string> note)
     {
-        foreach (var field in Fields)
-            if (field.Read(item)?.Contains(query, StringComparison.OrdinalIgnoreCase) == true)
+        var variants = Workspace1C.Services.KeyboardLayoutConverter.ExpandQueryVariants(query);
+        foreach (var variant in variants)
+        {
+            foreach (var field in Fields)
+                if (field.Read(item)?.Contains(variant, StringComparison.OrdinalIgnoreCase) == true)
+                    return true;
+            if (item.ConnectionStringDisplay?.Contains(variant, StringComparison.OrdinalIgnoreCase) == true
+                || note(item)?.Contains(variant, StringComparison.OrdinalIgnoreCase) == true)
                 return true;
-        return item.ConnectionStringDisplay?.Contains(query, StringComparison.OrdinalIgnoreCase) == true
-            || note(item)?.Contains(query, StringComparison.OrdinalIgnoreCase) == true;
+        }
+        return false;
     }
 
     private static readonly Regex Token = new(@"(?:[^\s""]+|""[^""]*""?)+", RegexOptions.Compiled);
@@ -59,8 +65,21 @@ internal static class InfobaseSearch
             else
             {
                 var value = term[(separator + 1)..].Trim('"');
-                if (value.Length > 0 && field.Read(item)?.Contains(value, StringComparison.OrdinalIgnoreCase) != true)
-                    return false;
+                if (value.Length > 0)
+                {
+                    var fieldVal = field.Read(item);
+                    var matched = false;
+                    foreach (var variant in Workspace1C.Services.KeyboardLayoutConverter.ExpandQueryVariants(value))
+                    {
+                        if (fieldVal?.Contains(variant, StringComparison.OrdinalIgnoreCase) == true)
+                        {
+                            matched = true;
+                            break;
+                        }
+                    }
+                    if (!matched)
+                        return false;
+                }
             }
         }
         return true;

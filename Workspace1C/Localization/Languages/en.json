@@ -5375,6 +5375,12 @@
     "Dashboard.RunningCount": "Running: {0}",
     "Dashboard.StaleBackups": "Stale backups: {0}",
     "Dashboard.LowDisk": "Low disk ({0}): {1}",
-    "Dashboard.RefreshTooltip": "Click to refresh environment summary (bases, running sessions, backups, disk)"
+    "Dashboard.RefreshTooltip": "Click to refresh environment summary (bases, running sessions, backups, disk)",
+    "LaunchPreset.Label": "Presets:",
+    "LaunchPreset.Debug": "Debug",
+    "LaunchPreset.TestClient": "TestClient",
+    "LaunchPreset.NoDialogs": "No dialogs",
+    "LaunchPreset.NoHwLic": "No HASP",
+    "LaunchPreset.Execute": "Run .epf"
   }
 }

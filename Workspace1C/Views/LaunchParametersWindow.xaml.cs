@@ -38,8 +38,51 @@ namespace Workspace1C
             if (customParameters != null)
                 _customParams.AddRange(customParameters.Where(p => !string.IsNullOrWhiteSpace(p)));
             TxtCustom.Text = currentParameters ?? string.Empty;
+            BuildPresetButtons();
             LstReference.SelectionChanged += (_, _) => UpdateCustomButtonsState();
             RefreshReference();
+        }
+
+        private void BuildPresetButtons()
+        {
+            if (PresetsPanel is null)
+                return;
+            PresetsPanel.Children.Clear();
+            var label = new TextBlock
+            {
+                Text = LocalizationManager.T("LaunchPreset.Label"),
+                FontSize = 11.5,
+                VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(0, 0, 8, 4)
+            };
+            label.SetResourceReference(TextBlock.ForegroundProperty, "TextSecondaryBrush");
+            PresetsPanel.Children.Add(label);
+
+            foreach (var preset in LaunchParameterPresets.All)
+            {
+                var title = LocalizationManager.T(preset.TitleKey);
+                if (string.IsNullOrWhiteSpace(title) || string.Equals(title, preset.TitleKey, StringComparison.Ordinal))
+                    title = preset.FallbackTitle;
+
+                var btn = new Button
+                {
+                    Content = title,
+                    ToolTip = preset.Parameters,
+                    Padding = new Thickness(8, 2, 8, 2),
+                    Margin = new Thickness(0, 0, 6, 4),
+                    FontSize = 11.5,
+                    Height = 24,
+                    Cursor = Cursors.Hand
+                };
+                btn.SetResourceReference(StyleProperty, "SecondaryButton");
+                btn.Click += (_, _) =>
+                {
+                    TxtCustom.Text = LaunchParameterPresets.Merge(TxtCustom.Text, preset.Parameters);
+                    TxtCustom.CaretIndex = TxtCustom.Text.Length;
+                    TxtCustom.Focus();
+                };
+                PresetsPanel.Children.Add(btn);
+            }
         }
 
         /// <summary>

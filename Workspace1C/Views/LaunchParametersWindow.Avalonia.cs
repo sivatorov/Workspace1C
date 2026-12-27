@@ -182,8 +182,53 @@ namespace Workspace1C
             grid.RowDefinitions.Add(new RowDefinition(new GridLength(1, GridUnitType.Star)));
             grid.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
 
+            var presetsPanel = new WrapPanel
+            {
+                Orientation = Orientation.Horizontal,
+                Margin = new Thickness(0, 8, 0, 0)
+            };
+            var presetLabel = new TextBlock
+            {
+                Text = LocalizationManager.T("LaunchPreset.Label"),
+                FontSize = 11.5,
+                VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(0, 0, 8, 4)
+            };
+            Themes.ThemeBrushes.Bind(presetLabel, TextBlock.ForegroundProperty, "TextSecondaryBrush");
+            presetsPanel.Children.Add(presetLabel);
+
+            foreach (var preset in LaunchParameterPresets.All)
+            {
+                var title = LocalizationManager.T(preset.TitleKey);
+                if (string.IsNullOrWhiteSpace(title) || string.Equals(title, preset.TitleKey, StringComparison.Ordinal))
+                    title = preset.FallbackTitle;
+
+                var btn = new Button
+                {
+                    Content = title,
+                    Padding = new Thickness(8, 2),
+                    Margin = new Thickness(0, 0, 6, 4),
+                    FontSize = 11.5,
+                    MinHeight = 24
+                };
+                btn.Styled(ControlThemes.SecondaryButton);
+                ToolTip.SetTip(btn, preset.Parameters);
+                btn.Click += (_, _) =>
+                {
+                    _txtCustom.Text = LaunchParameterPresets.Merge(_txtCustom.Text, preset.Parameters);
+                    _txtCustom.CaretIndex = (_txtCustom.Text ?? string.Empty).Length;
+                    _txtCustom.Focus();
+                };
+                presetsPanel.Children.Add(btn);
+            }
+
+            var inputStack = new StackPanel
+            {
+                Children = { _txtCustom, presetsPanel }
+            };
+
             var inputBox = Controls.GroupBoxPanel.Build(
-                "Main.Parameters", _txtCustom,
+                "Main.Parameters", inputStack,
                 margin: new Thickness(0, 0, 0, 12),
                 padding: new Thickness(12),
                 headerExtra: BuildHelpLink("LaunchParams.InputHelp"));

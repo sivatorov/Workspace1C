@@ -44,9 +44,12 @@
                                        HelpText="{loc:Loc LaunchParams.InputHelp}"/>
                 </StackPanel>
             </GroupBox.Header>
-            <TextBox x:Name="TxtCustom" TextWrapping="Wrap" AcceptsReturn="True" MinHeight="110"
-                     Padding="6,6" VerticalScrollBarVisibility="Auto"
-                     ToolTip="{loc:Loc LaunchParams.InputTooltip}"/>
+            <StackPanel>
+                <TextBox x:Name="TxtCustom" TextWrapping="Wrap" AcceptsReturn="True" MinHeight="90"
+                         Padding="6,6" VerticalScrollBarVisibility="Auto"
+                         ToolTip="{loc:Loc LaunchParams.InputTooltip}"/>
+                <WrapPanel x:Name="PresetsPanel" Orientation="Horizontal" Margin="0,8,0,0"/>
+            </StackPanel>
         </GroupBox>
 
         <!-- ============ Справочник параметров -->

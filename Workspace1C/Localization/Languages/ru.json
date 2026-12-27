@@ -5374,6 +5374,12 @@
     "Dashboard.RunningCount": "Запущено: {0}",
     "Dashboard.StaleBackups": "Без свежих копий: {0}",
     "Dashboard.LowDisk": "Мало места ({0}): {1}",
-    "Dashboard.RefreshTooltip": "Нажмите, чтобы обновить сводку состояния (базы, запущенные сеансы, копии, диск)"
+    "Dashboard.RefreshTooltip": "Нажмите, чтобы обновить сводку состояния (базы, запущенные сеансы, копии, диск)",
+    "LaunchPreset.Label": "Пресеты:",
+    "LaunchPreset.Debug": "Отладка",
+    "LaunchPreset.TestClient": "Тест-клиент",
+    "LaunchPreset.NoDialogs": "Без диалогов",
+    "LaunchPreset.NoHwLic": "Без HASP",
+    "LaunchPreset.Execute": "Запуск .epf"
   }
 }
