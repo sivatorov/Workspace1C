@@ -17,7 +17,7 @@ public sealed class ThemeDefinitionTests
     {
         var themes = ThemeCatalog.BuiltIn;
 
-        Assert.Equal(8, themes.Count);
+        Assert.Equal(14, themes.Count);
 
         // Светлая.
         Assert.Equal("light", themes[0].Id);

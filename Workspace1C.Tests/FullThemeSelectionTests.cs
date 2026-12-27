@@ -65,9 +65,9 @@ public sealed class FullThemeSelectionTests
         // Задача 3: в каталоге 8 встроенных тем; порядок первых четырёх не меняется.
         var ids = ThemeCatalog.BuiltIn.Select(t => t.Id).ToList();
 
-        Assert.Equal(8, ThemeCatalog.BuiltIn.Count);
+        Assert.Equal(14, ThemeCatalog.BuiltIn.Count);
         Assert.Equal(new[] { "light", "dark", "blue", "green" }, ids.Take(4));
-        Assert.Equal(new[] { "material", "macos", "windowsxp", "glass" }, ids.Skip(4));
+        Assert.Equal(new[] { "material", "macos", "windowsxp", "glass", "nord", "dracula", "tokyo", "solarized", "emerald", "onec" }, ids.Skip(4));
     }
 
     [Fact]

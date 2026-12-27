@@ -401,6 +401,12 @@ public static class ThemeFeatureMap
         "macos" => "Theme.MacOS",
         "windowsxp" => "Theme.WindowsXp",
         "glass" => "Theme.Glass",
+        "nord" => "Theme.Nord",
+        "dracula" => "Theme.Dracula",
+        "tokyo" => "Theme.Tokyo",
+        "solarized" => "Theme.Solarized",
+        "emerald" => "Theme.Emerald",
+        "onec" => "Theme.OneC",
         _ => "Theme.Light"
     };
 

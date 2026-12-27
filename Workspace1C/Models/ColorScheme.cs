@@ -348,6 +348,107 @@ public class ColorScheme
         return scheme;
     }
 
+    /// <summary>Nord (Северная тёмная): спокойная скандинавская палитра с ледяным акцентом #88C0D0.</summary>
+    public static ColorScheme CreateNord()
+    {
+        var scheme = CreateAccent("Nord", "#88C0D0");
+        scheme.IsDark = true;
+        scheme.DarkColors["ContentBackgroundColor"] = "#2E3440";
+        scheme.DarkColors["CardBackgroundColor"] = "#3B4252";
+        scheme.DarkColors["InputBackgroundColor"] = "#434C5E";
+        scheme.DarkColors["SidebarColor"] = "#272C36";
+        scheme.DarkColors["SidebarHoverColor"] = "#3B4252";
+        scheme.DarkColors["BorderColor"] = "#4C566A";
+        scheme.DarkColors["TextPrimaryColor"] = "#ECEFF4";
+        scheme.DarkColors["TextSecondaryColor"] = "#D8DEE9";
+        scheme.DarkColors["TextOnAccentColor"] = "#1E222A";
+        return scheme;
+    }
+
+    /// <summary>Dracula: насыщенная тёмная палитра индиго с фиолетовым акцентом #BD93F9.</summary>
+    public static ColorScheme CreateDracula()
+    {
+        var scheme = CreateAccent("Dracula", "#BD93F9");
+        scheme.IsDark = true;
+        scheme.DarkColors["ContentBackgroundColor"] = "#21222C";
+        scheme.DarkColors["CardBackgroundColor"] = "#282A36";
+        scheme.DarkColors["InputBackgroundColor"] = "#343746";
+        scheme.DarkColors["SidebarColor"] = "#1B1C24";
+        scheme.DarkColors["SidebarHoverColor"] = "#343746";
+        scheme.DarkColors["BorderColor"] = "#44475A";
+        scheme.DarkColors["TextPrimaryColor"] = "#F8F8F2";
+        scheme.DarkColors["TextSecondaryColor"] = "#B8C0E0";
+        scheme.DarkColors["TextOnAccentColor"] = "#1B1C24";
+        return scheme;
+    }
+
+    /// <summary>Tokyo Night: глубокий ночной синий с мягким акцентом #7AA2F7.</summary>
+    public static ColorScheme CreateTokyoNight()
+    {
+        var scheme = CreateAccent("Tokyo Night", "#7AA2F7");
+        scheme.IsDark = true;
+        scheme.DarkColors["ContentBackgroundColor"] = "#1A1B26";
+        scheme.DarkColors["CardBackgroundColor"] = "#24283B";
+        scheme.DarkColors["InputBackgroundColor"] = "#2F3549";
+        scheme.DarkColors["SidebarColor"] = "#16161E";
+        scheme.DarkColors["SidebarHoverColor"] = "#292E42";
+        scheme.DarkColors["BorderColor"] = "#3B4261";
+        scheme.DarkColors["TextPrimaryColor"] = "#C0CAF5";
+        scheme.DarkColors["TextSecondaryColor"] = "#9AA5CE";
+        scheme.DarkColors["TextOnAccentColor"] = "#16161E";
+        return scheme;
+    }
+
+    /// <summary>Solarized Light: тёплая кремовая палитра для комфортной длительной работы днём.</summary>
+    public static ColorScheme CreateSolarizedLight()
+    {
+        var scheme = CreateAccent("Solarized Light", "#268BD2");
+        scheme.IsDark = false;
+        scheme.LightColors["ContentBackgroundColor"] = "#FDF6E3";
+        scheme.LightColors["CardBackgroundColor"] = "#EEE8D5";
+        scheme.LightColors["InputBackgroundColor"] = "#F7F0DC";
+        scheme.LightColors["SidebarColor"] = "#073642";
+        scheme.LightColors["SidebarHoverColor"] = "#0D4A59";
+        scheme.LightColors["BorderColor"] = "#D6CEB8";
+        scheme.LightColors["TextPrimaryColor"] = "#073642";
+        scheme.LightColors["TextSecondaryColor"] = "#586E75";
+        return scheme;
+    }
+
+    /// <summary>Изумрудная тёмная: глубокий графит с изумрудным акцентом #10B981.</summary>
+    public static ColorScheme CreateEmeraldDark()
+    {
+        var scheme = CreateAccent("Изумрудная тёмная", "#10B981");
+        scheme.IsDark = true;
+        scheme.DarkColors["ContentBackgroundColor"] = "#0F1716";
+        scheme.DarkColors["CardBackgroundColor"] = "#162220";
+        scheme.DarkColors["InputBackgroundColor"] = "#1E2E2B";
+        scheme.DarkColors["SidebarColor"] = "#0B1211";
+        scheme.DarkColors["SidebarHoverColor"] = "#1A2927";
+        scheme.DarkColors["BorderColor"] = "#28403C";
+        scheme.DarkColors["TextPrimaryColor"] = "#ECFDF5";
+        scheme.DarkColors["TextSecondaryColor"] = "#A7C4BE";
+        scheme.DarkColors["TextOnAccentColor"] = "#052E23";
+        return scheme;
+    }
+
+    /// <summary>1С:Классика: фирменная светлая палитра с тёплым золотистым акцентом #EAB308.</summary>
+    public static ColorScheme CreateOneCClassic()
+    {
+        var scheme = CreateAccent("1С:Классика", "#EAB308");
+        scheme.IsDark = false;
+        scheme.LightColors["ContentBackgroundColor"] = "#FFFDF5";
+        scheme.LightColors["CardBackgroundColor"] = "#FEF9E7";
+        scheme.LightColors["InputBackgroundColor"] = "#FFFFFF";
+        scheme.LightColors["SidebarColor"] = "#2C2416";
+        scheme.LightColors["SidebarHoverColor"] = "#3D321E";
+        scheme.LightColors["BorderColor"] = "#E7D9A8";
+        scheme.LightColors["TextPrimaryColor"] = "#1F2937";
+        scheme.LightColors["TextSecondaryColor"] = "#5C5340";
+        scheme.LightColors["TextOnAccentColor"] = "#1F2937";
+        return scheme;
+    }
+
     /// <summary>
     /// Создаёт схему с палитрами по умолчанию для обоих режимов. Параметр <paramref name="isDark"/>
     /// сохраняется только в устаревшем поле <see cref="IsDark"/> (для совместимости); сама схема

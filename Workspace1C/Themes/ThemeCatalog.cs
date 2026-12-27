@@ -28,7 +28,14 @@ public static class ThemeCatalog
         Create("material", "Material Design", false, ColorScheme.CreateMaterial(), WindowButtonStyle.Material, IconSet.Material, "#7C4DFF"),
         Create("macos", "macOS", false, ColorScheme.CreateMacOS(), WindowButtonStyle.MacOS, IconSet.MacOS, "#0A84FF"),
         Create("windowsxp", "Windows XP", false, ColorScheme.CreateWindowsXp(), WindowButtonStyle.WindowsXp, IconSet.WindowsXp, "#3B6EA5"),
-        Create("glass", "Glass", false, ColorScheme.CreateGlass(), WindowButtonStyle.Glass, IconSet.Glass, "#007AFF")
+        Create("glass", "Glass", false, ColorScheme.CreateGlass(), WindowButtonStyle.Glass, IconSet.Glass, "#007AFF"),
+        // Расширенная коллекция тем (v1.0.2.39): Nord, Dracula, Tokyo Night, Solarized Light, Изумрудная тёмная, 1С:Классика.
+        Create("nord", "Nord", true, ColorScheme.CreateNord(), WindowButtonStyle.Minimal, IconSet.Outline, "#88C0D0"),
+        Create("dracula", "Dracula", true, ColorScheme.CreateDracula(), WindowButtonStyle.Fluent, IconSet.Fluent, "#BD93F9"),
+        Create("tokyo", "Tokyo Night", true, ColorScheme.CreateTokyoNight(), WindowButtonStyle.MacOS, IconSet.MacOS, "#7AA2F7"),
+        Create("solarized", "Solarized Light", false, ColorScheme.CreateSolarizedLight(), WindowButtonStyle.Classic, IconSet.Outline, "#268BD2"),
+        Create("emerald", "Изумрудная тёмная", true, ColorScheme.CreateEmeraldDark(), WindowButtonStyle.Fluent, IconSet.Material, "#10B981"),
+        Create("onec", "1С:Классика", false, ColorScheme.CreateOneCClassic(), WindowButtonStyle.Classic, IconSet.Fluent, "#EAB308")
     };
 
     /// <summary>
