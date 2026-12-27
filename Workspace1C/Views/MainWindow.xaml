@@ -1468,10 +1468,14 @@
                                              рисует внутренний слой GroupHighlight, который начинается сразу после
                                              кнопки свернуть/развернуть (оформление 0.3.5.1). -->
                                         <Style TargetType="Border">
-                                            <Setter Property="Padding" Value="8,3"/>
+                                            <!-- Issue #222: правый Padding=0, чтобы полоса выделения группы
+                                                 заканчивалась на одном уровне с полосой выделения базы. -->
+                                            <Setter Property="Padding" Value="8,3,0,3"/>
+                                            <Setter Property="MinHeight" Value="32"/>
                                             <Style.Triggers>
                                                 <DataTrigger Binding="{Binding DataContext.CompactMode, RelativeSource={RelativeSource AncestorType=Window}}" Value="True">
-                                                    <Setter Property="Padding" Value="6,1"/>
+                                                    <Setter Property="Padding" Value="6,1,0,1"/>
+                                                    <Setter Property="MinHeight" Value="24"/>
                                                 </DataTrigger>
                                             </Style.Triggers>
                                         </Style>
@@ -1781,24 +1785,17 @@
                                     <Border.Style>
                                         <Style TargetType="Border">
                                             <Setter Property="Background" Value="Transparent"/>
-                                            <Setter Property="CornerRadius" Value="4"/>
-                                            <!-- Вертикальные отступы строки базы переехали в стиль:
-                                                 в компактном режиме DataTrigger уменьшает их так же,
-                                                 как у заголовка группы (там 6,1), а внутренняя структура
-                                                 строки сжимается отдельными DataTrigger ниже (иконки
-                                                 статуса/избранного/закрепления, бейджи тегов) и обходом
-                                                 ThemeManager.ApplyCompactTree (отступы и шрифты) —
-                                                 основная строка визуально опускается до высоты группы
-                                                 (issue #296). Обычный режим сохраняет прежние 0,3 / 0,1. -->
+                                            <Setter Property="CornerRadius" Value="6"/>
+                                            <!-- Issue #222: единая минимальная высота с группой (32 / 24)
+                                                 и hover на внутреннем слое подсветки, без выступа снизу. -->
                                             <Setter Property="Padding" Value="0,3"/>
                                             <Setter Property="Margin" Value="0,1"/>
+                                            <Setter Property="MinHeight" Value="32"/>
                                             <Style.Triggers>
-                                                <Trigger Property="IsMouseOver" Value="True">
-                                                    <Setter Property="Background" Value="{DynamicResource ItemHoverBrush}"/>
-                                                </Trigger>
                                                 <DataTrigger Binding="{Binding DataContext.CompactMode, RelativeSource={RelativeSource AncestorType=Window}}" Value="True">
                                                     <Setter Property="Padding" Value="0,1"/>
                                                     <Setter Property="Margin" Value="0,0"/>
+                                                    <Setter Property="MinHeight" Value="24"/>
                                                 </DataTrigger>
                                             </Style.Triggers>
                                         </Style>
@@ -1807,9 +1804,9 @@
                                          края (как оформление группы), начинается немного раньше значка «избранное»
                                          и рисуется позади содержимого. -->
                                     <Grid>
-                                        <!-- Слой подсветки выбранной базы -->
+                                        <!-- Слой подсветки выбранной базы (issue #222: тот же CornerRadius=6 и hover) -->
                                         <Border HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
-                                                CornerRadius="4">
+                                                CornerRadius="6">
                                             <Border.Margin>
                                                 <MultiBinding Converter="{StaticResource LevelToThickness}" ConverterParameter="base-hl">
                                                     <Binding Path="(controls:LeveledTreeView.Level)"
@@ -1820,6 +1817,9 @@
                                                 <Style TargetType="Border">
                                                     <Setter Property="Background" Value="Transparent"/>
                                                     <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding IsMouseOver, ElementName=InfobaseRowBorder}" Value="True">
+                                                            <Setter Property="Background" Value="{DynamicResource ItemHoverBrush}"/>
+                                                        </DataTrigger>
                                                         <!-- Мультивыделение (0.3.9.90): строка, помеченная Ctrl/Shift-кликом,
                                                              получает вторичный фон «для выделенных». Основное выделение
                                                              (TreeViewItem.IsSelected) объявлено ПОЗЖЕ и перекрывает его.
