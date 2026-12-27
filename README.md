@@ -1,6 +1,6 @@
 # Workspace 1C
 
-![Версия](https://img.shields.io/badge/Версия-1.0.2.33-1F6FEB) ![.NET](https://img.shields.io/badge/.NET-10-512BD4) ![Windows/WPF](https://img.shields.io/badge/Windows-WPF-4B8BBE) ![Linux/Avalonia](https://img.shields.io/badge/Linux-Avalonia%2011-8B5CF6) ![Лицензия](https://img.shields.io/badge/Лицензия-Open%20Source-success) [![Telegram](https://img.shields.io/badge/Telegram-@Workspace1C-26A5E4?logo=telegram&logoColor=white)](https://t.me/Workspace1C)
+![Версия](https://img.shields.io/badge/Версия-1.0.2.34-1F6FEB) ![.NET](https://img.shields.io/badge/.NET-10-512BD4) ![Windows/WPF](https://img.shields.io/badge/Windows-WPF-4B8BBE) ![Linux/Avalonia](https://img.shields.io/badge/Linux-Avalonia%2011-8B5CF6) ![Лицензия](https://img.shields.io/badge/Лицензия-Open%20Source-success) [![Telegram](https://img.shields.io/badge/Telegram-@Workspace1C-26A5E4?logo=telegram&logoColor=white)](https://t.me/Workspace1C)
 
 > **Кроссплатформенное десктопное приложение на .NET для управления информационными базами 1С:Предприятие 8.3**, заменяющее стандартный список баз 1С современным интерфейсом. Одна кодовая база собирается под обе ОС: **WPF** на Windows и **Avalonia 11** на Linux.
 
@@ -8,7 +8,18 @@
 
 **Workspace 1C** — новое название программы «Управление конфигурациями 1С». Возможности
 сохранены полностью, нумерация версий начата заново с **1.0.0.0** (последняя версия под
-прежним названием — 0.3.12.70); актуальная версия — **1.0.2.33**.
+прежним названием — 0.3.12.70); актуальная версия — **1.0.2.34**.
+
+### Что нового в 1.0.2.34
+
+- **Карточный режим (`Таблица | Карточки`) и быстрые фильтры:** адаптивная сетка карточек (WPF и Avalonia), сохранение прокрутки при переключении вида, `Ctrl/Shift` мультивыделение, Drag & Drop карточек между группами и быстрые фильтры по типу подключения (`Все` / `Файловые` / `Серверные` / `Веб`).
+- **Пользовательские иконки и цвета для баз:** 18 значков и 10 акцентных цветов с автоподбором — на карточках, в таблице, в правой панели и с быстрым выбором по клику.
+- **Доработанная вкладка «Темы» и мгновенное переключение:** карточки-превью тем, кнопки macOS слева в главном и дочерних окнах, кэширование словарей тем и атомарная подмена палитры и иконок.
+- **«Что заняло диск»:** режим «Вся система / все базы» без двойного учёта каталогов и кнопка «Очистка кэша…».
+- **Командный профиль (без паролей) и мини-дашборд:** экспорт/импорт групп, тегов, иконок и цветов в JSON; компактная сводка статуса в строке состояния.
+- **Кроссплатформенный `IbcmdRunner`:** работа с файловыми ИБ через `ibcmd` на Linux и Windows без COM (включая PRO-сравнение окружений на Linux).
+
+[Скачать для Windows и Linux](https://github.com/sivatorov/Workspace1C/releases/tag/v1.0.2.34) — Workspace1C.exe и Workspace1C-linux-x64.
 
 ### Что нового в 1.0.2.33
 

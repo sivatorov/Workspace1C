@@ -1765,7 +1765,8 @@ public partial class MainViewModel : ViewModelBase
 
     partial void OnTeamProfileImported()
     {
-        SaveAll();
+        SaveGroupsSilently();
+        SaveSilently();
         ApplyFilter();
         RefreshDashboardStatus();
     }

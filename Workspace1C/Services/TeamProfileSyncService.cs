@@ -90,8 +90,8 @@ public static class TeamProfileSyncService
 
     public static TeamProfileImportResult ImportFromFile(
         string path,
-        IList<Infobase> infobases,
-        IList<Group> groups)
+        IEnumerable<Infobase> infobases,
+        IEnumerable<Group> groups)
     {
         var json = File.ReadAllText(path, Encoding.UTF8);
         var bundle = Deserialize(json)
@@ -106,8 +106,8 @@ public static class TeamProfileSyncService
     /// </summary>
     public static TeamProfileImportResult ApplyBundle(
         TeamProfileBundle bundle,
-        IList<Infobase> infobases,
-        IList<Group> groups)
+        IEnumerable<Infobase> infobases,
+        IEnumerable<Group> groups)
     {
         if (bundle is null)
             throw new ArgumentNullException(nameof(bundle));

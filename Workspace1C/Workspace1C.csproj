@@ -59,10 +59,10 @@
          поэтому AssemblyVersion/FileVersion/Version ограничены 4 частями, а точная
          пользовательская версия «0.3.1.1» задаётся через InformationalVersion
          и выводится в заголовок окна. -->
-    <Version>1.0.2.33</Version>
-    <AssemblyVersion>1.0.2.33</AssemblyVersion>
-    <FileVersion>1.0.2.33</FileVersion>
-    <InformationalVersion>1.0.2.33</InformationalVersion>
+    <Version>1.0.2.34</Version>
+    <AssemblyVersion>1.0.2.34</AssemblyVersion>
+    <FileVersion>1.0.2.34</FileVersion>
+    <InformationalVersion>1.0.2.34</InformationalVersion>
     <!-- RID/SelfContained только при publish, чтобы обычный dotnet run/build не ломался -->
     <PublishReadyToRun>false</PublishReadyToRun>
     <DebugType>embedded</DebugType>
@@ -812,6 +812,8 @@
          Платформенные пакетные команды лежат отдельно: MainViewModel.BatchCommands.cs
          (#if WINDOWS, дефолтный глоб) и MainViewModel.Avalonia.BatchCommands.cs (ниже). -->
     <Compile Include="ViewModels\MainViewModel.Batch.cs" />
+    <Compile Include="ViewModels\MainViewModel.QuickFilters.cs" />
+    <Compile Include="ViewModels\MainViewModel.TeamAndDashboard.cs" />
     <!-- Пакетные операции мультивыделения (0.3.9.90, Avalonia/Linux): имя не совпадает
          с глобом *.Avalonia.cs, добавляется явно. -->
     <Compile Include="ViewModels\MainViewModel.Avalonia.BatchCommands.cs" />
