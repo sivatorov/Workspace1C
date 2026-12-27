@@ -395,13 +395,19 @@ namespace Workspace1C
             // «Действия» структурно невозможно.
             if (showFavorite)
             {
-                // Issue #228: цифра-индикатор Alt+N перенесена в правый край колонки «Название»,
-                // чтобы имена баз не прыгали по горизонтали.
+                // Issue #228: мини-индекс цифры в углу звезды (не сдвигает имена баз) + kbd-плашка Alt+N после имени.
+                var starCornerBadge = FavoriteSlotBadge(card, ib);
+                starCornerBadge.HorizontalAlignment = HorizontalAlignment.Right;
+                starCornerBadge.VerticalAlignment = VerticalAlignment.Bottom;
+                starCornerBadge.Margin = new Thickness(0, 0, -1, -1);
                 var favorite = RowMarkButton(card, ib, "IconFavorite", "FavoriteBrush",
                     nameof(Infobase.IsFavorite), () => ib.IsFavorite,
                     LocalizationManager.T("Main.ToggleFavoriteTooltip"), "ToggleFavoriteForCommand");
-                grid.Children.Add(favorite);
-                Grid.SetColumn(favorite, 2);
+                var favHost = new Grid { Width = 20, Height = 20, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+                favHost.Children.Add(favorite);
+                favHost.Children.Add(starCornerBadge);
+                grid.Children.Add(favHost);
+                Grid.SetColumn(favHost, 2);
             }
 
             if (showPin)
@@ -469,13 +475,7 @@ namespace Workspace1C
                 });
             }
 
-            // Issue #228: плашка номера избранного (Alt+N) в правом краю колонки «Название».
-            var favBadgeRight = FavoriteSlotBadge(card, ib);
-            favBadgeRight.HorizontalAlignment = HorizontalAlignment.Right;
-            favBadgeRight.VerticalAlignment = VerticalAlignment.Center;
-            favBadgeRight.Margin = new Thickness(4, 0, 6, 0);
-            grid.Children.Add(favBadgeRight);
-            Grid.SetColumn(favBadgeRight, NameRowColumn);
+            // Issue #228: kbd-плашка Alt+N размещается сразу после названия (см. nameRow ниже).
 
             void ApplyRowBaseIcon()
             {
@@ -646,6 +646,7 @@ namespace Workspace1C
             // повторный запуск Конфигуратора активирует открытое окно
             // (MainViewModel.Avalonia.Launch → TryActivateConfiguratorWindow).
             nameRow.Children.Add(name);
+            nameRow.Children.Add(BuildFavoriteKbdPill(card, ib));
             nameRow.Children.Add(runningIcons);
             content.Children.Add(nameRow);
 
@@ -981,6 +982,54 @@ namespace Workspace1C
         /// Номер слота Alt+N у избранной базы. Пусто, если слот не назначен:
         /// их девять, а избранных может быть больше.
         /// </summary>
+        /// <summary>Аккуратная kbd-плашка «Alt+N» сразу после названия базы (issue #228).</summary>
+        private Control BuildFavoriteKbdPill(InfobaseRowCard card, Infobase infobase)
+        {
+            var text = new TextBlock
+            {
+                FontSize = 10,
+                FontWeight = FontWeight.SemiBold,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            ThemeBrushes.Bind(text, TextBlock.ForegroundProperty, "TextSecondaryColorBrush");
+
+            var pill = new Border
+            {
+                CornerRadius = new CornerRadius(4),
+                Padding = new Thickness(5, 1),
+                Margin = new Thickness(7, 0, 0, 0),
+                BorderThickness = new Thickness(1),
+                VerticalAlignment = VerticalAlignment.Center,
+                Opacity = 0.88,
+                Child = text
+            };
+            ThemeBrushes.Bind(pill, Border.BackgroundProperty, "ContentBackgroundColorBrush");
+            ThemeBrushes.Bind(pill, Border.BorderBrushProperty, "BorderColorBrush");
+
+            void Apply()
+            {
+                var d = infobase.FavoriteHotkeyDisplay;
+                text.Text = string.IsNullOrEmpty(d) ? string.Empty : "Alt+" + d;
+                pill.IsVisible = infobase.IsFavorite && !string.IsNullOrEmpty(d);
+            }
+            Apply();
+
+            card.AddSubscription(() =>
+            {
+                void OnChanged(object? _, PropertyChangedEventArgs e)
+                {
+                    if (e.PropertyName is nameof(Infobase.FavoriteHotkeyDisplay)
+                        or nameof(Infobase.FavoriteHotkeyNumber)
+                        or nameof(Infobase.IsFavorite))
+                        Apply();
+                }
+                infobase.PropertyChanged += OnChanged;
+                return new ActionDisposable(() => infobase.PropertyChanged -= OnChanged);
+            });
+            return pill;
+        }
+
         private Control FavoriteSlotBadge(InfobaseRowCard card, Infobase infobase)
         {
             var text = new TextBlock

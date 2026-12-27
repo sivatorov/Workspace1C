@@ -2190,8 +2190,8 @@
                                                     Padding="0,0,2,0"
                                                     VerticalAlignment="Center"
                                                     ToolTip="{loc:Loc Main.ToggleFavoriteTooltip}">
-                                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                                    <materialDesign:PackIcon Kind="Star" VerticalAlignment="Center">
+                                                <Grid Width="18" Height="18" VerticalAlignment="Center">
+                                                    <materialDesign:PackIcon Kind="Star" HorizontalAlignment="Center" VerticalAlignment="Center">
                                                         <materialDesign:PackIcon.Style>
                                                             <Style TargetType="materialDesign:PackIcon" BasedOn="{StaticResource {x:Type materialDesign:PackIcon}}">
                                                                 <!-- В компактном режиме иконка избранного сжимается (issue #296);
@@ -2212,7 +2212,30 @@
                                                             </Style>
                                                         </materialDesign:PackIcon.Style>
                                                     </materialDesign:PackIcon>
-                                                </StackPanel>
+                                                    <!-- Мини-индекс цифры в правом нижнем углу звезды (0 лишних пикселей, имена не прыгают) -->
+                                                    <Border HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                                                            Margin="0,0,-1,-1" MinWidth="10" Height="10" CornerRadius="5" Padding="2,0"
+                                                            Background="{DynamicResource FavoriteBrush}">
+                                                        <Border.Style>
+                                                            <Style TargetType="Border">
+                                                                <Setter Property="Visibility" Value="Collapsed"/>
+                                                                <Style.Triggers>
+                                                                    <DataTrigger Binding="{Binding IsFavorite}" Value="True">
+                                                                        <Setter Property="Visibility" Value="Visible"/>
+                                                                    </DataTrigger>
+                                                                    <DataTrigger Binding="{Binding FavoriteHotkeyNumber}" Value="0">
+                                                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                                                    </DataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </Border.Style>
+                                                        <TextBlock Text="{Binding FavoriteHotkeyDisplay}"
+                                                                   FontSize="7.5" FontWeight="Bold"
+                                                                   Foreground="{DynamicResource FavoriteTextBrush}"
+                                                                   HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                                   LineHeight="9" LineStackingStrategy="BlockLineHeight"/>
+                                                    </Border>
+                                                </Grid>
                                             </Button>
                                             <!-- Закрепление (пин): действует на конкретную базу этой строки. -->
                                             <Button Command="{Binding DataContext.TogglePinForCommand, RelativeSource={RelativeSource AncestorType=Window}}"
@@ -2309,6 +2332,30 @@
                                             <TextBlock x:Name="NameText" Text="{Binding NameDisplay}" FontWeight="SemiBold" FontSize="{Binding DataContext.RowNameFontSize, RelativeSource={RelativeSource AncestorType=Window}}"
                                                        Foreground="{DynamicResource TextPrimaryBrush}" VerticalAlignment="Center"
                                                        TextTrimming="CharacterEllipsis"/>
+                                            <!-- Аккуратная kbd-плашка Alt+N сразу после названия базы (issue #228) -->
+                                            <Border VerticalAlignment="Center" Margin="7,0,0,0" CornerRadius="4" Padding="5,1"
+                                                    BorderThickness="1"
+                                                    BorderBrush="{DynamicResource BorderBrushColor}"
+                                                    Background="{DynamicResource ContentBackgroundBrush}"
+                                                    Opacity="0.88">
+                                                <Border.Style>
+                                                    <Style TargetType="Border">
+                                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding IsFavorite}" Value="True">
+                                                                <Setter Property="Visibility" Value="Visible"/>
+                                                            </DataTrigger>
+                                                            <DataTrigger Binding="{Binding FavoriteHotkeyNumber}" Value="0">
+                                                                <Setter Property="Visibility" Value="Collapsed"/>
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </Border.Style>
+                                                <TextBlock Text="{Binding FavoriteHotkeyDisplay, StringFormat=Alt+{0}}"
+                                                           FontSize="10" FontWeight="SemiBold"
+                                                           Foreground="{DynamicResource TextSecondaryBrush}"
+                                                           HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                            </Border>
                                             <!-- Индикатор «база сейчас запущена»: значки режимов после имени
                                              (монитор процессов 1С, MainViewModel.Running). Play — запущено
                                              1С:Предприятие, ключ — запущен Конфигуратор (WarningBrush);
@@ -2469,42 +2516,6 @@
                                                 </Border>
                                             </StackPanel>
                                         </StackPanel>
-
-                                        <!-- Issue #228: цифра-индикатор избранного (Alt+N) перенесена в правый край
-                                             колонки «Название», чтобы надписи имён баз не прыгали по горизонтали. -->
-                                        <Border Grid.Column="4" HorizontalAlignment="Right" VerticalAlignment="Center"
-                                                Margin="4,0,6,0" CornerRadius="4" Padding="4,0,4,1" Panel.ZIndex="2"
-                                                Background="{DynamicResource FavoriteBrush}">
-                                            <Border.Style>
-                                                <Style TargetType="Border">
-                                                    <Setter Property="MinWidth" Value="16"/>
-                                                    <Setter Property="Visibility" Value="Collapsed"/>
-                                                    <Style.Triggers>
-                                                        <DataTrigger Binding="{Binding DataContext.CompactMode, RelativeSource={RelativeSource AncestorType=Window}}" Value="True">
-                                                            <Setter Property="MinWidth" Value="14"/>
-                                                        </DataTrigger>
-                                                        <MultiDataTrigger>
-                                                            <MultiDataTrigger.Conditions>
-                                                                <Condition Binding="{Binding IsFavorite}" Value="True"/>
-                                                                <Condition Binding="{Binding FavoriteHotkeyNumber}" Value="0"/>
-                                                            </MultiDataTrigger.Conditions>
-                                                            <Setter Property="Visibility" Value="Collapsed"/>
-                                                        </MultiDataTrigger>
-                                                        <DataTrigger Binding="{Binding IsFavorite}" Value="True">
-                                                            <Setter Property="Visibility" Value="Visible"/>
-                                                        </DataTrigger>
-                                                        <DataTrigger Binding="{Binding FavoriteHotkeyNumber}" Value="0">
-                                                            <Setter Property="Visibility" Value="Collapsed"/>
-                                                        </DataTrigger>
-                                                    </Style.Triggers>
-                                                </Style>
-                                            </Border.Style>
-                                            <TextBlock Text="{Binding FavoriteHotkeyDisplay}"
-                                                       FontSize="{Binding DataContext.RowHotkeyFontSize, RelativeSource={RelativeSource AncestorType=Window}}" FontWeight="SemiBold"
-                                                       Foreground="{DynamicResource FavoriteTextBrush}"
-                                                       HorizontalAlignment="Center"
-                                                       VerticalAlignment="Center"/>
-                                        </Border>
 
                                         <!-- Ячейка «Версия платформы» (issue #250): растягивающийся прозрачный контейнер
                                              ловит двойной клик по ВСЕЙ ширине колонки, а не только по надписи. TextBlock
