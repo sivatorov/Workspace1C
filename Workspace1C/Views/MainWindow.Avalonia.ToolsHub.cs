@@ -21,6 +21,8 @@ namespace Workspace1C;
 /// </summary>
 public partial class MainWindow
 {
+    private string _avaloniaToolsHubSearchQuery = string.Empty;
+    private string _avaloniaToolsHubEdition = ToolsHubCatalog.FilterAll;
     private StackPanel? _avaloniaToolsHubScenariosHost;
     private Button? _avaloniaToolsFilterAllBtn;
     private Button? _avaloniaToolsFilterFreeBtn;
@@ -47,8 +49,10 @@ public partial class MainWindow
         };
         searchBox.TextChanged += (_, _) =>
         {
+            _avaloniaToolsHubSearchQuery = searchBox.Text ?? string.Empty;
             if (_vm is not null)
-                _vm.ToolsHubSearchText = searchBox.Text ?? string.Empty;
+                _vm.ToolsHubSearchText = _avaloniaToolsHubSearchQuery;
+            RebuildAvaloniaToolsHubCards();
         };
         Grid.SetColumn(searchBox, 0);
 
@@ -137,15 +141,18 @@ public partial class MainWindow
         };
         btn.Click += (_, _) =>
         {
+            _avaloniaToolsHubEdition = filterKey;
             if (_vm is not null)
                 _vm.ToolsHubEditionFilter = filterKey;
+            UpdateAvaloniaToolsFilterButtons();
+            RebuildAvaloniaToolsHubCards();
         };
         return btn;
     }
 
     private void UpdateAvaloniaToolsFilterButtons()
     {
-        var active = _vm?.ToolsHubEditionFilter ?? ToolsHubCatalog.FilterAll;
+        var active = _avaloniaToolsHubEdition;
         foreach (var btn in new[] { _avaloniaToolsFilterAllBtn, _avaloniaToolsFilterFreeBtn, _avaloniaToolsFilterProBtn })
         {
             if (btn is null) continue;
@@ -171,8 +178,8 @@ public partial class MainWindow
 
         var scenarios = ToolsHubCatalog.GetScenarios(
             isLinux: true,
-            search: _vm?.ToolsHubSearchText,
-            editionFilter: _vm?.ToolsHubEditionFilter);
+            search: _avaloniaToolsHubSearchQuery,
+            editionFilter: _avaloniaToolsHubEdition);
 
         if (scenarios.Count == 0)
         {

@@ -21,11 +21,16 @@ namespace Workspace1C;
 public partial class MainWindow
 {
     private bool _toolsHubInitialized;
+    private string _toolsHubSearchQuery = string.Empty;
+    private string _toolsHubEdition = ToolsHubCatalog.FilterAll;
     private TextBox? _toolsHubSearchBox;
+    private TextBlock? _toolsHubSearchPlaceholder;
     private StackPanel? _toolsHubScenariosHost;
     private Button? _toolsFilterAllBtn;
     private Button? _toolsFilterFreeBtn;
     private Button? _toolsFilterProBtn;
+
+    private MainViewModel? ResolveToolsHubVm() => DataContext as MainViewModel ?? _viewModel;
 
     private void InitializeToolsHub()
     {
@@ -33,16 +38,21 @@ public partial class MainWindow
             return;
         _toolsHubInitialized = true;
 
-        BuildToolsHubSkeleton();
-
-        if (DataContext is MainViewModel vm)
+        var vm = ResolveToolsHubVm();
+        if (vm is not null)
+        {
+            _toolsHubSearchQuery = vm.ToolsHubSearchText;
+            _toolsHubEdition = vm.ToolsHubEditionFilter;
             vm.PropertyChanged += OnToolsHubVmPropertyChanged;
+        }
+
+        BuildToolsHubSkeleton();
 
         ThemeManager.ThemeChanged += OnToolsHubThemeOrLangChanged;
         LocalizationManager.Instance.LanguageChanged += OnToolsHubLocaleChanged;
         Closed += (_, _) =>
         {
-            if (DataContext is MainViewModel vm2)
+            if (ResolveToolsHubVm() is { } vm2)
                 vm2.PropertyChanged -= OnToolsHubVmPropertyChanged;
             ThemeManager.ThemeChanged -= OnToolsHubThemeOrLangChanged;
             LocalizationManager.Instance.LanguageChanged -= OnToolsHubLocaleChanged;
@@ -57,17 +67,22 @@ public partial class MainWindow
             or nameof(MainViewModel.ToolsHubSearchText)
             or nameof(MainViewModel.ToolsHubEditionFilter))
         {
-            if (DataContext is MainViewModel vm && vm.IsListModeTools)
+            if (ResolveToolsHubVm() is { } vm)
             {
-                UpdateToolsHubFilterButtons();
-                RebuildToolsHubCards();
+                _toolsHubSearchQuery = vm.ToolsHubSearchText;
+                _toolsHubEdition = vm.ToolsHubEditionFilter;
+                if (vm.IsListModeTools)
+                {
+                    UpdateToolsHubFilterButtons();
+                    RebuildToolsHubCards();
+                }
             }
         }
     }
 
     private void OnToolsHubThemeOrLangChanged(object? sender, EventArgs e)
     {
-        if (DataContext is MainViewModel vm && vm.IsListModeTools)
+        if (ResolveToolsHubVm()?.IsListModeTools == true)
         {
             UpdateToolsHubFilterButtons();
             RebuildToolsHubCards();
@@ -122,6 +137,18 @@ public partial class MainWindow
         searchIcon.SetResourceReference(Shape.FillProperty, "TextSecondaryBrush");
         Grid.SetColumn(searchIcon, 0);
 
+        var searchBoxHost = new Grid();
+        _toolsHubSearchPlaceholder = new TextBlock
+        {
+            Text = LocalizationManager.T("ToolsHub.SearchPlaceholder"),
+            FontSize = 13,
+            VerticalAlignment = VerticalAlignment.Center,
+            IsHitTestVisible = false,
+            Opacity = 0.65,
+            Visibility = string.IsNullOrEmpty(_toolsHubSearchQuery) ? Visibility.Visible : Visibility.Collapsed
+        };
+        _toolsHubSearchPlaceholder.SetResourceReference(TextBlock.ForegroundProperty, "TextSecondaryBrush");
+
         _toolsHubSearchBox = new TextBox
         {
             Background = Brushes.Transparent,
@@ -129,17 +156,25 @@ public partial class MainWindow
             FontSize = 13,
             Padding = new Thickness(0, 5, 0, 5),
             VerticalContentAlignment = VerticalAlignment.Center,
-            Text = vm?.ToolsHubSearchText ?? string.Empty,
+            Text = _toolsHubSearchQuery,
             ToolTip = LocalizationManager.T("ToolsHub.SearchPlaceholder")
         };
         _toolsHubSearchBox.SetResourceReference(TextBox.ForegroundProperty, "TextPrimaryBrush");
         _toolsHubSearchBox.SetResourceReference(TextBox.CaretBrushProperty, "TextPrimaryBrush");
         _toolsHubSearchBox.TextChanged += (_, _) =>
         {
-            if (DataContext is MainViewModel m)
-                m.ToolsHubSearchText = _toolsHubSearchBox.Text ?? string.Empty;
+            _toolsHubSearchQuery = _toolsHubSearchBox.Text ?? string.Empty;
+            if (_toolsHubSearchPlaceholder is not null)
+                _toolsHubSearchPlaceholder.Visibility = string.IsNullOrEmpty(_toolsHubSearchQuery)
+                    ? Visibility.Visible
+                    : Visibility.Collapsed;
+            if (ResolveToolsHubVm() is { } m)
+                m.ToolsHubSearchText = _toolsHubSearchQuery;
+            RebuildToolsHubCards();
         };
-        Grid.SetColumn(_toolsHubSearchBox, 1);
+        searchBoxHost.Children.Add(_toolsHubSearchPlaceholder);
+        searchBoxHost.Children.Add(_toolsHubSearchBox);
+        Grid.SetColumn(searchBoxHost, 1);
 
         var clearSearchBtn = new Button
         {
@@ -160,7 +195,7 @@ public partial class MainWindow
         Grid.SetColumn(clearSearchBtn, 2);
 
         searchInner.Children.Add(searchIcon);
-        searchInner.Children.Add(_toolsHubSearchBox);
+        searchInner.Children.Add(searchBoxHost);
         searchInner.Children.Add(clearSearchBtn);
         searchBorder.Child = searchInner;
         Grid.SetColumn(searchBorder, 0);
@@ -211,8 +246,11 @@ public partial class MainWindow
         btn.Template = CreateRoundedButtonTemplate(6);
         btn.Click += (_, _) =>
         {
-            if (DataContext is MainViewModel vm)
+            _toolsHubEdition = filterKey;
+            if (ResolveToolsHubVm() is { } vm)
                 vm.ToolsHubEditionFilter = filterKey;
+            UpdateToolsHubFilterButtons();
+            RebuildToolsHubCards();
         };
         return btn;
     }
@@ -240,7 +278,7 @@ public partial class MainWindow
 
     private void UpdateToolsHubFilterButtons()
     {
-        var active = (DataContext as MainViewModel)?.ToolsHubEditionFilter ?? ToolsHubCatalog.FilterAll;
+        var active = _toolsHubEdition;
         foreach (var btn in new[] { _toolsFilterAllBtn, _toolsFilterFreeBtn, _toolsFilterProBtn })
         {
             if (btn is null) continue;
@@ -264,11 +302,10 @@ public partial class MainWindow
             return;
         _toolsHubScenariosHost.Children.Clear();
 
-        var vm = DataContext as MainViewModel;
         var scenarios = ToolsHubCatalog.GetScenarios(
             isLinux: false,
-            search: vm?.ToolsHubSearchText,
-            editionFilter: vm?.ToolsHubEditionFilter);
+            search: _toolsHubSearchQuery,
+            editionFilter: _toolsHubEdition);
 
         if (scenarios.Count == 0)
         {
@@ -362,8 +399,7 @@ public partial class MainWindow
         card.MouseLeave += (_, _) => card.SetResourceReference(Border.BorderBrushProperty, "BorderBrushColor");
         card.MouseLeftButtonUp += (_, _) =>
         {
-            if (DataContext is MainViewModel vm)
-                vm.ExecuteToolHubItem(item);
+            ResolveToolsHubVm()?.ExecuteToolHubItem(item);
         };
 
         var root = new Grid();
