@@ -108,7 +108,8 @@ public sealed class DiskUsageTests : IDisposable
 
         var byKey = snapshot.Items.ToDictionary(i => i.Key);
         Assert.Equal(500L, byKey[DiskUsageCollector.CacheIbKey].Bytes);
-        Assert.Equal(900L, byKey[DiskUsageCollector.CacheRootsKey].Bytes);
+        // Issue #223: «Прочие корни кэша» не дублируют кэш выбранной базы (900 - 500 = 400).
+        Assert.Equal(400L, byKey[DiskUsageCollector.CacheRootsKey].Bytes);
         Assert.Equal(512L, byKey[DiskUsageCollector.JournalKey].Bytes);
         Assert.Equal(4096L, byKey[DiskUsageCollector.CopiesKey].Bytes);
         // Temp содержит только каталог приложения (1024 байт): обе строки равны ему.
