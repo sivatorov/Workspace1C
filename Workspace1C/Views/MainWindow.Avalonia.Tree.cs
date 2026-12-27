@@ -304,14 +304,20 @@ namespace Workspace1C
             var button = new Button
             {
                 Content = chip,
-                Margin = new Thickness(2, 0),
+                Margin = new Thickness(1, 0),
+                Padding = new Thickness(0),
+                Width = UiMetrics.Scaled(20),
+                Height = UiMetrics.Scaled(20),
                 MinWidth = 0,
                 MinHeight = 0,
-                HorizontalAlignment = HorizontalAlignment.Left,
+                HorizontalAlignment = HorizontalAlignment.Center,
                 VerticalAlignment = VerticalAlignment.Center,
+                HorizontalContentAlignment = HorizontalAlignment.Center,
+                VerticalContentAlignment = VerticalAlignment.Center,
                 CommandParameter = group
             };
-            button.Styled(Themes.ControlThemes.IconButton);
+            // Issue #224: компактная тема RowActionChipButton для кнопок папок (без 32×32 IconButton).
+            button.Styled(Themes.ControlThemes.RowActionChipButton);
             ToolTip.SetTip(button, tooltip);
             // Команда живёт во вьюмодели, а контекстом строки служит узел группы.
             button.Bind(Button.CommandProperty, new Binding(commandPath) { Source = _vm });

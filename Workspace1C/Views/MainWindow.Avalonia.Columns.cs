@@ -51,7 +51,7 @@ namespace Workspace1C
         /// При ширине 28 плашка вылезала в колонку булавки и накладывалась
         /// на её значок (issue #300).
         /// </summary>
-        private static double FavoriteColumnWidth => 40;
+        private static double FavoriteColumnWidth => 22;
 
         /// <summary>
         /// Ведущая колонка на месте прежних кнопок групп во всех трёх сетках
@@ -63,7 +63,7 @@ namespace Workspace1C
             => (_vm?.ShowExpandCollapseButtons ?? true) ? 24 : 0;
 
         /// <summary>Ширина колонки булавки «закреплено» в заголовке и в строке базы.</summary>
-        private static double PinColumnWidth => 26;
+        private static double PinColumnWidth => 20;
 
         /// <summary>
         /// Ширина фиксированной колонки «Действия» в заголовке и в строке базы.
