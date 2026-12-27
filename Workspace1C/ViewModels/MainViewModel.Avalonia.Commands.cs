@@ -173,7 +173,12 @@ public partial class MainViewModel : ViewModelBase
         SortGroupsDescendingCommand = new RelayCommand(() => SortGroups(false));
         SynchronizeWithIbasesCommand = new RelayCommand(SynchronizeWithIbases);
         ToggleThemeCommand = new RelayCommand(ToggleTheme);
-        ToggleCompactCommand = new RelayCommand(() => ApplyCompactMode(!CompactMode));
+        ToggleCompactCommand = new RelayCommand(() =>
+        {
+            var next = !CompactMode;
+            CompactMode = next;
+            ApplyCompactMode(next);
+        });
         ToggleRightPanelDetailsCommand = new RelayCommand(() => ShowRightPanelDetails = !ShowRightPanelDetails);
         ToggleSessionLaunchPanelCommand = new RelayCommand(() => ShowSessionLaunchPanel = !ShowSessionLaunchPanel);
         // Скрепка «Текущей сессии» (issue #156, S2): только runtime-состояние.
