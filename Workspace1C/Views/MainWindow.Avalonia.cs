@@ -1193,6 +1193,9 @@ namespace Workspace1C
                 ItemSpacing = 2
             };
 
+            // Переключатель вида списка: Таблица / Карточки.
+            panel.Children.Add(BuildViewModeSwitch());
+
             // Развернуть и свернуть группы, сортировка групп, показ тегов в строках.
             panel.Children.Add(BuildGroupToolbar());
             panel.Children.Add(CommandPanelSeparator());
@@ -2322,9 +2325,15 @@ namespace Workspace1C
             var listWithBar = new Grid();
             listWithBar.ColumnDefinitions.Add(new ColumnDefinition(new GridLength(1, GridUnitType.Star)));
             listWithBar.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Auto));
+            listArea.Bind(Control.IsVisibleProperty, new Binding(nameof(MainViewModel.IsTableView)));
+            _listVerticalBar.Bind(Control.IsVisibleProperty, new Binding(nameof(MainViewModel.IsTableView)));
             Grid.SetColumn(_listVerticalBar, 1);
             listWithBar.Children.Add(listArea);
             listWithBar.Children.Add(_listVerticalBar);
+            var cardsHost = BuildCardsViewHost();
+            Grid.SetColumn(cardsHost, 0);
+            Grid.SetColumnSpan(cardsHost, 2);
+            listWithBar.Children.Add(cardsHost);
 
             // Левая колонка: свой фон и правая граница, внутреннее поле 12,0,0,12.
             // Верхнего отступа нет: панель поиска (BuildTopBar) лежит внутри левой

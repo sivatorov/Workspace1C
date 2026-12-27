@@ -242,6 +242,9 @@ namespace Workspace1C
             // Подвал строки состояния: версия приложения и ссылки обновления (issue #116).
             InitializeFooterUpdateState();
 
+            // Карточный режим отображения списка баз (MainWindow.Cards.cs).
+            InitializeCardsView();
+
             // issue #340 (0.3.9.308): файл диагностики trace.json (или legacy
             // menuclose_trace.json при его наличии) создаётся при КАЖДОМ старте — startup-
             // запись пишется вне зависимости от действий пользователя (в 0.3.9.306 файл
@@ -1967,6 +1970,41 @@ namespace Workspace1C
                 Converters.IconKeyToGeometryConverter.ResolveGeometry("GlyphWindowRestore");
             CloseGlyphPath.Data =
                 Converters.IconKeyToGeometryConverter.ResolveGeometry("GlyphWindowClose");
+
+            ApplyTitleBarMacOsPlacement();
+        }
+
+        /// <summary>
+        /// В теме macOS переносит кнопки управления окном («светофор») на левую сторону
+        /// в порядке «Закрыть → Свернуть → Развернуть»; в остальных темах возвращает их
+        /// направо в порядке «Свернуть → Развернуть → Закрыть».
+        /// </summary>
+        private void ApplyTitleBarMacOsPlacement()
+        {
+            if (TitleBarButtonsPanel is null || MinimizeButton is null || MaximizeButton is null || CloseButton is null)
+                return;
+
+            var isMac = Themes.ThemeManager.CurrentWindowButtonStyle == Themes.WindowButtonStyle.MacOS;
+            Grid.SetColumn(TitleBarButtonsPanel, isMac ? 0 : 2);
+            if (isMac)
+                TitleBarButtonsPanel.Margin = new Thickness(10, 0, 8, 0);
+            else
+                TitleBarButtonsPanel.ClearValue(FrameworkElement.MarginProperty);
+
+            var expected = isMac
+                ? new UIElement[] { CloseButton, MinimizeButton, MaximizeButton }
+                : new UIElement[] { MinimizeButton, MaximizeButton, CloseButton };
+
+            bool orderMatches = TitleBarButtonsPanel.Children.Count == expected.Length
+                && ReferenceEquals(TitleBarButtonsPanel.Children[0], expected[0])
+                && ReferenceEquals(TitleBarButtonsPanel.Children[1], expected[1])
+                && ReferenceEquals(TitleBarButtonsPanel.Children[2], expected[2]);
+            if (!orderMatches)
+            {
+                TitleBarButtonsPanel.Children.Clear();
+                foreach (var btn in expected)
+                    TitleBarButtonsPanel.Children.Add(btn);
+            }
         }
 
         /// <summary>

@@ -425,6 +425,32 @@
                         </DockPanel>
                     </StackPanel>
                 </GroupBox>
+
+                <!-- Оформление базы: иконка и цвет значка -->
+                <GroupBox Margin="4,6,4,4" VerticalAlignment="Top">
+                    <GroupBox.Header>
+                        <StackPanel Orientation="Horizontal">
+                            <materialDesign:PackIcon Kind="PaletteOutline" Width="16" Height="16" Margin="0,0,8,0" VerticalAlignment="Center" Foreground="{DynamicResource AccentBrush}"/>
+                            <TextBlock Text="{loc:Loc Connection.GroupAppearance}" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </GroupBox.Header>
+                    <StackPanel>
+                        <DockPanel Margin="0,0,0,8">
+                            <Border x:Name="BaseIconPreviewBorder" DockPanel.Dock="Left"
+                                    Width="40" Height="40" CornerRadius="10" Margin="0,0,10,0"/>
+                            <Button DockPanel.Dock="Right" Content="{loc:Loc BaseIcon.AutoReset}"
+                                    Click="OnResetBaseIcon_Click" Style="{DynamicResource SecondaryButton}"
+                                    Padding="10,4" VerticalAlignment="Center"/>
+                            <StackPanel VerticalAlignment="Center">
+                                <TextBlock x:Name="BaseIconPreviewTitle" FontWeight="SemiBold" FontSize="12.5"/>
+                                <TextBlock Text="{loc:Loc BaseIcon.Hint}" FontSize="11"
+                                           Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap"/>
+                            </StackPanel>
+                        </DockPanel>
+                        <WrapPanel x:Name="BaseIconGrid" Orientation="Horizontal" Margin="0,0,0,8"/>
+                        <WrapPanel x:Name="BaseColorGrid" Orientation="Horizontal"/>
+                    </StackPanel>
+                </GroupBox>
                 </StackPanel>
                 </ScrollViewer>
             </TabItem>

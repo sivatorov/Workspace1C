@@ -112,6 +112,7 @@ public partial class MainViewModel : ViewModelBase
     private bool _showRunningOnly;
 
     private bool _showTags = true;
+    private string _baseListViewMode = BaseListViewModes.Default;
     private bool _showVersionColumn = true;
     private bool _showConfigurationColumn = true;
     private bool _showConfigurationVersionColumn = true;
@@ -556,6 +557,7 @@ public partial class MainViewModel : ViewModelBase
         _showPinnedButton = settings.ShowPinnedButton;
         _showTags = settings.ShowTags;
         _showTagFilterPanel = settings.ShowTagFilterPanel;
+        _baseListViewMode = BaseListViewModes.Normalize(settings.BaseListViewMode);
         _allowMultipleInstances = settings.AllowMultipleInstances;
         // issue #116: режим обновления (миграция из старых флагов уже выполнена
         // в AppSettings.NormalizeForLoad).

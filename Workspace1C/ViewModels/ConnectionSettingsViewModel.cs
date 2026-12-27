@@ -19,6 +19,8 @@ public class ConnectionSettingsViewModel : ViewModelBase
     private string _name = string.Empty;
     private string _group = string.Empty;
     private string _description = string.Empty;
+    private string _icon = string.Empty;
+    private string _iconColor = string.Empty;
     private string _configurationName = string.Empty;
     private string _configurationVersion = string.Empty;
     private string _platformVersion = string.Empty;
@@ -318,6 +320,20 @@ public class ConnectionSettingsViewModel : ViewModelBase
     {
         get => _description;
         set => SetProperty(ref _description, value);
+    }
+
+    /// <summary>Ключ пользовательской иконки базы (пусто — автоподбор по конфигурации).</summary>
+    public string Icon
+    {
+        get => _icon;
+        set => SetProperty(ref _icon, value ?? string.Empty);
+    }
+
+    /// <summary>Пользовательский цвет иконки базы (hex, пусто — цвет по умолчанию).</summary>
+    public string IconColor
+    {
+        get => _iconColor;
+        set => SetProperty(ref _iconColor, value ?? string.Empty);
     }
 
     /// <summary>Версия платформы.</summary>
@@ -1358,6 +1374,8 @@ public class ConnectionSettingsViewModel : ViewModelBase
             Group = infobase.Group;
             SelectedGroup = FindGroupByPath(infobase.Group);
             Description = infobase.Description;
+            Icon = infobase.Icon;
+            IconColor = infobase.IconColor;
             PlatformVersion = infobase.PlatformVersion;
             ConfigurationName = infobase.ConfigurationName;
             ConfigurationVersion = infobase.ConfigurationVersion;
@@ -1555,6 +1573,8 @@ public class ConnectionSettingsViewModel : ViewModelBase
         infobase.Name = Name;
         infobase.Group = Group;
         infobase.Description = Description;
+        infobase.Icon = Icon ?? string.Empty;
+        infobase.IconColor = IconColor ?? string.Empty;
         infobase.PlatformVersion = PlatformVersion;
         infobase.ConfigurationName = ConfigurationName;
         infobase.ConfigurationVersion = ConfigurationVersion;

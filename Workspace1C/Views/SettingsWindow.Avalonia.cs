@@ -4855,6 +4855,10 @@ namespace Workspace1C
                     var themeId = theme.Id;
                     card.Tapped += (_, _) =>
                     {
+                        // Сбрасываем ручные переопределения в «По теме», чтобы выбор
+                        // полноценной темы сразу применял её иконки и стиль кнопок окна.
+                        if (ThemeManager.IconSetOverride is not null || ThemeManager.WindowButtonStyleOverride is not null)
+                            _viewModel.ApplyThemeOverrides(string.Empty, string.Empty);
                         // Предпросмотр темы: применяем без сохранения (issue #378).
                         _viewModel.PreviewFullTheme(themeId);
                         // Редактор палитры и предпросмотр показывают цвета выбранной темы.

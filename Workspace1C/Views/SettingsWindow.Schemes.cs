@@ -167,8 +167,56 @@ namespace Workspace1C
                 Child = windowButtons
             };
 
+            // Мини-превью интерфейса темы: фон + две мини-карточки, чтобы сразу был виден контраст.
+            var miniCards = new Grid { Margin = new Thickness(0, 6, 0, 6) };
+            miniCards.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            miniCards.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(6) });
+            miniCards.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+
+            Border MakeMiniCard(bool highlighted)
+            {
+                var line1 = new Border
+                {
+                    Height = 4,
+                    Width = 38,
+                    CornerRadius = new CornerRadius(2),
+                    HorizontalAlignment = HorizontalAlignment.Left,
+                    Background = text,
+                    Opacity = 0.75,
+                    Margin = new Thickness(0, 0, 0, 3)
+                };
+                var line2 = new Border
+                {
+                    Height = 3,
+                    Width = 26,
+                    CornerRadius = new CornerRadius(1.5),
+                    HorizontalAlignment = HorizontalAlignment.Left,
+                    Background = text,
+                    Opacity = 0.35
+                };
+                var miniStack = new StackPanel();
+                miniStack.Children.Add(line1);
+                miniStack.Children.Add(line2);
+                return new Border
+                {
+                    CornerRadius = new CornerRadius(4),
+                    Padding = new Thickness(5, 4, 5, 4),
+                    Background = HexBrush(colors.Card),
+                    BorderBrush = highlighted ? accent : HexBrush(colors.Border),
+                    BorderThickness = new Thickness(highlighted ? 1.5 : 1),
+                    Child = miniStack
+                };
+            }
+
+            var mc1 = MakeMiniCard(highlighted: true);
+            Grid.SetColumn(mc1, 0);
+            miniCards.Children.Add(mc1);
+            var mc2 = MakeMiniCard(highlighted: false);
+            Grid.SetColumn(mc2, 2);
+            miniCards.Children.Add(mc2);
+
             // Палитра: акцент, карточка, текст.
-            var swatches = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 8, 0, 6) };
+            var swatches = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 6) };
             foreach (var hex in new[] { colors.Accent, colors.Card, colors.Text })
             {
                 swatches.Children.Add(new Border
@@ -193,7 +241,7 @@ namespace Workspace1C
             {
                 caption.Children.Add(new PackIcon
                 {
-                    Kind = PackIconKind.Check,
+                    Kind = PackIconKind.CheckCircle,
                     Width = 14,
                     Height = 14,
                     Foreground = accent,
@@ -204,12 +252,15 @@ namespace Workspace1C
             caption.Children.Add(new TextBlock
             {
                 Text = name,
+                FontSize = 12.5,
                 Foreground = text,
                 FontWeight = FontWeights.SemiBold,
+                TextTrimming = TextTrimming.CharacterEllipsis,
                 VerticalAlignment = VerticalAlignment.Center
             });
 
             var body = new StackPanel { Margin = new Thickness(8, 0, 8, 8) };
+            body.Children.Add(miniCards);
             body.Children.Add(swatches);
             body.Children.Add(icons);
             body.Children.Add(caption);
@@ -219,8 +270,8 @@ namespace Workspace1C
 
             var card = new Border
             {
-                Width = 168,
-                CornerRadius = new CornerRadius(8),
+                Width = 176,
+                CornerRadius = new CornerRadius(9),
                 Background = HexBrush(colors.Background),
                 BorderBrush = selected ? accent : HexBrush(colors.Border),
                 BorderThickness = new Thickness(selected ? 2.5 : 1),
@@ -232,8 +283,17 @@ namespace Workspace1C
             {
                 VisualTree = new FrameworkElementFactory(typeof(ContentPresenter))
             };
+            // Важно: сбрасываем Style/Height/MinHeight, иначе неявный стиль Button из
+            // MaterialDesign (Height=32) сплющивает карточку темы до высоты шапки!
             var button = new Button
             {
+                Style = null,
+                Height = double.NaN,
+                MinHeight = 0,
+                Padding = new Thickness(0),
+                VerticalAlignment = VerticalAlignment.Top,
+                HorizontalContentAlignment = HorizontalAlignment.Stretch,
+                VerticalContentAlignment = VerticalAlignment.Stretch,
                 Content = card,
                 Template = template,
                 Margin = new Thickness(0, 0, 10, 10),
@@ -366,6 +426,12 @@ namespace Workspace1C
         {
             if (_settings is null)
                 return;
+
+            // Сбрасываем ручные переопределения иконок и кнопок окна в «По теме»
+            // БЕЗ лишнего события ThemeChanged — единый вызов PreviewFullTheme ниже
+            // применит и цвета, и иконки, и кнопки окна за один проход.
+            if (ThemeManager.IconSetOverride is not null || ThemeManager.WindowButtonStyleOverride is not null)
+                ThemeManager.SetOverrides(string.Empty, string.Empty);
 
             // Применяем полноценную тему БЕЗ записи в AppSettings (persist:false).
             _viewModel.PreviewFullTheme(id);

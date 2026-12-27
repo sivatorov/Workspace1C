@@ -144,6 +144,7 @@ namespace Workspace1C
             // на запуск не влиял (двойной клик использует ResolveDoubleClickAction), поэтому его
             // комбобокс убран из окна свойств базы.
             InitDoubleClickActionCombo();
+            InitBaseIconPicker();
 
             // Issue #355: начальная вкладка окна (например, «Платформа» при открытии
             // двойным кликом по колонкам «Конфигурация»/«№ релиза» списка баз).
@@ -157,6 +158,13 @@ namespace Workspace1C
         /// </summary>
         private void OnViewModelPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
         {
+            if (e.PropertyName == nameof(ConnectionSettingsViewModel.Icon)
+                || e.PropertyName == nameof(ConnectionSettingsViewModel.IconColor)
+                || e.PropertyName == nameof(ConnectionSettingsViewModel.Name)
+                || e.PropertyName == nameof(ConnectionSettingsViewModel.ConfigurationName))
+            {
+                RefreshBaseIconPicker();
+            }
             if (e.PropertyName == nameof(ConnectionSettingsViewModel.Password))
                 SyncPasswordBoxFromViewModel();
             else if (e.PropertyName == nameof(ConnectionSettingsViewModel.RepositoryPassword))
@@ -1004,6 +1012,143 @@ namespace Workspace1C
         {
             var win = new ScriptScenariosWindow { Owner = this };
             win.ShowDialog();
+        }
+
+        // ---- Выбор иконки и цвета информационной базы ----
+
+        private void InitBaseIconPicker()
+        {
+            RefreshBaseIconPicker();
+        }
+
+        private void OnResetBaseIcon_Click(object sender, RoutedEventArgs e)
+        {
+            _viewModel.Icon = string.Empty;
+            _viewModel.IconColor = string.Empty;
+            RefreshBaseIconPicker();
+        }
+
+        private void RefreshBaseIconPicker()
+        {
+            if (BaseIconGrid is null || BaseColorGrid is null || BaseIconPreviewBorder is null)
+                return;
+
+            var isDark = string.Equals(Themes.ThemeManager.CurrentTheme, Themes.ThemeManager.DarkThemeName, StringComparison.Ordinal);
+            var previewBase = new Infobase
+            {
+                Name = _viewModel.Name,
+                ConfigurationName = _viewModel.ConfigurationName,
+                Icon = _viewModel.Icon,
+                IconColor = _viewModel.IconColor,
+                Connection = new ConnectionSettings { Type = _viewModel.ConnectionType }
+            };
+            var resolved = CardIconResolver.Resolve(previewBase);
+
+            BaseIconPreviewBorder.Background = ParseCardBrush(isDark ? resolved.DarkBackgroundHex : resolved.LightBackgroundHex);
+            BaseIconPreviewBorder.Child = new System.Windows.Shapes.Path
+            {
+                Data = Geometry.Parse(resolved.SvgPathData),
+                Fill = ParseCardBrush(isDark ? resolved.DarkForegroundHex : resolved.LightForegroundHex),
+                Width = 22,
+                Height = 22,
+                Stretch = Stretch.Uniform,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+
+            var selectedOption = CardIconResolver.Catalog.FirstOrDefault(
+                o => string.Equals(o.Key, _viewModel.Icon, StringComparison.OrdinalIgnoreCase));
+            BaseIconPreviewTitle.Text = selectedOption is not null
+                ? LocalizationManager.T(selectedOption.LabelKey)
+                : LocalizationManager.T("BaseIcon.AutoLabel");
+
+            BaseIconGrid.Children.Clear();
+            foreach (var opt in CardIconResolver.Catalog)
+            {
+                var option = opt;
+                var isSelected = string.Equals(_viewModel.Icon, option.Key, StringComparison.OrdinalIgnoreCase);
+                var desc = !string.IsNullOrWhiteSpace(_viewModel.IconColor)
+                    ? CardIconResolver.ApplyCustomColor(option.Descriptor, _viewModel.IconColor)
+                    : option.Descriptor;
+
+                var btn = new Button
+                {
+                    Width = 34,
+                    Height = 34,
+                    Margin = new Thickness(0, 0, 5, 5),
+                    Padding = new Thickness(0),
+                    Cursor = Cursors.Hand,
+                    Focusable = false,
+                    ToolTip = LocalizationManager.T(option.LabelKey),
+                    Background = ParseCardBrush(isDark ? desc.DarkBackgroundHex : desc.LightBackgroundHex),
+                    BorderThickness = new Thickness(isSelected ? 2 : 1),
+                    Content = new System.Windows.Shapes.Path
+                    {
+                        Data = Geometry.Parse(desc.SvgPathData),
+                        Fill = ParseCardBrush(isDark ? desc.DarkForegroundHex : desc.LightForegroundHex),
+                        Width = 17,
+                        Height = 17,
+                        Stretch = Stretch.Uniform
+                    }
+                };
+                btn.SetResourceReference(Button.BorderBrushProperty, isSelected ? "AccentBrush" : "BorderBrushColor");
+                btn.Click += (_, _) =>
+                {
+                    _viewModel.Icon = string.Equals(_viewModel.Icon, option.Key, StringComparison.OrdinalIgnoreCase)
+                        ? string.Empty
+                        : option.Key;
+                };
+                BaseIconGrid.Children.Add(btn);
+            }
+
+            BaseColorGrid.Children.Clear();
+            foreach (var preset in CardIconResolver.ColorPresets)
+            {
+                var colorOpt = preset;
+                var isSelected = string.Equals(_viewModel.IconColor, colorOpt.Hex, StringComparison.OrdinalIgnoreCase);
+                var isAuto = string.IsNullOrEmpty(colorOpt.Hex);
+
+                var swatch = new Button
+                {
+                    Width = isAuto ? 46 : 24,
+                    Height = 24,
+                    Margin = new Thickness(0, 0, 6, 4),
+                    Padding = new Thickness(0),
+                    Cursor = Cursors.Hand,
+                    Focusable = false,
+                    ToolTip = LocalizationManager.T(colorOpt.LabelKey),
+                    BorderThickness = new Thickness(isSelected ? 2.5 : 1),
+                    Background = isAuto
+                        ? (TryFindResource("ContentBackgroundBrush") as Brush ?? Brushes.Transparent)
+                        : ParseCardBrush(colorOpt.Hex),
+                    Content = isAuto
+                        ? new TextBlock
+                        {
+                            Text = LocalizationManager.T("BaseIcon.AutoReset"),
+                            FontSize = 10.5,
+                            HorizontalAlignment = HorizontalAlignment.Center,
+                            VerticalAlignment = VerticalAlignment.Center
+                        }
+                        : null
+                };
+                swatch.SetResourceReference(Button.BorderBrushProperty, isSelected ? "AccentBrush" : "BorderBrushColor");
+                swatch.Click += (_, _) => _viewModel.IconColor = colorOpt.Hex;
+                BaseColorGrid.Children.Add(swatch);
+            }
+        }
+
+        private static SolidColorBrush ParseCardBrush(string hex)
+        {
+            try
+            {
+                var b = new SolidColorBrush((Color)ColorConverter.ConvertFromString(hex));
+                b.Freeze();
+                return b;
+            }
+            catch
+            {
+                return Brushes.Transparent;
+            }
         }
     }
 }

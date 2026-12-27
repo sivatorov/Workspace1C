@@ -839,8 +839,174 @@ namespace Workspace1C
             tagsContent.Children.Add(addRow);
 
             var tagsGroup = Group("IconTagMultiple", "Connection.GroupTags", tagsContent);
+            var appearanceGroup = BuildBaseIconGroup();
 
-            return new StackPanel { Children = { baseGroup, tagsGroup } };
+            return new StackPanel { Children = { baseGroup, tagsGroup, appearanceGroup } };
+        }
+
+        /// <summary>Строит блок выбора иконки и цвета акцента информационной базы.</summary>
+        private Control BuildBaseIconGroup()
+        {
+            var previewBorder = new Border
+            {
+                Width = 40,
+                Height = 40,
+                CornerRadius = new CornerRadius(10),
+                Margin = new Thickness(0, 0, 10, 0),
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            var previewTitle = new TextBlock { FontWeight = FontWeight.SemiBold, FontSize = 12.5 };
+            var previewHint = new TextBlock
+            {
+                Text = LocalizationManager.T("BaseIcon.Hint"),
+                FontSize = 11,
+                TextWrapping = TextWrapping.Wrap
+            };
+            ThemeBrushes.Bind(previewHint, TextBlock.ForegroundProperty, "TextSecondaryColorBrush");
+
+            var autoBtn = new Button
+            {
+                Content = LocalizationManager.T("BaseIcon.AutoReset"),
+                Padding = new Thickness(10, 4),
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            autoBtn.Click += (_, _) =>
+            {
+                _viewModel.Icon = string.Empty;
+                _viewModel.IconColor = string.Empty;
+            };
+
+            var topRow = new DockPanel { Margin = new Thickness(0, 0, 0, 8) };
+            DockPanel.SetDock(previewBorder, Dock.Left);
+            DockPanel.SetDock(autoBtn, Dock.Right);
+            topRow.Children.Add(previewBorder);
+            topRow.Children.Add(autoBtn);
+            topRow.Children.Add(new StackPanel
+            {
+                VerticalAlignment = VerticalAlignment.Center,
+                Children = { previewTitle, previewHint }
+            });
+
+            var iconGrid = new WrapPanel { Orientation = Orientation.Horizontal, ItemSpacing = 5, LineSpacing = 5, Margin = new Thickness(0, 0, 0, 8) };
+            var colorGrid = new WrapPanel { Orientation = Orientation.Horizontal, ItemSpacing = 6, LineSpacing = 4 };
+
+            void RefreshPicker()
+            {
+                var isDark = string.Equals(ThemeManager.CurrentTheme, ThemeManager.DarkThemeName, StringComparison.Ordinal);
+                var previewBase = new Infobase
+                {
+                    Name = _viewModel.Name,
+                    ConfigurationName = _viewModel.ConfigurationName,
+                    Icon = _viewModel.Icon,
+                    IconColor = _viewModel.IconColor,
+                    Connection = new ConnectionSettings { Type = _viewModel.ConnectionType }
+                };
+                var resolved = CardIconResolver.Resolve(previewBase);
+
+                previewBorder.Background = new SolidColorBrush(Color.Parse(isDark ? resolved.DarkBackgroundHex : resolved.LightBackgroundHex));
+                previewBorder.Child = new Avalonia.Controls.Shapes.Path
+                {
+                    Data = Geometry.Parse(resolved.SvgPathData),
+                    Fill = new SolidColorBrush(Color.Parse(isDark ? resolved.DarkForegroundHex : resolved.LightForegroundHex)),
+                    Width = 22,
+                    Height = 22,
+                    Stretch = Stretch.Uniform,
+                    HorizontalAlignment = HorizontalAlignment.Center,
+                    VerticalAlignment = VerticalAlignment.Center
+                };
+
+                var selectedOpt = System.Linq.Enumerable.FirstOrDefault(
+                    CardIconResolver.Catalog,
+                    o => string.Equals(o.Key, _viewModel.Icon, StringComparison.OrdinalIgnoreCase));
+                previewTitle.Text = selectedOpt is not null
+                    ? LocalizationManager.T(selectedOpt.LabelKey)
+                    : LocalizationManager.T("BaseIcon.AutoLabel");
+
+                iconGrid.Children.Clear();
+                foreach (var opt in CardIconResolver.Catalog)
+                {
+                    var option = opt;
+                    var isSelected = string.Equals(_viewModel.Icon, option.Key, StringComparison.OrdinalIgnoreCase);
+                    var desc = !string.IsNullOrWhiteSpace(_viewModel.IconColor)
+                        ? CardIconResolver.ApplyCustomColor(option.Descriptor, _viewModel.IconColor)
+                        : option.Descriptor;
+
+                    var btn = new Button
+                    {
+                        Width = 34,
+                        Height = 34,
+                        Padding = new Thickness(0),
+                        CornerRadius = new CornerRadius(8),
+                        Cursor = new Cursor(StandardCursorType.Hand),
+                        Background = new SolidColorBrush(Color.Parse(isDark ? desc.DarkBackgroundHex : desc.LightBackgroundHex)),
+                        BorderThickness = new Thickness(isSelected ? 2 : 1),
+                        HorizontalContentAlignment = HorizontalAlignment.Center,
+                        VerticalContentAlignment = VerticalAlignment.Center,
+                        Content = new Avalonia.Controls.Shapes.Path
+                        {
+                            Data = Geometry.Parse(desc.SvgPathData),
+                            Fill = new SolidColorBrush(Color.Parse(isDark ? desc.DarkForegroundHex : desc.LightForegroundHex)),
+                            Width = 17,
+                            Height = 17,
+                            Stretch = Stretch.Uniform
+                        }
+                    };
+                    ThemeBrushes.Bind(btn, Button.BorderBrushProperty, isSelected ? "AccentBrush" : "BorderColorBrush");
+                    ToolTip.SetTip(btn, LocalizationManager.T(option.LabelKey));
+                    btn.Click += (_, _) =>
+                    {
+                        _viewModel.Icon = string.Equals(_viewModel.Icon, option.Key, StringComparison.OrdinalIgnoreCase)
+                            ? string.Empty
+                            : option.Key;
+                    };
+                    iconGrid.Children.Add(btn);
+                }
+
+                colorGrid.Children.Clear();
+                foreach (var preset in CardIconResolver.ColorPresets)
+                {
+                    var colorOpt = preset;
+                    var isSelected = string.Equals(_viewModel.IconColor, colorOpt.Hex, StringComparison.OrdinalIgnoreCase);
+                    var isAuto = string.IsNullOrEmpty(colorOpt.Hex);
+
+                    var swatch = new Button
+                    {
+                        Width = isAuto ? 46 : 24,
+                        Height = 24,
+                        Padding = new Thickness(0),
+                        CornerRadius = new CornerRadius(6),
+                        Cursor = new Cursor(StandardCursorType.Hand),
+                        BorderThickness = new Thickness(isSelected ? 2.5 : 1),
+                        HorizontalContentAlignment = HorizontalAlignment.Center,
+                        VerticalContentAlignment = VerticalAlignment.Center,
+                        Content = isAuto ? new TextBlock { Text = LocalizationManager.T("BaseIcon.AutoReset"), FontSize = 10.5 } : null
+                    };
+                    if (isAuto)
+                        ThemeBrushes.Bind(swatch, Button.BackgroundProperty, "ContentBackgroundColorBrush");
+                    else
+                        swatch.Background = new SolidColorBrush(Color.Parse(colorOpt.Hex));
+
+                    ThemeBrushes.Bind(swatch, Button.BorderBrushProperty, isSelected ? "AccentBrush" : "BorderColorBrush");
+                    ToolTip.SetTip(swatch, LocalizationManager.T(colorOpt.LabelKey));
+                    swatch.Click += (_, _) => _viewModel.IconColor = colorOpt.Hex;
+                    colorGrid.Children.Add(swatch);
+                }
+            }
+
+            _viewModel.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName is nameof(ConnectionSettingsViewModel.Icon)
+                    or nameof(ConnectionSettingsViewModel.IconColor)
+                    or nameof(ConnectionSettingsViewModel.Name)
+                    or nameof(ConnectionSettingsViewModel.ConfigurationName))
+                {
+                    RefreshPicker();
+                }
+            };
+            RefreshPicker();
+
+            var body = new StackPanel { Children = { topRow, iconGrid, colorGrid } };
+            return Group("IconTheme", "Connection.GroupAppearance", body);
         }
 
         /// <summary>Перестраивает чипы тегов базы (issue #283).</summary>

@@ -131,6 +131,7 @@ namespace Workspace1C.Themes
                 // реальной смене варианта, иначе после переключения Light/Dark остаётся
                 // подложка от прошлой темы.
                 ApplyWindowButtonStyle();
+                IconSetState.Instance.NotifyThemeChanged();
                 ThemeChanged?.Invoke(null, EventArgs.Empty);
             }
         }
@@ -183,6 +184,7 @@ namespace Workspace1C.Themes
             CurrentIconSet = ThemeFeatureMap.EffectiveIconSet(theme, IconSetOverride);
             ApplyWindowButtonStyle();
             ApplyIconSet();
+            IconSetState.Instance.NotifyThemeChanged();
             ThemeChanged?.Invoke(null, EventArgs.Empty);
         }
 
@@ -207,6 +209,7 @@ namespace Workspace1C.Themes
             ApplyScheme(CurrentFullTheme.Scheme);
             ApplyWindowButtonStyle();
             ApplyIconSet();
+            IconSetState.Instance.NotifyThemeChanged();
             ThemeChanged?.Invoke(null, EventArgs.Empty);
         }
 
@@ -275,40 +278,59 @@ namespace Workspace1C.Themes
         /// (IconKeyToGeometryConverter) читает этот ресурс и для Outline ищет ключ с
         /// суффиксом ".Outline", при отсутствии — бесшовный fallback на Fluent (Задача 5).
         /// </summary>
+        private static ResourceDictionary? _activeIconOverridesDict;
+        private static IconSet? _lastAppliedIconSet;
+
         private static void ApplyIconSet()
         {
             var app = Application.Current;
             if (app is null)
                 return;
-            app.Resources[ThemeFeatureMap.IconSetNameKey] = ThemeFeatureMap.IconSetId(CurrentIconSet);
 
-            // Живое переключение (0.3.12.60): базовые ключи (IconAdd, GlyphWindowClose, …)
-            // переопределяются в собственных ресурсах приложения геометрией активного набора —
-            // все DynamicResource-потребители перерисовываются сразу. Прежние переопределения
-            // снимаются, поэтому возврат к Fluent восстанавливает словарь Icons.xaml.
-            foreach (var key in AppliedIconOverrides)
-                app.Resources.Remove(key);
-            AppliedIconOverrides.Clear();
+            // Быстрый выход: при переключении Светлая ↔ Тёмная набор иконок не меняется
+            // (оба Fluent) — избегаем перестройки ресурсов иконок вовсе.
+            if (_lastAppliedIconSet == CurrentIconSet && _activeIconOverridesDict is not null)
+            {
+                IconSetState.Instance.Current = CurrentIconSet;
+                return;
+            }
+
+            // Собираем все переопределения набора иконок в ОДИН словарь и заменяем его
+            // в MergedDictionaries атомарно (1 уведомление WPF вместо 100–200 поштучных
+            // Remove/Add в app.Resources, которые тормозили переключение на секунды).
+            var nextDict = new ResourceDictionary();
+            nextDict[ThemeFeatureMap.IconSetNameKey] = ThemeFeatureMap.IconSetId(CurrentIconSet);
+
             foreach (var pair in ThemeFeatureMap.IconOverrides(CurrentIconSet, BaseIconKeys(app),
                          key => app.TryFindResource(key) is not null))
             {
                 if (app.TryFindResource(pair.Value) is { } resource)
-                {
-                    app.Resources[pair.Key] = resource;
-                    AppliedIconOverrides.Add(pair.Key);
-                }
+                    nextDict[pair.Key] = resource;
             }
 
-            // «Блик» поверх иконок (Windows XP) и уведомление привязок PackIcon/конвертеров.
             var gloss = ThemeFeatureMap.IconGloss(CurrentIconSet);
-            app.Resources[ThemeFeatureMap.IconGlossBrushKey] = gloss is { } g
+            nextDict[ThemeFeatureMap.IconGlossBrushKey] = gloss is { } g
                 ? CreateGlossBrush(g.Top, g.Bottom, g.Stop)
                 : Brushes.Transparent;
+
+            var merged = app.Resources.MergedDictionaries;
+            if (_activeIconOverridesDict is not null)
+            {
+                var idx = merged.IndexOf(_activeIconOverridesDict);
+                if (idx >= 0)
+                    merged[idx] = nextDict;
+                else
+                    merged.Add(nextDict);
+            }
+            else
+            {
+                merged.Add(nextDict);
+            }
+
+            _activeIconOverridesDict = nextDict;
+            _lastAppliedIconSet = CurrentIconSet;
             IconSetState.Instance.Current = CurrentIconSet;
         }
-
-        /// <summary>Ключи, переопределённые последним <see cref="ApplyIconSet"/>.</summary>
-        private static readonly List<string> AppliedIconOverrides = new();
 
         private static List<string>? _baseIconKeys;
 
@@ -1211,7 +1233,11 @@ namespace Workspace1C.Themes
             if (string.IsNullOrWhiteSpace(hex) || !TryParseColor(hex, out _))
                 return;
             if (TryParseColor(ColorScheme.ContrastTextHex(hex), out var color))
-                dict[brushKey] = new SolidColorBrush(color);
+            {
+                var brush = new SolidColorBrush(color);
+                brush.Freeze();
+                dict[brushKey] = brush;
+            }
         }
 
         /// <summary>
@@ -1231,7 +1257,11 @@ namespace Workspace1C.Themes
                 && !string.Equals(customHex.Trim(), "#FFFFFF", StringComparison.OrdinalIgnoreCase);
             var chosen = ColorScheme.ResolveTextOnAccentHex(isCustom ? customHex : null, accentHex);
             if (TryParseColor(chosen, out var color))
-                dict["TextOnAccentBrush"] = new SolidColorBrush(color);
+            {
+                var brush = new SolidColorBrush(color);
+                brush.Freeze();
+                dict["TextOnAccentBrush"] = brush;
+            }
         }
 
         private static bool TryParseColor(string hex, out Color color)

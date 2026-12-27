@@ -58,6 +58,7 @@
         <conv:DoubleToGridLengthConverter x:Key="DoubleToGridLength"/>
         <conv:GroupColorConverter x:Key="GroupColorConverter"/>
         <conv:GroupTextColorConverter x:Key="GroupTextColorConverter"/>
+        <conv:BaseTableIconConverter x:Key="BaseTableIconConverter"/>
         <conv:BooleanToGridLengthConverter x:Key="BoolToGridLen"/>
         <conv:ColumnVisibilityConverter x:Key="ColumnVis"/>
         <!-- Аудит UI, пункт P0-3: минимум ширины колонки по её заголовку. Скрытая
@@ -235,8 +236,9 @@
                     </Style.Triggers>
                 </Style>
             </Border.Style>
-            <Grid>
+            <Grid x:Name="TitleBarGrid">
                 <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="*"/>
                     <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
@@ -244,7 +246,7 @@
                 <!-- Иконка и заголовок программы. Левый отступ — общая метрика шапки
                      (issue #179), задаётся Margin'ом панели, а не Padding'ом полосы:
                      так главное окно и диалоги строятся по одним правилам. -->
-                <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                <StackPanel x:Name="TitleBarBrandPanel" Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                     <StackPanel.Style>
                         <Style TargetType="StackPanel">
                             <Setter Property="Margin">
@@ -281,7 +283,7 @@
                      WindowChromeMetrics.WindowButtonSpacing (0 — вплотную), которую
                      применяет WindowChromeHelper.ApplyWindowButtonSpacing; локальных
                      отступов у кнопок нет (issue #179, уточнение 7OH 1.0.1.136). -->
-                <StackPanel x:Name="TitleBarButtonsPanel" Grid.Column="1"
+                <StackPanel x:Name="TitleBarButtonsPanel" Grid.Column="2"
                             Orientation="Horizontal" VerticalAlignment="Center">
                     <!-- Единый правый отступ группы кнопок (issue #179, 1.0.1.130): тот же,
                          что у диалогов (WindowChromeHelper.BuildTitleBar). Задаётся Margin'ом
@@ -657,6 +659,85 @@
                             BorderBrush="{DynamicResource BorderBrushColor}"
                             BorderThickness="0,0,0,1">
                         <WrapPanel x:Name="CommandPanelStack" Orientation="Horizontal" VerticalAlignment="Center">
+                            <!-- Переключатель вида списка: Таблица / Карточки -->
+                            <Border x:Name="ViewModeSwitchBorder"
+                                    CornerRadius="8" Padding="2" Margin="0,0,6,0"
+                                    Background="{DynamicResource BackgroundBrush}"
+                                    BorderBrush="{DynamicResource BorderBrushColor}"
+                                    BorderThickness="1" VerticalAlignment="Center">
+                                <StackPanel Orientation="Horizontal">
+                                    <RadioButton x:Name="TableViewToggle"
+                                                 GroupName="BaseListViewModeSwitch"
+                                                 IsChecked="{Binding IsTableView, Mode=TwoWay}"
+                                                 ToolTip="{loc:Loc Main.ViewTableTooltip}"
+                                                 Cursor="Hand" Focusable="False">
+                                        <RadioButton.Template>
+                                            <ControlTemplate TargetType="RadioButton">
+                                                <Border x:Name="Pill" CornerRadius="6" Padding="8,4" Background="Transparent">
+                                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                        <materialDesign:PackIcon x:Name="Icon" Kind="Table" Width="15" Height="15"
+                                                                                 VerticalAlignment="Center" Margin="0,0,5,0"
+                                                                                 Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                                        <TextBlock x:Name="Label" Text="{loc:Loc Main.ViewTable}"
+                                                                   FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center"
+                                                                   Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                                    </StackPanel>
+                                                </Border>
+                                                <ControlTemplate.Triggers>
+                                                    <Trigger Property="IsChecked" Value="True">
+                                                        <Setter TargetName="Pill" Property="Background" Value="{DynamicResource AccentBrush}"/>
+                                                        <Setter TargetName="Icon" Property="Foreground" Value="{DynamicResource PrimaryDarkBrush}"/>
+                                                        <Setter TargetName="Label" Property="Foreground" Value="{DynamicResource PrimaryDarkBrush}"/>
+                                                    </Trigger>
+                                                    <MultiTrigger>
+                                                        <MultiTrigger.Conditions>
+                                                            <Condition Property="IsChecked" Value="False"/>
+                                                            <Condition Property="IsMouseOver" Value="True"/>
+                                                        </MultiTrigger.Conditions>
+                                                        <Setter TargetName="Pill" Property="Background" Value="{DynamicResource HoverBrush}"/>
+                                                        <Setter TargetName="Label" Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
+                                                    </MultiTrigger>
+                                                </ControlTemplate.Triggers>
+                                            </ControlTemplate>
+                                        </RadioButton.Template>
+                                    </RadioButton>
+                                    <RadioButton x:Name="CardsViewToggle"
+                                                 GroupName="BaseListViewModeSwitch"
+                                                 IsChecked="{Binding IsCardsView, Mode=TwoWay}"
+                                                 ToolTip="{loc:Loc Main.ViewCardsTooltip}"
+                                                 Cursor="Hand" Focusable="False">
+                                        <RadioButton.Template>
+                                            <ControlTemplate TargetType="RadioButton">
+                                                <Border x:Name="Pill" CornerRadius="6" Padding="8,4" Background="Transparent">
+                                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                        <materialDesign:PackIcon x:Name="Icon" Kind="ViewGridOutline" Width="15" Height="15"
+                                                                                 VerticalAlignment="Center" Margin="0,0,5,0"
+                                                                                 Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                                        <TextBlock x:Name="Label" Text="{loc:Loc Main.ViewCards}"
+                                                                   FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center"
+                                                                   Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                                    </StackPanel>
+                                                </Border>
+                                                <ControlTemplate.Triggers>
+                                                    <Trigger Property="IsChecked" Value="True">
+                                                        <Setter TargetName="Pill" Property="Background" Value="{DynamicResource AccentBrush}"/>
+                                                        <Setter TargetName="Icon" Property="Foreground" Value="{DynamicResource PrimaryDarkBrush}"/>
+                                                        <Setter TargetName="Label" Property="Foreground" Value="{DynamicResource PrimaryDarkBrush}"/>
+                                                    </Trigger>
+                                                    <MultiTrigger>
+                                                        <MultiTrigger.Conditions>
+                                                            <Condition Property="IsChecked" Value="False"/>
+                                                            <Condition Property="IsMouseOver" Value="True"/>
+                                                        </MultiTrigger.Conditions>
+                                                        <Setter TargetName="Pill" Property="Background" Value="{DynamicResource HoverBrush}"/>
+                                                        <Setter TargetName="Label" Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
+                                                    </MultiTrigger>
+                                                </ControlTemplate.Triggers>
+                                            </ControlTemplate>
+                                        </RadioButton.Template>
+                                    </RadioButton>
+                                </StackPanel>
+                            </Border>
                             <!-- Управление группами: развернуть/свернуть все, сортировка, отображение тегов.
                                  Видно при группировке списка (ShowExpandCollapseButtons). -->
                             <Button Command="{Binding ExpandAllGroupsCommand}"
@@ -809,6 +890,7 @@
                              правый конец не уходит за край окна. Вертикаль отключена (Disabled), иначе
                              контент мерялся бы бесконечной высотой и ломал виртуализацию дерева. -->
                         <ScrollViewer x:Name="DbListScroll" Grid.Column="0"
+                                      Visibility="{Binding IsTableView, Converter={StaticResource BoolToVis}}"
                                       Background="{DynamicResource CardBackgroundBrush}"
                                       HorizontalScrollBarVisibility="Auto"
                                       VerticalScrollBarVisibility="Disabled"
@@ -2076,42 +2158,66 @@
                                                     </materialDesign:PackIcon.Style>
                                                 </materialDesign:PackIcon>
                                             </Button>
-                                            <!-- Иконка статуса базы: тип подключения (файловая / веб-сервер /
-                                                 клиент-серверная). Недоступная база показывается той же иконкой
-                                                 типа, но красным цветом (issue #289). Цвет зависит от статуса:
-                                                 янтарный — файловая, синий — веб, фиолетовый — клиент-сервер,
-                                                 красный — недоступна, серый — идёт проверка доступности. -->
-                                            <Path Stretch="Uniform" Margin="0,0,6,0"
-                                                  VerticalAlignment="Center"
-                                                  ToolTip="{Binding StatusDisplay}">
-                                                <Path.Data>
-                                                    <!-- Набор иконок темы (0.3.12.60): привязка к IconSetState перерисовывает иконку при смене темы. -->
-                                                    <MultiBinding Converter="{StaticResource IconKeyToGeometryConverter}">
-                                                        <Binding Path="StatusIconKey"/>
-                                                        <Binding Path="Current" Source="{x:Static themes:IconSetState.Instance}"/>
-                                                    </MultiBinding>
-                                                </Path.Data>
-                                                <Path.Style>
-                                                    <!-- Иконка статуса базы в компактном режиме сжимается (issue #296):
-                                                         14 → 12, как в строке группы. ThemeManager.ApplyCompactTree трогает
-                                                         отступы и шрифты, но не размеры иконок. -->
-                                                    <Style TargetType="Path">
-                                                        <Setter Property="Width" Value="14"/>
-                                                        <Setter Property="Height" Value="14"/>
+                                            <!-- Цветной значок базы (пользовательский или автоподбор по конфигурации) -->
+                                            <Border CornerRadius="5" Margin="0,0,6,0" VerticalAlignment="Center"
+                                                    ToolTip="{Binding StatusDisplay}">
+                                                <Border.Style>
+                                                    <Style TargetType="Border">
+                                                        <Setter Property="Width" Value="20"/>
+                                                        <Setter Property="Height" Value="20"/>
                                                         <Style.Triggers>
                                                             <DataTrigger Binding="{Binding DataContext.CompactMode, RelativeSource={RelativeSource AncestorType=Window}}" Value="True">
-                                                                <Setter Property="Width" Value="12"/>
-                                                                <Setter Property="Height" Value="12"/>
+                                                                <Setter Property="Width" Value="16"/>
+                                                                <Setter Property="Height" Value="16"/>
                                                             </DataTrigger>
                                                         </Style.Triggers>
                                                     </Style>
-                                                </Path.Style>
-                                                <Path.Fill>
-                                                    <MultiBinding Converter="{StaticResource GroupColorConverter}">
-                                                        <Binding Path="StatusColorHex"/>
+                                                </Border.Style>
+                                                <Border.Background>
+                                                    <MultiBinding Converter="{StaticResource BaseTableIconConverter}" ConverterParameter="Background">
+                                                        <Binding/>
+                                                        <Binding Path="Icon"/>
+                                                        <Binding Path="IconColor"/>
+                                                        <Binding Path="Name"/>
+                                                        <Binding Path="ConfigurationName"/>
+                                                        <Binding Path="ThemeVersion" Source="{x:Static themes:IconSetState.Instance}"/>
                                                     </MultiBinding>
-                                                </Path.Fill>
-                                            </Path>
+                                                </Border.Background>
+                                                <Path Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                                    <Path.Style>
+                                                        <Style TargetType="Path">
+                                                            <Setter Property="Width" Value="12"/>
+                                                            <Setter Property="Height" Value="12"/>
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding DataContext.CompactMode, RelativeSource={RelativeSource AncestorType=Window}}" Value="True">
+                                                                    <Setter Property="Width" Value="10"/>
+                                                                    <Setter Property="Height" Value="10"/>
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </Path.Style>
+                                                    <Path.Data>
+                                                        <MultiBinding Converter="{StaticResource BaseTableIconConverter}" ConverterParameter="Geometry">
+                                                            <Binding/>
+                                                            <Binding Path="Icon"/>
+                                                            <Binding Path="IconColor"/>
+                                                            <Binding Path="Name"/>
+                                                            <Binding Path="ConfigurationName"/>
+                                                            <Binding Path="ThemeVersion" Source="{x:Static themes:IconSetState.Instance}"/>
+                                                        </MultiBinding>
+                                                    </Path.Data>
+                                                    <Path.Fill>
+                                                        <MultiBinding Converter="{StaticResource BaseTableIconConverter}" ConverterParameter="Foreground">
+                                                            <Binding/>
+                                                            <Binding Path="Icon"/>
+                                                            <Binding Path="IconColor"/>
+                                                            <Binding Path="Name"/>
+                                                            <Binding Path="ConfigurationName"/>
+                                                            <Binding Path="ThemeVersion" Source="{x:Static themes:IconSetState.Instance}"/>
+                                                        </MultiBinding>
+                                                    </Path.Fill>
+                                                </Path>
+                                            </Border>
                                             <TextBlock x:Name="NameText" Text="{Binding NameDisplay}" FontWeight="SemiBold" FontSize="{Binding DataContext.RowNameFontSize, RelativeSource={RelativeSource AncestorType=Window}}"
                                                        Foreground="{DynamicResource TextPrimaryBrush}" VerticalAlignment="Center"
                                                        TextTrimming="CharacterEllipsis"/>
@@ -2936,6 +3042,16 @@
                         <ScrollBar x:Name="ListVerticalBar" Grid.Column="1" Orientation="Vertical"
                                    Minimum="0" Maximum="0" ViewportSize="0"
                                    SmallChange="24" LargeChange="100" Visibility="Hidden"/>
+
+                        <!-- Карточный режим отображения списка информационных баз -->
+                        <ScrollViewer x:Name="CardsViewScroll" Grid.Column="0" Grid.ColumnSpan="2"
+                                      Visibility="{Binding IsCardsView, Converter={StaticResource BoolToVis}}"
+                                      Background="{DynamicResource ContentBackgroundBrush}"
+                                      HorizontalScrollBarVisibility="Disabled"
+                                      VerticalScrollBarVisibility="Auto"
+                                      Padding="14,12,18,14">
+                            <StackPanel x:Name="CardsRootPanel" Orientation="Vertical"/>
+                        </ScrollViewer>
                     
                 </Grid>
                 </Grid>
@@ -3010,10 +3126,18 @@
                             </StackPanel.Style>
 
                             <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
-                                <materialDesign:PackIcon Kind="Database" Width="28" Height="28"
-                                                         Foreground="{DynamicResource AccentBrush}"
-                                                         Margin="0,0,10,0" VerticalAlignment="Center"/>
-                                <StackPanel>
+                                <Button x:Name="RightPanelBaseIconButton"
+                                        Width="40" Height="40" Padding="0" Margin="0,0,10,0"
+                                        Background="Transparent" BorderThickness="0"
+                                        VerticalAlignment="Center" Cursor="Hand" Focusable="False"
+                                        ToolTip="{loc:Loc Main.CardQuickIconTooltip}"
+                                        Click="OnRightPanelBaseIcon_Click">
+                                    <Border x:Name="RightPanelBaseIconBorder" Width="40" Height="40" CornerRadius="10">
+                                        <Path x:Name="RightPanelBaseIconPath" Width="21" Height="21" Stretch="Uniform"
+                                              HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    </Border>
+                                </Button>
+                                <StackPanel VerticalAlignment="Center">
                                     <TextBlock Text="{Binding SelectedInfobase.Name}" FontSize="15" FontWeight="SemiBold"
                                                Foreground="{DynamicResource TextPrimaryBrush}" TextWrapping="Wrap"/>
                                     <TextBlock FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,2,0,0">

@@ -29,6 +29,8 @@ public static class InfobaseEditor
         target.Id = result.Id;
         target.Name = result.Name;
         target.Group = result.Group;
+        target.Icon = result.Icon ?? string.Empty;
+        target.IconColor = result.IconColor ?? string.Empty;
         target.Description = result.Description;
         target.PlatformVersion = result.PlatformVersion;
         // Поля конфигурации переносим явно, иначе введённые вручную имя/версия

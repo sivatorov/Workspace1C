@@ -257,11 +257,31 @@ public class ColorScheme
     /// <summary>Создаёт встроенную схему «Тёмная» (несёт обе палитры).</summary>
     public static ColorScheme CreateDark() => Create("Тёмная", true);
 
-    /// <summary>Создаёт встроенную схему «Синяя» (несёт обе палитры, синий акцент).</summary>
-    public static ColorScheme CreateBlue() => CreateAccent("Синяя", "#2563EB");
+    /// <summary>Создаёт встроенную схему «Синяя» (несёт обе палитры, синий акцент и гармоничные поверхности).</summary>
+    public static ColorScheme CreateBlue()
+    {
+        var scheme = CreateAccent("Синяя", "#2563EB");
+        scheme.LightColors["ContentBackgroundColor"] = "#EEF4FF";
+        scheme.LightColors["CardBackgroundColor"] = "#FFFFFF";
+        scheme.LightColors["BorderColor"] = "#D6E4FF";
+        scheme.DarkColors["ContentBackgroundColor"] = "#0B1528";
+        scheme.DarkColors["CardBackgroundColor"] = "#152238";
+        scheme.DarkColors["BorderColor"] = "#24385A";
+        return scheme;
+    }
 
-    /// <summary>Создаёт встроенную схему «Зелёная» (несёт обе палитры, зелёный акцент).</summary>
-    public static ColorScheme CreateGreen() => CreateAccent("Зелёная", "#16A34A");
+    /// <summary>Создаёт встроенную схему «Зелёная» (несёт обе палитры, зелёный акцент и гармоничные поверхности).</summary>
+    public static ColorScheme CreateGreen()
+    {
+        var scheme = CreateAccent("Зелёная", "#16A34A");
+        scheme.LightColors["ContentBackgroundColor"] = "#ECFDF5";
+        scheme.LightColors["CardBackgroundColor"] = "#FFFFFF";
+        scheme.LightColors["BorderColor"] = "#C6F0DC";
+        scheme.DarkColors["ContentBackgroundColor"] = "#0A1F18";
+        scheme.DarkColors["CardBackgroundColor"] = "#122D24";
+        scheme.DarkColors["BorderColor"] = "#1F4A3B";
+        return scheme;
+    }
 
     /// <summary>
     /// Создаёт встроенную схему «Material Design» (Задача 3): фиолетовый акцент
@@ -357,11 +377,60 @@ public class ColorScheme
         scheme.LightColors["AccentHoverColor"] = Shade(accentHex, 0.9);
         scheme.LightColors["AccentPressedColor"] = Shade(accentHex, 0.8);
         scheme.LightColors["SidebarSelectedColor"] = accentHex;
+        // Явный светлый текст на насыщенных акцентных кнопках и заголовках (Синяя,
+        // Зелёная, Material, macOS, Windows XP, Glass): отличается от дефолта #FFFFFF,
+        // поэтому ThemeManager.SetTextOnAccentBrush сохраняет его при контрасте ≥ 3:1
+        // вместо жёсткого переключения в чёрный на #0A84FF / #007AFF / #16A34A.
+        scheme.LightColors["TextOnAccentColor"] = "#F8FAFC";
+        scheme.DarkColors["TextOnAccentColor"] = "#F8FAFC";
+        // Гармоничные оттенки наведения/выделения и вторичных кнопок от акцента темы
+        // (вместо наследуемых жёлтых #FFF3CD/#FFE69C/#FFD54D).
+        scheme.LightColors["ItemHoverColor"] = BlendWith(accentHex, "#FFFFFF", 0.88);
+        scheme.LightColors["ItemSelectedColor"] = BlendWith(accentHex, "#FFFFFF", 0.78);
+        scheme.LightColors["TreeHoverColor"] = BlendWith(accentHex, "#FFFFFF", 0.90);
+        scheme.LightColors["TreeSelectedColor"] = BlendWith(accentHex, "#FFFFFF", 0.76);
+        scheme.LightColors["SecondaryButtonBackgroundColor"] = BlendWith(accentHex, "#FFFFFF", 0.88);
+        scheme.LightColors["SecondaryButtonHoverColor"] = BlendWith(accentHex, "#FFFFFF", 0.80);
+        scheme.LightColors["SecondaryButtonPressedColor"] = BlendWith(accentHex, "#FFFFFF", 0.70);
+        scheme.LightColors["AvatarBackgroundColor"] = BlendWith(accentHex, "#FFFFFF", 0.86);
+        scheme.LightColors["AvatarTextColor"] = Shade(accentHex, 0.55);
+
         scheme.DarkColors["AccentColor"] = accentHex;
         scheme.DarkColors["AccentHoverColor"] = Shade(accentHex, 1.1);
         scheme.DarkColors["AccentPressedColor"] = Shade(accentHex, 0.85);
         scheme.DarkColors["SidebarSelectedColor"] = accentHex;
+        scheme.DarkColors["ItemHoverColor"] = BlendWith(accentHex, "#1E293B", 0.78);
+        scheme.DarkColors["ItemSelectedColor"] = BlendWith(accentHex, "#1E293B", 0.65);
+        scheme.DarkColors["TreeHoverColor"] = BlendWith(accentHex, "#1E293B", 0.80);
+        scheme.DarkColors["TreeSelectedColor"] = BlendWith(accentHex, "#1E293B", 0.58);
+        scheme.DarkColors["AvatarBackgroundColor"] = BlendWith(accentHex, "#1E293B", 0.70);
+        scheme.DarkColors["AvatarTextColor"] = BlendWith(accentHex, "#FFFFFF", 0.45);
         return scheme;
+    }
+
+    /// <summary>Смешивает hex-цвет <paramref name="hex"/> с <paramref name="targetHex"/> в доле <paramref name="targetWeight"/>.</summary>
+    private static string BlendWith(string hex, string targetHex, double targetWeight)
+    {
+        if (!TryParseHexRgb(hex, out var r1, out var g1, out var b1)
+            || !TryParseHexRgb(targetHex, out var r2, out var g2, out var b2))
+            return hex;
+
+        var w1 = 1.0 - targetWeight;
+        var r = (byte)Math.Clamp(Math.Round(r1 * w1 + r2 * targetWeight), 0, 255);
+        var g = (byte)Math.Clamp(Math.Round(g1 * w1 + g2 * targetWeight), 0, 255);
+        var b = (byte)Math.Clamp(Math.Round(b1 * w1 + b2 * targetWeight), 0, 255);
+        return $"#{r:X2}{g:X2}{b:X2}";
+    }
+
+    private static bool TryParseHexRgb(string hex, out byte r, out byte g, out byte b)
+    {
+        r = g = b = 0;
+        var s = hex.Trim().TrimStart('#');
+        if (s.Length == 8) s = s[2..];
+        if (s.Length != 6) return false;
+        return byte.TryParse(s[0..2], System.Globalization.NumberStyles.HexNumber, System.Globalization.CultureInfo.InvariantCulture, out r)
+            && byte.TryParse(s[2..4], System.Globalization.NumberStyles.HexNumber, System.Globalization.CultureInfo.InvariantCulture, out g)
+            && byte.TryParse(s[4..6], System.Globalization.NumberStyles.HexNumber, System.Globalization.CultureInfo.InvariantCulture, out b);
     }
 
     /// <summary>Палитра по умолчанию для светлого режима (соответствует LightTheme).</summary>

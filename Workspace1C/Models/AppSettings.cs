@@ -328,6 +328,12 @@ public class AppSettings
     public string CustomProgramsViewMode { get; set; } = CustomProgramsViewModes.Default;
 
     /// <summary>
+    /// Режим отображения списка информационных баз: «table» (таблица/дерево, по умолчанию)
+    /// или «cards» (сетка карточек). Нормализуется через <see cref="Services.BaseListViewModes.Normalize"/>.
+    /// </summary>
+    public string BaseListViewMode { get; set; } = Services.BaseListViewModes.Default;
+
+    /// <summary>
     /// Автоперенос «1С:Стартер» в группу «Мои программы» выполнен (issue #91):
     /// при первом запуске с пустым списком <c>custom_programs.json</c> программа
     /// «1С:Стартер» с путём к родному стартеру добавляется автоматически.

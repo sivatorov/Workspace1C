@@ -432,41 +432,62 @@ namespace Workspace1C
                 ClipToBounds = true
             };
 
-            // Иконка статуса базы слева: тип подключения (папка / глобус / сеть)
-            // или «проверяется» (серые часики). Недоступная база показывается той же
-            // иконкой типа, но красным цветом (issue #289). Цвет зависит от статуса:
-            // янтарный — файловая, синий — веб, фиолетовый — клиент-сервер,
-            // красный — недоступна, серый — идёт проверка доступности.
-            var connectionIconKey = ib.StatusIconKey;
-
-            // Значок идёт без подложки и рамки: в разметке это голый Path 14 на 14
-            // с отступом 6 справа (MainWindow.xaml:1234). Коробка вокруг него была
-            // нашей отсебятиной.
-            var iconBox = IconHelper.MakeIcon(connectionIconKey, UiMetrics.RowIcon, out var statusPath);
-            statusPath.Fill = SpecBrush(ib.StatusColorHex);
-            iconBox.HorizontalAlignment = HorizontalAlignment.Center;
-            iconBox.VerticalAlignment = VerticalAlignment.Center;
-            iconBox.Margin = new Thickness(0, 0, 6, 0);
+            // Цветной значок базы (пользовательский или автоподбор по конфигурации)
+            var badgeSize = UiMetrics.Compact ? 16.0 : 20.0;
+            var glyphSize = UiMetrics.Compact ? 10.0 : 12.0;
+            var statusPath = new Avalonia.Controls.Shapes.Path
+            {
+                Width = glyphSize,
+                Height = glyphSize,
+                Stretch = Stretch.Uniform,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            var iconBox = new Border
+            {
+                Width = badgeSize,
+                Height = badgeSize,
+                CornerRadius = new CornerRadius(5),
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(0, 0, 6, 0),
+                Child = statusPath
+            };
             ToolTip.SetTip(iconBox, ib.StatusDisplay);
 
-            // Во время «Проверить доступность всех баз» статус меняется по мере
-            // готовности каждой базы: серый значок ожидания сменяется фактическим
-            // результатом. Строка подписывается на статусные свойства Infobase,
-            // чтобы обновлять иконку без пересборки всего дерева.
+            void ApplyRowBaseIcon()
+            {
+                var isDark = string.Equals(ThemeManager.CurrentTheme, ThemeManager.DarkThemeName, StringComparison.Ordinal);
+                var desc = CardIconResolver.Resolve(ib);
+                iconBox.Background = new SolidColorBrush(Color.Parse(isDark ? desc.DarkBackgroundHex : desc.LightBackgroundHex));
+                statusPath.Data = Geometry.Parse(desc.SvgPathData);
+                statusPath.Fill = new SolidColorBrush(Color.Parse(isDark ? desc.DarkForegroundHex : desc.LightForegroundHex));
+            }
+            ApplyRowBaseIcon();
+
             card.AddSubscription(() =>
             {
                 void OnStatusChanged(object? _, PropertyChangedEventArgs e)
                 {
-                    if (e.PropertyName == nameof(Infobase.StatusIconKey))
-                        IconHelper.SetIcon(statusPath, ib.StatusIconKey);
-                    if (e.PropertyName == nameof(Infobase.StatusColorHex))
-                        statusPath.Fill = SpecBrush(ib.StatusColorHex);
+                    if (string.IsNullOrEmpty(e.PropertyName)
+                        || e.PropertyName is nameof(Infobase.Icon)
+                            or nameof(Infobase.IconColor)
+                            or nameof(Infobase.Name)
+                            or nameof(Infobase.ConfigurationName))
+                        ApplyRowBaseIcon();
                     if (e.PropertyName == nameof(Infobase.StatusDisplay))
                         ToolTip.SetTip(iconBox, ib.StatusDisplay);
                 }
 
+                void OnThemeChanged(object? _, EventArgs __) => ApplyRowBaseIcon();
+
                 ib.PropertyChanged += OnStatusChanged;
-                return new ActionDisposable(() => ib.PropertyChanged -= OnStatusChanged);
+                ThemeManager.ThemeChanged += OnThemeChanged;
+                return new ActionDisposable(() =>
+                {
+                    ib.PropertyChanged -= OnStatusChanged;
+                    ThemeManager.ThemeChanged -= OnThemeChanged;
+                });
             });
 
             lead.Children.Add(iconBox);
@@ -1413,20 +1434,7 @@ namespace Workspace1C
             // Значок 28 акцентной кистью и правым полем 10, как в разметке
             // (MainWindow.xaml:1709). Контур привязывается к самому Path внутри
             // холста: у Viewbox такого свойства нет, и привязка молча не работала.
-            var headerIcon = IconHelper.MakeIcon("IconDatabase", UiMetrics.Scaled(UiMetrics.IconHeader), out var headerIconPath);
-            // Контур задан привязкой — авто-обновление IconHelper отключается, а смену набора
-            // иконок привязка ловит сама через IconSetState.Current (0.3.12.60).
-            IconHelper.Untrack(headerIconPath);
-            headerIconPath.Bind(Avalonia.Controls.Shapes.Path.DataProperty, new MultiBinding
-            {
-                Bindings =
-                {
-                    new Binding("RightPanelIconKey"),
-                    new Binding(nameof(Themes.IconSetState.Current)) { Source = Themes.IconSetState.Instance }
-                },
-                Converter = IconKeyConverter
-            });
-            ThemeBrushes.Bind(headerIconPath, Avalonia.Controls.Shapes.Path.FillProperty, "AccentBrush");
+            var headerIcon = BuildAvaloniaRightPanelBaseIcon();
             headerIcon.Margin = new Thickness(0, 0, 10, 0);
             headerIcon.Bind(Control.IsVisibleProperty, new Binding("HasRightPanelIcon"));
             header.Children.Add(headerIcon);

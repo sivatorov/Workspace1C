@@ -148,6 +148,51 @@ public partial class MainViewModel : ViewModelBase
         }
     }
 
+    /// <summary>Режим отображения списка баз: «table» (таблица/дерево) или «cards» (карточки).</summary>
+    public string BaseListViewMode
+    {
+        get => _baseListViewMode;
+        set
+        {
+            var normalized = BaseListViewModes.Normalize(value);
+            if (SetProperty(ref _baseListViewMode, normalized))
+            {
+                OnPropertyChanged(nameof(IsCardsView));
+                OnPropertyChanged(nameof(IsTableView));
+                ScheduleSaveSettings();
+            }
+        }
+    }
+
+    /// <summary>Активен ли режим карточек.</summary>
+    public bool IsCardsView
+    {
+        get => BaseListViewModes.IsCards(_baseListViewMode);
+        set => BaseListViewMode = value ? BaseListViewModes.Cards : BaseListViewModes.Table;
+    }
+
+    /// <summary>Активен ли табличный (древовидный) режим.</summary>
+    public bool IsTableView
+    {
+        get => !IsCardsView;
+        set => BaseListViewMode = value ? BaseListViewModes.Table : BaseListViewModes.Cards;
+    }
+
+    /// <summary>Сохраняет пользовательскую иконку и цвет акцента базы (из быстрого выбора на карточке).</summary>
+    public void UpdateInfobaseAppearance(Infobase ib, string icon, string iconColor)
+    {
+        if (ib is null) return;
+        ib.Icon = icon ?? string.Empty;
+        ib.IconColor = iconColor ?? string.Empty;
+        try { _repository.Save(Infobases.ToList()); }
+        catch { }
+    }
+
+    /// <summary>Возвращает true, если указанный тег сейчас включён в фильтре.</summary>
+    public bool IsTagFilterActive(string tag)
+        => !string.IsNullOrWhiteSpace(tag)
+           && _activeTagFilters.Any(t => string.Equals(t, tag, StringComparison.OrdinalIgnoreCase));
+
     /// <summary>Разрешить несколько экземпляров приложения.</summary>
     public bool AllowMultipleInstances => _allowMultipleInstances;
 

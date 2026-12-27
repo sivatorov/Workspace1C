@@ -190,6 +190,7 @@ public partial class MainViewModel : ViewModelBase
 
     // ---- Вид списка ----
     private string _listMode = "All"; // All / Favorites / Recent
+    private string _baseListViewMode = BaseListViewModes.Default;
     private bool _groupByGroup = true;
     private bool _showEmptyGroups;
     /// <summary>Признак «идёт чистое переключение вкладки списка» (issue #21): true на время
@@ -1186,6 +1187,10 @@ public partial class MainViewModel : ViewModelBase
             _groupByGroup = _settings.GroupByGroup;
             _showEmptyGroups = _settings.ShowEmptyGroups;
             _showTagFilterPanel = _settings.ShowTagFilterPanel;
+            _baseListViewMode = BaseListViewModes.Normalize(_settings.BaseListViewMode);
+            OnPropertyChanged(nameof(BaseListViewMode));
+            OnPropertyChanged(nameof(IsCardsView));
+            OnPropertyChanged(nameof(IsTableView));
             // Компактный режим правой панели восстанавливается из настроек (issue #149).
             _showRightPanelDetails = _settings.ShowRightPanelDetails;
             // Уведомляем производные признаки, чтобы уже построенное главное окно

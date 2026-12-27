@@ -15,6 +15,7 @@ public sealed class IconSetState : INotifyPropertyChanged
     public static IconSetState Instance { get; } = new();
 
     private IconSet _current = IconSet.Fluent;
+    private int _themeVersion;
 
     private IconSetState()
     {
@@ -31,6 +32,19 @@ public sealed class IconSetState : INotifyPropertyChanged
             _current = value;
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Current)));
         }
+    }
+
+    /// <summary>
+    /// Монотонно растущая версия активной темы: увеличивается при любой смене
+    /// светлой/тёмной палитры или схемы, чтобы привязки иконок баз в таблице
+    /// перекрашивались мгновенно в том же кадре.
+    /// </summary>
+    public int ThemeVersion => _themeVersion;
+
+    public void NotifyThemeChanged()
+    {
+        _themeVersion++;
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(ThemeVersion)));
     }
 
     /// <inheritdoc />

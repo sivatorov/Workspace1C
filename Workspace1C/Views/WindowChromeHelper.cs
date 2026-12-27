@@ -2066,6 +2066,7 @@ namespace Workspace1C
             };
 
             var grid = new Grid();
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
@@ -2073,40 +2074,58 @@ namespace Workspace1C
             {
                 Text = window.Title
             };
-            // Текст заголовка читаемым цветом на акцентной полосе (AccentTextBrush,
-            // выбирается по WCAG-контрасту с фактическим акцентом — issue #26):
-            // при тёмном пользовательском акценте заголовок белый, а не чёрный.
-            title.SetResourceReference(TextBlock.ForegroundProperty, "AccentTextBrush");
+            // Текст заголовка читаемым цветом на акцентной полосе (TextOnAccentBrush
+            // даёт белый текст на насыщенных синих/зелёных акцентах macOS/Glass/Синяя).
+            title.SetResourceReference(TextBlock.ForegroundProperty, "TextOnAccentBrush");
 
             var buttons = new StackPanel
             {
                 Orientation = Orientation.Horizontal
             };
-            // В диалоговых окнах показываем только кнопку «закрыть». У больших
-            // изменяемых окон (например «Серверы 1С», issue #324) добавляем кнопку
-            // «развернуть/восстановить» — ResizeMode по умолчанию CanResize. Окна
-            // с SuppressMaximizeButton=true (issue #3) кнопку не получают, ресайз
-            // при этом сохраняется.
+            Button? maximizeButton = null;
             if (window.ResizeMode is ResizeMode.CanResize or ResizeMode.CanResizeWithGrip &&
                 !GetSuppressMaximizeButton(window))
             {
-                var maximizeButton = BuildMaximizeButton(window);
+                maximizeButton = BuildMaximizeButton(window);
                 ApplyWindowButtonMetrics(maximizeButton, compact);
-                buttons.Children.Add(maximizeButton);
             }
             var closeButton = BuildButton(window);
             ApplyWindowButtonMetrics(closeButton, compact);
-            buttons.Children.Add(closeButton);
 
-            Grid.SetColumn(title, 0);
-            Grid.SetColumn(buttons, 1);
+            void ApplyDialogTitleBarPlacement()
+            {
+                var isMac = ThemeManager.CurrentWindowButtonStyle == WindowButtonStyle.MacOS;
+                buttons.Children.Clear();
+                if (isMac)
+                {
+                    buttons.Children.Add(closeButton);
+                    if (maximizeButton is not null)
+                        buttons.Children.Add(maximizeButton);
+                    Grid.SetColumn(buttons, 0);
+                    buttons.Margin = new Thickness(10, 0, 8, 0);
+                }
+                else
+                {
+                    if (maximizeButton is not null)
+                        buttons.Children.Add(maximizeButton);
+                    buttons.Children.Add(closeButton);
+                    Grid.SetColumn(buttons, 2);
+                    buttons.Margin = new Thickness(0, 0, ResolveWindowButtonRightInset(ThemeManager.IsCompactMode), 0);
+                }
+                Grid.SetColumn(title, 1);
+            }
+
             grid.Children.Add(title);
             grid.Children.Add(buttons);
 
             bar.Child = grid;
-            // Единые метрики: высота полосы = высоте кнопок, левый отступ заголовка
-            // и правый зазор кнопок — те же, что у главного окна (issue #179).
             ApplyTitleBarMetrics(bar, null, title, buttons, compact);
+            ApplyDialogTitleBarPlacement();
+
+            EventHandler onPlacementThemeChanged = (_, _) =>
+                window.Dispatcher.BeginInvoke(new Action(ApplyDialogTitleBarPlacement));
+            ThemeManager.ThemeChanged += onPlacementThemeChanged;
+            window.Closed += (_, _) => ThemeManager.ThemeChanged -= onPlacementThemeChanged;
             return bar;
         }
 
@@ -2160,6 +2179,23 @@ namespace Workspace1C
             if (ThemeManager.CurrentWindowButtonStyle == WindowButtonStyle.MacOS)
                 button.SetResourceReference(WindowChromeHelper.HoverBrushProperty, "WindowButtonMaximizeHoverBrush");
             path.SetBinding(Shape.StrokeProperty, new Binding(nameof(Button.Foreground)) { Source = button });
+
+            EventHandler onThemeChanged = (_, _) =>
+            {
+                window.Dispatcher.BeginInvoke(new Action(() =>
+                {
+                    var s = (Style?)window.TryFindResource(ThemeManager.WindowButtonStyleKey(close: false, onAccent: true))
+                            ?? (Style?)window.TryFindResource(ThemeManager.WindowButtonStyleKey(close: false, onAccent: false));
+                    if (s is not null)
+                        button.Style = s;
+                    if (ThemeManager.CurrentWindowButtonStyle == WindowButtonStyle.MacOS)
+                        button.SetResourceReference(WindowChromeHelper.HoverBrushProperty, "WindowButtonMaximizeHoverBrush");
+                    else
+                        button.ClearValue(WindowChromeHelper.HoverBrushProperty);
+                }));
+            };
+            ThemeManager.ThemeChanged += onThemeChanged;
+            window.Closed += (_, _) => ThemeManager.ThemeChanged -= onThemeChanged;
             button.Click += (_, _) => ToggleMaximize(window);
             window.StateChanged += (_, _) =>
             {
@@ -2211,6 +2247,18 @@ namespace Workspace1C
             UiAutomation.SetNameFromTip(button);
             // Значок следует за цветом Foreground кнопки (тема + состояние hover/pressed).
             path.SetBinding(Shape.StrokeProperty, new Binding(nameof(Button.Foreground)) { Source = button });
+            EventHandler onThemeChanged = (_, _) =>
+            {
+                window.Dispatcher.BeginInvoke(new Action(() =>
+                {
+                    var s = (Style?)window.TryFindResource(ThemeManager.WindowButtonStyleKey(close: true, onAccent: true))
+                            ?? (Style?)window.TryFindResource(ThemeManager.WindowButtonStyleKey(close: true, onAccent: false));
+                    if (s is not null)
+                        button.Style = s;
+                }));
+            };
+            ThemeManager.ThemeChanged += onThemeChanged;
+            window.Closed += (_, _) => ThemeManager.ThemeChanged -= onThemeChanged;
             button.Click += (_, _) => window.Close();
             return button;
         }

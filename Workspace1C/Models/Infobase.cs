@@ -48,6 +48,30 @@ public class Infobase : INotifyPropertyChanged
     /// <summary>Группа, к которой относится база.</summary>
     public string Group { get; set; } = string.Empty;
 
+    private string _icon = string.Empty;
+
+    /// <summary>
+    /// Пользовательский ключ иконки базы (из <c>CardIconResolver.Catalog</c>).
+    /// Пустое значение означает автоподбор по конфигурации и названию.
+    /// </summary>
+    public string Icon
+    {
+        get => _icon;
+        set => SetProperty(ref _icon, value ?? string.Empty);
+    }
+
+    private string _iconColor = string.Empty;
+
+    /// <summary>
+    /// Пользовательский акцентный цвет иконки базы (hex, например «#2563EB»).
+    /// Пустое значение означает цвет по умолчанию для выбранной иконки.
+    /// </summary>
+    public string IconColor
+    {
+        get => _iconColor;
+        set => SetProperty(ref _iconColor, value ?? string.Empty);
+    }
+
     /// <summary>
     /// Имя общего списка баз отдела, из которого получена база (выпуск 1.0.0.69);
     /// пусто — база добавлена пользователем. Базы общего списка обновляются
