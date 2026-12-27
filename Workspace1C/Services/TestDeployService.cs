@@ -30,6 +30,20 @@ public sealed class TestDeployService
     /// <summary>Таймаут создания ИБ на сервере (CREATEINFOBASE, большие конфигурации).</summary>
     private const int CreateInfoBaseTimeoutMs = 30 * 60 * 1000;
 
+    /// <summary>
+    /// Необязательный хук пост-обработки тестовой копии (подключается модулем ПРО
+    /// <c>TestCopyAnonymize</c>): выполняется после загрузки и маркировки копии, если
+    /// в сценарии включено <see cref="TestDeployScenario.AnonymizeAfterDeploy"/>.
+    /// В бесплатной сборке равен <c>null</c>.
+    /// </summary>
+    public static Func<Infobase, TestDeployScenario, Action<string>?, CancellationToken, Task<(bool Success, string? Error)>>? AnonymizeHook { get; set; }
+
+    /// <summary>
+    /// Необязательное открытие окна настройки правил обезличивания (подключается
+    /// модулем ПРО <c>TestCopyAnonymize</c>). В бесплатной сборке равно <c>null</c>.
+    /// </summary>
+    public static Action<Infobase?>? ConfigureAnonymizeUi { get; set; }
+
     private readonly IAppLogger? _logger;
 
     public TestDeployService(IAppLogger? logger = null)
@@ -319,6 +333,21 @@ public sealed class TestDeployService
                         scenario.AddToTestGroup && !string.IsNullOrWhiteSpace(groupPlan.GroupPath)
                             ? string.Format(T("TestDeploy.AddedToGroup"), groupPlan.GroupPath)
                             : T("TestDeploy.GroupDisabled"));
+
+                    // ---- Шаг 8 (ПРО): обезличивание персональных данных в тестовой копии ----
+                    if (scenario.AnonymizeAfterDeploy && AnonymizeHook is not null)
+                    {
+                        cancellationToken.ThrowIfCancellationRequested();
+                        log?.Invoke(T("TestDeploy.Step.Anonymize"));
+                        result.Log.Add(T("TestDeploy.Step.Anonymize"));
+                        var (ok, err) = await AnonymizeHook(target, scenario, msg =>
+                        {
+                            log?.Invoke(msg);
+                            result.Log.Add(msg);
+                        }, cancellationToken).ConfigureAwait(false);
+                        if (!ok && !string.IsNullOrWhiteSpace(err))
+                            result.Warnings.Add(err);
+                    }
 
                     result.Success = true;
                     result.Target = target;

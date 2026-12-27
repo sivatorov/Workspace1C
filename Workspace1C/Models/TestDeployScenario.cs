@@ -232,6 +232,12 @@ public class TestDeployScenario
     /// <summary>Выключать регламентные задания в тестовой копии (по умолчанию да).</summary>
     public bool DisableScheduledJobs { get; set; } = true;
 
+    /// <summary>
+    /// Обезличивать персональные данные в тестовой копии после развёртывания
+    /// (выполняется только при наличии модуля ПРО <c>TestCopyAnonymize</c>).
+    /// </summary>
+    public bool AnonymizeAfterDeploy { get; set; }
+
     /// <summary>Менять заголовок тестовой базы на «Тест: <имя>», чтобы не путать с рабочей.</summary>
     public bool ChangeTitle { get; set; } = true;
 

@@ -231,6 +231,7 @@ public sealed class TestDeployViewModel : ViewModelBase
     }
 
     public bool DisableScheduledJobs { get; set; } = true;
+    public bool AnonymizeAfterDeploy { get; set; }
     public bool ChangeTitle { get; set; } = true;
     public bool ChangeColor { get; set; } = true;
     public bool AddToTestGroup { get; set; } = true;
@@ -350,6 +351,7 @@ public sealed class TestDeployViewModel : ViewModelBase
             FilePath = (FilePath ?? string.Empty).Trim(),
             DumpEngine = EngineIndex == 1 ? BackupEngine.Ibcmd : BackupEngine.Designer,
             DisableScheduledJobs = DisableScheduledJobs,
+            AnonymizeAfterDeploy = AnonymizeAfterDeploy,
             ChangeTitle = ChangeTitle,
             ChangeColor = ChangeColor,
             AddToTestGroup = AddToTestGroup,
