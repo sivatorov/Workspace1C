@@ -57,9 +57,19 @@ namespace Workspace1C.Themes
         private static readonly Uri LightUri = new("Themes/LightTheme.xaml", UriKind.Relative);
         private static readonly Uri DarkUri = new("Themes/DarkTheme.xaml", UriKind.Relative);
 
+        // Кэш базовых XAML-словарей (1800+ строк стилей): парсятся ровно один раз
+        // за жизнь процесса, а цвета активной схемы накладываются лёгким оверлей-словарём
+        // (~50 ключей) поверх базового. Переключение Светлая ↔ Тёмная и смена тем
+        // происходят за миллисекунды без повторного разбора XAML.
+        private static ResourceDictionary? _cachedLightThemeDict;
+        private static ResourceDictionary? _cachedDarkThemeDict;
+        private static ResourceDictionary? _activeBaseThemeDict;
+        private static ResourceDictionary? _activeSchemePaletteDict;
+        private static ResourceDictionary? _activeWindowButtonStyleDict;
+
         /// <summary>
-        /// Применяет цветовую схему: загружает базовую тему (Light/Dark) и накладывает
-        /// цвета схемы на ресурсы приложения.
+        /// Применяет цветовую схему: подключает кэшированную базовую тему (Light/Dark)
+        /// и атомарно накладывает лёгкий словарь палитры схемы.
         /// </summary>
         public static void ApplyScheme(ColorScheme? scheme)
         {
@@ -76,33 +86,89 @@ namespace Workspace1C.Themes
             if (CurrentFullTheme is not null)
                 CurrentFullTheme.Scheme = scheme;
 
-            // Загружаем базовую тему по текущему варианту и накладываем его палитру.
             var dark = CurrentTheme == DarkThemeName;
-            var uri = dark ? DarkUri : LightUri;
-            var dictionary = new ResourceDictionary { Source = uri };
-            ApplyColors(dictionary, scheme, dark);
+            var baseDict = GetOrLoadBaseThemeDictionary(app, dark);
+
+            var paletteDict = new ResourceDictionary();
+            ApplyColors(paletteDict, baseDict, scheme, dark);
             // Аудит UI P1-2: пастельные кисти строк групп зависят от фона и текста
             // схемы — после смены темы их нельзя отдавать из старого кэша.
             InvalidateGroupRowBrushCache();
 
-            // Ищем существующий словарь темы (Light/Dark), не трогаем MaterialDesign.
             var merged = app.Resources.MergedDictionaries;
-            int index = -1;
+
+            // 1. Базовый словарь (LightTheme.xaml / DarkTheme.xaml) меняем ТОЛЬКО если
+            //    реально сменился базовый вариант (Light ↔ Dark). При переключении двух
+            //    светлых тем (Классическая → Синяя → macOS) стили не трогаются вовсе.
+            if (!ReferenceEquals(_activeBaseThemeDict, baseDict))
+            {
+                int baseIndex = FindBaseThemeDictionaryIndex(merged);
+                if (baseIndex >= 0)
+                    merged[baseIndex] = baseDict;
+                else
+                    merged.Add(baseDict);
+                _activeBaseThemeDict = baseDict;
+            }
+
+            // 2. Атомарно заменяем лёгкий оверлей-словарь палитры схемы.
+            if (_activeSchemePaletteDict is not null)
+            {
+                int paletteIndex = merged.IndexOf(_activeSchemePaletteDict);
+                if (paletteIndex >= 0)
+                    merged[paletteIndex] = paletteDict;
+                else
+                    merged.Add(paletteDict);
+            }
+            else
+            {
+                int baseIndex = FindBaseThemeDictionaryIndex(merged);
+                if (baseIndex >= 0 && baseIndex + 1 <= merged.Count)
+                    merged.Insert(baseIndex + 1, paletteDict);
+                else
+                    merged.Add(paletteDict);
+            }
+            _activeSchemePaletteDict = paletteDict;
+        }
+
+        private static ResourceDictionary GetOrLoadBaseThemeDictionary(Application app, bool dark)
+        {
+            // При первом вызове переиспользуем словарь, уже загруженный из App.xaml,
+            // чтобы не парсить LightTheme.xaml повторно.
+            var merged = app.Resources.MergedDictionaries;
+            if (_cachedLightThemeDict is null || _cachedDarkThemeDict is null)
+            {
+                for (int i = 0; i < merged.Count; i++)
+                {
+                    var src = merged[i].Source?.OriginalString ?? "";
+                    if (_cachedLightThemeDict is null && src.Contains("LightTheme.xaml", StringComparison.OrdinalIgnoreCase))
+                        _cachedLightThemeDict = merged[i];
+                    else if (_cachedDarkThemeDict is null && src.Contains("DarkTheme.xaml", StringComparison.OrdinalIgnoreCase))
+                        _cachedDarkThemeDict = merged[i];
+                }
+            }
+
+            if (dark)
+                return _cachedDarkThemeDict ??= new ResourceDictionary { Source = DarkUri };
+            return _cachedLightThemeDict ??= new ResourceDictionary { Source = LightUri };
+        }
+
+        private static int FindBaseThemeDictionaryIndex(IList<ResourceDictionary> merged)
+        {
             for (int i = 0; i < merged.Count; i++)
             {
+                if (ReferenceEquals(merged[i], _cachedLightThemeDict)
+                    || ReferenceEquals(merged[i], _cachedDarkThemeDict))
+                {
+                    return i;
+                }
                 var src = merged[i].Source?.OriginalString ?? "";
                 if (src.Contains("LightTheme.xaml", StringComparison.OrdinalIgnoreCase)
                     || src.Contains("DarkTheme.xaml", StringComparison.OrdinalIgnoreCase))
                 {
-                    index = i;
-                    break;
+                    return i;
                 }
             }
-
-            if (index >= 0)
-                merged[index] = dictionary;
-            else
-                merged.Add(dictionary);
+            return -1;
         }
 
         /// <summary>
@@ -229,27 +295,36 @@ namespace Workspace1C.Themes
             // белый, а не «дневная» яркая заливка (#E2E8F0/#FFF3CD — выглядела белой).
             var dark = CurrentTheme == DarkThemeName;
             var metrics = ThemeFeatureMap.ButtonMetrics(CurrentWindowButtonStyle, dark);
-            app.Resources[ThemeFeatureMap.WindowButtonHoverBrushKey] = ParseBrush(metrics.HoverHex);
-            // issue #26 (7OH, 2026-10-29): подложка наведения кнопок окна при НЕАКТИВНОМ
-            // окне — приглушённая (тёмный slate в тёмной теме), чтобы на тёмной шапке
-            // карточки кнопки не «светились белым». Активная шапка остаётся на
-            // полупрозрачном белом (WindowButtonHoverBrush / OnAccent-варианты).
-            app.Resources[ThemeFeatureMap.WindowButtonInactiveHoverBrushKey] =
-                ParseBrush(ThemeFeatureMap.InactiveHoverHex(CurrentWindowButtonStyle, dark));
-            app.Resources[ThemeFeatureMap.WindowButtonCloseHoverBrushKey] = ParseBrush(metrics.CloseHoverHex);
-            // Цвета «светофора» macOS (Задача 3): жёлтый круг «свернуть» и зелёный
-            // «развернуть». У остальных стилей поля null — кнопки используют общую
-            // WindowButtonHoverBrush.
-            app.Resources[ThemeFeatureMap.WindowButtonMinimizeHoverBrushKey] =
-                ParseBrush(metrics.MinimizeHoverHex ?? metrics.HoverHex);
-            app.Resources[ThemeFeatureMap.WindowButtonMaximizeHoverBrushKey] =
-                ParseBrush(metrics.MaximizeHoverHex ?? metrics.HoverHex);
-            // Радиус кладём типизированным CornerRadius: шаблон кнопки привязывает
-            // свойство CornerRadius напрямую, а конвертации double → CornerRadius во
-            // фреймворке нет. Avalonia-версия ThemeManager кладёт double — там кнопки
-            // читают ресурс кодом.
-            app.Resources[ThemeFeatureMap.WindowButtonCornerRadiusKey] = new CornerRadius(metrics.CornerRadius);
-            app.Resources[ThemeFeatureMap.WindowButtonSizeKey] = metrics.Size;
+            // Собираем все 7 ресурсов кнопок окна в один словарь и подменяем атомарно
+            // (1 уведомление WPF вместо 7 поштучных записей в app.Resources).
+            var nextDict = new ResourceDictionary
+            {
+                [ThemeFeatureMap.WindowButtonHoverBrushKey] = ParseBrush(metrics.HoverHex),
+                [ThemeFeatureMap.WindowButtonInactiveHoverBrushKey] =
+                    ParseBrush(ThemeFeatureMap.InactiveHoverHex(CurrentWindowButtonStyle, dark)),
+                [ThemeFeatureMap.WindowButtonCloseHoverBrushKey] = ParseBrush(metrics.CloseHoverHex),
+                [ThemeFeatureMap.WindowButtonMinimizeHoverBrushKey] =
+                    ParseBrush(metrics.MinimizeHoverHex ?? metrics.HoverHex),
+                [ThemeFeatureMap.WindowButtonMaximizeHoverBrushKey] =
+                    ParseBrush(metrics.MaximizeHoverHex ?? metrics.HoverHex),
+                [ThemeFeatureMap.WindowButtonCornerRadiusKey] = new CornerRadius(metrics.CornerRadius),
+                [ThemeFeatureMap.WindowButtonSizeKey] = metrics.Size
+            };
+
+            var merged = app.Resources.MergedDictionaries;
+            if (_activeWindowButtonStyleDict is not null)
+            {
+                var idx = merged.IndexOf(_activeWindowButtonStyleDict);
+                if (idx >= 0)
+                    merged[idx] = nextDict;
+                else
+                    merged.Add(nextDict);
+            }
+            else
+            {
+                merged.Add(nextDict);
+            }
+            _activeWindowButtonStyleDict = nextDict;
         }
 
         /// <summary>
@@ -1001,11 +1076,10 @@ namespace Workspace1C.Themes
         }
 
         /// <summary>
-        /// Накладывает цвета схемы на загруженный словарь темы: для каждого цвета
-        /// обновляется ресурс Color и (если есть) одноимённый SolidColorBrush; для
-        /// ключей, оканчивающихся на «Brush», обновляется непосредственно кисть.
+        /// Заполняет лёгкий словарь палитры схемы поверх базового словаря темы: для каждого
+        /// цвета записывается ресурс Color и замороженная (Frozen) кисть SolidColorBrush.
         /// </summary>
-        private static void ApplyColors(ResourceDictionary dict, ColorScheme scheme, bool dark)
+        private static void ApplyColors(ResourceDictionary dict, ResourceDictionary baseDict, ColorScheme scheme, bool dark)
         {
             foreach (var kvp in scheme.Palette(dark))
             {
@@ -1016,28 +1090,44 @@ namespace Workspace1C.Themes
 
                 if (kvp.Key.EndsWith("Brush", StringComparison.OrdinalIgnoreCase))
                 {
-                    if (dict.Contains(kvp.Key))
-                        dict[kvp.Key] = new SolidColorBrush(color);
+                    if (baseDict.Contains(kvp.Key))
+                        dict[kvp.Key] = CreateFrozenBrush(color);
                 }
                 else
                 {
-                    if (dict.Contains(kvp.Key))
+                    if (baseDict.Contains(kvp.Key))
                         dict[kvp.Key] = color;
 
-                    // Одноимённая кисть цвета: TextPrimaryColor -> TextPrimaryBrush.
-                    var brushKey = kvp.Key + "Brush";
-                    if (dict.Contains(brushKey))
-                        dict[brushKey] = new SolidColorBrush(color);
+                    var brush = CreateFrozenBrush(color);
 
-                    // Акцентная кисть темы называется AccentBrush (без фрагмента «Color»),
-                    // поэтому generic-правило «ключ + "Brush"» выше её не находит (искало бы
-                    // AccentColorBrush). Задаём её напрямую конкретной кистью: иначе активная
-                    // шапка главного окна, ссылающаяся на AccentBrush через DynamicResource,
-                    // теряет акцентную заливку и остаётся бесцветной на стеклянном фоне DWM.
-                    if (string.Equals(kvp.Key, "AccentColor", StringComparison.OrdinalIgnoreCase)
-                        && dict.Contains("AccentBrush"))
+                    // Одноимённая кисть цвета: TextPrimaryColor -> TextPrimaryBrush (и *ColorBrush если есть).
+                    if (kvp.Key.EndsWith("Color", StringComparison.OrdinalIgnoreCase))
                     {
-                        dict["AccentBrush"] = new SolidColorBrush(color);
+                        var shortBrushKey = kvp.Key[..^5] + "Brush";
+                        if (baseDict.Contains(shortBrushKey))
+                            dict[shortBrushKey] = brush;
+                    }
+
+                    var fullBrushKey = kvp.Key + "Brush";
+                    if (baseDict.Contains(fullBrushKey))
+                        dict[fullBrushKey] = brush;
+
+                    if (string.Equals(kvp.Key, "AccentColor", StringComparison.OrdinalIgnoreCase))
+                    {
+                        if (baseDict.Contains("AccentBrush"))
+                            dict["AccentBrush"] = brush;
+                        if (baseDict.Contains("MaterialDesign.Brush.Primary"))
+                            dict["MaterialDesign.Brush.Primary"] = brush;
+                    }
+                    else if (string.Equals(kvp.Key, "BorderColor", StringComparison.OrdinalIgnoreCase)
+                             && baseDict.Contains("BorderBrushColor"))
+                    {
+                        dict["BorderBrushColor"] = brush;
+                    }
+                    else if (string.Equals(kvp.Key, "TextPrimaryColor", StringComparison.OrdinalIgnoreCase)
+                             && baseDict.Contains("FormLabelBrush"))
+                    {
+                        dict["FormLabelBrush"] = brush;
                     }
                 }
             }
@@ -1075,7 +1165,7 @@ namespace Workspace1C.Themes
             // поверх белого рабочего стола. Кисть пересоздаётся при каждой схеме, поэтому
             // DynamicResource в окнах обновляется сам.
             if (TryParseColor(ChildWindowSurfacePolicy.ResolveHex(scheme, dark), out var childSurfaceColor))
-                dict[ChildWindowSurfacePolicy.BrushKey] = new SolidColorBrush(childSurfaceColor);
+                dict[ChildWindowSurfacePolicy.BrushKey] = CreateFrozenBrush(childSurfaceColor);
         }
 
         // ---- Строка группы (аудит UI P1-2): пастельные кисти из цвета группы ----
@@ -1195,13 +1285,16 @@ namespace Workspace1C.Themes
             });
         }
 
-        private static SolidColorBrush CreateFrozenBrush(string hex)
+        private static SolidColorBrush CreateFrozenBrush(Color color)
         {
-            var brush = new SolidColorBrush(GroupColorConverter.ParseColor(hex));
+            var brush = new SolidColorBrush(color);
             if (brush.CanFreeze)
                 brush.Freeze();
             return brush;
         }
+
+        private static SolidColorBrush CreateFrozenBrush(string hex)
+            => CreateFrozenBrush(GroupColorConverter.ParseColor(hex));
 
         /// <summary>
         /// Кисти выбранного пункта навигации (аудит UI P1-1): фон получается
@@ -1220,9 +1313,9 @@ namespace Workspace1C.Themes
 
             var navHex = ColorScheme.NavSelectedBackgroundHex(accentHex, backgroundHex);
             if (TryParseColor(navHex, out var navColor))
-                dict["NavSelectedBrush"] = new SolidColorBrush(navColor);
+                dict["NavSelectedBrush"] = CreateFrozenBrush(navColor);
             if (TryParseColor(ColorScheme.ContrastTextHex(navHex), out var textColor))
-                dict["NavSelectedTextBrush"] = new SolidColorBrush(textColor);
+                dict["NavSelectedTextBrush"] = CreateFrozenBrush(textColor);
         }
 
         /// <summary>Выставляет кисть, контрастную заданному цвету палитры (WCAG 4.5:1).</summary>
