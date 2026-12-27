@@ -310,12 +310,34 @@ public static class DiskUsageCollector
 
         index++;
         ct.ThrowIfCancellationRequested();
-        var rootsTotal = SafeMeasure(() => cacheRootsTotal());
+        // Issue #223: для строки «Прочие корни кэша» считаем ТОЛЬКО клиентские корни кэша
+        // (forOrphanScan: true исключает серверный srvinfo на десятки ГБ), чтобы размер в
+        // таблице совпадал с открываемой папкой кэша пользователя. Если в тестах передан
+        // CacheRootsTotalProvider — используем его.
+        long? rootsTotal;
+        string cacheRootPath;
+        if (options.CacheRootsTotalProvider is not null)
+        {
+            rootsTotal = SafeMeasure(() => cacheRootsTotal());
+            cacheRootPath = ResolveFirstExistingPath(() => OneCCacheCleaner.GetCacheRoots(OneCCacheKind.All, forOrphanScan: true));
+        }
+        else
+        {
+            var clientRoots = OneCCacheCleaner.GetCacheRoots(OneCCacheKind.All, forOrphanScan: true)
+                .Where(r => !string.IsNullOrWhiteSpace(r) && Directory.Exists(r))
+                .Select(r => Path.GetFullPath(r).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList();
+            long sum = 0;
+            foreach (var r in clientRoots)
+                sum += SafeMeasure(() => directorySize(r)) ?? 0;
+            rootsTotal = clientRoots.Count > 0 ? sum : 0;
+            cacheRootPath = clientRoots.FirstOrDefault() ?? string.Empty;
+        }
         // Вычитаем кэш выбранной базы из общих корней, чтобы не суммировать его дважды.
         long? otherRootsBytes = rootsTotal.HasValue
             ? Math.Max(0L, rootsTotal.Value - (ibCacheBytes ?? 0L))
             : null;
-        var cacheRootPath = ResolveFirstExistingPath(() => OneCCacheCleaner.GetCacheRoots(OneCCacheKind.All));
         snapshot.Items.Add(new DiskUsageItem
         {
             Section = DiskUsageSection.Cache,

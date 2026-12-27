@@ -82,6 +82,7 @@ namespace Workspace1C
             grid.SetBinding(System.Windows.Controls.Primitives.Selector.SelectedItemProperty,
                 new Binding(nameof(DiskUsageViewModel.SelectedRow)) { Mode = BindingMode.TwoWay });
             grid.MouseDoubleClick += (_, _) => OnOpenFolder();
+            grid.ToolTip = LocalizationManager.T("DiskUsage.PathHint");
             WpfUi.Place(resultsPanel, grid, 1);
             var summary = WpfUi.BoundText(nameof(DiskUsageViewModel.SummaryText), 13, secondary: false);
             summary.TextWrapping = TextWrapping.Wrap;

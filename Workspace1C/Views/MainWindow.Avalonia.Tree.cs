@@ -395,13 +395,11 @@ namespace Workspace1C
             // «Действия» структурно невозможно.
             if (showFavorite)
             {
-                // Номер слота Alt+N идёт плашкой сразу за звездой и внутри той же
-                // кнопки, как в разметке (MainWindow.xaml:1180). Прежде он был
-                // наложен на угол колонки мелкой цифрой без подложки.
+                // Issue #228: цифра-индикатор Alt+N перенесена в правый край колонки «Название»,
+                // чтобы имена баз не прыгали по горизонтали.
                 var favorite = RowMarkButton(card, ib, "IconFavorite", "FavoriteBrush",
                     nameof(Infobase.IsFavorite), () => ib.IsFavorite,
-                    LocalizationManager.T("Main.ToggleFavoriteTooltip"), "ToggleFavoriteForCommand",
-                    FavoriteSlotBadge(card, ib));
+                    LocalizationManager.T("Main.ToggleFavoriteTooltip"), "ToggleFavoriteForCommand");
                 grid.Children.Add(favorite);
                 Grid.SetColumn(favorite, 2);
             }
@@ -451,9 +449,33 @@ namespace Workspace1C
                 HorizontalAlignment = HorizontalAlignment.Center,
                 VerticalAlignment = VerticalAlignment.Center,
                 Margin = new Thickness(0, 0, 6, 0),
+                IsVisible = _vm?.ShowBaseIcons ?? true,
                 Child = statusPath
             };
             ToolTip.SetTip(iconBox, ib.StatusDisplay);
+
+            // Issue #227: реагируем на переключатель «Значки баз в списке» на лету.
+            if (_vm is not null)
+            {
+                card.AddSubscription(() =>
+                {
+                    void OnVmIconsChanged(object? _, PropertyChangedEventArgs e)
+                    {
+                        if (e.PropertyName == nameof(MainViewModel.ShowBaseIcons))
+                            iconBox.IsVisible = _vm.ShowBaseIcons;
+                    }
+                    _vm.PropertyChanged += OnVmIconsChanged;
+                    return new ActionDisposable(() => _vm.PropertyChanged -= OnVmIconsChanged);
+                });
+            }
+
+            // Issue #228: плашка номера избранного (Alt+N) в правом краю колонки «Название».
+            var favBadgeRight = FavoriteSlotBadge(card, ib);
+            favBadgeRight.HorizontalAlignment = HorizontalAlignment.Right;
+            favBadgeRight.VerticalAlignment = VerticalAlignment.Center;
+            favBadgeRight.Margin = new Thickness(4, 0, 6, 0);
+            grid.Children.Add(favBadgeRight);
+            Grid.SetColumn(favBadgeRight, NameRowColumn);
 
             void ApplyRowBaseIcon()
             {

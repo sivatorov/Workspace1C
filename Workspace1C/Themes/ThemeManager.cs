@@ -65,7 +65,6 @@ namespace Workspace1C.Themes
         private static ResourceDictionary? _cachedDarkThemeDict;
         private static ResourceDictionary? _activeBaseThemeDict;
         private static ResourceDictionary? _activeSchemePaletteDict;
-        private static ResourceDictionary? _activeWindowButtonStyleDict;
 
         /// <summary>
         /// Применяет цветовую схему: подключает кэшированную базовую тему (Light/Dark)
@@ -291,40 +290,23 @@ namespace Workspace1C.Themes
             var app = Application.Current;
             if (app is null)
                 return;
-            // issue #26: в тёмной теме подложка наведения кнопок окна — полупрозрачный
-            // белый, а не «дневная» яркая заливка (#E2E8F0/#FFF3CD — выглядела белой).
+            // issue #26, #230: ключи WindowButton* объявлены напрямую в App.xaml
+            // (<CornerRadius x:Key="WindowButtonCornerRadius">15</CornerRadius>).
+            // В WPF прямые ключи app.Resources всегда перекрывают MergedDictionaries,
+            // поэтому записывать их нужно непосредственно в app.Resources — иначе
+            // скругление всегда оставалось 15 (круглые кнопки) при любом выборе стиля.
             var dark = CurrentTheme == DarkThemeName;
             var metrics = ThemeFeatureMap.ButtonMetrics(CurrentWindowButtonStyle, dark);
-            // Собираем все 7 ресурсов кнопок окна в один словарь и подменяем атомарно
-            // (1 уведомление WPF вместо 7 поштучных записей в app.Resources).
-            var nextDict = new ResourceDictionary
-            {
-                [ThemeFeatureMap.WindowButtonHoverBrushKey] = ParseBrush(metrics.HoverHex),
-                [ThemeFeatureMap.WindowButtonInactiveHoverBrushKey] =
-                    ParseBrush(ThemeFeatureMap.InactiveHoverHex(CurrentWindowButtonStyle, dark)),
-                [ThemeFeatureMap.WindowButtonCloseHoverBrushKey] = ParseBrush(metrics.CloseHoverHex),
-                [ThemeFeatureMap.WindowButtonMinimizeHoverBrushKey] =
-                    ParseBrush(metrics.MinimizeHoverHex ?? metrics.HoverHex),
-                [ThemeFeatureMap.WindowButtonMaximizeHoverBrushKey] =
-                    ParseBrush(metrics.MaximizeHoverHex ?? metrics.HoverHex),
-                [ThemeFeatureMap.WindowButtonCornerRadiusKey] = new CornerRadius(metrics.CornerRadius),
-                [ThemeFeatureMap.WindowButtonSizeKey] = metrics.Size
-            };
-
-            var merged = app.Resources.MergedDictionaries;
-            if (_activeWindowButtonStyleDict is not null)
-            {
-                var idx = merged.IndexOf(_activeWindowButtonStyleDict);
-                if (idx >= 0)
-                    merged[idx] = nextDict;
-                else
-                    merged.Add(nextDict);
-            }
-            else
-            {
-                merged.Add(nextDict);
-            }
-            _activeWindowButtonStyleDict = nextDict;
+            app.Resources[ThemeFeatureMap.WindowButtonHoverBrushKey] = ParseBrush(metrics.HoverHex);
+            app.Resources[ThemeFeatureMap.WindowButtonInactiveHoverBrushKey] =
+                ParseBrush(ThemeFeatureMap.InactiveHoverHex(CurrentWindowButtonStyle, dark));
+            app.Resources[ThemeFeatureMap.WindowButtonCloseHoverBrushKey] = ParseBrush(metrics.CloseHoverHex);
+            app.Resources[ThemeFeatureMap.WindowButtonMinimizeHoverBrushKey] =
+                ParseBrush(metrics.MinimizeHoverHex ?? metrics.HoverHex);
+            app.Resources[ThemeFeatureMap.WindowButtonMaximizeHoverBrushKey] =
+                ParseBrush(metrics.MaximizeHoverHex ?? metrics.HoverHex);
+            app.Resources[ThemeFeatureMap.WindowButtonCornerRadiusKey] = new CornerRadius(metrics.CornerRadius);
+            app.Resources[ThemeFeatureMap.WindowButtonSizeKey] = metrics.Size;
         }
 
         /// <summary>

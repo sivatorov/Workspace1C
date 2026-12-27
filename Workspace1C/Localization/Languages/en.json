@@ -5383,6 +5383,8 @@
     "LaunchPreset.NoHwLic": "No HASP",
     "LaunchPreset.Execute": "Run .epf",
     "TechLog.Template.MemoryLeaks": "Memory leaks rphost (MEM / LEAKS / ATTN)",
-    "TechLog.DiskSpaceWarning": "Warning: drive {0} has {1} free (recommended >= {2})"
+    "TechLog.DiskSpaceWarning": "Warning: drive {0} has {1} free (recommended >= {2})",
+    "Settings.Icons.BaseIcons": "Base icons in list",
+    "DiskUsage.PathHint": "Double-click a row or click «Open folder» to open the directory"
   }
 }

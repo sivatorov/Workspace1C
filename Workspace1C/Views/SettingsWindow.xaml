@@ -1032,10 +1032,16 @@
                                         <TextBlock Text="{loc:Loc Settings.Icons.Tags}" VerticalAlignment="Center"/>
                                     </StackPanel>
                                 </ToggleButton>
-                                <ToggleButton Style="{DynamicResource SettingsToggle}" x:Name="ShowTagFilterPanelCheck">
+                                <ToggleButton Style="{DynamicResource SettingsToggle}" x:Name="ShowTagFilterPanelCheck" Margin="0,0,0,6">
                                     <StackPanel Orientation="Horizontal">
                                         <materialDesign:PackIcon Kind="FilterVariant" Width="16" Height="16" Foreground="{DynamicResource PinkAccentBrush}" Margin="0,0,8,0" VerticalAlignment="Center"/>
                                         <TextBlock Text="{loc:Loc Settings.Icons.TagFilterPanel}" VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                </ToggleButton>
+                                <ToggleButton Style="{DynamicResource SettingsToggle}" x:Name="ShowBaseIconsCheck">
+                                    <StackPanel Orientation="Horizontal">
+                                        <materialDesign:PackIcon Kind="DatabaseOutline" Width="16" Height="16" Foreground="{DynamicResource InfoBrush}" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                                        <TextBlock Text="{loc:Loc Settings.Icons.BaseIcons}" VerticalAlignment="Center"/>
                                     </StackPanel>
                                 </ToggleButton>
                             </StackPanel>

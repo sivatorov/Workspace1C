@@ -21,6 +21,28 @@ public partial class MainViewModel
     private string _dashboardSummaryText = string.Empty;
     private bool _dashboardHasWarnings;
     private bool _showDashboardStrip = true;
+    private bool _showBaseIcons = true;
+
+    /// <summary>Показывать цветные значки баз в списке (issue #227).</summary>
+    public bool ShowBaseIcons
+    {
+        get => _showBaseIcons;
+        set
+        {
+            if (_showBaseIcons == value)
+                return;
+            _showBaseIcons = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public void ApplyShowBaseIcons(bool show)
+    {
+        ShowBaseIcons = show;
+        OnShowBaseIconsChanged(show);
+    }
+
+    partial void OnShowBaseIconsChanged(bool show);
 
     public ICommand ExportTeamProfileCommand =>
         _exportTeamProfileCommand ??= new RelayCommand(_ => ExecuteExportTeamProfile());

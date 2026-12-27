@@ -557,6 +557,7 @@ public partial class MainViewModel : ViewModelBase
         _showPinnedButton = settings.ShowPinnedButton;
         _showTags = settings.ShowTags;
         _showTagFilterPanel = settings.ShowTagFilterPanel;
+        _showBaseIcons = settings.ShowBaseIcons;
         _baseListViewMode = BaseListViewModes.Normalize(settings.BaseListViewMode);
         _allowMultipleInstances = settings.AllowMultipleInstances;
         // issue #116: режим обновления (миграция из старых флагов уже выполнена

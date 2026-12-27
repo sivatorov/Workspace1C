@@ -89,6 +89,7 @@ namespace Workspace1C
             rows.Bind(Avalonia.Controls.Primitives.SelectingItemsControl.SelectedItemProperty,
                 new Avalonia.Data.Binding(nameof(DiskUsageViewModel.SelectedRow)) { Mode = Avalonia.Data.BindingMode.TwoWay });
             rows.DoubleTapped += (_, _) => OnOpenFolder();
+            ToolTip.SetTip(rows, LocalizationManager.T("DiskUsage.PathHint"));
             rows.ItemTemplate = new FuncDataTemplate<DiskUsageRow>((_, _) => BuildResultRow());
             AvaloniaUi.Place(resultsPanel, rows, 2);
             var summary = AvaloniaUi.BoundText(nameof(DiskUsageViewModel.SummaryText), 13, secondary: false);

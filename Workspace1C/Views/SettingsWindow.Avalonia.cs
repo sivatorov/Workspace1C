@@ -1560,7 +1560,8 @@ namespace Workspace1C
             var pinnedCheck = DisplayCheck("Settings.Icons.PinButton", _viewModel.ShowPinnedButton, "IconPin", "@WarningBrush");
             var tagsCheck = DisplayCheck("Settings.Icons.Tags", _viewModel.ShowTags, "IconTag", "@PinkAccentBrush");
             var tagPanelCheck = DisplayCheck("Settings.Icons.TagFilterPanel", _viewModel.ShowTagFilterPanel, "IconFilter", "@PinkAccentBrush");
-            foreach (var check in new[] { favoritesCheck, pinnedCheck, tagsCheck, tagPanelCheck })
+            var baseIconsCheck = DisplayCheck("Settings.Icons.BaseIcons", _viewModel.ShowBaseIcons, "IconDatabase", "@InfoBrush");
+            foreach (var check in new[] { favoritesCheck, pinnedCheck, tagsCheck, tagPanelCheck, baseIconsCheck })
                 displayIcons.Children.Add(check);
 
             // Видимость и порядок колонок редактируются в одном списке: у каждой
@@ -4323,6 +4324,7 @@ namespace Workspace1C
                     // Линии сетки списка баз (issue #130).
                     showHorizontalGridLinesCheck.IsChecked == true,
                     showVerticalGridLinesCheck.IsChecked == true);
+                _viewModel.ApplyShowBaseIcons(baseIconsCheck.IsChecked == true);
 
                 // «Дополнение заголовка программы» (issue #28).
                 _viewModel.ApplyTitleSuffixSettings(

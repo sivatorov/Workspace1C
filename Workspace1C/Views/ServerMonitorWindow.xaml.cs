@@ -596,14 +596,28 @@ namespace Workspace1C
             var isEmpty = grid.Items.Count == 0;
             // Issue #217: при CanContentScroll=true WPF DataGrid делегирует ExtentWidth
             // в DataGridRowsPresenter (IScrollInfo), который при 0 строках всегда отдаёт 0
-            // и игнорирует ItemsPresenter.MinWidth. Для пустой таблицы отключаем
-            // CanContentScroll, чтобы ScrollViewer мерил ItemsPresenter.MinWidth и рисовал
-            // рабочий горизонтальный скроллбар; при появлении строк виртуализация возвращается.
+            // и игнорирует ItemsPresenter.MinWidth. Отключаем CanContentScroll на САМОМ
+            // DataGrid и на ScrollViewer, задаём явную Width у ItemsPresenter (при 0 строк),
+            // чтобы DG_ScrollViewer гарантированно вычислял ScrollableWidth > 0 и показывал
+            // рабочий горизонтальный скроллбар. При появлении строк виртуализация возвращается.
             var wantCanContentScroll = !isEmpty;
             var changed = false;
+            if (ScrollViewer.GetCanContentScroll(grid) != wantCanContentScroll)
+            {
+                ScrollViewer.SetCanContentScroll(grid, wantCanContentScroll);
+                changed = true;
+            }
             if (scrollViewer.CanContentScroll != wantCanContentScroll)
             {
                 scrollViewer.CanContentScroll = wantCanContentScroll;
+                changed = true;
+            }
+            var targetExactWidth = isEmpty && targetWidth > 0 ? targetWidth : double.NaN;
+            if (!(double.IsNaN(itemsPresenter.Width) && double.IsNaN(targetExactWidth))
+                && (double.IsNaN(itemsPresenter.Width) != double.IsNaN(targetExactWidth)
+                    || Math.Abs(itemsPresenter.Width - targetExactWidth) > 0.5))
+            {
+                itemsPresenter.Width = targetExactWidth;
                 changed = true;
             }
             if (Math.Abs(itemsPresenter.MinWidth - targetWidth) > 0.5)
@@ -617,8 +631,19 @@ namespace Workspace1C
                 itemsPresenter.MinHeight = targetMinHeight;
                 changed = true;
             }
+            var wantHorizVis = isEmpty && targetWidth > Math.Max(0, scrollViewer.ViewportWidth)
+                ? ScrollBarVisibility.Visible
+                : ScrollBarVisibility.Auto;
+            if (scrollViewer.HorizontalScrollBarVisibility != wantHorizVis)
+            {
+                scrollViewer.HorizontalScrollBarVisibility = wantHorizVis;
+                changed = true;
+            }
             if (changed)
+            {
+                itemsPresenter.InvalidateMeasure();
                 scrollViewer.InvalidateMeasure();
+            }
         }
 
         /// <summary>

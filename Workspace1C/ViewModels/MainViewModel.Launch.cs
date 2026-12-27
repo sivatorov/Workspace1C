@@ -699,6 +699,7 @@ public partial class MainViewModel : ViewModelBase
         s.ShowPinnedButton = _showPinnedButton;
         s.ShowTags = _showTags;
         s.ShowTagFilterPanel = _showTagFilterPanel;
+        s.ShowBaseIcons = _showBaseIcons;
         s.BaseListViewMode = _baseListViewMode;
         s.TitleSuffixEnabled = _titleSuffixEnabled;
         s.TitleSuffixTemplate = _titleSuffixTemplate;

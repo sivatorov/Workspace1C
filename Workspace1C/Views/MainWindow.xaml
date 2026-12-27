@@ -2212,43 +2212,6 @@
                                                             </Style>
                                                         </materialDesign:PackIcon.Style>
                                                     </materialDesign:PackIcon>
-                                                    <!-- Шкала скруглений (аудит UI, п. 3.1): выброс 3 → 4. -->
-                                                    <Border VerticalAlignment="Center" Margin="2,0,0,0" CornerRadius="4" Padding="4,0,4,1"
-                                                            Background="{DynamicResource FavoriteBrush}">
-                                                        <Border.Style>
-                                                            <Style TargetType="Border">
-                                                                <Setter Property="MinWidth" Value="16"/>
-                                                                <Setter Property="Visibility" Value="Collapsed"/>
-                                                                <Style.Triggers>
-                                                                    <DataTrigger Binding="{Binding DataContext.CompactMode, RelativeSource={RelativeSource AncestorType=Window}}" Value="True">
-                                                                        <Setter Property="MinWidth" Value="14"/>
-                                                                    </DataTrigger>
-                                                                    <MultiDataTrigger>
-                                                                        <MultiDataTrigger.Conditions>
-                                                                            <Condition Binding="{Binding IsFavorite}" Value="True"/>
-                                                                            <Condition Binding="{Binding FavoriteHotkeyNumber}" Value="0"/>
-                                                                        </MultiDataTrigger.Conditions>
-                                                                        <Setter Property="Visibility" Value="Collapsed"/>
-                                                                    </MultiDataTrigger>
-                                                                    <DataTrigger Binding="{Binding IsFavorite}" Value="True">
-                                                                        <Setter Property="Visibility" Value="Visible"/>
-                                                                    </DataTrigger>
-                                                                    <DataTrigger Binding="{Binding FavoriteHotkeyNumber}" Value="0">
-                                                                        <Setter Property="Visibility" Value="Collapsed"/>
-                                                                    </DataTrigger>
-                                                                </Style.Triggers>
-                                                            </Style>
-                                                        </Border.Style>
-                                                        <!-- Issue #61: тёмный текст на плашке избранного всегда через кисть
-                                                             FavoriteTextBrush (контраст к FavoriteColor по WCAG). Раньше здесь
-                                                             была фиксированная константа #1C1917, нечитаемая при тёмных
-                                                             пользовательских схемах. -->
-                                                        <TextBlock Text="{Binding FavoriteHotkeyDisplay}"
-                                                                   FontSize="{Binding DataContext.RowHotkeyFontSize, RelativeSource={RelativeSource AncestorType=Window}}" FontWeight="SemiBold"
-                                                                   Foreground="{DynamicResource FavoriteTextBrush}"
-                                                                   HorizontalAlignment="Center"
-                                                                   VerticalAlignment="Center"/>
-                                                    </Border>
                                                 </StackPanel>
                                             </Button>
                                             <!-- Закрепление (пин): действует на конкретную базу этой строки. -->
@@ -2279,14 +2242,18 @@
                                                     </materialDesign:PackIcon.Style>
                                                 </materialDesign:PackIcon>
                                             </Button>
-                                            <!-- Цветной значок базы (пользовательский или автоподбор по конфигурации) -->
+                                            <!-- Цветной значок базы (пользовательский или автоподбор по конфигурации, опция issue #227) -->
                                             <Border CornerRadius="5" Margin="0,0,6,0" VerticalAlignment="Center"
                                                     ToolTip="{Binding StatusDisplay}">
                                                 <Border.Style>
                                                     <Style TargetType="Border">
                                                         <Setter Property="Width" Value="20"/>
                                                         <Setter Property="Height" Value="20"/>
+                                                        <Setter Property="Visibility" Value="Visible"/>
                                                         <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding DataContext.ShowBaseIcons, RelativeSource={RelativeSource AncestorType=Window}}" Value="False">
+                                                                <Setter Property="Visibility" Value="Collapsed"/>
+                                                            </DataTrigger>
                                                             <DataTrigger Binding="{Binding DataContext.CompactMode, RelativeSource={RelativeSource AncestorType=Window}}" Value="True">
                                                                 <Setter Property="Width" Value="16"/>
                                                                 <Setter Property="Height" Value="16"/>
@@ -2502,6 +2469,42 @@
                                                 </Border>
                                             </StackPanel>
                                         </StackPanel>
+
+                                        <!-- Issue #228: цифра-индикатор избранного (Alt+N) перенесена в правый край
+                                             колонки «Название», чтобы надписи имён баз не прыгали по горизонтали. -->
+                                        <Border Grid.Column="4" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                                Margin="4,0,6,0" CornerRadius="4" Padding="4,0,4,1" Panel.ZIndex="2"
+                                                Background="{DynamicResource FavoriteBrush}">
+                                            <Border.Style>
+                                                <Style TargetType="Border">
+                                                    <Setter Property="MinWidth" Value="16"/>
+                                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding DataContext.CompactMode, RelativeSource={RelativeSource AncestorType=Window}}" Value="True">
+                                                            <Setter Property="MinWidth" Value="14"/>
+                                                        </DataTrigger>
+                                                        <MultiDataTrigger>
+                                                            <MultiDataTrigger.Conditions>
+                                                                <Condition Binding="{Binding IsFavorite}" Value="True"/>
+                                                                <Condition Binding="{Binding FavoriteHotkeyNumber}" Value="0"/>
+                                                            </MultiDataTrigger.Conditions>
+                                                            <Setter Property="Visibility" Value="Collapsed"/>
+                                                        </MultiDataTrigger>
+                                                        <DataTrigger Binding="{Binding IsFavorite}" Value="True">
+                                                            <Setter Property="Visibility" Value="Visible"/>
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding FavoriteHotkeyNumber}" Value="0">
+                                                            <Setter Property="Visibility" Value="Collapsed"/>
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Border.Style>
+                                            <TextBlock Text="{Binding FavoriteHotkeyDisplay}"
+                                                       FontSize="{Binding DataContext.RowHotkeyFontSize, RelativeSource={RelativeSource AncestorType=Window}}" FontWeight="SemiBold"
+                                                       Foreground="{DynamicResource FavoriteTextBrush}"
+                                                       HorizontalAlignment="Center"
+                                                       VerticalAlignment="Center"/>
+                                        </Border>
 
                                         <!-- Ячейка «Версия платформы» (issue #250): растягивающийся прозрачный контейнер
                                              ловит двойной клик по ВСЕЙ ширине колонки, а не только по надписи. TextBlock
@@ -3097,16 +3100,9 @@
                                                 <Trigger Property="HasItems" Value="False">
                                                     <Setter TargetName="Expander" Property="Visibility" Value="Collapsed"/>
                                                 </Trigger>
-                                                <Trigger Property="IsMouseOver" Value="True">
-                                                    <Setter TargetName="row" Property="Background" Value="{DynamicResource ItemHoverBrush}"/>
-                                                </Trigger>
-                                                <MultiDataTrigger>
-                                                    <MultiDataTrigger.Conditions>
-                                                        <Condition Binding="{Binding IsSelected, RelativeSource={RelativeSource TemplatedParent}}" Value="True"/>
-                                                        <Condition Binding="{Binding HasItems, RelativeSource={RelativeSource TemplatedParent}}" Value="False"/>
-                                                    </MultiDataTrigger.Conditions>
-                                                    <Setter TargetName="row" Property="Background" Value="{DynamicResource TreeSelectedBrush}"/>
-                                                </MultiDataTrigger>
+                                                <!-- Issue #222: фон наведения и выделения рисуют внутренние скруглённые
+                                                     слои GroupRowBorder и InfobaseRowBorder; у внешнего Border x:Name="row"
+                                                     подсветка убрана, чтобы не просвечивала линия снизу и не было сдвига. -->
                                             </ControlTemplate.Triggers>
                                         </ControlTemplate>
                                     </Setter.Value>

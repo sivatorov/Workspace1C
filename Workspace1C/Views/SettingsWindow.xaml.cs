@@ -169,6 +169,8 @@ namespace Workspace1C
             // Правка структуры меню «Утилиты» (issue #374).
             if (UtilitiesMenuEditingCheck != null)
                 UtilitiesMenuEditingCheck.IsChecked = viewModel.UtilitiesMenuEditingEnabled;
+            if (ShowBaseIconsCheck != null)
+                ShowBaseIconsCheck.IsChecked = viewModel.ShowBaseIcons;
             // Правка структуры меню трея (issue #62).
             if (TrayMenuEditingCheck != null)
                 TrayMenuEditingCheck.IsChecked = viewModel.TrayMenuEditingEnabled;
@@ -722,6 +724,7 @@ namespace Workspace1C
                 // Линии сетки списка баз (issue #130).
                 ShowHorizontalGridLinesCheck?.IsChecked ?? false,
                 ShowVerticalGridLinesCheck?.IsChecked ?? false);
+            _viewModel.ApplyShowBaseIcons(ShowBaseIconsCheck?.IsChecked ?? true);
 
             // «Дополнение заголовка программы» (issue #28).
             _viewModel.ApplyTitleSuffixSettings(

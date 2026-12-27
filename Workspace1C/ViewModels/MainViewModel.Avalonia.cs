@@ -1187,6 +1187,8 @@ public partial class MainViewModel : ViewModelBase
             _groupByGroup = _settings.GroupByGroup;
             _showEmptyGroups = _settings.ShowEmptyGroups;
             _showTagFilterPanel = _settings.ShowTagFilterPanel;
+            _showBaseIcons = _settings.ShowBaseIcons;
+            OnPropertyChanged(nameof(ShowBaseIcons));
             _baseListViewMode = BaseListViewModes.Normalize(_settings.BaseListViewMode);
             OnPropertyChanged(nameof(BaseListViewMode));
             OnPropertyChanged(nameof(IsCardsView));
@@ -1769,6 +1771,12 @@ public partial class MainViewModel : ViewModelBase
         SaveSilently();
         ApplyFilter();
         RefreshDashboardStatus();
+    }
+
+    partial void OnShowBaseIconsChanged(bool show)
+    {
+        _settings.ShowBaseIcons = show;
+        SaveSettingsSilently();
     }
 
     private bool MatchesSearchTagFilter(Infobase ib)

@@ -5382,6 +5382,8 @@
     "LaunchPreset.NoHwLic": "Без HASP",
     "LaunchPreset.Execute": "Запуск .epf",
     "TechLog.Template.MemoryLeaks": "Утечки памяти rphost (MEM / LEAKS / ATTN)",
-    "TechLog.DiskSpaceWarning": "Внимание: на диске {0} свободно {1} (рекомендуется не менее {2})"
+    "TechLog.DiskSpaceWarning": "Внимание: на диске {0} свободно {1} (рекомендуется не менее {2})",
+    "Settings.Icons.BaseIcons": "Значки баз в списке",
+    "DiskUsage.PathHint": "Двойной клик по строке или кнопка «Открыть папку» — открыть каталог в проводнике"
   }
 }

@@ -883,6 +883,11 @@ public partial class MainViewModel : ViewModelBase
         RefreshDashboardStatus();
     }
 
+    partial void OnShowBaseIconsChanged(bool show)
+    {
+        SaveSettings();
+    }
+
     private IReadOnlyList<Infobase> GetVisibleForCurrentMode()
     {
         switch (_listViewMode)

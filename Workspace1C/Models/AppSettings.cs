@@ -336,6 +336,9 @@ public class AppSettings
     /// <summary>Показывать компактную полосу статуса (мини-дашборд) в главном окне.</summary>
     public bool ShowDashboardStrip { get; set; } = true;
 
+    /// <summary>Показывать цветные значки баз в списке (issue #227).</summary>
+    public bool ShowBaseIcons { get; set; } = true;
+
     /// <summary>
     /// Автоперенос «1С:Стартер» в группу «Мои программы» выполнен (issue #91):
     /// при первом запуске с пустым списком <c>custom_programs.json</c> программа
