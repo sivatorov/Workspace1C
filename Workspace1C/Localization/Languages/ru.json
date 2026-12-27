@@ -5275,6 +5275,7 @@
     "Pro.Feature.EpfInspector": "Проверка внешних .epf/.erf перед запуском",
     "Pro.Feature.SecretScanner": "Поиск секретов в коде (XML-выгрузка)",
     "Pro.Feature.BulkUsers": "Массовые пользователи ИБ",
+    "Pro.Feature.BaseHealthMonitor": "Монитор здоровья базы",
     "TestDeploy.AnonymizeAfterDeploy": "Обезличить персональные данные после развёртывания (ПРО)",
     "TestDeploy.ConfigureAnonymize": "Правила…",
     "TestDeploy.Step.Anonymize": "Шаг 8: обезличивание персональных данных в тестовой копии…",
