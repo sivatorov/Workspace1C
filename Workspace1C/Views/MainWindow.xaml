@@ -937,6 +937,10 @@
                                                 <MenuItem Header="{loc:Loc Main.Cards.SizeLarge}" IsCheckable="True"
                                                           IsChecked="{Binding IsCardDensityLarge, Mode=TwoWay}"
                                                           Style="{DynamicResource ModernMenuItem}"/>
+                                                <Separator/>
+                                                <MenuItem Header="{loc:Loc Main.Cards.CompactGroupFlow}" IsCheckable="True"
+                                                          IsChecked="{Binding CompactGroupFlow, Mode=TwoWay}"
+                                                          Style="{DynamicResource ModernMenuItem}"/>
                                             </ContextMenu>
                                         </RadioButton.ContextMenu>
                                         <RadioButton.Template>

@@ -162,7 +162,8 @@ public partial class MainWindow
             or nameof(MainViewModel.GroupByGroup)
             or nameof(MainViewModel.ListViewMode)
             or nameof(MainViewModel.ConnectionTypeFilter)
-            or nameof(MainViewModel.CardDensity))
+            or nameof(MainViewModel.CardDensity)
+            or nameof(MainViewModel.CompactGroupFlow))
         {
             if (_cardsVm.IsCardsView)
                 ScheduleCardsRebuild();
@@ -317,15 +318,20 @@ public partial class MainWindow
 
         var isDark = string.Equals(ThemeManager.CurrentTheme, ThemeManager.DarkThemeName, StringComparison.Ordinal);
         var compact = _cardsVm.CompactMode;
+        var rootAvailableWidth = ResolveCardsViewportWidth();
         int renderedBases = 0;
 
+        EnsureCardsViewportSizeTracking();
+        var rootFlow = new WrapPanel { Orientation = Orientation.Horizontal };
         foreach (var root in _cardsVm.GroupNodes)
         {
             if (!root.IsVisible)
                 continue;
 
-            renderedBases += RenderCardGroupNode(CardsRootPanel, root, depth: 0, isDark: isDark, compact: compact);
+            renderedBases += RenderCardGroupNode(rootFlow, root, depth: 0, isDark: isDark, compact: compact, availableWidth: rootAvailableWidth);
         }
+        if (rootFlow.Children.Count > 0)
+            CardsRootPanel.Children.Add(rootFlow);
 
         if (renderedBases == 0)
         {
@@ -350,7 +356,37 @@ public partial class MainWindow
         }
     }
 
-    private int RenderCardGroupNode(Panel parent, GroupNodeViewModel node, int depth, bool isDark, bool compact)
+    private double _lastCardsViewportWidth;
+    private bool _cardsSizeHooked;
+
+    private double ResolveCardsViewportWidth()
+    {
+        var w = CardsViewScroll?.ViewportWidth ?? 0;
+        if (w <= 100)
+            w = CardsViewScroll?.ActualWidth ?? 0;
+        return Math.Max(320.0, (w > 100 ? w : 1080.0) - 36.0);
+    }
+
+    private void EnsureCardsViewportSizeTracking()
+    {
+        if (_cardsSizeHooked || CardsViewScroll is null)
+            return;
+        _cardsSizeHooked = true;
+        _lastCardsViewportWidth = ResolveCardsViewportWidth();
+        CardsViewScroll.SizeChanged += (_, _) =>
+        {
+            if (_cardsVm?.IsCardsView != true)
+                return;
+            var cur = ResolveCardsViewportWidth();
+            if (Math.Abs(cur - _lastCardsViewportWidth) > 24.0)
+            {
+                _lastCardsViewportWidth = cur;
+                ScheduleCardsRebuild();
+            }
+        };
+    }
+
+    private int RenderCardGroupNode(Panel parent, GroupNodeViewModel node, int depth, bool isDark, bool compact, double availableWidth)
     {
         ObserveCardGroup(node);
 
@@ -377,17 +413,37 @@ public partial class MainWindow
         if (totalBasesInSubtree == 0 && !_cardsVm!.ShowEmptyGroups)
             return 0;
 
+        var cardWidth = _cardsVm is not null && !string.Equals(_cardsVm.CardDensity, "Normal", StringComparison.Ordinal)
+            ? _cardsVm.CardItemWidth
+            : (compact ? 242.0 : 276.0);
+        var cardGap = compact ? 10.0 : 14.0;
+        var compactGroupWidth = CardsGroupFlowPlanner.ComputeCompactGroupWidth(
+            enableFlowPacking: _cardsVm?.CompactGroupFlow ?? true,
+            isExpanded: node.IsExpanded,
+            directBaseCount: directBases.Count,
+            visibleChildGroupCount: visibleChildren.Count,
+            cardWidth: cardWidth,
+            cardGap: cardGap,
+            availableWidth: availableWidth);
+        var isCompactFlow = compactGroupWidth.HasValue;
+
         var groupSection = new StackPanel
         {
             Orientation = Orientation.Vertical,
-            Margin = new Thickness(depth * 18, depth == 0 ? 4 : 2, 0, compact ? 6 : 10)
+            Width = isCompactFlow ? compactGroupWidth!.Value + cardGap : availableWidth,
+            VerticalAlignment = VerticalAlignment.Top,
+            Margin = new Thickness(
+                0,
+                depth == 0 ? 4 : 2,
+                isCompactFlow ? Math.Max(4, CardsGroupFlowPlanner.GroupHorizontalGap - cardGap) : 0,
+                compact ? 6 : 10)
         };
 
         var header = new Border
         {
             CornerRadius = new CornerRadius(9),
             Padding = new Thickness(10, compact ? 5 : 7, 10, compact ? 5 : 7),
-            Margin = new Thickness(0, 0, 0, node.IsExpanded ? (compact ? 7 : 10) : 0),
+            Margin = new Thickness(0, 0, isCompactFlow ? cardGap : 0, node.IsExpanded ? (compact ? 7 : 10) : 0),
             Cursor = Cursors.Hand,
             Background = node.HeaderBrush
         };
@@ -526,8 +582,18 @@ public partial class MainWindow
                 groupSection.Children.Add(wrap);
             }
 
-            foreach (var child in visibleChildren)
-                count += RenderCardGroupNode(groupSection, child, depth + 1, isDark, compact);
+            if (visibleChildren.Count > 0)
+            {
+                var childFlow = new WrapPanel
+                {
+                    Orientation = Orientation.Horizontal,
+                    Margin = new Thickness(18, 0, 0, 0)
+                };
+                var childAvailable = Math.Max(300.0, availableWidth - 18.0);
+                foreach (var child in visibleChildren)
+                    count += RenderCardGroupNode(childFlow, child, depth + 1, isDark, compact, childAvailable);
+                groupSection.Children.Add(childFlow);
+            }
         }
         else
         {

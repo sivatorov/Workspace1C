@@ -60,11 +60,44 @@ public class GitHubReleaseService
     internal static string GetExpectedAssetName(bool isLite) => isLite ? LiteAssetName : FullAssetName;
 
     /// <summary>
-    /// Отображаемое имя скачиваемого ассета текущей платформы и редакции сборки
+    /// Определяет целевой режим сборки (Full vs Lite) с учётом пользовательской настройки
+    /// <see cref="Models.AppSettings.PreferredUpdateVariant"/> (<c>Auto</c>/<c>Full</c>/<c>Lite</c>).
+    /// </summary>
+    public static bool ResolveTargetLiteMode(string? preferredVariant, bool currentIsLite)
+    {
+        if (string.IsNullOrWhiteSpace(preferredVariant))
+            return currentIsLite;
+        return preferredVariant.Trim().ToLowerInvariant() switch
+        {
+            "lite" => true,
+            "full" => false,
+            _ => currentIsLite
+        };
+    }
+
+    /// <summary>
+    /// Возвращает актуальный целевой режим (Lite/Full) на основе настроек пользователя
+    /// и текущей запущенной сборки.
+    /// </summary>
+    public static bool GetEffectiveTargetLiteMode()
+    {
+        try
+        {
+            var variant = AppServices.TryGetService<IInfobaseRepository>()?.LoadSettings()?.PreferredUpdateVariant;
+            return ResolveTargetLiteMode(variant, IsFrameworkDependentBuild);
+        }
+        catch
+        {
+            return IsFrameworkDependentBuild;
+        }
+    }
+
+    /// <summary>
+    /// Отображаемое имя скачиваемого ассета текущей платформы и выбранного варианта сборки
     /// («Workspace1C.exe» / «Workspace1C-lite.exe» на Windows,
     /// «Workspace1C-linux-x64» / «Workspace1C-linux-x64-lite» на Linux).
     /// </summary>
-    internal static string AssetDisplayName => GetExpectedAssetName(IsFrameworkDependentBuild);
+    internal static string AssetDisplayName => GetExpectedAssetName(GetEffectiveTargetLiteMode());
 
     /// <summary>Шаблон прямой ссылки на asset release в GitHub Releases (без нормализации тега).</summary>
     private const string DownloadUrlBaseTemplate =
@@ -153,7 +186,16 @@ public class GitHubReleaseService
                 HtmlUrl = GetString(root, "html_url"),
             };
 
-            (release.DownloadUrl, release.AssetSize) = FindAsset(root);
+            var fullAsset = FindAsset(root, isLite: false);
+            var liteAsset = FindAsset(root, isLite: true);
+            release.FullDownloadUrl = fullAsset.Url;
+            release.FullAssetSize = fullAsset.Size;
+            release.LiteDownloadUrl = liteAsset.Url;
+            release.LiteAssetSize = liteAsset.Size;
+
+            var wantLite = GetEffectiveTargetLiteMode();
+            if (!release.SelectVariant(wantLite))
+                (release.DownloadUrl, release.AssetSize) = FindAsset(root, wantLite);
             return release;
         }
         catch

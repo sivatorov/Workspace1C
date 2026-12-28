@@ -512,6 +512,22 @@
                                         <ComboBoxItem Content="{loc:Loc Settings.General.UpdateMode.Manual}"/>
                                     </ComboBox>
                                 </StackPanel>
+                                <!-- Вариант сборки при обновлении: Авто / Полная / Облегчённая (Lite) -->
+                                <StackPanel Orientation="Horizontal" Margin="0,8,0,2" VerticalAlignment="Center">
+                                    <TextBlock Text="{loc:Loc Settings.UpdateVariant.Label}"
+                                               VerticalAlignment="Center" FontSize="13"
+                                               Foreground="{DynamicResource TextPrimaryBrush}"/>
+                                    <ComboBox x:Name="UpdateVariantComboBox" MinWidth="280" Height="34" Margin="10,0,0,0"
+                                              VerticalAlignment="Center"
+                                              Style="{StaticResource ModernComboBox}">
+                                        <ComboBoxItem Tag="Auto" Content="{loc:Loc Settings.UpdateVariant.Auto}"/>
+                                        <ComboBoxItem Tag="Full" Content="{loc:Loc Settings.UpdateVariant.Full}"/>
+                                        <ComboBoxItem Tag="Lite" Content="{loc:Loc Settings.UpdateVariant.Lite}"/>
+                                    </ComboBox>
+                                </StackPanel>
+                                <TextBlock x:Name="UpdateVariantStatusText" Margin="0,2,0,6" FontSize="11.5"
+                                           TextWrapping="Wrap"
+                                           Foreground="{DynamicResource TextSecondaryBrush}"/>
                                 <!-- Периодичность фоновой проверки обновлений (issue #116 п.2, v1.0.1.49).
                                      Issue #116 п.2 v1.0.1.50: вынесена на ОТДЕЛЬНУЮ строку — раньше
                                      метка и комбобокс стояли в одном ряду с режимом обновления и

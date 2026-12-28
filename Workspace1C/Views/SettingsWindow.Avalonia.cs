@@ -504,6 +504,58 @@ namespace Workspace1C
             updateModeRow.Children.Add(updateModeCombo);
             settingsBehavior.Children.Add(updateModeRow);
 
+            // Вариант сборки при обновлении: Авто / Полная / Облегчённая (Lite) + проверка .NET 10.
+            var updateVariantRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, Margin = new Thickness(0, 4, 0, 2) };
+            var updateVariantLabel = new TextBlock
+            {
+                Text = LocalizationManager.T("Settings.UpdateVariant.Label"),
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            ThemeBrushes.Bind(updateVariantLabel, TextBlock.ForegroundProperty, "TextPrimaryColorBrush");
+            updateVariantRow.Children.Add(updateVariantLabel);
+
+            var updateVariantCombo = new ComboBox { MinWidth = 280, VerticalAlignment = VerticalAlignment.Center };
+            var variantItems = new (string Tag, string Key)[]
+            {
+                ("Auto", "Settings.UpdateVariant.Auto"),
+                ("Full", "Settings.UpdateVariant.Full"),
+                ("Lite", "Settings.UpdateVariant.Lite")
+            };
+            var currentSavedVariant = AppServices.TryGetService<IInfobaseRepository>()?.LoadSettings()?.PreferredUpdateVariant ?? "Auto";
+            var selectedVariantIdx = 0;
+            for (var vi = 0; vi < variantItems.Length; vi++)
+            {
+                updateVariantCombo.Items.Add(new ComboBoxItem
+                {
+                    Tag = variantItems[vi].Tag,
+                    Content = new TextBlock { Text = LocalizationManager.T(variantItems[vi].Key) }
+                });
+                if (string.Equals(variantItems[vi].Tag, currentSavedVariant, StringComparison.OrdinalIgnoreCase))
+                    selectedVariantIdx = vi;
+            }
+            updateVariantCombo.SelectedIndex = selectedVariantIdx;
+            updateVariantRow.Children.Add(updateVariantCombo);
+            settingsBehavior.Children.Add(updateVariantRow);
+
+            var dotNetCheck = DotNetRuntimeDetector.Check();
+            var currentBuildText = LocalizationManager.T(
+                GitHubReleaseService.IsFrameworkDependentBuild
+                    ? "Settings.UpdateVariant.CurrentLite"
+                    : "Settings.UpdateVariant.CurrentFull");
+            var dotNetText = dotNetCheck.IsInstalled
+                ? string.Format(LocalizationManager.T("Settings.UpdateVariant.DotNetFound"), dotNetCheck.DetectedVersion)
+                : LocalizationManager.T("Settings.UpdateVariant.DotNetMissing");
+            var updateVariantStatus = new TextBlock
+            {
+                Text = $"{currentBuildText} • {dotNetText}",
+                FontSize = 11.5,
+                TextWrapping = TextWrapping.Wrap,
+                Margin = new Thickness(0, 0, 0, 6)
+            };
+            ThemeBrushes.Bind(updateVariantStatus, TextBlock.ForegroundProperty,
+                dotNetCheck.IsInstalled ? "SuccessBrush" : "WarningBrush");
+            settingsBehavior.Children.Add(updateVariantStatus);
+
             // Периодичность проверки обновлений (issue #116 v1.0.1.54): поле «Интервал»
             // (число) + выбор периодичности (минуты/часы/дни) — как в планировщике
             // заданий; хранение в минутах (AppSettings.ComposeUpdateInterval /
@@ -4319,6 +4371,20 @@ namespace Workspace1C
                         ? (AppUpdateMode)updateModeCombo.SelectedIndex
                         : AppUpdateMode.InstallOnStartup,
                     updateIntervalMinutes);
+
+                // Сохраняем выбранный вариант сборки при обновлении (Auto / Full / Lite).
+                try
+                {
+                    var selectedVariant = (updateVariantCombo.SelectedItem as ComboBoxItem)?.Tag as string ?? "Auto";
+                    var repo = AppServices.TryGetService<IInfobaseRepository>();
+                    if (repo is not null)
+                    {
+                        var st = repo.LoadSettings();
+                        st.PreferredUpdateVariant = selectedVariant;
+                        repo.SaveSettings(st);
+                    }
+                }
+                catch { }
                 _viewModel.ApplyTraySettings(
                     trayIconCheck.IsChecked == true,
                     closeToTrayCheck.IsChecked == true,

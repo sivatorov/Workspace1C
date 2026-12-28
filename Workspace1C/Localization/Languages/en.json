@@ -5436,6 +5436,18 @@
     "Main.StatusBar.ClickVersionTooltip": "Click to check for updates",
     "Settings.Themes.ApplyWithoutClose": "Apply without closing",
     "Settings.Themes.RevertPreview": "Revert preview",
-    "Settings.Themes.SimplifiedHint": "Clicking a theme card previews it live. Click Save at the bottom to keep it, or Cancel to revert."
+    "Settings.Themes.SimplifiedHint": "Clicking a theme card previews it live. Click Save at the bottom to keep it, or Cancel to revert.",
+    "Main.Cards.CompactGroupFlow": "Side-by-side groups (compact)",
+    "Settings.UpdateVariant.Label": "Build variant on update:",
+    "Settings.UpdateVariant.Auto": "Same as current build (auto)",
+    "Settings.UpdateVariant.Full": "Full (self-contained, no .NET needed)",
+    "Settings.UpdateVariant.Lite": "Lite (requires .NET 10 Runtime)",
+    "Settings.UpdateVariant.CurrentFull": "Currently running: Full build",
+    "Settings.UpdateVariant.CurrentLite": "Currently running: Lite build",
+    "Settings.UpdateVariant.DotNetFound": ".NET 10 detected ({0}) — safe to switch to Lite.",
+    "Settings.UpdateVariant.DotNetMissing": ".NET 10 Runtime not found — install .NET 10 before switching to Lite.",
+    "Update.Variant.FullLabel": "Full ({0})",
+    "Update.Variant.LiteLabel": "Lite ({0})",
+    "Update.Variant.SwitchHint": "Download variant:"
   }
 }

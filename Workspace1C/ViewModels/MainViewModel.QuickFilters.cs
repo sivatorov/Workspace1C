@@ -21,6 +21,7 @@ public partial class MainViewModel
     private ICommand? _resetAllFiltersCommand;
     private string _cardDensity = "Normal";
     private ICommand? _setCardDensityCommand;
+    private bool _compactGroupFlow = true;
 
     /// <summary>
     /// Текущий быстрый фильтр по типу подключения:
@@ -148,6 +149,19 @@ public partial class MainViewModel
 
     public ICommand SetCardDensityCommand =>
         _setCardDensityCommand ??= new RelayCommand(p => CardDensity = p?.ToString() ?? "Normal");
+
+    /// <summary>Компактная горизонтальная укладка групп одного уровня рядом в режиме «Карточки».</summary>
+    public bool CompactGroupFlow
+    {
+        get => _compactGroupFlow;
+        set
+        {
+            if (_compactGroupFlow == value)
+                return;
+            _compactGroupFlow = value;
+            OnPropertyChanged();
+        }
+    }
 
     public bool HasActiveConnectionTypeFilter => !IsConnFilterAll;
 

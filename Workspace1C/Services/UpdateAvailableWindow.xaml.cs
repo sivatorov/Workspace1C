@@ -149,6 +149,7 @@ public partial class UpdateAvailableWindow : Window
 
         // Issue #139 (1.0.1.95): размер вычисляем явно ДО первого показа, чтобы окно
         // не «прыгало» (issue #116) и не обрезалось снизу после переноса кнопок.
+        InitializeVariantSelector(readyToInstall);
         ApplyExplicitSize();
 
         Loaded += (_, _) =>
@@ -801,6 +802,56 @@ public partial class UpdateAvailableWindow : Window
                 UpdateDownloadCache.DeleteCachedFile(_newExe);
             _newExe = null;
         }
+    }
+
+    private void InitializeVariantSelector(bool readyToInstall)
+    {
+        if (readyToInstall || !_release.HasBothVariants || VariantSelectorPanel is null)
+            return;
+
+        static string FormatMb(long bytes) =>
+            bytes > 0 ? $"{bytes / (1024.0 * 1024.0):F1} МБ" : "—";
+
+        VariantFullRadio.Content = string.Format(
+            LocalizationManager.T("Update.Variant.FullLabel"),
+            FormatMb(_release.FullAssetSize));
+        VariantLiteRadio.Content = string.Format(
+            LocalizationManager.T("Update.Variant.LiteLabel"),
+            FormatMb(_release.LiteAssetSize));
+
+        var currentlyLite = string.Equals(_release.DownloadUrl, _release.LiteDownloadUrl, StringComparison.OrdinalIgnoreCase);
+        VariantLiteRadio.IsChecked = currentlyLite;
+        VariantFullRadio.IsChecked = !currentlyLite;
+        VariantSelectorPanel.Visibility = Visibility.Visible;
+        UpdateVariantDotNetHint(currentlyLite);
+    }
+
+    private void OnVariantSelectionChanged(object sender, RoutedEventArgs e)
+    {
+        if (VariantLiteRadio is null || VariantFullRadio is null)
+            return;
+        var wantLite = VariantLiteRadio.IsChecked == true;
+        _release.SelectVariant(wantLite);
+        UpdateVariantDotNetHint(wantLite);
+    }
+
+    private void UpdateVariantDotNetHint(bool wantLite)
+    {
+        if (VariantDotNetHintText is null)
+            return;
+        if (!wantLite)
+        {
+            VariantDotNetHintText.Visibility = Visibility.Collapsed;
+            return;
+        }
+        var dotNet = DotNetRuntimeDetector.Check();
+        VariantDotNetHintText.Text = dotNet.IsInstalled
+            ? string.Format(LocalizationManager.T("Settings.UpdateVariant.DotNetFound"), dotNet.DetectedVersion)
+            : LocalizationManager.T("Settings.UpdateVariant.DotNetMissing");
+        VariantDotNetHintText.SetResourceReference(
+            TextBlock.ForegroundProperty,
+            dotNet.IsInstalled ? "SuccessBrush" : "WarningBrush");
+        VariantDotNetHintText.Visibility = Visibility.Visible;
     }
 
 }

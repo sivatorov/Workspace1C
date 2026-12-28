@@ -5435,6 +5435,18 @@
     "Main.StatusBar.ClickVersionTooltip": "Нажмите, чтобы проверить обновления",
     "Settings.Themes.ApplyWithoutClose": "Применить без закрытия",
     "Settings.Themes.RevertPreview": "Сбросить предпросмотр",
-    "Settings.Themes.SimplifiedHint": "Клик по карточке сразу показывает тему вживую. Кнопка «Сохранить» внизу окна фиксирует выбор, «Отмена» возвращает прежнюю тему."
+    "Settings.Themes.SimplifiedHint": "Клик по карточке сразу показывает тему вживую. Кнопка «Сохранить» внизу окна фиксирует выбор, «Отмена» возвращает прежнюю тему.",
+    "Main.Cards.CompactGroupFlow": "Группы рядом (компактно)",
+    "Settings.UpdateVariant.Label": "Вариант сборки при обновлении:",
+    "Settings.UpdateVariant.Auto": "Как текущая сборка (авто)",
+    "Settings.UpdateVariant.Full": "Полная (автономная, без .NET)",
+    "Settings.UpdateVariant.Lite": "Облегчённая Lite (требует .NET 10)",
+    "Settings.UpdateVariant.CurrentFull": "Сейчас запущена: Полная сборка",
+    "Settings.UpdateVariant.CurrentLite": "Сейчас запущена: Облегчённая (Lite) сборка",
+    "Settings.UpdateVariant.DotNetFound": ".NET 10 найден ({0}) — можно безопасно перейти на Lite.",
+    "Settings.UpdateVariant.DotNetMissing": ".NET 10 Runtime не найден — перед переходом на Lite установите .NET 10.",
+    "Update.Variant.FullLabel": "Полная ({0})",
+    "Update.Variant.LiteLabel": "Облегчённая Lite ({0})",
+    "Update.Variant.SwitchHint": "Вариант загрузки:"
   }
 }

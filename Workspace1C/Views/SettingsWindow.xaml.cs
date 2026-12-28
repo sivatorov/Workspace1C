@@ -172,6 +172,7 @@ namespace Workspace1C
             if (ShowBaseIconsCheck != null)
                 ShowBaseIconsCheck.IsChecked = viewModel.ShowBaseIcons;
             InitializeConfigIconRulesUi();
+            InitializeUpdateVariantUi();
             // Правка структуры меню трея (issue #62).
             if (TrayMenuEditingCheck != null)
                 TrayMenuEditingCheck.IsChecked = viewModel.TrayMenuEditingEnabled;
@@ -895,6 +896,7 @@ namespace Workspace1C
             var updateMode = UpdateModeComboBox != null && UpdateModeComboBox.SelectedIndex >= 0
                 ? (AppUpdateMode)UpdateModeComboBox.SelectedIndex
                 : AppUpdateMode.InstallOnStartup;
+            SaveUpdateVariantSetting();
 
             // Периодичность проверки обновлений (issue #116 v1.0.1.54): «значение +
             // единица» поля «Интервал» собираются в минуты (ComposeUpdateInterval);
@@ -1511,6 +1513,58 @@ namespace Workspace1C
                 row.Children.Add(removeBtn);
                 ConfigIconRulesListPanel.Children.Add(row);
             }
+        }
+
+        private void InitializeUpdateVariantUi()
+        {
+            if (UpdateVariantComboBox is null)
+                return;
+
+            var saved = AppServices.TryGetService<IInfobaseRepository>()?.LoadSettings()?.PreferredUpdateVariant ?? "Auto";
+            var idx = 0;
+            for (int i = 0; i < UpdateVariantComboBox.Items.Count; i++)
+            {
+                if (UpdateVariantComboBox.Items[i] is ComboBoxItem item
+                    && string.Equals(item.Tag as string, saved, StringComparison.OrdinalIgnoreCase))
+                {
+                    idx = i;
+                    break;
+                }
+            }
+            UpdateVariantComboBox.SelectedIndex = idx;
+
+            if (UpdateVariantStatusText is not null)
+            {
+                var dotNet = DotNetRuntimeDetector.Check();
+                var currentBuild = LocalizationManager.T(
+                    GitHubReleaseService.IsFrameworkDependentBuild
+                        ? "Settings.UpdateVariant.CurrentLite"
+                        : "Settings.UpdateVariant.CurrentFull");
+                var dotNetInfo = dotNet.IsInstalled
+                    ? string.Format(LocalizationManager.T("Settings.UpdateVariant.DotNetFound"), dotNet.DetectedVersion)
+                    : LocalizationManager.T("Settings.UpdateVariant.DotNetMissing");
+                UpdateVariantStatusText.Text = $"{currentBuild} • {dotNetInfo}";
+                UpdateVariantStatusText.SetResourceReference(
+                    TextBlock.ForegroundProperty,
+                    dotNet.IsInstalled ? "SuccessBrush" : "WarningBrush");
+            }
+        }
+
+        private void SaveUpdateVariantSetting()
+        {
+            if (UpdateVariantComboBox is null)
+                return;
+            try
+            {
+                var selected = (UpdateVariantComboBox.SelectedItem as ComboBoxItem)?.Tag as string ?? "Auto";
+                var repo = AppServices.TryGetService<IInfobaseRepository>();
+                if (repo is null)
+                    return;
+                var st = repo.LoadSettings();
+                st.PreferredUpdateVariant = selected;
+                repo.SaveSettings(st);
+            }
+            catch { }
         }
 
     }

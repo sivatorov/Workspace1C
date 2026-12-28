@@ -466,7 +466,8 @@ public partial class MainWindow
             or nameof(MainViewModel.IsListModeAll)
             or nameof(MainViewModel.HasActiveTagFilter)
             or nameof(MainViewModel.ConnectionTypeFilter)
-            or nameof(MainViewModel.CardDensity))
+            or nameof(MainViewModel.CardDensity)
+            or nameof(MainViewModel.CompactGroupFlow))
         {
             if (_vm.IsCardsView)
                 ScheduleAvaloniaCardsRebuild();
@@ -648,13 +649,18 @@ public partial class MainWindow
         var compact = _vm.CompactMode;
         int renderedBases = 0;
 
+        var rootAvailableWidth = ResolveAvaloniaCardsViewportWidth();
+        EnsureAvaloniaCardsViewportSizeTracking();
+        var rootFlow = new WrapPanel { Orientation = Orientation.Horizontal };
         foreach (var root in _vm.GroupNodes)
         {
             if (!root.IsVisible)
                 continue;
 
-            renderedBases += RenderAvaloniaCardGroupNode(_cardsRootPanel, root, depth: 0, isDark: isDark, compact: compact);
+            renderedBases += RenderAvaloniaCardGroupNode(rootFlow, root, depth: 0, isDark: isDark, compact: compact, availableWidth: rootAvailableWidth);
         }
+        if (rootFlow.Children.Count > 0)
+            _cardsRootPanel.Children.Add(rootFlow);
 
         if (renderedBases == 0)
         {
@@ -682,7 +688,37 @@ public partial class MainWindow
         }
     }
 
-    private int RenderAvaloniaCardGroupNode(Panel parent, GroupNodeViewModel node, int depth, bool isDark, bool compact)
+    private double _lastAvaloniaCardsViewportWidth;
+    private bool _avaloniaCardsSizeHooked;
+
+    private double ResolveAvaloniaCardsViewportWidth()
+    {
+        var w = _cardsScrollViewer?.Viewport.Width ?? 0;
+        if (w <= 100)
+            w = _cardsScrollViewer?.Bounds.Width ?? 0;
+        return Math.Max(320.0, (w > 100 ? w : 1080.0) - 36.0);
+    }
+
+    private void EnsureAvaloniaCardsViewportSizeTracking()
+    {
+        if (_avaloniaCardsSizeHooked || _cardsScrollViewer is null)
+            return;
+        _avaloniaCardsSizeHooked = true;
+        _lastAvaloniaCardsViewportWidth = ResolveAvaloniaCardsViewportWidth();
+        _cardsScrollViewer.SizeChanged += (_, _) =>
+        {
+            if (_vm?.IsCardsView != true)
+                return;
+            var cur = ResolveAvaloniaCardsViewportWidth();
+            if (Math.Abs(cur - _lastAvaloniaCardsViewportWidth) > 24.0)
+            {
+                _lastAvaloniaCardsViewportWidth = cur;
+                ScheduleAvaloniaCardsRebuild();
+            }
+        };
+    }
+
+    private int RenderAvaloniaCardGroupNode(Panel parent, GroupNodeViewModel node, int depth, bool isDark, bool compact, double availableWidth)
     {
         ObserveAvaloniaCardGroup(node);
 
@@ -709,17 +745,37 @@ public partial class MainWindow
         if (totalBasesInSubtree == 0 && !_vm!.ShowEmptyGroups)
             return 0;
 
+        var cardWidth = _vm is not null && !string.Equals(_vm.CardDensity, "Normal", StringComparison.Ordinal)
+            ? _vm.CardItemWidth
+            : (compact ? 242.0 : 276.0);
+        var cardGap = compact ? 10.0 : 14.0;
+        var compactGroupWidth = CardsGroupFlowPlanner.ComputeCompactGroupWidth(
+            enableFlowPacking: _vm?.CompactGroupFlow ?? true,
+            isExpanded: node.IsExpanded,
+            directBaseCount: directBases.Count,
+            visibleChildGroupCount: visibleChildren.Count,
+            cardWidth: cardWidth,
+            cardGap: cardGap,
+            availableWidth: availableWidth);
+        var isCompactFlow = compactGroupWidth.HasValue;
+
         var groupSection = new StackPanel
         {
             Orientation = Orientation.Vertical,
-            Margin = new Thickness(depth * 18, depth == 0 ? 4 : 2, 0, compact ? 6 : 10)
+            Width = isCompactFlow ? compactGroupWidth!.Value + cardGap : availableWidth,
+            VerticalAlignment = VerticalAlignment.Top,
+            Margin = new Thickness(
+                0,
+                depth == 0 ? 4 : 2,
+                isCompactFlow ? Math.Max(4, CardsGroupFlowPlanner.GroupHorizontalGap - cardGap) : 0,
+                compact ? 6 : 10)
         };
 
         var header = new Border
         {
             CornerRadius = new CornerRadius(9),
             Padding = new Thickness(10, compact ? 5 : 7),
-            Margin = new Thickness(0, 0, 0, node.IsExpanded ? (compact ? 7 : 10) : 0),
+            Margin = new Thickness(0, 0, isCompactFlow ? cardGap : 0, node.IsExpanded ? (compact ? 7 : 10) : 0),
             Cursor = new Cursor(StandardCursorType.Hand),
             Background = node.HeaderBrush
         };
@@ -820,8 +876,18 @@ public partial class MainWindow
                 groupSection.Children.Add(wrap);
             }
 
-            foreach (var child in visibleChildren)
-                count += RenderAvaloniaCardGroupNode(groupSection, child, depth + 1, isDark, compact);
+            if (visibleChildren.Count > 0)
+            {
+                var childFlow = new WrapPanel
+                {
+                    Orientation = Orientation.Horizontal,
+                    Margin = new Thickness(18, 0, 0, 0)
+                };
+                var childAvailable = Math.Max(300.0, availableWidth - 18.0);
+                foreach (var child in visibleChildren)
+                    count += RenderAvaloniaCardGroupNode(childFlow, child, depth + 1, isDark, compact, childAvailable);
+                groupSection.Children.Add(childFlow);
+            }
         }
         else
         {
