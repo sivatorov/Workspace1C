@@ -862,6 +862,12 @@ namespace Workspace1C
             appLockOverlay.ZIndex = 1100;
             grid.Children.Add(appLockOverlay);
 
+            var toastOverlay = BuildAvaloniaToastOverlay();
+            Grid.SetRow(toastOverlay, 0);
+            Grid.SetRowSpan(toastOverlay, grid.RowDefinitions.Count);
+            toastOverlay.ZIndex = 1200;
+            grid.Children.Add(toastOverlay);
+
             // Без системной рамки изменение размера рисуем сами: невидимые зоны
             // по краям и углам окна перехватывают нажатие и вызывают BeginResizeDrag.
             // При системной рамке размер меняет сама система, зоны не нужны.
@@ -1158,6 +1164,7 @@ namespace Workspace1C
         /// </summary>
         private Control BuildCommandPanel()
         {
+            var stack = new StackPanel { Orientation = Orientation.Vertical };
             var border = new Border
             {
                 Child = BuildCommandPanelContent(),
@@ -1168,7 +1175,55 @@ namespace Workspace1C
             ThemeBrushes.Bind(border, Border.BackgroundProperty, "CardBackgroundBrush");
             ThemeBrushes.Bind(border, Border.BorderBrushProperty, "BorderColorBrush");
             _commandPanel = border;
-            return border;
+            stack.Children.Add(border);
+
+            // Полоса активных фильтров + кнопка «Сбросить всё».
+            var filterGrid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
+            var filterLeft = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, VerticalAlignment = VerticalAlignment.Center };
+            filterLeft.Children.Add(IconHelper.MakeIcon("IconFilter", 13, "AccentBrush"));
+            var filterSummary = new TextBlock
+            {
+                FontSize = 11.5,
+                TextTrimming = TextTrimming.CharacterEllipsis,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            ThemeBrushes.Bind(filterSummary, TextBlock.ForegroundProperty, "TextSecondaryColorBrush");
+            filterSummary.Bind(TextBlock.TextProperty, new Binding("ActiveFiltersSummary"));
+            filterLeft.Children.Add(filterSummary);
+            Grid.SetColumn(filterLeft, 0);
+
+            var resetBtn = new Button
+            {
+                Content = LocalizationManager.T("Main.ActiveFilters.ResetAll"),
+                FontSize = 11,
+                FontWeight = FontWeight.SemiBold,
+                Padding = new Thickness(8, 2),
+                CornerRadius = new CornerRadius(5),
+                BorderThickness = new Thickness(1),
+                Cursor = new Cursor(StandardCursorType.Hand)
+            };
+            ThemeBrushes.Bind(resetBtn, Button.BackgroundProperty, "CardBackgroundBrush");
+            ThemeBrushes.Bind(resetBtn, Button.BorderBrushProperty, "BorderColorBrush");
+            ThemeBrushes.Bind(resetBtn, Button.ForegroundProperty, "AccentBrush");
+            resetBtn.Bind(Button.CommandProperty, new Binding("ResetAllFiltersCommand"));
+            Grid.SetColumn(resetBtn, 1);
+
+            filterGrid.Children.Add(filterLeft);
+            filterGrid.Children.Add(resetBtn);
+
+            var filterStrip = new Border
+            {
+                Margin = new Thickness(4, 0, 4, 0),
+                Padding = new Thickness(10, 4),
+                BorderThickness = new Thickness(0, 0, 0, 1),
+                Child = filterGrid
+            };
+            ThemeBrushes.Bind(filterStrip, Border.BackgroundProperty, "ContentBackgroundColorBrush");
+            ThemeBrushes.Bind(filterStrip, Border.BorderBrushProperty, "BorderColorBrush");
+            filterStrip.Bind(Control.IsVisibleProperty, new Binding("HasAnyActiveFilter"));
+            stack.Children.Add(filterStrip);
+
+            return stack;
         }
 
         /// <summary>
@@ -1929,6 +1984,7 @@ namespace Workspace1C
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
             var searchIcon = IconHelper.MakeIcon("IconSearch", UiMetrics.IconControl, "TextSecondaryBrush");
             searchIcon.Margin = new Thickness(2, 0, 6, 0);
@@ -1942,9 +1998,7 @@ namespace Workspace1C
                 Padding = new Thickness(2, 6),
                 VerticalContentAlignment = VerticalAlignment.Center
             };
-            // Строка-подсказка в разметке служит только всплывающей подсказкой,
-            // внутри пустого поля текста нет (MainWindow.xaml:202-225).
-            ToolTip.SetTip(_searchBox, LocalizationManager.T("Main.SearchPlaceholder"));
+            ToolTip.SetTip(_searchBox, LocalizationManager.T("Main.SearchOperatorsTooltip"));
             _searchBox.KeyDown += (_, args) =>
             {
                 if (args.Key != Key.Down || args.KeyModifiers != KeyModifiers.Alt || _vm == null)
@@ -1980,10 +2034,54 @@ namespace Workspace1C
             grid.Children.Add(_searchBox);
             Grid.SetColumn(_searchBox, 1);
 
+            // Кликабельная kbd-плашка Ctrl+K (Палитра команд).
+            var kbdText = new TextBlock
+            {
+                Text = "Ctrl+K",
+                FontSize = 10.5,
+                FontWeight = FontWeight.SemiBold,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            ThemeBrushes.Bind(kbdText, TextBlock.ForegroundProperty, "TextSecondaryColorBrush");
+            var kbdPill = new Border
+            {
+                CornerRadius = new CornerRadius(5),
+                Padding = new Thickness(6, 2),
+                BorderThickness = new Thickness(1),
+                Opacity = 0.82,
+                Child = kbdText
+            };
+            ThemeBrushes.Bind(kbdPill, Border.BackgroundProperty, "ContentBackgroundColorBrush");
+            ThemeBrushes.Bind(kbdPill, Border.BorderBrushProperty, "BorderColorBrush");
+            var kbdBtn = new Button
+            {
+                Content = kbdPill,
+                Background = Brushes.Transparent,
+                BorderThickness = new Thickness(0),
+                Padding = new Thickness(0),
+                Margin = new Thickness(4, 0, 4, 0),
+                VerticalAlignment = VerticalAlignment.Center,
+                Cursor = new Cursor(StandardCursorType.Hand)
+            };
+            ToolTip.SetTip(kbdBtn, LocalizationManager.T("Main.CommandPaletteChipTooltip"));
+            kbdBtn.Bind(Button.CommandProperty, new Binding("CommandPaletteCommand"));
+            kbdBtn.PointerEntered += (_, _) =>
+            {
+                kbdPill.Opacity = 1.0;
+                ThemeBrushes.Bind(kbdPill, Border.BorderBrushProperty, "AccentBrush");
+            };
+            kbdBtn.PointerExited += (_, _) =>
+            {
+                kbdPill.Opacity = 0.82;
+                ThemeBrushes.Bind(kbdPill, Border.BorderBrushProperty, "BorderColorBrush");
+            };
+            grid.Children.Add(kbdBtn);
+            Grid.SetColumn(kbdBtn, 2);
+
             // Встроенный чип фильтра типа подключения (Концепт 4, #229).
             var connChip = BuildSearchConnTypeChip();
             grid.Children.Add(connChip);
-            Grid.SetColumn(connChip, 2);
+            Grid.SetColumn(connChip, 3);
 
             var clearBtn = new Button
             {
@@ -1998,7 +2096,7 @@ namespace Workspace1C
             UiAutomation.SetNameFromTip(clearBtn);
             clearBtn.Bind(Button.CommandProperty, new Binding("ClearSearchCommand"));
             grid.Children.Add(clearBtn);
-            Grid.SetColumn(clearBtn, 3);
+            Grid.SetColumn(clearBtn, 4);
 
             border.Child = grid;
 
@@ -3000,6 +3098,31 @@ namespace Workspace1C
             ToolTip.SetTip(_footerVersionText, LocalizationManager.T("Main.Footer.WhatsNewTooltip"));
             _footerVersionText.PointerReleased += (_, _) => ShowWhatsNewFromFooter();
             footerPanel.Children.Add(_footerVersionText);
+
+            // Кликабельный PRO-бейдж в строке состояния (паритет с WPF).
+            var proBadge = new Border
+            {
+                CornerRadius = new CornerRadius(5),
+                Padding = new Thickness(7, 1),
+                Margin = new Thickness(10, 0, 0, 0),
+                Background = Brush.Parse("#24FBBF24"),
+                VerticalAlignment = VerticalAlignment.Center,
+                Cursor = new Cursor(StandardCursorType.Hand),
+                Child = new TextBlock
+                {
+                    Text = "PRO",
+                    FontSize = 10.5,
+                    FontWeight = FontWeight.Bold,
+                    Foreground = Brush.Parse("#FBBF24")
+                }
+            };
+            ToolTip.SetTip(proBadge, LocalizationManager.T("Main.StatusBar.ClickLicenseTooltip"));
+            proBadge.PointerReleased += (_, _) =>
+            {
+                var win = new LicenseWindow();
+                win.ShowDialogSync(this);
+            };
+            footerPanel.Children.Add(proBadge);
 
             grid.Children.Add(footerPanel);
             Grid.SetColumn(footerPanel, 2);

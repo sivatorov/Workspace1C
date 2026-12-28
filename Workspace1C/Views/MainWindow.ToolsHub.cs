@@ -114,6 +114,18 @@ public partial class MainWindow
                 win.Close();
                 args.Handled = true;
             }
+            else if (args.Key == Key.Enter && _toolsHubSearchBox is { IsKeyboardFocused: true })
+            {
+                var first = ToolsHubCatalog.GetScenarios(false, _toolsHubSearchQuery, _toolsHubEdition)
+                    .SelectMany(s => s.Items).FirstOrDefault();
+                if (first is not null)
+                {
+                    ToolsHubCatalog.RecordUsage(first.Id);
+                    ResolveToolsHubVm()?.ExecuteToolHubItem(first);
+                    RebuildToolsHubCards();
+                    args.Handled = true;
+                }
+            }
         };
         win.Closed += (_, _) =>
         {
@@ -259,7 +271,20 @@ public partial class MainWindow
 
         topGrid.Children.Add(searchBorder);
         topGrid.Children.Add(filterHost);
-        headerHost.Child = topGrid;
+
+        var headerStack = new StackPanel { Orientation = Orientation.Vertical };
+        headerStack.Children.Add(topGrid);
+        var hintText = new TextBlock
+        {
+            Text = LocalizationManager.T("ToolsHub.EnterHint"),
+            FontSize = 11,
+            Opacity = 0.65,
+            Margin = new Thickness(2, 6, 0, 0)
+        };
+        hintText.SetResourceReference(TextBlock.ForegroundProperty, "TextSecondaryBrush");
+        headerStack.Children.Add(hintText);
+
+        headerHost.Child = headerStack;
 
         UpdateToolsHubFilterButtons();
     }
@@ -326,6 +351,14 @@ public partial class MainWindow
     private void UpdateToolsHubFilterButtons()
     {
         var active = _toolsHubEdition;
+        var counts = ToolsHubCatalog.GetCounts(isLinux: false, search: _toolsHubSearchQuery);
+        if (_toolsFilterAllBtn is not null)
+            _toolsFilterAllBtn.Content = $"{LocalizationManager.T("ToolsHub.FilterAll")} ({counts.All})";
+        if (_toolsFilterFreeBtn is not null)
+            _toolsFilterFreeBtn.Content = $"{LocalizationManager.T("ToolsHub.FilterFree")} ({counts.Free})";
+        if (_toolsFilterProBtn is not null)
+            _toolsFilterProBtn.Content = $"{LocalizationManager.T("ToolsHub.FilterPro")} ({counts.Pro})";
+
         foreach (var btn in new[] { _toolsFilterAllBtn, _toolsFilterFreeBtn, _toolsFilterProBtn })
         {
             if (btn is null) continue;
@@ -368,6 +401,37 @@ public partial class MainWindow
         }
 
         var isDark = ThemeManager.CurrentFullTheme?.IsDark == true;
+        UpdateToolsHubFilterButtons();
+
+        // Секция «Недавние инструменты» (только при пустом поиске и наличии истории).
+        if (string.IsNullOrWhiteSpace(_toolsHubSearchQuery))
+        {
+            var recent = ToolsHubCatalog.GetRecentItems(isLinux: false, editionFilter: _toolsHubEdition, max: 3);
+            if (recent.Count > 0)
+            {
+                var recHeader = new StackPanel
+                {
+                    Orientation = Orientation.Horizontal,
+                    Margin = new Thickness(0, 2, 0, 8),
+                    VerticalAlignment = VerticalAlignment.Center
+                };
+                var recTitle = new TextBlock
+                {
+                    Text = LocalizationManager.T("ToolsHub.RecentSection"),
+                    FontSize = 13.5,
+                    FontWeight = FontWeights.SemiBold,
+                    VerticalAlignment = VerticalAlignment.Center
+                };
+                recTitle.SetResourceReference(TextBlock.ForegroundProperty, "AccentBrush");
+                recHeader.Children.Add(recTitle);
+                _toolsHubScenariosHost.Children.Add(recHeader);
+
+                var recWrap = new WrapPanel { Margin = new Thickness(0, 0, 0, 10) };
+                foreach (var item in recent)
+                    recWrap.Children.Add(BuildToolHubCard(item, isDark));
+                _toolsHubScenariosHost.Children.Add(recWrap);
+            }
+        }
 
         foreach (var scenario in scenarios)
         {
@@ -444,7 +508,12 @@ public partial class MainWindow
 
         card.MouseEnter += (_, _) => card.SetResourceReference(Border.BorderBrushProperty, "AccentBrush");
         card.MouseLeave += (_, _) => card.SetResourceReference(Border.BorderBrushProperty, "BorderBrushColor");
-        card.MouseLeftButtonUp += (_, _) => ResolveToolsHubVm()?.ExecuteToolHubItem(item);
+        card.MouseLeftButtonUp += (_, _) =>
+        {
+            ToolsHubCatalog.RecordUsage(item.Id);
+            ResolveToolsHubVm()?.ExecuteToolHubItem(item);
+            RebuildToolsHubCards();
+        };
 
         var root = new Grid();
         root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });

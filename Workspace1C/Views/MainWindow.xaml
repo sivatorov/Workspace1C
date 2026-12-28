@@ -471,6 +471,7 @@
                                         <ColumnDefinition Width="*"/>
                                         <ColumnDefinition Width="Auto"/>
                                         <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="Auto"/>
                                     </Grid.ColumnDefinitions>
                                     <materialDesign:PackIcon Grid.Column="0" Kind="Magnify" Width="14" Height="14"
                                                              Margin="2,0,6,0" VerticalAlignment="Center"
@@ -481,8 +482,30 @@
                                              Foreground="{DynamicResource TextPrimaryBrush}"
                                              CaretBrush="{DynamicResource TextPrimaryBrush}"
                                              Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"
-                                             ToolTip="{loc:Loc Main.SearchPlaceholder}"/>
-                                    <Border x:Name="ConnTypeSearchChip" Grid.Column="2"
+                                             ToolTip="{loc:Loc Main.SearchOperatorsTooltip}"/>
+                                    <!-- Кликабельная kbd-плашка Ctrl+K (Палитра команд) -->
+                                    <Button Grid.Column="2" Command="{Binding CommandPaletteCommand}"
+                                            Background="Transparent" BorderThickness="0" Padding="0" Margin="4,0,4,0"
+                                            VerticalAlignment="Center" Cursor="Hand" Focusable="False"
+                                            ToolTip="{loc:Loc Main.CommandPaletteChipTooltip}">
+                                        <Button.Template>
+                                            <ControlTemplate TargetType="Button">
+                                                <Border x:Name="KbdPill" CornerRadius="5" Padding="6,2" BorderThickness="1"
+                                                        Background="{DynamicResource ContentBackgroundBrush}"
+                                                        BorderBrush="{DynamicResource BorderBrushColor}" Opacity="0.82">
+                                                    <TextBlock Text="Ctrl+K" FontSize="10.5" FontWeight="SemiBold"
+                                                               Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                                </Border>
+                                                <ControlTemplate.Triggers>
+                                                    <Trigger Property="IsMouseOver" Value="True">
+                                                        <Setter TargetName="KbdPill" Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+                                                        <Setter TargetName="KbdPill" Property="Opacity" Value="1"/>
+                                                    </Trigger>
+                                                </ControlTemplate.Triggers>
+                                            </ControlTemplate>
+                                        </Button.Template>
+                                    </Button>
+                                    <Border x:Name="ConnTypeSearchChip" Grid.Column="3"
                                             CornerRadius="6" Padding="2,1" Margin="4,0,2,0"
                                             BorderThickness="1" VerticalAlignment="Center">
                                         <Border.Style>
@@ -563,7 +586,7 @@
                                             </Button>
                                         </StackPanel>
                                     </Border>
-                                    <Button Grid.Column="3" Command="{Binding ClearSearchCommand}"
+                                    <Button Grid.Column="4" Command="{Binding ClearSearchCommand}"
                                             Background="Transparent" BorderThickness="0" Padding="6,0" Cursor="Hand"
                                             ToolTip="{loc:Loc Main.ClearSearch}" VerticalAlignment="Center">
                                         <Path Data="{DynamicResource IconClose}" Stretch="Uniform" Fill="{DynamicResource TextSecondaryBrush}" Width="12" Height="12"/>
@@ -732,11 +755,13 @@
                         </StackPanel>
                     </Border>
 
+                    <!-- Панель команд списка + полоса активных фильтров -->
+                    <StackPanel Grid.Row="2" Orientation="Vertical">
                     <!-- Панель команд списка: контейнер кнопок-команд (звезда/пин, добавить/правка/
                          удалить и пр.), располагается непосредственно над заголовками колонок.
                          Сейчас пустой каркас — в него в последующие задачи переносятся команды.
                          Занимает всю ширину левой колонки. -->
-                    <Border x:Name="CommandPanelBorder" Grid.Row="2" Margin="4,0,4,0" Padding="8,6"
+                    <Border x:Name="CommandPanelBorder" Margin="4,0,4,0" Padding="8,6"
                             Background="{DynamicResource CardBackgroundBrush}"
                             BorderBrush="{DynamicResource BorderBrushColor}"
                             BorderThickness="0,0,0,1">
@@ -895,6 +920,19 @@
                                                  IsChecked="{Binding IsCardsView, Mode=TwoWay}"
                                                  ToolTip="{loc:Loc Main.ViewCardsTooltip}"
                                                  Cursor="Hand" Focusable="False">
+                                        <RadioButton.ContextMenu>
+                                            <ContextMenu Style="{DynamicResource ModernContextMenu}">
+                                                <MenuItem Header="{loc:Loc Main.Cards.SizeCompact}" IsCheckable="True"
+                                                          IsChecked="{Binding IsCardDensityCompact, Mode=TwoWay}"
+                                                          Style="{DynamicResource ModernMenuItem}"/>
+                                                <MenuItem Header="{loc:Loc Main.Cards.SizeNormal}" IsCheckable="True"
+                                                          IsChecked="{Binding IsCardDensityNormal, Mode=TwoWay}"
+                                                          Style="{DynamicResource ModernMenuItem}"/>
+                                                <MenuItem Header="{loc:Loc Main.Cards.SizeLarge}" IsCheckable="True"
+                                                          IsChecked="{Binding IsCardDensityLarge, Mode=TwoWay}"
+                                                          Style="{DynamicResource ModernMenuItem}"/>
+                                            </ContextMenu>
+                                        </RadioButton.ContextMenu>
                                         <RadioButton.Template>
                                             <ControlTemplate TargetType="RadioButton">
                                                 <Border x:Name="Pill" CornerRadius="5" Padding="6,4" Background="Transparent">
@@ -942,6 +980,48 @@
                                                HelpText="{loc:Loc Main.BaseListHelp}"/>
                         </WrapPanel>
                     </Border>
+                    <!-- Полоса активных фильтров: чип + кнопка «Сбросить всё» -->
+                    <Border Margin="4,0,4,0" Padding="10,4"
+                            Background="{DynamicResource ContentBackgroundBrush}"
+                            BorderBrush="{DynamicResource BorderBrushColor}"
+                            BorderThickness="0,0,0,1"
+                            Visibility="{Binding HasAnyActiveFilter, Converter={StaticResource BoolToVis}}">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                                <materialDesign:PackIcon Kind="FilterVariant" Width="13" Height="13"
+                                                         Foreground="{DynamicResource AccentBrush}"
+                                                         Margin="0,0,6,0" VerticalAlignment="Center"/>
+                                <TextBlock Text="{Binding ActiveFiltersSummary}" FontSize="11.5"
+                                           Foreground="{DynamicResource TextSecondaryBrush}"
+                                           TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                            </StackPanel>
+                            <Button Grid.Column="1" Command="{Binding ResetAllFiltersCommand}"
+                                    Background="Transparent" BorderThickness="0" Padding="8,2"
+                                    Cursor="Hand" Focusable="False" VerticalAlignment="Center">
+                                <Button.Template>
+                                    <ControlTemplate TargetType="Button">
+                                        <Border x:Name="ResetPill" CornerRadius="5" Padding="{TemplateBinding Padding}"
+                                                Background="{DynamicResource CardBackgroundBrush}"
+                                                BorderBrush="{DynamicResource BorderBrushColor}" BorderThickness="1">
+                                            <TextBlock Text="{loc:Loc Main.ActiveFilters.ResetAll}"
+                                                       FontSize="11" FontWeight="SemiBold"
+                                                       Foreground="{DynamicResource AccentBrush}"/>
+                                        </Border>
+                                        <ControlTemplate.Triggers>
+                                            <Trigger Property="IsMouseOver" Value="True">
+                                                <Setter TargetName="ResetPill" Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+                                            </Trigger>
+                                        </ControlTemplate.Triggers>
+                                    </ControlTemplate>
+                                </Button.Template>
+                            </Button>
+                        </Grid>
+                    </Border>
+                    </StackPanel>
 
                     <!-- Область списка (issue #309): горизонтальную прокрутку ведёт ВНЕШНИЙ общий
                          ScrollViewer (DbListScroll), внутри которого лежат заголовок колонок и дерево
@@ -3320,6 +3400,7 @@
                                                 <Grid.ColumnDefinitions>
                                                     <ColumnDefinition Width="110"/>
                                                     <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="Auto"/>
                                                 </Grid.ColumnDefinitions>
                                                 <TextBlock Text="{Binding Label}" FontSize="12"
                                                            Foreground="{DynamicResource TextSecondaryBrush}"/>
@@ -3345,6 +3426,14 @@
                                                         </Style>
                                                     </TextBlock.Style>
                                                 </TextBlock>
+                                                <Button Grid.Column="2" Click="OnConnectionInfoCopyButtonClick"
+                                                        Background="Transparent" BorderThickness="0" Padding="4,1" Margin="4,0,0,0"
+                                                        Cursor="Hand" Focusable="False" VerticalAlignment="Top"
+                                                        ToolTip="{loc:Loc Main.CopyValueTooltip}"
+                                                        Visibility="{Binding Copyable, Converter={StaticResource BoolToVis}}">
+                                                    <materialDesign:PackIcon Kind="ContentCopy" Width="13" Height="13"
+                                                                             Foreground="{DynamicResource TextSecondaryBrush}" Opacity="0.72"/>
+                                                </Button>
                                             </Grid>
                                         </DataTemplate>
                                     </ItemsControl.ItemTemplate>
@@ -4274,6 +4363,19 @@
                                VerticalAlignment="Center" Margin="10,0,0,0" Cursor="Hand"
                                ToolTip="{loc:Loc Main.Footer.WhatsNewTooltip}"
                                MouseLeftButtonUp="OnFooterVersionClick"/>
+                    <!-- Кликабельный PRO-бейдж в строке состояния -->
+                    <Button Click="OnStatusBarLicenseClick" Margin="10,0,0,0" Padding="7,1"
+                            Background="#24FBBF24" BorderThickness="0" Cursor="Hand" Focusable="False"
+                            VerticalAlignment="Center"
+                            ToolTip="{loc:Loc Main.StatusBar.ClickLicenseTooltip}">
+                        <Button.Template>
+                            <ControlTemplate TargetType="Button">
+                                <Border CornerRadius="5" Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}">
+                                    <TextBlock Text="PRO" FontSize="10.5" FontWeight="Bold" Foreground="#FBBF24"/>
+                                </Border>
+                            </ControlTemplate>
+                        </Button.Template>
+                    </Button>
                 </StackPanel>
                 <!-- Issue #131 (уточнение 7OH): переключатель уведомлений о длительных
                      операциях живёт в подвале рядом с кнопкой «Текущая сессия», а не в
@@ -4409,6 +4511,30 @@
                 </StackPanel>
             </Border>
         </Grid>
+
+        <!-- Ненавязчивое всплывающее уведомление (toast/snackbar) в правом нижнем углу -->
+        <Border x:Name="ToastOverlayBorder" Grid.RowSpan="3" Panel.ZIndex="1800"
+                HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                Margin="0,0,18,44" Padding="12,9" CornerRadius="10" BorderThickness="1"
+                Background="{DynamicResource CardBackgroundBrush}"
+                BorderBrush="{DynamicResource BorderBrushColor}"
+                Visibility="Collapsed" Opacity="0" Cursor="Hand"
+                MouseLeftButtonUp="OnToastOverlay_Click">
+            <Border.Effect>
+                <DropShadowEffect BlurRadius="16" ShadowDepth="4" Opacity="0.28" Color="#000000"/>
+            </Border.Effect>
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <Border x:Name="ToastAccentBar" Grid.Column="0" Width="4" CornerRadius="2"
+                        Margin="0,0,10,0" Background="{DynamicResource AccentBrush}"/>
+                <TextBlock x:Name="ToastMessageText" Grid.Column="1" FontSize="12.5" FontWeight="Medium"
+                           Foreground="{DynamicResource TextPrimaryBrush}" TextWrapping="Wrap" MaxWidth="340"
+                           VerticalAlignment="Center"/>
+            </Grid>
+        </Border>
 
         </Grid>
     </Border>

@@ -18,6 +18,9 @@ public partial class MainViewModel
 
     private string _connectionTypeFilter = ConnFilterAll;
     private ICommand? _setConnectionTypeFilterCommand;
+    private ICommand? _resetAllFiltersCommand;
+    private string _cardDensity = "Normal";
+    private ICommand? _setCardDensityCommand;
 
     /// <summary>
     /// Текущий быстрый фильтр по типу подключения:
@@ -39,9 +42,103 @@ public partial class MainViewModel
             OnPropertyChanged(nameof(IsConnFilterWeb));
             OnPropertyChanged(nameof(HasActiveConnectionTypeFilter));
             OnPropertyChanged(nameof(ConnectionTypeFilterLabel));
+            NotifyActiveFiltersChanged();
             OnConnectionTypeFilterChanged();
         }
     }
+
+    public bool HasAnyActiveFilter =>
+        HasActiveConnectionTypeFilter
+        || !string.IsNullOrWhiteSpace(SearchText)
+        || !IsListModeAll;
+
+    public string ActiveFiltersSummary
+    {
+        get
+        {
+            var parts = new System.Collections.Generic.List<string>();
+            if (!string.IsNullOrWhiteSpace(SearchText))
+                parts.Add(LocalizationManager.T("Main.ActiveFilters.SearchPrefix") + SearchText.Trim());
+            if (HasActiveConnectionTypeFilter)
+                parts.Add(LocalizationManager.T("Main.ActiveFilters.TypePrefix") + ConnectionTypeFilterLabel);
+            if (!IsListModeAll)
+            {
+                var modeLabel = IsListModeFavorites
+                    ? LocalizationManager.T("Main.Favorites")
+                    : IsListModeRecent
+                        ? LocalizationManager.T("Main.Recent")
+                        : LocalizationManager.T("Main.Running");
+                parts.Add(LocalizationManager.T("Main.ActiveFilters.ModePrefix") + modeLabel);
+            }
+            return string.Join("   •   ", parts);
+        }
+    }
+
+    public void NotifyActiveFiltersChanged()
+    {
+        OnPropertyChanged(nameof(HasAnyActiveFilter));
+        OnPropertyChanged(nameof(ActiveFiltersSummary));
+    }
+
+    public ICommand ResetAllFiltersCommand =>
+        _resetAllFiltersCommand ??= new RelayCommand(_ =>
+        {
+            SearchText = string.Empty;
+            ConnectionTypeFilter = ConnFilterAll;
+            IsListModeAll = true;
+            NotifyActiveFiltersChanged();
+        });
+
+    /// <summary>Плотность карточек в режиме «Карточки»: Compact, Normal, Large.</summary>
+    public string CardDensity
+    {
+        get => _cardDensity;
+        set
+        {
+            var norm = value?.Trim() switch
+            {
+                "Compact" => "Compact",
+                "Large" => "Large",
+                _ => "Normal"
+            };
+            if (string.Equals(_cardDensity, norm, StringComparison.Ordinal))
+                return;
+            _cardDensity = norm;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(CardItemWidth));
+            OnPropertyChanged(nameof(IsCardDensityCompact));
+            OnPropertyChanged(nameof(IsCardDensityNormal));
+            OnPropertyChanged(nameof(IsCardDensityLarge));
+        }
+    }
+
+    public double CardItemWidth => _cardDensity switch
+    {
+        "Compact" => 228,
+        "Large" => 328,
+        _ => 274
+    };
+
+    public bool IsCardDensityCompact
+    {
+        get => _cardDensity == "Compact";
+        set { if (value) CardDensity = "Compact"; }
+    }
+
+    public bool IsCardDensityNormal
+    {
+        get => _cardDensity == "Normal";
+        set { if (value) CardDensity = "Normal"; }
+    }
+
+    public bool IsCardDensityLarge
+    {
+        get => _cardDensity == "Large";
+        set { if (value) CardDensity = "Large"; }
+    }
+
+    public ICommand SetCardDensityCommand =>
+        _setCardDensityCommand ??= new RelayCommand(p => CardDensity = p?.ToString() ?? "Normal");
 
     public bool HasActiveConnectionTypeFilter => !IsConnFilterAll;
 

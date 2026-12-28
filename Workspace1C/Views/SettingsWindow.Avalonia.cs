@@ -4969,14 +4969,14 @@ namespace Workspace1C
             };
             var applyButton = new Button
             {
-                Content = LocalizationManager.T("Settings.ThemePreview.Apply"),
+                Content = LocalizationManager.T("Settings.Themes.ApplyWithoutClose"),
                 Padding = new Thickness(12, 6),
                 Margin = new Thickness(0, 0, 8, 0),
                 IsEnabled = false
             };
             var cancelButton = new Button
             {
-                Content = LocalizationManager.T("Settings.ThemePreview.Cancel"),
+                Content = LocalizationManager.T("Settings.Themes.RevertPreview"),
                 Padding = new Thickness(12, 6),
                 IsEnabled = false
             };
@@ -5098,7 +5098,7 @@ namespace Workspace1C
             themesPanel.Children.Add(previewButtons);
             // Пояснение к полноценной теме (issue #376): тема задаёт цвета, модель кнопок
             // управления окном и набор иконок целиком. На WPF тот же текст — под галереей.
-            themesPanel.Children.Add(Hint(LocalizationManager.T("Settings.FullTheme.Description"), bottom: 12));
+            themesPanel.Children.Add(Hint(LocalizationManager.T("Settings.Themes.SimplifiedHint"), bottom: 12));
 
             // Тонкая настройка темы: набор иконок и стиль кнопок окна независимо от темы.
             themesPanel.Children.Add(GroupTitle(LocalizationManager.T("Settings.ThemeCustomize")));

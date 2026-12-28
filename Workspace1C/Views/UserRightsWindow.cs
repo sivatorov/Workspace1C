@@ -25,7 +25,7 @@ namespace Workspace1C
             DataContext = _vm;
             WpfUi.SetupWindow(this, "UserRights.Title", 1200, 780);
 
-            var root = new Grid { Margin = new Thickness(16) };
+            var root = new Grid { Margin = new Thickness(18) };
             root.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(0.7, GridUnitType.Star) });
             root.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(16) });
             root.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.6, GridUnitType.Star) });

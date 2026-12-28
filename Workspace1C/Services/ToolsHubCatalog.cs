@@ -322,6 +322,85 @@ public static class ToolsHubCatalog
         return result;
     }
 
+    private static readonly object RecentLock = new();
+    private static List<string>? _recentIds;
+
+    private static string RecentStorePath =>
+        System.IO.Path.Combine(PlatformPaths.AppDataDirectory, "recent-tools.json");
+
+    /// <summary>Запоминает запуск инструмента для секции «Недавние инструменты».</summary>
+    public static void RecordUsage(string? toolId)
+    {
+        if (string.IsNullOrWhiteSpace(toolId))
+            return;
+        lock (RecentLock)
+        {
+            var list = LoadRecentLocked();
+            list.RemoveAll(id => string.Equals(id, toolId, StringComparison.OrdinalIgnoreCase));
+            list.Insert(0, toolId);
+            if (list.Count > 6)
+                list.RemoveRange(6, list.Count - 6);
+            try
+            {
+                System.IO.Directory.CreateDirectory(PlatformPaths.AppDataDirectory);
+                var json = System.Text.Json.JsonSerializer.Serialize(list);
+                System.IO.File.WriteAllText(RecentStorePath, json);
+            }
+            catch { /* сервисный кэш — не ломает запуск */ }
+        }
+    }
+
+    /// <summary>Возвращает последние запускавшиеся инструменты (с учётом ОС и фильтра редакции).</summary>
+    public static IReadOnlyList<ToolHubItem> GetRecentItems(bool isLinux, string? editionFilter = FilterAll, int max = 4)
+    {
+        var normEdition = (editionFilter ?? FilterAll).Trim().ToLowerInvariant();
+        List<string> snapshot;
+        lock (RecentLock)
+            snapshot = new List<string>(LoadRecentLocked());
+
+        var result = new List<ToolHubItem>();
+        foreach (var id in snapshot)
+        {
+            var item = AllScenarios.SelectMany(s => s.Items)
+                .FirstOrDefault(i => string.Equals(i.Id, id, StringComparison.OrdinalIgnoreCase));
+            if (item is null) continue;
+            if (isLinux && item.WindowsOnly) continue;
+            if (normEdition == FilterFree && item.IsPro) continue;
+            if (normEdition == FilterPro && !item.IsPro) continue;
+            result.Add(item);
+            if (result.Count >= max) break;
+        }
+        return result;
+    }
+
+    /// <summary>Подсчитывает доступное количество инструментов (все / бесплатные / PRO) для подписей фильтров.</summary>
+    public static (int All, int Free, int Pro) GetCounts(bool isLinux, string? search = null)
+    {
+        var all = GetScenarios(isLinux, search, FilterAll).Sum(s => s.Items.Count);
+        var free = GetScenarios(isLinux, search, FilterFree).Sum(s => s.Items.Count);
+        var pro = GetScenarios(isLinux, search, FilterPro).Sum(s => s.Items.Count);
+        return (all, free, pro);
+    }
+
+    private static List<string> LoadRecentLocked()
+    {
+        if (_recentIds is not null)
+            return _recentIds;
+        _recentIds = new List<string>();
+        try
+        {
+            if (System.IO.File.Exists(RecentStorePath))
+            {
+                var parsed = System.Text.Json.JsonSerializer.Deserialize<List<string>>(
+                    System.IO.File.ReadAllText(RecentStorePath));
+                if (parsed is not null)
+                    _recentIds = parsed;
+            }
+        }
+        catch { /* повреждённый кэш игнорируем */ }
+        return _recentIds;
+    }
+
     private static bool MatchesSearch(ToolHubItem item, ToolHubScenario scenario, IReadOnlyList<string> queryVariants)
     {
         var haystack = $"{item.TitleRu} {item.TitleEn} {item.DescriptionRu} {item.DescriptionEn} {item.Keywords} {scenario.TitleRu} {scenario.TitleEn}";

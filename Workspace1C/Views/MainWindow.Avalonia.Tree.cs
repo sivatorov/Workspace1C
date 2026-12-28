@@ -3009,6 +3009,7 @@ namespace Workspace1C
             var grid = new Grid { Margin = new Thickness(0, 0, 0, 8) };
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(110) });
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
             var labelBlock = new TextBlock
             {
@@ -3035,7 +3036,33 @@ namespace Workspace1C
             {
                 valueBlock.Cursor = new Cursor(StandardCursorType.Hand);
                 ToolTip.SetTip(valueBlock, LocalizationManager.T("Main.ConnectionInfo.CopyTooltip"));
-                valueBlock.PointerPressed += async (_, _) => await CopyConnectionInfoValue(row.Value);
+                valueBlock.PointerPressed += async (_, _) =>
+                {
+                    await CopyConnectionInfoValue(row.Value);
+                    var preview = row.Value.Length > 48 ? row.Value[..45] + "…" : row.Value;
+                    Services.ToastService.Success(string.Format(LocalizationManager.T("Main.CopiedToast"), preview));
+                };
+
+                var copyBtn = new Button
+                {
+                    Content = IconHelper.MakeIcon("IconCopy", 13, "TextSecondaryBrush"),
+                    Background = Brushes.Transparent,
+                    BorderThickness = new Thickness(0),
+                    Padding = new Thickness(4, 1),
+                    Margin = new Thickness(4, 0, 0, 0),
+                    VerticalAlignment = VerticalAlignment.Top,
+                    Cursor = new Cursor(StandardCursorType.Hand),
+                    Opacity = 0.72
+                };
+                ToolTip.SetTip(copyBtn, LocalizationManager.T("Main.CopyValueTooltip"));
+                copyBtn.Click += async (_, _) =>
+                {
+                    await CopyConnectionInfoValue(row.Value);
+                    var preview = row.Value.Length > 48 ? row.Value[..45] + "…" : row.Value;
+                    Services.ToastService.Success(string.Format(LocalizationManager.T("Main.CopiedToast"), preview));
+                };
+                grid.Children.Add(copyBtn);
+                Grid.SetColumn(copyBtn, 2);
             }
             grid.Children.Add(valueBlock);
             Grid.SetColumn(valueBlock, 1);

@@ -1516,24 +1516,24 @@
                                             <TextBlock Text="{loc:Loc Settings.ThemePreview.Preview}" VerticalAlignment="Center"/>
                                         </StackPanel>
                                     </Button>
-                                    <Button x:Name="ApplyThemePreviewButton" MinWidth="110" Height="34"
+                                    <Button x:Name="ApplyThemePreviewButton" MinWidth="150" Height="34"
                                             Style="{StaticResource ModernButton}" Margin="0,0,8,0"
                                             IsEnabled="False" Click="OnApplyThemePreview_Click">
                                         <StackPanel Orientation="Horizontal">
                                             <Path Data="{DynamicResource IconCheck}" Width="16" Height="16" Stretch="Uniform" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" Margin="0,0,6,0" VerticalAlignment="Center"/>
-                                            <TextBlock Text="{loc:Loc Settings.ThemePreview.Apply}" VerticalAlignment="Center"/>
+                                            <TextBlock Text="{loc:Loc Settings.Themes.ApplyWithoutClose}" VerticalAlignment="Center"/>
                                         </StackPanel>
                                     </Button>
-                                    <Button x:Name="CancelThemePreviewButton" MinWidth="110" Height="34"
+                                    <Button x:Name="CancelThemePreviewButton" MinWidth="140" Height="34"
                                             Style="{StaticResource SecondaryButton}"
                                             IsEnabled="False" Click="OnCancelThemePreview_Click">
                                         <StackPanel Orientation="Horizontal">
                                             <Path Data="{DynamicResource IconClose}" Width="16" Height="16" Stretch="Uniform" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" Margin="0,0,6,0" VerticalAlignment="Center"/>
-                                            <TextBlock Text="{loc:Loc Settings.ThemePreview.Cancel}" VerticalAlignment="Center"/>
+                                            <TextBlock Text="{loc:Loc Settings.Themes.RevertPreview}" VerticalAlignment="Center"/>
                                         </StackPanel>
                                     </Button>
                                 </StackPanel>
-                                <TextBlock Text="{loc:Loc Settings.FullTheme.Description}"
+                                <TextBlock Text="{loc:Loc Settings.Themes.SimplifiedHint}"
                                            Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12"
                                            TextWrapping="Wrap"/>
                             </StackPanel>

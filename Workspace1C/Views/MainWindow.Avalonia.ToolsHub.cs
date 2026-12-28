@@ -80,11 +80,23 @@ public partial class MainWindow
         topGrid.Children.Add(searchBox);
         topGrid.Children.Add(filterBorder);
 
+        var headerStack = new StackPanel { Orientation = Orientation.Vertical, Spacing = 6 };
+        headerStack.Children.Add(topGrid);
+        var hintText = new TextBlock
+        {
+            Text = LocalizationManager.T("ToolsHub.EnterHint"),
+            FontSize = 11,
+            Opacity = 0.65,
+            Margin = new Thickness(2, 0, 0, 0)
+        };
+        ThemeBrushes.Bind(hintText, TextBlock.ForegroundProperty, "TextSecondaryColorBrush");
+        headerStack.Children.Add(hintText);
+
         var headerHost = new Border
         {
             Padding = new Thickness(18, 14, 18, 12),
             BorderThickness = new Thickness(0, 0, 0, 1),
-            Child = topGrid
+            Child = headerStack
         };
         ThemeBrushes.Bind(headerHost, Border.BackgroundProperty, "ContentBackgroundColorBrush");
         ThemeBrushes.Bind(headerHost, Border.BorderBrushProperty, "BorderColorBrush");
@@ -134,6 +146,18 @@ public partial class MainWindow
                 win.Close();
                 args.Handled = true;
             }
+            else if (args.Key == Key.Enter && searchBox.IsFocused)
+            {
+                var first = ToolsHubCatalog.GetScenarios(true, _avaloniaToolsHubSearchQuery, _avaloniaToolsHubEdition)
+                    .SelectMany(s => s.Items).FirstOrDefault();
+                if (first is not null)
+                {
+                    ToolsHubCatalog.RecordUsage(first.Id);
+                    _vm?.ExecuteToolHubItem(first);
+                    RebuildAvaloniaToolsHubCards();
+                    args.Handled = true;
+                }
+            }
         };
         win.Closed += (_, _) =>
         {
@@ -176,6 +200,14 @@ public partial class MainWindow
     private void UpdateAvaloniaToolsFilterButtons()
     {
         var active = _avaloniaToolsHubEdition;
+        var counts = ToolsHubCatalog.GetCounts(isLinux: true, search: _avaloniaToolsHubSearchQuery);
+        if (_avaloniaToolsFilterAllBtn is not null)
+            _avaloniaToolsFilterAllBtn.Content = $"{LocalizationManager.T("ToolsHub.FilterAll")} ({counts.All})";
+        if (_avaloniaToolsFilterFreeBtn is not null)
+            _avaloniaToolsFilterFreeBtn.Content = $"{LocalizationManager.T("ToolsHub.FilterFree")} ({counts.Free})";
+        if (_avaloniaToolsFilterProBtn is not null)
+            _avaloniaToolsFilterProBtn.Content = $"{LocalizationManager.T("ToolsHub.FilterPro")} ({counts.Pro})";
+
         foreach (var btn in new[] { _avaloniaToolsFilterAllBtn, _avaloniaToolsFilterFreeBtn, _avaloniaToolsFilterProBtn })
         {
             if (btn is null) continue;
@@ -218,6 +250,29 @@ public partial class MainWindow
         }
 
         var isDark = ThemeManager.CurrentFullTheme?.IsDark == true;
+        UpdateAvaloniaToolsFilterButtons();
+
+        if (string.IsNullOrWhiteSpace(_avaloniaToolsHubSearchQuery))
+        {
+            var recent = ToolsHubCatalog.GetRecentItems(isLinux: true, editionFilter: _avaloniaToolsHubEdition, max: 3);
+            if (recent.Count > 0)
+            {
+                var recTitle = new TextBlock
+                {
+                    Text = LocalizationManager.T("ToolsHub.RecentSection"),
+                    FontSize = 13.5,
+                    FontWeight = FontWeight.SemiBold,
+                    Margin = new Thickness(0, 2, 0, 8)
+                };
+                ThemeBrushes.Bind(recTitle, TextBlock.ForegroundProperty, "AccentBrush");
+                _avaloniaToolsHubScenariosHost.Children.Add(recTitle);
+
+                var recWrap = new WrapPanel { Margin = new Thickness(0, 0, 0, 10) };
+                foreach (var item in recent)
+                    recWrap.Children.Add(BuildAvaloniaToolHubCard(item, isDark));
+                _avaloniaToolsHubScenariosHost.Children.Add(recWrap);
+            }
+        }
 
         foreach (var scenario in scenarios)
         {
@@ -292,7 +347,11 @@ public partial class MainWindow
         card.PointerPressed += (_, e) =>
         {
             if (e.GetCurrentPoint(card).Properties.IsLeftButtonPressed)
+            {
+                ToolsHubCatalog.RecordUsage(item.Id);
                 _vm?.ExecuteToolHubItem(item);
+                RebuildAvaloniaToolsHubCards();
+            }
         };
 
         var root = new Grid

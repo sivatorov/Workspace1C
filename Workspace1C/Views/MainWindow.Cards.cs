@@ -147,11 +147,22 @@ public partial class MainWindow
             return;
         }
 
+        if (e.PropertyName is nameof(MainViewModel.SearchText)
+            or nameof(MainViewModel.ListViewMode)
+            or nameof(MainViewModel.IsListModeAll)
+            or nameof(MainViewModel.IsListModeFavorites)
+            or nameof(MainViewModel.IsListModeRecent)
+            or nameof(MainViewModel.IsListModeRunning))
+        {
+            _cardsVm.NotifyActiveFiltersChanged();
+        }
+
         if (e.PropertyName is nameof(MainViewModel.ShowTags)
             or nameof(MainViewModel.CompactMode)
             or nameof(MainViewModel.GroupByGroup)
             or nameof(MainViewModel.ListViewMode)
-            or nameof(MainViewModel.ConnectionTypeFilter))
+            or nameof(MainViewModel.ConnectionTypeFilter)
+            or nameof(MainViewModel.CardDensity))
         {
             if (_cardsVm.IsCardsView)
                 ScheduleCardsRebuild();
@@ -566,8 +577,10 @@ public partial class MainWindow
         _renderedCardsOrder.Add(ib);
 
         var iconDesc = CardIconResolver.Resolve(ib);
-        var cardWidth = compact ? 242.0 : 276.0;
-        var pad = compact ? 10.0 : 12.0;
+        var cardWidth = _cardsVm is not null && !string.Equals(_cardsVm.CardDensity, "Normal", StringComparison.Ordinal)
+            ? _cardsVm.CardItemWidth
+            : (compact ? 242.0 : 276.0);
+        var pad = compact || _cardsVm?.IsCardDensityCompact == true ? 10.0 : 12.0;
 
         var card = new Border
         {

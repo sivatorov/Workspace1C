@@ -451,12 +451,22 @@ public partial class MainWindow
             return;
         }
 
+        if (e.PropertyName is nameof(MainViewModel.SearchText)
+            or nameof(MainViewModel.IsListModeAll)
+            or nameof(MainViewModel.IsListModeFavorites)
+            or nameof(MainViewModel.IsListModeRecent)
+            or nameof(MainViewModel.IsListModeRunning))
+        {
+            _vm.NotifyActiveFiltersChanged();
+        }
+
         if (e.PropertyName is nameof(MainViewModel.ShowTags)
             or nameof(MainViewModel.CompactMode)
             or nameof(MainViewModel.GroupByGroup)
             or nameof(MainViewModel.IsListModeAll)
             or nameof(MainViewModel.HasActiveTagFilter)
-            or nameof(MainViewModel.ConnectionTypeFilter))
+            or nameof(MainViewModel.ConnectionTypeFilter)
+            or nameof(MainViewModel.CardDensity))
         {
             if (_vm.IsCardsView)
                 ScheduleAvaloniaCardsRebuild();
@@ -858,8 +868,10 @@ public partial class MainWindow
         _renderedAvaloniaCardsOrder.Add(ib);
 
         var iconDesc = CardIconResolver.Resolve(ib);
-        var cardWidth = compact ? 242.0 : 276.0;
-        var pad = compact ? 10.0 : 12.0;
+        var cardWidth = _vm is not null && !string.Equals(_vm.CardDensity, "Normal", StringComparison.Ordinal)
+            ? _vm.CardItemWidth
+            : (compact ? 242.0 : 276.0);
+        var pad = compact || _vm?.IsCardDensityCompact == true ? 10.0 : 12.0;
 
         var normalShadow = new BoxShadows(new BoxShadow
         {

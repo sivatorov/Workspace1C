@@ -204,6 +204,7 @@ namespace Workspace1C
         public MainWindow(ViewModels.MainViewModel? viewModel = null)
         {
             InitializeComponent();
+            InitializeToastOverlay();
 
 
             // Issue #194 (1.0.1.147): полоса заголовка главного окна сама переключает
@@ -1890,11 +1891,40 @@ namespace Workspace1C
             try
             {
                 Clipboard.SetText(field.Value);
+                var preview = field.Value.Length > 48 ? field.Value[..45] + "…" : field.Value;
+                ToastService.Success(string.Format(LocalizationManager.T("Main.CopiedToast"), preview));
             }
             catch
             {
                 // Буфер обмена недоступен (занят другим процессом) — окно не роняем.
             }
+        }
+
+        private void OnConnectionInfoCopyButtonClick(object sender, RoutedEventArgs e)
+        {
+            if (sender is not FrameworkElement { DataContext: ConnectionInfoFieldInfo { Copyable: true } field })
+                return;
+            if (string.IsNullOrWhiteSpace(field.Value))
+                return;
+            try
+            {
+                Clipboard.SetText(field.Value);
+                var preview = field.Value.Length > 48 ? field.Value[..45] + "…" : field.Value;
+                ToastService.Success(string.Format(LocalizationManager.T("Main.CopiedToast"), preview));
+            }
+            catch { }
+        }
+
+        private void OnStatusBarRunningClick(object sender, RoutedEventArgs e)
+        {
+            if (DataContext is MainViewModel vm)
+                vm.IsListModeRunning = true;
+        }
+
+        private void OnStatusBarLicenseClick(object sender, RoutedEventArgs e)
+        {
+            var win = new LicenseWindow { Owner = this };
+            win.ShowDialog();
         }
 
         /// <summary>
