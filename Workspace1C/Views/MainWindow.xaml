@@ -586,9 +586,9 @@
                                                         </Border>
                                                     </ControlTemplate>
                                                 </Button.Template>
-                                                <Path Data="{DynamicResource IconClose}" Stretch="Uniform"
-                                                      Fill="{DynamicResource TextOnAccentBrush}" Width="9" Height="9"
-                                                      VerticalAlignment="Center" HorizontalAlignment="Center"/>
+                                                <materialDesign:PackIcon Kind="Close" Width="12" Height="12"
+                                                                         Foreground="{DynamicResource TextOnAccentBrush}"
+                                                                         VerticalAlignment="Center" HorizontalAlignment="Center"/>
                                             </Button>
                                         </StackPanel>
                                     </Border>
