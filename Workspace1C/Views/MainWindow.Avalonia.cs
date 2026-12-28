@@ -1177,10 +1177,9 @@ namespace Workspace1C
             _commandPanel = border;
             stack.Children.Add(border);
 
-            // Полоса активных фильтров + кнопка «Сбросить всё».
-            var filterGrid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
-            var filterLeft = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, VerticalAlignment = VerticalAlignment.Center };
-            filterLeft.Children.Add(IconHelper.MakeIcon("IconFilter", 13, "AccentBrush"));
+            // Полоса активных фильтров + компактная кнопка «Сбросить всё» рядом.
+            var filterRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, VerticalAlignment = VerticalAlignment.Center };
+            filterRow.Children.Add(IconHelper.MakeIcon("IconFilter", 13, "AccentBrush"));
             var filterSummary = new TextBlock
             {
                 FontSize = 11.5,
@@ -1189,8 +1188,7 @@ namespace Workspace1C
             };
             ThemeBrushes.Bind(filterSummary, TextBlock.ForegroundProperty, "TextSecondaryColorBrush");
             filterSummary.Bind(TextBlock.TextProperty, new Binding("ActiveFiltersSummary"));
-            filterLeft.Children.Add(filterSummary);
-            Grid.SetColumn(filterLeft, 0);
+            filterRow.Children.Add(filterSummary);
 
             var resetBtn = new Button
             {
@@ -1198,25 +1196,25 @@ namespace Workspace1C
                 FontSize = 11,
                 FontWeight = FontWeight.SemiBold,
                 Padding = new Thickness(8, 2),
+                MinWidth = 0,
+                MinHeight = 0,
                 CornerRadius = new CornerRadius(5),
                 BorderThickness = new Thickness(1),
+                VerticalAlignment = VerticalAlignment.Center,
                 Cursor = new Cursor(StandardCursorType.Hand)
             };
             ThemeBrushes.Bind(resetBtn, Button.BackgroundProperty, "CardBackgroundBrush");
             ThemeBrushes.Bind(resetBtn, Button.BorderBrushProperty, "BorderColorBrush");
             ThemeBrushes.Bind(resetBtn, Button.ForegroundProperty, "AccentBrush");
             resetBtn.Bind(Button.CommandProperty, new Binding("ResetAllFiltersCommand"));
-            Grid.SetColumn(resetBtn, 1);
-
-            filterGrid.Children.Add(filterLeft);
-            filterGrid.Children.Add(resetBtn);
+            filterRow.Children.Add(resetBtn);
 
             var filterStrip = new Border
             {
                 Margin = new Thickness(4, 0, 4, 0),
                 Padding = new Thickness(10, 4),
                 BorderThickness = new Thickness(0, 0, 0, 1),
-                Child = filterGrid
+                Child = filterRow
             };
             ThemeBrushes.Bind(filterStrip, Border.BackgroundProperty, "ContentBackgroundColorBrush");
             ThemeBrushes.Bind(filterStrip, Border.BorderBrushProperty, "BorderColorBrush");
@@ -2059,6 +2057,8 @@ namespace Workspace1C
                 Background = Brushes.Transparent,
                 BorderThickness = new Thickness(0),
                 Padding = new Thickness(0),
+                MinWidth = 0,
+                MinHeight = 0,
                 Margin = new Thickness(4, 0, 4, 0),
                 VerticalAlignment = VerticalAlignment.Center,
                 Cursor = new Cursor(StandardCursorType.Hand)
