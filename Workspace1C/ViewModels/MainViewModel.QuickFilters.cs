@@ -47,10 +47,19 @@ public partial class MainViewModel
         }
     }
 
-    public bool HasAnyActiveFilter =>
-        HasActiveConnectionTypeFilter
-        || !string.IsNullOrWhiteSpace(SearchText)
-        || !IsListModeAll;
+    public bool HasAnyActiveFilter
+    {
+        get
+        {
+            var count = 0;
+            if (HasActiveConnectionTypeFilter) count++;
+            if (!string.IsNullOrWhiteSpace(SearchText)) count++;
+            if (!IsListModeAll) count++;
+            // Показываем полосу «Сбросить всё» только при комбинации 2+ фильтров,
+            // чтобы не дублировать одиночный чип в поиске или одиночную вкладку.
+            return count >= 2;
+        }
+    }
 
     public string ActiveFiltersSummary
     {

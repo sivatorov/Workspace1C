@@ -491,7 +491,7 @@
                                             ToolTip="{loc:Loc Main.CommandPaletteChipTooltip}">
                                         <Button.Template>
                                             <ControlTemplate TargetType="Button">
-                                                <Border x:Name="KbdPill" CornerRadius="6" Padding="7,3" BorderThickness="1"
+                                                <Border x:Name="KbdPill" Height="24" CornerRadius="6" Padding="7,0" BorderThickness="1"
                                                         VerticalAlignment="Center"
                                                         Background="{DynamicResource ContentBackgroundBrush}"
                                                         BorderBrush="{DynamicResource BorderBrushColor}" Opacity="0.85">
@@ -508,8 +508,8 @@
                                             </ControlTemplate>
                                         </Button.Template>
                                     </Button>
-                                    <Border x:Name="ConnTypeSearchChip" Grid.Column="3"
-                                            CornerRadius="6" Padding="2,1" Margin="4,0,2,0"
+                                    <Border x:Name="ConnTypeSearchChip" Grid.Column="3" Height="24"
+                                            CornerRadius="6" Padding="2,0" Margin="4,0,2,0"
                                             BorderThickness="1" VerticalAlignment="Center">
                                         <Border.Style>
                                             <Style TargetType="Border">
