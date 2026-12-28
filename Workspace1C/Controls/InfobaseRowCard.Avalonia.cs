@@ -54,7 +54,9 @@ namespace Workspace1C.Controls
             // группы, как на Windows (issue #296).
             CornerRadius = new CornerRadius(4);
             Padding = new Thickness(0, UiMetrics.RowPadV);
-            Margin = new Thickness(0, UiMetrics.RowMarginV);
+            // Issue #222: нулевой вертикальный Margin, чтобы полоса выделения ложилась
+            // строго между горизонтальными линиями сетки без зазоров и выступов.
+            Margin = new Thickness(0);
             BorderThickness = new Thickness(0);
             IsHitTestVisible = true;
             HorizontalAlignment = HorizontalAlignment.Stretch;

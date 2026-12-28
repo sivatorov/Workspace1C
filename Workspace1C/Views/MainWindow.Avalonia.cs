@@ -1674,13 +1674,11 @@ namespace Workspace1C
             var panel = new StackPanel
             {
                 Orientation = Orientation.Horizontal,
-                // Горизонтальный промежуток между кнопками — общая метрика (issue #179,
-                // уточнение 7OH 1.0.1.136): тот же, что у диалогов (ModalWindowBase),
-                // поэтому кнопки главного окна больше не стоят «раздуто».
                 Spacing = UiMetrics.WindowButtonSpacing,
+                HorizontalAlignment = HorizontalAlignment.Right,
                 VerticalAlignment = VerticalAlignment.Center,
-                // Issue #237: компактный отступ справа (4 DIP), чтобы кнопка закрытия
-                // оставалась у правого края шапки главного окна.
+                // Issue #237: компактный отступ справа (4 DIP) + жёсткое выравнивание вправо,
+                // чтобы кнопка закрытия не съезжала влево при открытии дочерних окон.
                 Margin = new Thickness(0, 0, 4, 0)
             };
 

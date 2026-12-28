@@ -431,7 +431,7 @@ namespace Workspace1C
         /// области списка и совпадала по толщине/цвету с линией строки базы.
         /// Цвет — из темы (<c>BorderColorBrush</c>), мышь линия не перехватывает.
         /// </summary>
-        private void ApplyHorizontalGridLine(Grid grid, double horizontalInset = 0)
+        private void ApplyHorizontalGridLine(Grid grid, double horizontalInset = 0, double bottomOffset = 0)
         {
             if (_vm is null)
                 return;
@@ -453,8 +453,8 @@ namespace Workspace1C
                 IsHitTestVisible = false,
                 Tag = GridLineMarker
             };
-            if (horizontalInset > 0)
-                line.Margin = new Thickness(-horizontalInset, 0, -horizontalInset, 0);
+            if (horizontalInset > 0 || bottomOffset > 0)
+                line.Margin = new Thickness(-horizontalInset, 0, -horizontalInset, -bottomOffset);
             ThemeBrushes.Bind(line, Border.BackgroundProperty, "BorderColorBrush");
             Grid.SetColumn(line, 0);
             Grid.SetColumnSpan(line, Math.Max(1, grid.ColumnDefinitions.Count));
@@ -481,14 +481,14 @@ namespace Workspace1C
 
             foreach (var card in _tree.GetVisualDescendants().OfType<InfobaseRowCard>())
                 if (card.Child is Grid grid)
-                    ApplyHorizontalGridLine(grid);
+                    ApplyHorizontalGridLine(grid, bottomOffset: UiMetrics.RowPadV);
 
             // Строка группы лежит внутри Border с Padding 8/6 и рамкой 2: отрицательный
             // отступ возвращает линию к границам строки, как у строк баз.
             var groupInset = 2 + (UiMetrics.Compact ? 6 : 8);
             foreach (var grid in _tree.GetVisualDescendants().OfType<Grid>())
                 if (grid.Name == GroupRowGridName)
-                    ApplyHorizontalGridLine(grid, groupInset);
+                    ApplyHorizontalGridLine(grid, groupInset, bottomOffset: 2);
 
             RefreshGridLinesOverlay();
         }

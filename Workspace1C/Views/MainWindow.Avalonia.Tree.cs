@@ -232,6 +232,17 @@ namespace Workspace1C
                 actions.Children.Add(deleteSlot);
                 Grid.SetColumn(actions, actionsIndex);
                 row.Children.Add(actions);
+
+                // Issue #238: компенсируем отступ вложенности TreeViewItem для кнопок
+                // действий у вложенных папок, чтобы они выравнивались строго по единой
+                // левой границе колонки «Действия» (паритет с Windows).
+                header.AttachedToVisualTree += (_, _) =>
+                {
+                    var tvi = header.FindAncestorOfType<TreeViewItem>();
+                    var level = tvi?.Level ?? 0;
+                    var indent = level > 0 ? level * 16.0 : 0.0;
+                    actions.Margin = new Thickness(-indent, 0, 0, 0);
+                };
             }
 
             Grid.SetColumn(caption, 0);
@@ -263,11 +274,8 @@ namespace Workspace1C
 
             header.Child = rowRoot;
 
-            // Issue #130: горизонтальная линия строки группы — та же толщина/цвет,
-            // что у строк баз; вертикальные линии ведёт единый оверлей. Отрицательный
-            // отступ компенсирует левый Padding = Gap и рамку 2 контейнера строки
-            // группы (issue #145).
-            ApplyHorizontalGridLine(row, 2 + GroupRowStripeLayout.Gap);
+            // Issue #130/#222: горизонтальная линия строки группы по нижней границе рамки.
+            ApplyHorizontalGridLine(row, 2 + GroupRowStripeLayout.Gap, bottomOffset: 2);
 
             return header;
         }
@@ -824,9 +832,8 @@ namespace Workspace1C
 
             card.Child = grid;
 
-            // Issue #130: горизонтальная линия строки базы (вертикальные — в оверлее).
-            // Обе настройки выключены — линия не создаётся, разметка остаётся прежней.
-            ApplyHorizontalGridLine(grid);
+            // Issue #130/#222: горизонтальная линия строки базы по нижней границе карточки.
+            ApplyHorizontalGridLine(grid, bottomOffset: UiMetrics.RowPadV);
 
             // Двойной клик по строке базы запускает её в режиме по умолчанию
             // (issue #201): «1С:Предприятие» или «Конфигуратор» согласно DefaultLaunchMode.
@@ -1413,26 +1420,26 @@ namespace Workspace1C
                 VerticalContentAlignment = VerticalAlignment.Center,
                 CommandParameter = ib
             };
-            // Issue #224: для чипов-кружков в колонке «Действия» используется компактная
-            // тема RowActionChipButton + явная подсветка при наведении (чип перекрывает PART_Surface).
+            // Issue #224/#239: контрастная подсветка кнопки действия на строке под мышкой
+            // (CardBackgroundBrush + рамка AccentBrush 1.5px, чтобы не сливалась с ItemHoverBrush).
             button.Styled(Themes.ControlThemes.RowActionChipButton);
             button.PointerEntered += (_, _) =>
             {
-                chip.BoxShadow = new BoxShadows(new BoxShadow
-                {
-                    OffsetX = 0,
-                    OffsetY = 0,
-                    Blur = 4,
-                    Spread = 1,
-                    Color = Color.Parse("#6688A0C0")
-                });
-                chip.Opacity = 0.85;
+                chip.BorderThickness = new Thickness(1.5);
+                Themes.ThemeBrushes.Bind(chip, Border.BackgroundProperty, "CardBackgroundBrush");
                 Themes.ThemeBrushes.Bind(chip, Border.BorderBrushProperty, "AccentBrush");
             };
             button.PointerExited += (_, _) =>
             {
-                chip.BoxShadow = default;
-                chip.Opacity = 1.0;
+                chip.BorderThickness = new Thickness(1);
+                chip.Bind(Border.BackgroundProperty, new MultiBinding
+                {
+                    Bindings = { statusBinding, selectedBinding },
+                    Converter = new RowActionChipBrushConverter(),
+                    ConverterParameter = enterpriseLaunch
+                        ? RowActionChipBrushConverter.BackgroundParameter
+                        : RowActionChipBrushConverter.BackgroundPlainParameter
+                });
                 chip.Bind(Border.BorderBrushProperty, new MultiBinding
                 {
                     Bindings = { statusBinding, selectedBinding },
