@@ -526,6 +526,7 @@
                                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                             <Button x:Name="ConnTypeChipButton" Click="OnConnTypeChip_Click"
                                                     Background="Transparent" BorderThickness="0" Padding="6,2"
+                                                    MinWidth="0" MinHeight="0"
                                                     Cursor="Hand" Focusable="False"
                                                     ToolTip="{loc:Loc Main.FilterAllTypesTooltip}">
                                                 <Button.Style>
@@ -574,6 +575,7 @@
                                             </Button>
                                             <Button Click="OnConnTypeReset_Click"
                                                     Background="Transparent" BorderThickness="0" Padding="2,2,5,2"
+                                                    MinWidth="0" MinHeight="0"
                                                     Cursor="Hand" Focusable="False"
                                                     ToolTip="{loc:Loc Main.FilterResetTooltip}"
                                                     Visibility="{Binding HasActiveConnectionTypeFilter, Converter={StaticResource BoolToVis}}">
