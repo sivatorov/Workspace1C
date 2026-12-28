@@ -34,6 +34,13 @@ namespace Workspace1C.Controls
 
         private bool _isHovered;
         private bool _isBatchSelected;
+        private bool _wasRowSelected;
+
+        /// <summary>Признак выделения родительского <see cref="TreeViewItem"/> (issue #233).</summary>
+        public bool IsRowSelected => _container?.IsSelected == true;
+
+        /// <summary>Событие смены выделения строки для контрастных иконок (issue #233).</summary>
+        public event Action<bool>? SelectionChanged;
 
         public InfobaseRowCard()
         {
@@ -167,7 +174,8 @@ namespace Workspace1C.Controls
             // Четыре состояния: в покое прозрачно, при наведении ItemHover,
             // у строки мультивыделения — вторичный фон ItemSelected (0.3.9.90),
             // у выбранной строки заливка акцентом. Рамки нет ни в одном из них.
-            if (_container?.IsSelected == true)
+            var selected = _container?.IsSelected == true;
+            if (selected)
                 Background = _accentBrush;
             else if (_isBatchSelected)
                 Background = _batchBrush;
@@ -175,6 +183,12 @@ namespace Workspace1C.Controls
                 Background = _hoverBrush;
             else
                 Background = Brushes.Transparent;
+
+            if (_wasRowSelected != selected)
+            {
+                _wasRowSelected = selected;
+                SelectionChanged?.Invoke(selected);
+            }
         }
 
         /// <summary>Передаёт текущее значение ресурса-кисти в слот и инициирует перерисовку.</summary>

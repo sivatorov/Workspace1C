@@ -2156,18 +2156,22 @@
                                                                 <Setter Property="Height" Value="14"/>
                                                                 <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}"/>
                                                                 <Style.Triggers>
-                                                                    <!-- Issue #233: на выделенной строке неактивная звезда остаётся контрастной -->
-                                                                    <MultiDataTrigger>
-                                                                        <MultiDataTrigger.Conditions>
-                                                                            <Condition Binding="{Binding IsFavorite}" Value="False"/>
-                                                                            <Condition Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=TreeViewItem}}" Value="True"/>
-                                                                        </MultiDataTrigger.Conditions>
+                                                                    <!-- Issue #233: на выделенной строке звезда (как активная, так и неактивная) остаётся контрастной -->
+                                                                    <DataTrigger Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=TreeViewItem}}" Value="True">
                                                                         <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
-                                                                        <Setter Property="Opacity" Value="0.88"/>
-                                                                    </MultiDataTrigger>
+                                                                        <Setter Property="Opacity" Value="0.9"/>
+                                                                    </DataTrigger>
                                                                     <DataTrigger Binding="{Binding IsFavorite}" Value="True">
                                                                         <Setter Property="Foreground" Value="{DynamicResource FavoriteBrush}"/>
                                                                     </DataTrigger>
+                                                                    <MultiDataTrigger>
+                                                                        <MultiDataTrigger.Conditions>
+                                                                            <Condition Binding="{Binding IsFavorite}" Value="True"/>
+                                                                            <Condition Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=TreeViewItem}}" Value="True"/>
+                                                                        </MultiDataTrigger.Conditions>
+                                                                        <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
+                                                                        <Setter Property="Opacity" Value="1"/>
+                                                                    </MultiDataTrigger>
                                                                     <DataTrigger Binding="{Binding DataContext.CompactMode, RelativeSource={RelativeSource AncestorType=Window}}" Value="True">
                                                                         <Setter Property="Width" Value="12"/>
                                                                         <Setter Property="Height" Value="12"/>

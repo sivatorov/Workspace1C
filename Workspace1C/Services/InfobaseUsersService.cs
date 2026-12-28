@@ -280,7 +280,21 @@ public sealed class ComConnectionInfo
     public static ComConnectionInfo Prepare(Infobase infobase)
     {
 #if WINDOWS
-        var connect = OneCComConnector.BuildComConnectString(infobase, OneCLaunchMode.Configurator, out var hasSecret);
+        var mode = OneCLaunchMode.Configurator;
+        InfobaseAuthResolver.Resolve(infobase, mode, out var cfgAuthMode, out _, out _,
+            OneCLauncher.CommonEnterpriseAuthorization,
+            OneCLauncher.CommonConfiguratorAuthorization,
+            OneCLauncher.CommonAuthorization);
+        if (cfgAuthMode == AuthenticationMode.Prompt)
+        {
+            InfobaseAuthResolver.Resolve(infobase, OneCLaunchMode.Enterprise, out var entAuthMode, out _, out _,
+                OneCLauncher.CommonEnterpriseAuthorization,
+                OneCLauncher.CommonConfiguratorAuthorization,
+                OneCLauncher.CommonAuthorization);
+            if (entAuthMode != AuthenticationMode.Prompt)
+                mode = OneCLaunchMode.Enterprise;
+        }
+        var connect = OneCComConnector.BuildComConnectString(infobase, mode, out var hasSecret);
         if (string.IsNullOrWhiteSpace(connect))
             return new ComConnectionInfo { Error = LocalizationManager.T("ComScript.NoConnectString") };
         string? template = null;
@@ -290,7 +304,7 @@ public sealed class ComConnectionInfo
         string? password = null;
         if (hasSecret)
         {
-            InfobaseAuthResolver.Resolve(infobase, OneCLaunchMode.Configurator, out _, out _, out var pwd,
+            InfobaseAuthResolver.Resolve(infobase, mode, out _, out _, out var pwd,
                 OneCLauncher.CommonEnterpriseAuthorization,
                 OneCLauncher.CommonConfiguratorAuthorization,
                 OneCLauncher.CommonAuthorization);

@@ -44,29 +44,51 @@ public partial class MainWindow
             return;
         }
 
-        var rootPanel = new StackPanel { Orientation = Orientation.Vertical };
-        BuildToolsHubSkeleton(rootPanel);
+        var hostGrid = new Grid();
+        hostGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        hostGrid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+
+        var headerHost = new Border
+        {
+            Padding = new Thickness(18, 14, 18, 12),
+            BorderThickness = new Thickness(0, 0, 0, 1)
+        };
+        headerHost.SetResourceReference(Border.BackgroundProperty, "ContentBackgroundBrush");
+        headerHost.SetResourceReference(Border.BorderBrushProperty, "BorderBrushColor");
+        Grid.SetRow(headerHost, 0);
+
+        var cardsHost = new StackPanel
+        {
+            Orientation = Orientation.Vertical,
+            Margin = new Thickness(18, 12, 18, 18)
+        };
+        _toolsHubScenariosHost = cardsHost;
+
+        BuildToolsHubHeader(headerHost);
         RebuildToolsHubCards();
 
         var scroll = new ScrollViewer
         {
             HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-            Padding = new Thickness(16, 14, 16, 16),
-            Content = rootPanel
+            Content = cardsHost
         };
         scroll.SetResourceReference(ScrollViewer.BackgroundProperty, "ContentBackgroundBrush");
+        Grid.SetRow(scroll, 1);
+
+        hostGrid.Children.Add(headerHost);
+        hostGrid.Children.Add(scroll);
 
         var win = new Window
         {
             Title = LocalizationManager.T("Main.ToolsHubTab"),
-            Width = 920,
+            Width = 930,
             Height = 680,
-            MinWidth = 640,
+            MinWidth = 660,
             MinHeight = 460,
             WindowStartupLocation = WindowStartupLocation.CenterOwner,
             Owner = this,
-            Content = scroll
+            Content = hostGrid
         };
         win.SetResourceReference(Window.BackgroundProperty, "ContentBackgroundBrush");
 
@@ -78,7 +100,7 @@ public partial class MainWindow
         void OnLangChanged(object? s, EventArgs a)
         {
             win.Title = LocalizationManager.T("Main.ToolsHubTab");
-            BuildToolsHubSkeleton(rootPanel);
+            BuildToolsHubHeader(headerHost);
             RebuildToolsHubCards();
         }
 
@@ -105,12 +127,10 @@ public partial class MainWindow
         _toolsHubSearchBox?.Focus();
     }
 
-    private void BuildToolsHubSkeleton(StackPanel host)
+    private void BuildToolsHubHeader(Border headerHost)
     {
-        host.Children.Clear();
-
         // Верхняя полоса: поиск по задачам + фильтр Все / Бесплатно / PRO
-        var topGrid = new Grid { Margin = new Thickness(0, 0, 0, 14) };
+        var topGrid = new Grid();
         topGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         topGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
@@ -118,8 +138,9 @@ public partial class MainWindow
         {
             CornerRadius = new CornerRadius(9),
             BorderThickness = new Thickness(1),
-            Padding = new Thickness(10, 4, 10, 4),
-            Margin = new Thickness(0, 0, 10, 0)
+            Padding = new Thickness(11, 4, 8, 4),
+            Margin = new Thickness(0, 0, 12, 0),
+            MinHeight = 36
         };
         searchBorder.SetResourceReference(Border.BackgroundProperty, "CardBackgroundBrush");
         searchBorder.SetResourceReference(Border.BorderBrushProperty, "BorderBrushColor");
@@ -141,7 +162,22 @@ public partial class MainWindow
         searchIcon.SetResourceReference(Shape.FillProperty, "TextSecondaryBrush");
         Grid.SetColumn(searchIcon, 0);
 
-        var searchBoxHost = new Grid();
+        var clearSearchBtn = new Button
+        {
+            Content = "×",
+            Background = Brushes.Transparent,
+            BorderThickness = new Thickness(0),
+            Padding = new Thickness(6, 0, 6, 0),
+            FontSize = 15,
+            Cursor = Cursors.Hand,
+            VerticalAlignment = VerticalAlignment.Center,
+            Visibility = string.IsNullOrEmpty(_toolsHubSearchQuery) ? Visibility.Collapsed : Visibility.Visible,
+            ToolTip = LocalizationManager.T("Main.ClearSearch")
+        };
+        clearSearchBtn.Template = CreateRoundedButtonTemplate(6);
+        clearSearchBtn.SetResourceReference(Button.ForegroundProperty, "TextSecondaryBrush");
+
+        var searchBoxHost = new Grid { VerticalAlignment = VerticalAlignment.Center };
         _toolsHubSearchPlaceholder = new TextBlock
         {
             Text = LocalizationManager.T("ToolsHub.SearchPlaceholder"),
@@ -155,23 +191,27 @@ public partial class MainWindow
 
         _toolsHubSearchBox = new TextBox
         {
+            Style = null,
+            Template = CreateBorderlessTextBoxTemplate(),
             Background = Brushes.Transparent,
             BorderThickness = new Thickness(0),
             FontSize = 13,
-            Padding = new Thickness(0, 5, 0, 5),
+            Padding = new Thickness(0, 4, 0, 4),
             VerticalContentAlignment = VerticalAlignment.Center,
             Text = _toolsHubSearchQuery,
             ToolTip = LocalizationManager.T("ToolsHub.SearchPlaceholder")
         };
         _toolsHubSearchBox.SetResourceReference(TextBox.ForegroundProperty, "TextPrimaryBrush");
         _toolsHubSearchBox.SetResourceReference(TextBox.CaretBrushProperty, "TextPrimaryBrush");
+        _toolsHubSearchBox.GotKeyboardFocus += (_, _) => searchBorder.SetResourceReference(Border.BorderBrushProperty, "AccentBrush");
+        _toolsHubSearchBox.LostKeyboardFocus += (_, _) => searchBorder.SetResourceReference(Border.BorderBrushProperty, "BorderBrushColor");
         _toolsHubSearchBox.TextChanged += (_, _) =>
         {
             _toolsHubSearchQuery = _toolsHubSearchBox.Text ?? string.Empty;
+            var isEmpty = string.IsNullOrEmpty(_toolsHubSearchQuery);
             if (_toolsHubSearchPlaceholder is not null)
-                _toolsHubSearchPlaceholder.Visibility = string.IsNullOrEmpty(_toolsHubSearchQuery)
-                    ? Visibility.Visible
-                    : Visibility.Collapsed;
+                _toolsHubSearchPlaceholder.Visibility = isEmpty ? Visibility.Visible : Visibility.Collapsed;
+            clearSearchBtn.Visibility = isEmpty ? Visibility.Collapsed : Visibility.Visible;
             if (ResolveToolsHubVm() is { } m)
                 m.ToolsHubSearchText = _toolsHubSearchQuery;
             RebuildToolsHubCards();
@@ -180,21 +220,13 @@ public partial class MainWindow
         searchBoxHost.Children.Add(_toolsHubSearchBox);
         Grid.SetColumn(searchBoxHost, 1);
 
-        var clearSearchBtn = new Button
-        {
-            Content = "×",
-            Background = Brushes.Transparent,
-            BorderThickness = new Thickness(0),
-            Padding = new Thickness(6, 0, 6, 0),
-            FontSize = 14,
-            Cursor = Cursors.Hand,
-            ToolTip = LocalizationManager.T("Main.ClearSearch")
-        };
-        clearSearchBtn.SetResourceReference(Button.ForegroundProperty, "TextSecondaryBrush");
         clearSearchBtn.Click += (_, _) =>
         {
             if (_toolsHubSearchBox is not null)
+            {
                 _toolsHubSearchBox.Text = string.Empty;
+                _toolsHubSearchBox.Focus();
+            }
         };
         Grid.SetColumn(clearSearchBtn, 2);
 
@@ -209,7 +241,8 @@ public partial class MainWindow
         {
             CornerRadius = new CornerRadius(9),
             BorderThickness = new Thickness(1),
-            Padding = new Thickness(3)
+            Padding = new Thickness(3),
+            VerticalAlignment = VerticalAlignment.Center
         };
         filterHost.SetResourceReference(Border.BackgroundProperty, "CardBackgroundBrush");
         filterHost.SetResourceReference(Border.BorderBrushProperty, "BorderBrushColor");
@@ -226,12 +259,22 @@ public partial class MainWindow
 
         topGrid.Children.Add(searchBorder);
         topGrid.Children.Add(filterHost);
-        host.Children.Add(topGrid);
-
-        _toolsHubScenariosHost = new StackPanel { Orientation = Orientation.Vertical };
-        host.Children.Add(_toolsHubScenariosHost);
+        headerHost.Child = topGrid;
 
         UpdateToolsHubFilterButtons();
+    }
+
+    private static ControlTemplate CreateBorderlessTextBoxTemplate()
+    {
+        var tpl = new ControlTemplate(typeof(TextBox));
+        var host = new FrameworkElementFactory(typeof(ScrollViewer));
+        host.Name = "PART_ContentHost";
+        host.SetValue(ScrollViewer.FocusableProperty, false);
+        host.SetValue(ScrollViewer.HorizontalScrollBarVisibilityProperty, ScrollBarVisibility.Hidden);
+        host.SetValue(ScrollViewer.VerticalScrollBarVisibilityProperty, ScrollBarVisibility.Hidden);
+        host.SetValue(FrameworkElement.VerticalAlignmentProperty, VerticalAlignment.Center);
+        tpl.VisualTree = host;
+        return tpl;
     }
 
     private Button CreateToolsHubFilterButton(string filterKey, string labelKey)

@@ -34,16 +34,14 @@ public partial class MainWindow
             return;
         }
 
-        var rootStack = new StackPanel
+        var hostGrid = new Grid
         {
-            Orientation = Orientation.Vertical,
-            Margin = new Thickness(16, 14, 16, 16)
+            RowDefinitions = new RowDefinitions("Auto,*")
         };
 
         var topGrid = new Grid
         {
-            ColumnDefinitions = new ColumnDefinitions("*,10,Auto"),
-            Margin = new Thickness(0, 0, 0, 14)
+            ColumnDefinitions = new ColumnDefinitions("*,10,Auto")
         };
 
         var searchBox = new TextBox
@@ -81,28 +79,44 @@ public partial class MainWindow
 
         topGrid.Children.Add(searchBox);
         topGrid.Children.Add(filterBorder);
-        rootStack.Children.Add(topGrid);
 
-        _avaloniaToolsHubScenariosHost = new StackPanel { Orientation = Orientation.Vertical };
-        rootStack.Children.Add(_avaloniaToolsHubScenariosHost);
+        var headerHost = new Border
+        {
+            Padding = new Thickness(18, 14, 18, 12),
+            BorderThickness = new Thickness(0, 0, 0, 1),
+            Child = topGrid
+        };
+        ThemeBrushes.Bind(headerHost, Border.BackgroundProperty, "ContentBackgroundColorBrush");
+        ThemeBrushes.Bind(headerHost, Border.BorderBrushProperty, "BorderColorBrush");
+        Grid.SetRow(headerHost, 0);
+
+        _avaloniaToolsHubScenariosHost = new StackPanel
+        {
+            Orientation = Orientation.Vertical,
+            Margin = new Thickness(18, 12, 18, 18)
+        };
 
         var scroll = new ScrollViewer
         {
             HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled,
             VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto,
-            Content = rootStack
+            Content = _avaloniaToolsHubScenariosHost
         };
         ThemeBrushes.Bind(scroll, ScrollViewer.BackgroundProperty, "ContentBackgroundColorBrush");
+        Grid.SetRow(scroll, 1);
+
+        hostGrid.Children.Add(headerHost);
+        hostGrid.Children.Add(scroll);
 
         var win = new Window
         {
             Title = LocalizationManager.T("Main.ToolsHubTab"),
-            Width = 920,
+            Width = 930,
             Height = 680,
-            MinWidth = 640,
+            MinWidth = 660,
             MinHeight = 460,
             WindowStartupLocation = WindowStartupLocation.CenterOwner,
-            Content = scroll
+            Content = hostGrid
         };
         ThemeBrushes.Bind(win, Window.BackgroundProperty, "ContentBackgroundColorBrush");
 

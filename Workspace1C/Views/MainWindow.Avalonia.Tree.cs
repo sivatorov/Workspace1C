@@ -316,8 +316,18 @@ namespace Workspace1C
                 VerticalContentAlignment = VerticalAlignment.Center,
                 CommandParameter = group
             };
-            // Issue #224: компактная тема RowActionChipButton для кнопок папок (без 32×32 IconButton).
+            // Issue #224: компактная тема RowActionChipButton для кнопок папок + явная подсветка чипа при наведении.
             button.Styled(Themes.ControlThemes.RowActionChipButton);
+            button.PointerEntered += (_, _) =>
+            {
+                Themes.ThemeBrushes.Bind(chip, Border.BackgroundProperty, "ItemHoverBrush");
+                Themes.ThemeBrushes.Bind(chip, Border.BorderBrushProperty, "AccentBrush");
+            };
+            button.PointerExited += (_, _) =>
+            {
+                Themes.ThemeBrushes.Bind(chip, Border.BackgroundProperty, "CardBackgroundBrush");
+                Themes.ThemeBrushes.Bind(chip, Border.BorderBrushProperty, "BorderColorBrush");
+            };
             ToolTip.SetTip(button, tooltip);
             // Команда живёт во вьюмодели, а контекстом строки служит узел группы.
             button.Bind(Button.CommandProperty, new Binding(commandPath) { Source = _vm });
@@ -1110,9 +1120,21 @@ namespace Workspace1C
 
             IBrush? active = null;
             IBrush? idle = null;
+            IBrush? onAccent = null;
             void ApplyState()
             {
-                var brush = isActive() ? active : idle;
+                // Issue #233: на выделенной строке и звезда, и закрепление остаются контрастными.
+                IBrush? brush;
+                if (card.IsRowSelected)
+                {
+                    brush = onAccent ?? (isActive() ? active : idle);
+                    icon.Opacity = isActive() ? 1.0 : 0.9;
+                }
+                else
+                {
+                    brush = isActive() ? active : idle;
+                    icon.Opacity = 1.0;
+                }
                 if (brush is not null)
                     icon.Fill = brush;
             }
@@ -1121,6 +1143,14 @@ namespace Workspace1C
                 .Subscribe(new BrushObserver(brush => active = brush, ApplyState)));
             card.AddSubscription(() => Application.Current?.GetResourceObservable("TextSecondaryBrush")
                 .Subscribe(new BrushObserver(brush => idle = brush, ApplyState)));
+            card.AddSubscription(() => Application.Current?.GetResourceObservable("TextOnAccentBrush")
+                .Subscribe(new BrushObserver(brush => onAccent = brush, ApplyState)));
+            card.AddSubscription(() =>
+            {
+                void OnSelChanged(bool _) => ApplyState();
+                card.SelectionChanged += OnSelChanged;
+                return new ActionDisposable(() => card.SelectionChanged -= OnSelChanged);
+            });
 
             void OnInfobaseChanged(object? _, PropertyChangedEventArgs e)
             {
@@ -1384,8 +1414,34 @@ namespace Workspace1C
                 CommandParameter = ib
             };
             // Issue #224: для чипов-кружков в колонке «Действия» используется компактная
-            // тема RowActionChipButton (без 32×32 подложки IconButton, перекрывавшей соседей).
+            // тема RowActionChipButton + явная подсветка при наведении (чип перекрывает PART_Surface).
             button.Styled(Themes.ControlThemes.RowActionChipButton);
+            button.PointerEntered += (_, _) =>
+            {
+                chip.BoxShadow = new BoxShadows(new BoxShadow
+                {
+                    OffsetX = 0,
+                    OffsetY = 0,
+                    Blur = 4,
+                    Spread = 1,
+                    Color = Color.Parse("#6688A0C0")
+                });
+                chip.Opacity = 0.85;
+                Themes.ThemeBrushes.Bind(chip, Border.BorderBrushProperty, "AccentBrush");
+            };
+            button.PointerExited += (_, _) =>
+            {
+                chip.BoxShadow = default;
+                chip.Opacity = 1.0;
+                chip.Bind(Border.BorderBrushProperty, new MultiBinding
+                {
+                    Bindings = { statusBinding, selectedBinding },
+                    Converter = new RowActionChipBrushConverter(),
+                    ConverterParameter = enterpriseLaunch
+                        ? RowActionChipBrushConverter.BorderParameter
+                        : RowActionChipBrushConverter.BorderPlainParameter
+                });
+            };
             ToolTip.SetTip(button, tooltip);
             UiAutomation.SetNameFromTip(button);
             // Команда живёт во вьюмодели, а контекстом строки служит сама база.

@@ -129,6 +129,10 @@ namespace Workspace1C
                 try { Services.RacJobListFormatCleaner.Clean(); }
                 catch { /* чистка — вспомогательная возможность */ }
 
+                // Issue #226: устанавливаем пользовательскую иконку и .desktop-файл для
+                // корректного отображения значка на панели задач и в меню приложений Linux.
+                _ = Task.Run(Services.LinuxDesktopIntegration.EnsureDesktopEntryInstalled);
+
                 // Логгер доступен только после настройки контейнера. Метки этапов запуска
                 // (issue #153) пишутся в журнал приложения и в консоль, чтобы на виртуальной
                 // машине пользователя (VirtualBox/KDE NEON X11) было видно, до какого этапа

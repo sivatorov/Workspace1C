@@ -1475,7 +1475,10 @@ public sealed class UpdateService : IAppUpdateService
         UpdateInstallTrigger trigger = UpdateInstallTrigger.Manual)
     {
         var script = CreateUpdaterScript(targetExe, newExe, Environment.ProcessId, restart: true, trigger);
-        return LaunchUpdater(script, NeedsElevation(targetExe));
+        var launched = LaunchUpdater(script, NeedsElevation(targetExe));
+        if (launched)
+            EffectiveVersionService.ResetPrevVersionFlag();
+        return launched;
     }
 
     /// <summary>
@@ -1487,7 +1490,10 @@ public sealed class UpdateService : IAppUpdateService
         UpdateInstallTrigger trigger = UpdateInstallTrigger.Manual)
     {
         var script = CreateUpdaterScript(targetExe, newExe, Environment.ProcessId, restart: false, trigger);
-        return LaunchUpdater(script, NeedsElevation(targetExe));
+        var launched = LaunchUpdater(script, NeedsElevation(targetExe));
+        if (launched)
+            EffectiveVersionService.ResetPrevVersionFlag();
+        return launched;
     }
 
     /// <summary>Показывает локализованную ошибку в UI-потоке.</summary>

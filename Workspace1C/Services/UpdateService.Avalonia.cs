@@ -1525,7 +1525,19 @@ namespace Workspace1C.Services
                 await Dispatcher.UIThread.InvokeAsync(() =>
                 {
                     window = new UpdateProgressWindowAvalonia();
-                    window.Show();
+                    // Issue #234: привязываем окно хода загрузки к главному окну,
+                    // чтобы оно открывалось на том же мониторе, что и стартер.
+                    var owner = (Avalonia.Application.Current?.ApplicationLifetime
+                        as Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime)?.MainWindow;
+                    if (owner is { IsVisible: true })
+                    {
+                        window.WindowStartupLocation = Avalonia.Controls.WindowStartupLocation.CenterOwner;
+                        window.Show(owner);
+                    }
+                    else
+                    {
+                        window.Show();
+                    }
                 });
             }
             catch
@@ -1840,7 +1852,12 @@ namespace Workspace1C.Services
                 ? $"Установка обновления: помощник запущен ({script}), замена и перезапуск — после выхода приложения."
                 : $"Установка обновления: помощник запустить не удалось ({script}).");
             if (launched)
+            {
+                // Issue #235: сбрасываем флаг «Считать версию прошлой» на всех путях обновления,
+                // чтобы после перезапуска новая версия считала себя реальной текущей.
+                EffectiveVersionService.ResetPrevVersionFlag();
                 return true;
+            }
 
             // Запасной путь (issue #89, v1.0.1.24): прямая замена из работающего процесса —
             // только если помощника запустить не удалось (bash недоступен и т.п.). Новый
@@ -1850,6 +1867,7 @@ namespace Workspace1C.Services
                 "Установка обновления: помощник недоступен — пробую прямую замену из работающего процесса.");
             if (TryInstallDirect(target, newBinary))
             {
+                EffectiveVersionService.ResetPrevVersionFlag();
                 TryDelete(newBinary);
                 TryDelete(newBinary + ".etag");
 
@@ -1999,6 +2017,8 @@ namespace Workspace1C.Services
             Log.Info(TraceFlags.UpdatesFlag, launched
                 ? $"Установка обновления (после закрытия): помощник запущен ({script})."
                 : $"Установка обновления (после закрытия): помощник запустить не удалось ({script}).");
+            if (launched)
+                EffectiveVersionService.ResetPrevVersionFlag();
             return launched;
         }
 
@@ -2027,6 +2047,8 @@ namespace Workspace1C.Services
                     .ConfigureAwait(true);
                 if (!granted)
                     CleanUpdateLeftovers(script, newBinary);
+                else
+                    EffectiveVersionService.ResetPrevVersionFlag();
                 return granted;
             }
             finally
