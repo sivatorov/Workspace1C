@@ -1,9 +1,7 @@
 #if LINUX
 using System;
-using System.ComponentModel;
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Data;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
@@ -11,16 +9,16 @@ using ShapePath = Avalonia.Controls.Shapes.Path;
 using Workspace1C.Localization;
 using Workspace1C.Services;
 using Workspace1C.Themes;
-using Workspace1C.ViewModels;
 
 namespace Workspace1C;
 
 /// <summary>
-/// Интерактивная страница «Инструменты и ПРО» в стиле Концепта 8 (Avalonia/Linux):
+/// Немодальное окно «Инструменты и ПРО» в стиле Концепта 8 (Avalonia/Linux, #229):
 /// паритет с WPF-версией (MainWindow.ToolsHub.cs).
 /// </summary>
 public partial class MainWindow
 {
+    private Window? _avaloniaToolsHubWindow;
     private string _avaloniaToolsHubSearchQuery = string.Empty;
     private string _avaloniaToolsHubEdition = ToolsHubCatalog.FilterAll;
     private StackPanel? _avaloniaToolsHubScenariosHost;
@@ -28,12 +26,18 @@ public partial class MainWindow
     private Button? _avaloniaToolsFilterFreeBtn;
     private Button? _avaloniaToolsFilterProBtn;
 
-    private Control BuildToolsHubHost()
+    private void OpenAvaloniaToolsHubWindow()
     {
+        if (_avaloniaToolsHubWindow is { IsVisible: true })
+        {
+            _avaloniaToolsHubWindow.Activate();
+            return;
+        }
+
         var rootStack = new StackPanel
         {
             Orientation = Orientation.Vertical,
-            Margin = new Thickness(14, 12, 18, 16)
+            Margin = new Thickness(16, 14, 16, 16)
         };
 
         var topGrid = new Grid
@@ -45,7 +49,7 @@ public partial class MainWindow
         var searchBox = new TextBox
         {
             Watermark = LocalizationManager.T("ToolsHub.SearchPlaceholder"),
-            Text = _vm?.ToolsHubSearchText ?? string.Empty
+            Text = _avaloniaToolsHubSearchQuery
         };
         searchBox.TextChanged += (_, _) =>
         {
@@ -89,41 +93,46 @@ public partial class MainWindow
             Content = rootStack
         };
         ThemeBrushes.Bind(scroll, ScrollViewer.BackgroundProperty, "ContentBackgroundColorBrush");
-        scroll.Bind(Control.IsVisibleProperty, new Binding(nameof(MainViewModel.IsListModeTools)));
 
-        if (_vm is not null)
+        var win = new Window
         {
-            PropertyChangedEventHandler handler = (_, e) =>
-            {
-                if (e.PropertyName is nameof(MainViewModel.IsListModeTools)
-                    or nameof(MainViewModel.ToolsHubSearchText)
-                    or nameof(MainViewModel.ToolsHubEditionFilter))
-                {
-                    if (_vm.IsListModeTools)
-                    {
-                        UpdateAvaloniaToolsFilterButtons();
-                        RebuildAvaloniaToolsHubCards();
-                    }
-                }
-            };
-            _vm.PropertyChanged += handler;
-            scroll.DetachedFromVisualTree += (_, _) => _vm.PropertyChanged -= handler;
-        }
+            Title = LocalizationManager.T("Main.ToolsHubTab"),
+            Width = 920,
+            Height = 680,
+            MinWidth = 640,
+            MinHeight = 460,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            Content = scroll
+        };
+        ThemeBrushes.Bind(win, Window.BackgroundProperty, "ContentBackgroundColorBrush");
 
         EventHandler themeHandler = (_, _) =>
         {
-            if (_vm?.IsListModeTools == true)
-            {
-                UpdateAvaloniaToolsFilterButtons();
-                RebuildAvaloniaToolsHubCards();
-            }
+            UpdateAvaloniaToolsFilterButtons();
+            RebuildAvaloniaToolsHubCards();
         };
         ThemeManager.ThemeChanged += themeHandler;
-        scroll.DetachedFromVisualTree += (_, _) => ThemeManager.ThemeChanged -= themeHandler;
+
+        win.KeyDown += (_, args) =>
+        {
+            if (args.Key == Key.Escape)
+            {
+                win.Close();
+                args.Handled = true;
+            }
+        };
+        win.Closed += (_, _) =>
+        {
+            ThemeManager.ThemeChanged -= themeHandler;
+            _avaloniaToolsHubWindow = null;
+        };
 
         UpdateAvaloniaToolsFilterButtons();
         RebuildAvaloniaToolsHubCards();
-        return scroll;
+
+        _avaloniaToolsHubWindow = win;
+        win.Show(this);
+        searchBox.Focus();
     }
 
     private Button BuildAvaloniaToolsFilterButton(string filterKey, string labelKey)
@@ -253,7 +262,7 @@ public partial class MainWindow
     {
         var card = new Border
         {
-            Width = 264,
+            Width = 268,
             MinHeight = 112,
             CornerRadius = new CornerRadius(10),
             BorderThickness = new Thickness(1),

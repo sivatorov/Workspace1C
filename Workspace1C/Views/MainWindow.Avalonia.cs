@@ -1165,7 +1165,6 @@ namespace Workspace1C
                 Padding = new Thickness(8, 6),
                 BorderThickness = new Thickness(0, 0, 0, 1)
             };
-            border.Bind(Control.IsVisibleProperty, new Binding(nameof(MainViewModel.IsBasesListVisible)));
             ThemeBrushes.Bind(border, Border.BackgroundProperty, "CardBackgroundBrush");
             ThemeBrushes.Bind(border, Border.BorderBrushProperty, "BorderColorBrush");
             _commandPanel = border;
@@ -1239,6 +1238,12 @@ namespace Workspace1C
             panel.Children.Add(BuildSectionButtons());
 
             panel.Children.Add(CommandPanelSeparator());
+
+            // Компактная кнопка «Инструменты и ПРО» (немодальное окно, #229).
+            var toolsHubBtn = TopBarIconButton("IconTools", LocalizationManager.T("Main.ToolsHubTabTooltip"),
+                themeBrushKey: "AccentBrush");
+            toolsHubBtn.Click += (_, _) => OpenAvaloniaToolsHubWindow();
+            panel.Children.Add(toolsHubBtn);
 
             // Компактный иконочный переключатель вида: Таблица / Карточки (Концепт 5, #229).
             panel.Children.Add(BuildViewModeSwitch());
@@ -1908,18 +1913,6 @@ namespace Workspace1C
             runningSeg.Bind(ToggleButton.IsCheckedProperty, new Binding("IsListModeRunning") { Mode = BindingMode.TwoWay });
             panel.Children.Add(runningSeg);
 
-            // Интерактивная страница «Инструменты и ПРО» (Концепт 8).
-            var toolsSeg = new SegmentButton("IconTools", LocalizationManager.T("Main.ToolsHubTab"), "ItemHoverBrush", "ItemSelectedBrush",
-                iconSize: UiMetrics.Scaled(UiMetrics.IconControl), cornerRadius: 8)
-            {
-                Padding = new Thickness(12, 5),
-                Margin = new Thickness(4, 0, 0, 0),
-                MinHeight = 0
-            };
-            ToolTip.SetTip(toolsSeg, LocalizationManager.T("Main.ToolsHubTabTooltip"));
-            toolsSeg.Bind(ToggleButton.IsCheckedProperty, new Binding(nameof(MainViewModel.IsListModeTools)) { Mode = BindingMode.TwoWay });
-            panel.Children.Add(toolsSeg);
-
             container.Child = panel;
             return container;
         }
@@ -2353,10 +2346,6 @@ namespace Workspace1C
             Grid.SetColumn(cardsHost, 0);
             Grid.SetColumnSpan(cardsHost, 2);
             listWithBar.Children.Add(cardsHost);
-            var toolsHubHost = BuildToolsHubHost();
-            Grid.SetColumn(toolsHubHost, 0);
-            Grid.SetColumnSpan(toolsHubHost, 2);
-            listWithBar.Children.Add(toolsHubHost);
 
             // Левая колонка: свой фон и правая граница, внутреннее поле 12,0,0,12.
             // Верхнего отступа нет: панель поиска (BuildTopBar) лежит внутри левой

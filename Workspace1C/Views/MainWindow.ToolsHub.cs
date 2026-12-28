@@ -1,6 +1,5 @@
 #if WINDOWS
 using System;
-using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -14,13 +13,13 @@ using Workspace1C.ViewModels;
 namespace Workspace1C;
 
 /// <summary>
-/// Интерактивная страница «Инструменты и ПРО» в стиле Концепта 8 (WPF):
-/// группировка инструментов по жизненным сценариям, живой поиск (с RU↔EN раскладкой),
-/// фильтр Все / Бесплатно / PRO и кликабельные карточки с запуском команд.
+/// Немодальное окно «Инструменты и ПРО» в стиле Концепта 8 (WPF, #229):
+/// открывается отдельной компактной кнопкой в панели команд, не сужает строку поиска
+/// и позволяет работать со списком баз и каталогом инструментов одновременно.
 /// </summary>
 public partial class MainWindow
 {
-    private bool _toolsHubInitialized;
+    private Window? _toolsHubWindow;
     private string _toolsHubSearchQuery = string.Empty;
     private string _toolsHubEdition = ToolsHubCatalog.FilterAll;
     private TextBox? _toolsHubSearchBox;
@@ -32,78 +31,83 @@ public partial class MainWindow
 
     private MainViewModel? ResolveToolsHubVm() => DataContext as MainViewModel ?? _viewModel;
 
-    private void InitializeToolsHub()
+    private void OnOpenToolsHub_Click(object sender, RoutedEventArgs e) => OpenToolsHubWindow();
+
+    private void OpenToolsHubWindow()
     {
-        if (_toolsHubInitialized || ToolsHubRootPanel is null)
+        if (_toolsHubWindow is { IsLoaded: true })
+        {
+            if (_toolsHubWindow.WindowState == WindowState.Minimized)
+                _toolsHubWindow.WindowState = WindowState.Normal;
+            _toolsHubWindow.Activate();
+            _toolsHubSearchBox?.Focus();
             return;
-        _toolsHubInitialized = true;
-
-        var vm = ResolveToolsHubVm();
-        if (vm is not null)
-        {
-            _toolsHubSearchQuery = vm.ToolsHubSearchText;
-            _toolsHubEdition = vm.ToolsHubEditionFilter;
-            vm.PropertyChanged += OnToolsHubVmPropertyChanged;
         }
 
-        BuildToolsHubSkeleton();
-
-        ThemeManager.ThemeChanged += OnToolsHubThemeOrLangChanged;
-        LocalizationManager.Instance.LanguageChanged += OnToolsHubLocaleChanged;
-        Closed += (_, _) =>
-        {
-            if (ResolveToolsHubVm() is { } vm2)
-                vm2.PropertyChanged -= OnToolsHubVmPropertyChanged;
-            ThemeManager.ThemeChanged -= OnToolsHubThemeOrLangChanged;
-            LocalizationManager.Instance.LanguageChanged -= OnToolsHubLocaleChanged;
-        };
-
+        var rootPanel = new StackPanel { Orientation = Orientation.Vertical };
+        BuildToolsHubSkeleton(rootPanel);
         RebuildToolsHubCards();
-    }
 
-    private void OnToolsHubVmPropertyChanged(object? sender, PropertyChangedEventArgs e)
-    {
-        if (e.PropertyName is nameof(MainViewModel.IsListModeTools)
-            or nameof(MainViewModel.ToolsHubSearchText)
-            or nameof(MainViewModel.ToolsHubEditionFilter))
+        var scroll = new ScrollViewer
         {
-            if (ResolveToolsHubVm() is { } vm)
-            {
-                _toolsHubSearchQuery = vm.ToolsHubSearchText;
-                _toolsHubEdition = vm.ToolsHubEditionFilter;
-                if (vm.IsListModeTools)
-                {
-                    UpdateToolsHubFilterButtons();
-                    RebuildToolsHubCards();
-                }
-            }
-        }
-    }
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            Padding = new Thickness(16, 14, 16, 16),
+            Content = rootPanel
+        };
+        scroll.SetResourceReference(ScrollViewer.BackgroundProperty, "ContentBackgroundBrush");
 
-    private void OnToolsHubThemeOrLangChanged(object? sender, EventArgs e)
-    {
-        if (ResolveToolsHubVm()?.IsListModeTools == true)
+        var win = new Window
+        {
+            Title = LocalizationManager.T("Main.ToolsHubTab"),
+            Width = 920,
+            Height = 680,
+            MinWidth = 640,
+            MinHeight = 460,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            Owner = this,
+            Content = scroll
+        };
+        win.SetResourceReference(Window.BackgroundProperty, "ContentBackgroundBrush");
+
+        void OnThemeChanged(object? s, EventArgs a)
         {
             UpdateToolsHubFilterButtons();
             RebuildToolsHubCards();
         }
+        void OnLangChanged(object? s, EventArgs a)
+        {
+            win.Title = LocalizationManager.T("Main.ToolsHubTab");
+            BuildToolsHubSkeleton(rootPanel);
+            RebuildToolsHubCards();
+        }
+
+        ThemeManager.ThemeChanged += OnThemeChanged;
+        LocalizationManager.Instance.LanguageChanged += OnLangChanged;
+
+        win.PreviewKeyDown += (_, args) =>
+        {
+            if (args.Key == Key.Escape)
+            {
+                win.Close();
+                args.Handled = true;
+            }
+        };
+        win.Closed += (_, _) =>
+        {
+            ThemeManager.ThemeChanged -= OnThemeChanged;
+            LocalizationManager.Instance.LanguageChanged -= OnLangChanged;
+            _toolsHubWindow = null;
+        };
+
+        _toolsHubWindow = win;
+        win.Show();
+        _toolsHubSearchBox?.Focus();
     }
 
-    private void OnToolsHubLocaleChanged(object? sender, EventArgs e)
+    private void BuildToolsHubSkeleton(StackPanel host)
     {
-        if (ToolsHubRootPanel is null)
-            return;
-        BuildToolsHubSkeleton();
-        RebuildToolsHubCards();
-    }
-
-    private void BuildToolsHubSkeleton()
-    {
-        if (ToolsHubRootPanel is null)
-            return;
-        ToolsHubRootPanel.Children.Clear();
-
-        var vm = DataContext as MainViewModel;
+        host.Children.Clear();
 
         // Верхняя полоса: поиск по задачам + фильтр Все / Бесплатно / PRO
         var topGrid = new Grid { Margin = new Thickness(0, 0, 0, 14) };
@@ -222,10 +226,10 @@ public partial class MainWindow
 
         topGrid.Children.Add(searchBorder);
         topGrid.Children.Add(filterHost);
-        ToolsHubRootPanel.Children.Add(topGrid);
+        host.Children.Add(topGrid);
 
         _toolsHubScenariosHost = new StackPanel { Orientation = Orientation.Vertical };
-        ToolsHubRootPanel.Children.Add(_toolsHubScenariosHost);
+        host.Children.Add(_toolsHubScenariosHost);
 
         UpdateToolsHubFilterButtons();
     }
@@ -384,7 +388,7 @@ public partial class MainWindow
     {
         var card = new Border
         {
-            Width = 264,
+            Width = 268,
             MinHeight = 112,
             CornerRadius = new CornerRadius(10),
             BorderThickness = new Thickness(1),
@@ -397,10 +401,7 @@ public partial class MainWindow
 
         card.MouseEnter += (_, _) => card.SetResourceReference(Border.BorderBrushProperty, "AccentBrush");
         card.MouseLeave += (_, _) => card.SetResourceReference(Border.BorderBrushProperty, "BorderBrushColor");
-        card.MouseLeftButtonUp += (_, _) =>
-        {
-            ResolveToolsHubVm()?.ExecuteToolHubItem(item);
-        };
+        card.MouseLeftButtonUp += (_, _) => ResolveToolsHubVm()?.ExecuteToolHubItem(item);
 
         var root = new Grid();
         root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
@@ -408,7 +409,6 @@ public partial class MainWindow
         root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
         root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
 
-        // Верхняя строка: иконка + бейдж Бесплатно / PRO
         var topRow = new Grid { Margin = new Thickness(0, 0, 0, 8) };
         topRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         topRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });

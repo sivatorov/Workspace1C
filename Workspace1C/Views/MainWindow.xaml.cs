@@ -244,7 +244,6 @@ namespace Workspace1C
 
             // Карточный режим отображения списка баз (MainWindow.Cards.cs).
             InitializeCardsView();
-            InitializeToolsHub();
 
             // issue #340 (0.3.9.308): файл диагностики trace.json (или legacy
             // menuclose_trace.json при его наличии) создаётся при КАЖДОМ старте — startup-
