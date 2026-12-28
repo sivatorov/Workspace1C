@@ -3431,6 +3431,7 @@
                                                 </TextBlock>
                                                 <Button Grid.Column="2" Click="OnConnectionInfoCopyButtonClick"
                                                         Background="Transparent" BorderThickness="0" Padding="4,1" Margin="4,0,0,0"
+                                                        MinWidth="0" MinHeight="0"
                                                         Cursor="Hand" Focusable="False" VerticalAlignment="Top"
                                                         ToolTip="{loc:Loc Main.CopyValueTooltip}"
                                                         Visibility="{Binding Copyable, Converter={StaticResource BoolToVis}}">
@@ -4367,14 +4368,17 @@
                                ToolTip="{loc:Loc Main.Footer.WhatsNewTooltip}"
                                MouseLeftButtonUp="OnFooterVersionClick"/>
                     <!-- Кликабельный PRO-бейдж в строке состояния -->
-                    <Button Click="OnStatusBarLicenseClick" Margin="10,0,0,0" Padding="7,1"
+                    <Button Click="OnStatusBarLicenseClick" Margin="10,0,0,0" Padding="7,0"
+                            MinWidth="0" MinHeight="0" Height="20"
                             Background="#24FBBF24" BorderThickness="0" Cursor="Hand" Focusable="False"
                             VerticalAlignment="Center"
                             ToolTip="{loc:Loc Main.StatusBar.ClickLicenseTooltip}">
                         <Button.Template>
                             <ControlTemplate TargetType="Button">
-                                <Border CornerRadius="5" Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}">
-                                    <TextBlock Text="PRO" FontSize="10.5" FontWeight="Bold" Foreground="#FBBF24"/>
+                                <Border CornerRadius="5" Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}"
+                                        VerticalAlignment="Center">
+                                    <TextBlock Text="PRO" FontSize="10.5" FontWeight="Bold" Foreground="#FBBF24"
+                                               VerticalAlignment="Center" HorizontalAlignment="Center"/>
                                 </Border>
                             </ControlTemplate>
                         </Button.Template>
