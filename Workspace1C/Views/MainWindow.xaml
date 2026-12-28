@@ -574,20 +574,21 @@
                                                 </Button.ContextMenu>
                                             </Button>
                                             <Button Click="OnConnTypeReset_Click"
-                                                    Background="Transparent" BorderThickness="0" Padding="2,2,5,2"
-                                                    MinWidth="0" MinHeight="0"
+                                                    Background="Transparent" BorderThickness="0" Padding="3,0,5,0"
+                                                    MinWidth="0" MinHeight="0" VerticalAlignment="Center"
                                                     Cursor="Hand" Focusable="False"
                                                     ToolTip="{loc:Loc Main.FilterResetTooltip}"
                                                     Visibility="{Binding HasActiveConnectionTypeFilter, Converter={StaticResource BoolToVis}}">
                                                 <Button.Template>
                                                     <ControlTemplate TargetType="Button">
-                                                        <Border Background="Transparent" Padding="{TemplateBinding Padding}">
+                                                        <Border Background="Transparent" Padding="{TemplateBinding Padding}" VerticalAlignment="Center">
                                                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                                         </Border>
                                                     </ControlTemplate>
                                                 </Button.Template>
                                                 <Path Data="{DynamicResource IconClose}" Stretch="Uniform"
-                                                      Fill="{DynamicResource TextOnAccentBrush}" Width="9" Height="9"/>
+                                                      Fill="{DynamicResource TextOnAccentBrush}" Width="9" Height="9"
+                                                      VerticalAlignment="Center" HorizontalAlignment="Center"/>
                                             </Button>
                                         </StackPanel>
                                     </Border>
