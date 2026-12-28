@@ -43,14 +43,17 @@ public partial class MainViewModel
         }
 
         // Пока окно инструмента модальное (issue #11, 7OH 17.10).
+        var owner = OwnerWindow();
         var window = new Workspace1C.ServicesWindow();
         window.Closed += (_, _) =>
         {
             if (ReferenceEquals(_servicesWindow, window))
                 _servicesWindow = null;
+            // Issue #241: после изменений в окне служб сразу пересобираем меню трея.
+            (owner as Workspace1C.MainWindow)?.RefreshTrayMenuAfterSettings();
         };
         _servicesWindow = window;
-        window.ShowSync(OwnerWindow());
+        window.ShowSync(owner);
     }
 }
 #endif

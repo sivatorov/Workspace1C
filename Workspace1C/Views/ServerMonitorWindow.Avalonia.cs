@@ -329,6 +329,7 @@ namespace Workspace1C
             };
             servicesButton.Styled(ControlThemes.ModernButton);
             ThemeBrushes.Bind(servicesButton, Button.BackgroundProperty, "ItemHoverBrush");
+            ThemeBrushes.Bind(servicesButton, Button.ForegroundProperty, "TextPrimaryBrush");
             servicesButton.Click += (_, _) => ShowServicesMenu(servicesButton);
             DockPanel.SetDock(servicesButton, Dock.Bottom);
 
@@ -1210,6 +1211,7 @@ namespace Workspace1C
                 };
                 button.Styled(ControlThemes.ModernButton);
                 ThemeBrushes.Bind(button, Button.BackgroundProperty, "ItemHoverBrush");
+                ThemeBrushes.Bind(button, Button.ForegroundProperty, "TextPrimaryBrush");
                 button.Click += (_, _) =>
                 {
                     if (col.SortPath is null)
@@ -1560,6 +1562,7 @@ namespace Workspace1C
             };
             resetButton.Styled(ControlThemes.ModernButton);
             ThemeBrushes.Bind(resetButton, Button.BackgroundProperty, "ItemHoverBrush");
+            ThemeBrushes.Bind(resetButton, Button.ForegroundProperty, "TextPrimaryBrush");
             resetButton.Bind(Button.CommandProperty, new Binding("ClearSessionAppFilterCommand"));
             resetButton.Bind(TextBlock.IsVisibleProperty, new Binding("HasSessionAppFilter"));
 
@@ -1600,6 +1603,7 @@ namespace Workspace1C
             };
             button.Styled(ControlThemes.ModernButton);
             ThemeBrushes.Bind(button, Button.BackgroundProperty, "ItemHoverBrush");
+            ThemeBrushes.Bind(button, Button.ForegroundProperty, "TextPrimaryBrush");
             button.Click += (_, _) => onClick();
             return button;
         }
@@ -1633,6 +1637,7 @@ namespace Workspace1C
             ToolTip.SetTip(button, tooltip);
             button.Styled(ControlThemes.ModernButton);
             ThemeBrushes.Bind(button, Button.BackgroundProperty, "ItemHoverBrush");
+            ThemeBrushes.Bind(button, Button.ForegroundProperty, "TextPrimaryBrush");
             button.Click += (_, _) => onClick();
             return button;
         }
@@ -1938,6 +1943,7 @@ namespace Workspace1C
             };
             importButton.Styled(ControlThemes.ModernButton);
             ThemeBrushes.Bind(importButton, Button.BackgroundProperty, "ItemHoverBrush");
+            ThemeBrushes.Bind(importButton, Button.ForegroundProperty, "TextPrimaryBrush");
             importButton.Click += (_, _) => OpenInfobaseImport();
 
             var migrateButton = new Button
@@ -1953,6 +1959,7 @@ namespace Workspace1C
             };
             migrateButton.Styled(ControlThemes.ModernButton);
             ThemeBrushes.Bind(migrateButton, Button.BackgroundProperty, "ItemHoverBrush");
+            ThemeBrushes.Bind(migrateButton, Button.ForegroundProperty, "TextPrimaryBrush");
             migrateButton.Click += (_, _) => OpenInfobaseMigration();
 
             // Кнопки растягиваются и делят ширину колонки пополам с учётом отступа

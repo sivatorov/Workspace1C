@@ -65,4 +65,27 @@ public class StickyGroupHeaderPlannerTests
         Assert.False(StickyGroupHeaderPlanner.AreSameChain(new[] { g1 }, new[] { g1, g2 }));
         Assert.False(StickyGroupHeaderPlanner.AreSameChain(new[] { g1 }, new[] { g2 }));
     }
+
+    [Fact]
+    public void CountVisibleRowsBefore_CountsOnlyExpandedRows()
+    {
+        var g1 = new GroupNodeViewModel(new Group { Name = "G1" }) { IsExpanded = true };
+        g1.Items.Add(new Infobase { Name = "B1" });
+        g1.Items.Add(new Infobase { Name = "B2" });
+
+        var g2 = new GroupNodeViewModel(new Group { Name = "G2" }) { IsExpanded = false };
+        g2.Items.Add(new Infobase { Name = "Hidden1" });
+        g2.Items.Add(new Infobase { Name = "Hidden2" });
+
+        var g3 = new GroupNodeViewModel(new Group { Name = "G3" }) { IsExpanded = true };
+        var sub = new GroupNodeViewModel(new Group { Name = "Sub" }, g3) { IsExpanded = true };
+        g3.Items.Add(sub);
+
+        var roots = new object[] { g1, g2, g3 };
+        // G1(0), B1(1), B2(2), G2(3 — collapsed, hidden children skipped), G3(4), Sub(5)
+        Assert.Equal(0, StickyGroupHeaderPlanner.CountVisibleRowsBefore(roots, g1));
+        Assert.Equal(3, StickyGroupHeaderPlanner.CountVisibleRowsBefore(roots, g2));
+        Assert.Equal(4, StickyGroupHeaderPlanner.CountVisibleRowsBefore(roots, g3));
+        Assert.Equal(5, StickyGroupHeaderPlanner.CountVisibleRowsBefore(roots, sub));
+    }
 }

@@ -733,6 +733,13 @@
         <Setter Property="Padding" Value="0"/>
         <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
         <Setter Property="VerticalContentAlignment" Value="Stretch"/>
+        <!-- Issue #240: горизонтальное расположение вкладок (без ItemsPanel Avalonia
+             использует вертикальный StackPanel и выстраивает вкладки в столбик). -->
+        <Setter Property="ItemsPanel">
+            <ItemsPanelTemplate>
+                <WrapPanel Orientation="Horizontal"/>
+            </ItemsPanelTemplate>
+        </Setter>
         <Setter Property="Template">
             <ControlTemplate TargetType="TabControl">
                 <Grid RowDefinitions="Auto,*">

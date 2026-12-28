@@ -295,6 +295,18 @@ namespace Workspace1C
             _servicesList.Bind(ItemsControl.ItemsSourceProperty, new Binding("Rows"));
             _servicesList.Bind(TreeView.SelectedItemProperty, new Binding("SelectedRow", BindingMode.TwoWay));
 
+            // Issue #241: при добавлении/удалении/группировке служб сразу обновляем меню трея,
+            // чтобы новые службы появлялись в трее мгновенно, даже до закрытия окна служб.
+            _vm.Rows.CollectionChanged += (_, _) =>
+            {
+                if (Avalonia.Application.Current?.ApplicationLifetime
+                    is Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime desktop
+                    && desktop.MainWindow is MainWindow main)
+                {
+                    main.RefreshTrayMenuAfterSettings();
+                }
+            };
+
             // ---- Статус-строка окна. ----
             var statusText = new TextBlock
             {

@@ -498,7 +498,11 @@ namespace Workspace1C
                 return;
             }
 
-            foreach (var card in _tree.GetVisualDescendants().OfType<InfobaseRowCard>())
+            // Issue #242: материализуем коллекции через ToList() до модификации Children,
+            // иначе добавление/удаление линии сетки внутри обхода GetVisualDescendants()
+            // бросает InvalidOperationException («Collection was modified»).
+            var rowCards = _tree.GetVisualDescendants().OfType<InfobaseRowCard>().ToList();
+            foreach (var card in rowCards)
                 if (card.Child is Grid grid)
                     ApplyHorizontalGridLine(grid, bottomOffset: UiMetrics.RowPadV);
 
@@ -507,12 +511,15 @@ namespace Workspace1C
             var groupLeftInset = 2 + Converters.GroupRowStripeLayout.Gap;
             var groupRightInset = 2 + (UiMetrics.Compact ? 6 : 8);
             var groupBottomOffset = 2 + UiMetrics.GroupHeaderPadV;
-            foreach (var grid in _tree.GetVisualDescendants().OfType<Grid>())
-                if (grid.Name == GroupRowGridName)
-                {
-                    var host = grid.Parent as Grid ?? grid;
-                    ApplyHorizontalGridLine(host, groupLeftInset, groupRightInset, groupBottomOffset);
-                }
+            var groupGrids = _tree.GetVisualDescendants()
+                .OfType<Grid>()
+                .Where(g => g.Name == GroupRowGridName)
+                .ToList();
+            foreach (var grid in groupGrids)
+            {
+                var host = grid.Parent as Grid ?? grid;
+                ApplyHorizontalGridLine(host, groupLeftInset, groupRightInset, groupBottomOffset);
+            }
 
             RefreshGridLinesOverlay();
         }

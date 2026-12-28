@@ -7,6 +7,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Workspace1C.Services;
 using Workspace1C.Themes;
@@ -163,22 +164,38 @@ namespace Workspace1C
             bar.PointerPressed += (_, e) =>
             {
                 e.Handled = true;
-                ScrollToGroupNode(group);
+                ScrollToGroupNode(group, depth);
             };
 
             return bar;
         }
 
-        private void ScrollToGroupNode(GroupNodeViewModel target)
+        private void ScrollToGroupNode(GroupNodeViewModel target, int depth)
         {
             if (_tree is null)
                 return;
             var tvi = _tree.GetVisualDescendants()
                 .OfType<TreeViewItem>()
                 .FirstOrDefault(i => ReferenceEquals(i.DataContext, target));
-            if (tvi is not null)
+            if (tvi is null)
+                return;
+
+            _tree.SelectedItem = target;
+            // Issue #243: прокручиваем непосредственно по смещению ScrollViewer так, чтобы
+            // заголовок целевой группы оказался в видимой зоне строго под родительскими
+            // закреплёнными заголовками (tvi.BringIntoView() оставлял папку выше вьюпорта).
+            var scroll = _tree.GetVisualDescendants().OfType<ScrollViewer>().FirstOrDefault();
+            var topLeft = tvi.TranslatePoint(new Point(0, 0), _tree);
+            if (scroll is not null && topLeft is not null)
             {
-                _tree.SelectedItem = target;
+                var compact = _vm?.CompactMode == true;
+                var parentStickyH = depth * (compact ? 24.0 : 30.0);
+                var targetY = Math.Max(0, scroll.Offset.Y + topLeft.Value.Y - parentStickyH);
+                scroll.Offset = new Vector(scroll.Offset.X, targetY);
+                Dispatcher.UIThread.Post(RefreshStickyGroupHeaders, DispatcherPriority.Loaded);
+            }
+            else
+            {
                 tvi.BringIntoView();
             }
         }

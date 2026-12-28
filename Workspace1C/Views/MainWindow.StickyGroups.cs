@@ -155,22 +155,65 @@ namespace Workspace1C
             bar.MouseLeftButtonUp += (_, e) =>
             {
                 e.Handled = true;
-                ScrollToGroupNode(group);
+                ScrollToGroupNode(group, depth);
             };
 
             return bar;
         }
 
-        private void ScrollToGroupNode(GroupNodeViewModel target)
+        private void ScrollToGroupNode(GroupNodeViewModel target, int depth)
         {
             if (MainTree is null)
                 return;
+
+            var scroll = FindVisualChild<ScrollViewer>(MainTree);
+            var compact = _viewModel?.CompactMode == true;
+            // Высота родительских закреплённых заголовков, которые останутся над целевой группой.
+            var parentStickyH = depth * (compact ? 24.0 : 30.0);
+
+            // Issue #243: 1) если группа ушла из виртуализации (далеко выше на >1 страницы),
+            // сначала прокручиваем к расчётной позиции по индексу видимых строк, чтобы
+            // VirtualizingStackPanel материализовал её контейнер.
             var tvi = FindTreeViewItemByData(MainTree, target);
-            if (tvi is not null)
+            if (scroll is not null)
             {
-                tvi.IsSelected = true;
-                tvi.BringIntoView();
+                if (tvi is null)
+                {
+                    var flatIndex = StickyGroupHeaderPlanner.CountVisibleRowsBefore(MainTree.ItemsSource, target);
+                    if (flatIndex >= 0)
+                    {
+                        var estRowH = compact ? 25.0 : 35.0;
+                        scroll.ScrollToVerticalOffset(Math.Max(0, flatIndex * estRowH - parentStickyH));
+                    }
+                }
+                else
+                {
+                    var topY = tvi.TranslatePoint(new Point(0, 0), MainTree).Y;
+                    scroll.ScrollToVerticalOffset(Math.Max(0, scroll.VerticalOffset + topY - parentStickyH));
+                }
             }
+
+            // 2) После прохода раскладки точно доводим верх заголовка целевой группы в видимую область
+            // строго ниже родительских закреплённых заголовков (чтобы папка не пряталась под ними).
+            Dispatcher.BeginInvoke(new Action(() =>
+            {
+                var realized = FindTreeViewItemByData(MainTree, target);
+                if (realized is not null)
+                {
+                    realized.IsSelected = true;
+                    if (scroll is not null)
+                    {
+                        var topY = realized.TranslatePoint(new Point(0, 0), MainTree).Y;
+                        if (Math.Abs(topY - parentStickyH) > 2.0)
+                            scroll.ScrollToVerticalOffset(Math.Max(0, scroll.VerticalOffset + topY - parentStickyH));
+                    }
+                    else
+                    {
+                        realized.BringIntoView();
+                    }
+                }
+                RefreshStickyGroupHeaders();
+            }), System.Windows.Threading.DispatcherPriority.Loaded);
         }
 
         private static TreeViewItem? FindTreeViewItemByData(DependencyObject parent, object data)

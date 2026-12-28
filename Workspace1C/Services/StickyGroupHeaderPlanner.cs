@@ -67,6 +67,42 @@ public static class StickyGroupHeaderPlanner
     }
 
     /// <summary>
+    /// Подсчитывает число видимых (развёрнутых) строк дерева перед целевой группой
+    /// <paramref name="target"/> (issue #243). Используется для гарантированной
+    /// прокрутки к группе при клике на закреплённый заголовок даже при виртуализации.
+    /// Возвращает -1, если группа не найдена.
+    /// </summary>
+    public static int CountVisibleRowsBefore(IEnumerable? rootItems, GroupNodeViewModel target)
+    {
+        if (rootItems is null || target is null)
+            return -1;
+
+        var count = 0;
+        return TryCountBefore(rootItems, target, ref count) ? count : -1;
+    }
+
+    private static bool TryCountBefore(IEnumerable items, GroupNodeViewModel target, ref int count)
+    {
+        foreach (var item in items)
+        {
+            if (item is null)
+                continue;
+
+            if (ReferenceEquals(item, target))
+                return true;
+
+            count++;
+
+            if (item is GroupNodeViewModel group && group.IsExpanded)
+            {
+                if (TryCountBefore(group.Items, target, ref count))
+                    return true;
+            }
+        }
+        return false;
+    }
+
+    /// <summary>
     /// Проверяет, совпадает ли новая цепочка закреплённых групп с предыдущей (по ссылкам),
     /// чтобы не перестраивать визуальные элементы при каждом пикселе прокрутки.
     /// </summary>

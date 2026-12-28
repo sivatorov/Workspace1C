@@ -417,15 +417,28 @@ namespace Workspace1C
             var columns = ListColumns();
             var actionsOffset = ActionsOffsetInColumns(columns);
 
-            // Звезда и булавка лежат в собственных ведущих колонках (2 — избранное,
-            // 3 — закрепление) теми же ширинами, что и у заголовка. Они прямые дети
-            // сетки, поэтому их позиция определяется колонками и не зависит от того,
-            // как широко разложился блок имени: горизонтальный StackPanel в Avalonia
-            // меряет детей без ограничения ширины, и раньше (ведущий блок со звездой
-            // и булавкой внутри, растянутый на все пять колонок) при длинном имени
-            // или плашке слота значки раскладывались поверх колонок значений, в том
-            // числе поверх кнопок запуска (issue #300). Теперь пересечение с колонкой
-            // «Действия» структурно невозможно.
+            // Issue #242: звезда, булавка, иконка и имя базы лежат в едином ведущем блоке
+            // (колонки 0..NameRowColumn, ClipToBounds=true) с общим отступом вложенности
+            // по уровню TreeViewItem (как в Windows): вложенная база (Base 1.1 в Группе 1.1)
+            // сдвигается целиком вместе со звездой и булавкой и визуально отделена от баз
+            // родительской группы, а ClipToBounds не даёт длинному имени налезть на «Действия».
+            var lead = new StackPanel
+            {
+                Name = LeadBlockName,
+                Orientation = Orientation.Horizontal,
+                VerticalAlignment = VerticalAlignment.Center,
+                ClipToBounds = true
+            };
+            lead[!Layoutable.MarginProperty] = new Binding(nameof(TreeViewItem.Level))
+            {
+                RelativeSource = new RelativeSource
+                {
+                    Mode = RelativeSourceMode.FindAncestor,
+                    AncestorType = typeof(TreeViewItem)
+                },
+                Converter = LeveledTreeViewItem.LeadIndent
+            };
+
             if (showFavorite)
             {
                 // Issue #228: мини-индекс цифры в углу звезды (не сдвигает имена баз) + kbd-плашка Alt+N после имени.
@@ -436,11 +449,17 @@ namespace Workspace1C
                 var favorite = RowMarkButton(card, ib, "IconFavorite", "FavoriteBrush",
                     nameof(Infobase.IsFavorite), () => ib.IsFavorite,
                     LocalizationManager.T("Main.ToggleFavoriteTooltip"), "ToggleFavoriteForCommand");
-                var favHost = new Grid { Width = 20, Height = 20, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+                var favHost = new Grid
+                {
+                    Width = 20,
+                    Height = 20,
+                    Margin = new Thickness(0, 0, 2, 0),
+                    HorizontalAlignment = HorizontalAlignment.Center,
+                    VerticalAlignment = VerticalAlignment.Center
+                };
                 favHost.Children.Add(favorite);
                 favHost.Children.Add(starCornerBadge);
-                grid.Children.Add(favHost);
-                Grid.SetColumn(favHost, 2);
+                lead.Children.Add(favHost);
             }
 
             if (showPin)
@@ -448,40 +467,8 @@ namespace Workspace1C
                 var pin = RowMarkButton(card, ib, "IconPin", "AccentBrush",
                     nameof(Infobase.IsPinned), () => ib.IsPinned,
                     LocalizationManager.T("Main.TogglePinTooltip"), "TogglePinForCommand");
-                grid.Children.Add(pin);
-                Grid.SetColumn(pin, 3);
+                lead.Children.Add(pin);
             }
-
-            // Значок подключения и имя занимают только колонку «Название» (номер
-            // NameRowColumn): колонка звёздная и ограничивает ширину блока, поэтому
-            // имя обрезается на её границе и не выходит на колонки значений/действий.
-            // Раньше блок занимал все пять ведущих колонок с отступом уровня
-            // (MainWindow.xaml:1152), из-за чего звезда с булавкой уезжали от своих
-            // колонок заголовка на глубоких уровнях вложенности.
-            var lead = new StackPanel
-            {
-                Name = LeadBlockName,
-                Orientation = Orientation.Horizontal,
-                VerticalAlignment = VerticalAlignment.Center,
-                // Обрезка по границе колонки «Название»: у автора имя тоже лежит
-                // в горизонтальной панели и ширины не знает, но там оно упирается
-                // в край окна, а у нас налезало бы на колонки значений.
-                ClipToBounds = true
-            };
-            // Issue #242: визуальный отступ вложенности для баз в подгруппах (паритет с Windows),
-            // чтобы сразу было видно, какой группе принадлежит база (например, Группа 1 vs Группа 1.1).
-            lead[!Layoutable.MarginProperty] = new Binding(nameof(TreeViewItem.Level))
-            {
-                RelativeSource = new RelativeSource
-                {
-                    Mode = RelativeSourceMode.FindAncestor,
-                    AncestorType = typeof(TreeViewItem)
-                },
-                Converter = new FuncValueConverter<int, Thickness>(level =>
-                    level > 1
-                        ? new Thickness((level - 1) * Converters.LevelToThicknessConverter.IndentStep, 0, 0, 0)
-                        : default)
-            };
 
             // Цветной значок базы (пользовательский или автоподбор по конфигурации)
             var badgeSize = UiMetrics.Compact ? 16.0 : 20.0;
@@ -728,8 +715,8 @@ namespace Workspace1C
             // Расположение живёт в своей колонке и в сведениях правой панели.
             lead.Children.Add(content);
             grid.Children.Add(lead);
-            Grid.SetColumn(lead, NameRowColumn);
-            Grid.SetColumnSpan(lead, 1);
+            Grid.SetColumn(lead, 0);
+            Grid.SetColumnSpan(lead, NameRowColumn + 1);
 
             var dataColumn = NameRowColumn + 1;
             for (var i = 0; i < columns.Count; i++)
