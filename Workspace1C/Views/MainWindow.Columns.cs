@@ -446,34 +446,48 @@ namespace Workspace1C
         /// границ области списка и совпадала по толщине/цвету с линией строки базы.
         /// Цвет берётся из темы (<c>BorderBrushColor</c>), мышь линия не перехватывает.
         /// </summary>
-        private void ApplyHorizontalGridLine(Grid grid, double horizontalInset = 0)
+        private void ApplyHorizontalGridLine(Grid grid, double horizontalInset = 0, bool isGroup = false)
         {
             if (_viewModel is null)
                 return;
+            // Issue #222: линию кладём на внешний одноколоночный Grid (родитель InfobaseRowGrid /
+            // GroupRowGrid внутри Border), чтобы она тянулась на всю ширину строки до правого края
+            // (даже когда сумма ширин колонок меньше вьюпорта) и ложилась строго по нижней границе
+            // полосы выделения (с учётом Padding/Margin компактного и обычного режимов).
+            var host = grid.Parent as Grid ?? grid;
             RemoveGridLines(grid);
+            if (!ReferenceEquals(host, grid))
+                RemoveGridLines(host);
             if (!_viewModel.ShowHorizontalGridLines)
                 return;
 
-            var rows = Math.Max(1, grid.RowDefinitions.Count);
+            var compact = _viewModel.CompactMode;
+            var bottomOffset = isGroup
+                ? (compact ? 1.0 : 3.0)
+                : (compact ? 1.0 : 4.0);
+            var rows = Math.Max(1, host.RowDefinitions.Count);
             var line = new System.Windows.Shapes.Rectangle
             {
                 Height = Services.GridLinesPlanner.ResolveLineThickness(GridLinesDpiScale),
                 HorizontalAlignment = HorizontalAlignment.Stretch,
                 VerticalAlignment = VerticalAlignment.Bottom,
-                Opacity = Services.GridLinesPlanner.ResolveOpacity(_viewModel.CompactMode),
+                Opacity = Services.GridLinesPlanner.ResolveOpacity(compact),
                 IsHitTestVisible = false,
                 UseLayoutRounding = true,
                 SnapsToDevicePixels = true,
-                Tag = GridLineMarker
+                Tag = GridLineMarker,
+                Margin = new Thickness(-horizontalInset, 0, 0, -bottomOffset)
             };
-            if (horizontalInset > 0)
-                line.Margin = new Thickness(-horizontalInset, 0, -horizontalInset, 0);
             ApplyGridLineBrush(line);
-            Grid.SetColumn(line, 0);
-            Grid.SetColumnSpan(line, Math.Max(1, grid.ColumnDefinitions.Count));
-            Grid.SetRow(line, rows - 1);
+            if (host.ColumnDefinitions.Count > 0)
+            {
+                Grid.SetColumn(line, 0);
+                Grid.SetColumnSpan(line, host.ColumnDefinitions.Count);
+            }
+            if (rows > 1)
+                Grid.SetRow(line, rows - 1);
             Panel.SetZIndex(line, 1);
-            grid.Children.Add(line);
+            host.Children.Add(line);
         }
 
         /// <summary>
@@ -514,7 +528,7 @@ namespace Workspace1C
             // возвращает линию к границам строки, как у строк баз.
             var groupInset = _viewModel.CompactMode ? 6 : 8;
             foreach (var grid in FindRowGrids(MainTree, GroupGridMarker))
-                ApplyHorizontalGridLine(grid, groupInset);
+                ApplyHorizontalGridLine(grid, groupInset, isGroup: true);
 
             RefreshGridLinesOverlay();
         }
@@ -884,8 +898,8 @@ namespace Workspace1C
                 }
                 grid.Tag = GroupGridMarker;
                 ApplyRowCompact(grid);
-                // Issue #130: горизонтальная линия строки группы (вертикальные — в оверлее).
-                ApplyHorizontalGridLine(grid, _viewModel?.CompactMode == true ? 6 : 8);
+                // Issue #130/#222: горизонтальная линия строки группы (вертикальные — в оверлее).
+                ApplyHorizontalGridLine(grid, _viewModel?.CompactMode == true ? 6 : 8, isGroup: true);
             });
         }
 

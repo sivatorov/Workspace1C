@@ -888,6 +888,11 @@ public partial class MainViewModel : ViewModelBase
         SaveSettings();
     }
 
+    partial void OnStickyGroupHeadersChanged(bool enabled)
+    {
+        SaveSettings();
+    }
+
     partial void OnConfigurationIconRulesChanged()
     {
         SaveSettings();

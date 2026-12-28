@@ -233,14 +233,17 @@ namespace Workspace1C
                 Grid.SetColumn(actions, actionsIndex);
                 row.Children.Add(actions);
 
-                // Issue #238: компенсируем отступ вложенности TreeViewItem для кнопок
-                // действий у вложенных папок, чтобы они выравнивались строго по единой
-                // левой границе колонки «Действия» (паритет с Windows).
+                // Issue #238: компенсируем полный левый сдвиг строки папки относительно
+                // левой границы дерева (кнопка разворота + отступ уровня + рамка и Padding
+                // заголовка группы), чтобы кнопки действий папок всех уровней начинались
+                // строго по левому краю колонки «Действия» наравне со строками баз и Windows.
                 header.AttachedToVisualTree += (_, _) =>
                 {
                     var tvi = Avalonia.VisualTree.VisualExtensions.FindAncestorOfType<TreeViewItem>(header);
                     var level = tvi?.Level ?? 0;
-                    var indent = level > 0 ? level * 16.0 : 0.0;
+                    var indent = Converters.LevelToThicknessConverter.ExpanderWidth
+                        + level * Converters.LevelToThicknessConverter.IndentStep
+                        + 2.0 + GroupRowStripeLayout.Gap;
                     actions.Margin = new Thickness(-indent, 0, 0, 0);
                 };
             }
@@ -274,8 +277,14 @@ namespace Workspace1C
 
             header.Child = rowRoot;
 
-            // Issue #130/#222: горизонтальная линия строки группы по нижней границе рамки.
-            ApplyHorizontalGridLine(row, 2 + GroupRowStripeLayout.Gap, bottomOffset: 2);
+            // Issue #130/#222: горизонтальная линия строки группы кладётся на внешний
+            // одноколоночный rowRoot, чтобы тянулась до правого края и проходила строго
+            // под нижней границей подсветки группы (с учётом Border=2 и GroupHeaderPadV).
+            ApplyHorizontalGridLine(
+                rowRoot,
+                leftInset: 2 + GroupRowStripeLayout.Gap,
+                rightInset: 2 + (UiMetrics.Compact ? 6 : 8),
+                bottomOffset: 2 + UiMetrics.GroupHeaderPadV);
 
             return header;
         }
@@ -458,6 +467,20 @@ namespace Workspace1C
                 // в горизонтальной панели и ширины не знает, но там оно упирается
                 // в край окна, а у нас налезало бы на колонки значений.
                 ClipToBounds = true
+            };
+            // Issue #242: визуальный отступ вложенности для баз в подгруппах (паритет с Windows),
+            // чтобы сразу было видно, какой группе принадлежит база (например, Группа 1 vs Группа 1.1).
+            lead[!Layoutable.MarginProperty] = new Binding(nameof(TreeViewItem.Level))
+            {
+                RelativeSource = new RelativeSource
+                {
+                    Mode = RelativeSourceMode.FindAncestor,
+                    AncestorType = typeof(TreeViewItem)
+                },
+                Converter = new FuncValueConverter<int, Thickness>(level =>
+                    level > 1
+                        ? new Thickness((level - 1) * Converters.LevelToThicknessConverter.IndentStep, 0, 0, 0)
+                        : default)
             };
 
             // Цветной значок базы (пользовательский или автоподбор по конфигурации)
@@ -1421,17 +1444,15 @@ namespace Workspace1C
                 CommandParameter = ib
             };
             // Issue #224/#239: контрастная подсветка кнопки действия на строке под мышкой
-            // (CardBackgroundBrush + рамка AccentBrush 1.5px, чтобы не сливалась с ItemHoverBrush).
+            // без изменения BorderThickness (исключает сдвиг/дребезг иконки при наведении).
             button.Styled(Themes.ControlThemes.RowActionChipButton);
             button.PointerEntered += (_, _) =>
             {
-                chip.BorderThickness = new Thickness(1.5);
                 Themes.ThemeBrushes.Bind(chip, Border.BackgroundProperty, "CardBackgroundBrush");
                 Themes.ThemeBrushes.Bind(chip, Border.BorderBrushProperty, "AccentBrush");
             };
             button.PointerExited += (_, _) =>
             {
-                chip.BorderThickness = new Thickness(1);
                 chip.Bind(Border.BackgroundProperty, new MultiBinding
                 {
                     Bindings = { statusBinding, selectedBinding },

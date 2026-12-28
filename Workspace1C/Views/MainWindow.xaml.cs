@@ -911,6 +911,15 @@ namespace Workspace1C
                     QueueHeaderAlign();
                 }
 
+                if (e.PropertyName is nameof(MainViewModel.StickyGroupHeaders)
+                    or nameof(MainViewModel.IsCardsView)
+                    or nameof(MainViewModel.GroupByGroup)
+                    or nameof(MainViewModel.CompactMode))
+                {
+                    _lastStickyChain = Array.Empty<GroupNodeViewModel>();
+                    RefreshStickyGroupHeaders();
+                }
+
                 // Issue #130: линии сетки зависят от состава видимых колонок —
                 // перерисовываем их при скрытии/показе колонки и при переключении
                 // самих опций «Выводить линии». Позиции вертикальных линий считает

@@ -431,7 +431,11 @@ namespace Workspace1C
         /// области списка и совпадала по толщине/цвету с линией строки базы.
         /// Цвет — из темы (<c>BorderColorBrush</c>), мышь линия не перехватывает.
         /// </summary>
-        private void ApplyHorizontalGridLine(Grid grid, double horizontalInset = 0, double bottomOffset = 0)
+        private void ApplyHorizontalGridLine(
+            Grid grid,
+            double leftInset = 0,
+            double rightInset = -1,
+            double bottomOffset = 0)
         {
             if (_vm is null)
                 return;
@@ -443,6 +447,7 @@ namespace Workspace1C
             if (!_vm.ShowHorizontalGridLines)
                 return;
 
+            var effectiveRightInset = rightInset >= 0 ? rightInset : leftInset;
             var rows = Math.Max(1, grid.RowDefinitions.Count);
             var line = new Border
             {
@@ -453,12 +458,26 @@ namespace Workspace1C
                 IsHitTestVisible = false,
                 Tag = GridLineMarker
             };
-            if (horizontalInset > 0 || bottomOffset > 0)
-                line.Margin = new Thickness(-horizontalInset, 0, -horizontalInset, -bottomOffset);
+            // Issue #222: если сетка строки базы лежит в InfobaseRowCard, привязываем ширину
+            // линии к полной ширине карточки, чтобы линия не обрывалась по последней колонке.
+            if (grid.Parent is InfobaseRowCard ownerCard)
+            {
+                line.HorizontalAlignment = HorizontalAlignment.Left;
+                line.Bind(Layoutable.WidthProperty, new Binding("Bounds.Width") { Source = ownerCard });
+                line.Margin = new Thickness(-ownerCard.Padding.Left, 0, 0, -bottomOffset);
+            }
+            else if (leftInset > 0 || effectiveRightInset > 0 || bottomOffset > 0)
+            {
+                line.Margin = new Thickness(-leftInset, 0, -effectiveRightInset, -bottomOffset);
+            }
             ThemeBrushes.Bind(line, Border.BackgroundProperty, "BorderColorBrush");
-            Grid.SetColumn(line, 0);
-            Grid.SetColumnSpan(line, Math.Max(1, grid.ColumnDefinitions.Count));
-            Grid.SetRow(line, rows - 1);
+            if (grid.ColumnDefinitions.Count > 0)
+            {
+                Grid.SetColumn(line, 0);
+                Grid.SetColumnSpan(line, grid.ColumnDefinitions.Count);
+            }
+            if (rows > 1)
+                Grid.SetRow(line, rows - 1);
             line.ZIndex = 1;
             grid.Children.Add(line);
         }
@@ -483,12 +502,17 @@ namespace Workspace1C
                 if (card.Child is Grid grid)
                     ApplyHorizontalGridLine(grid, bottomOffset: UiMetrics.RowPadV);
 
-            // Строка группы лежит внутри Border с Padding 8/6 и рамкой 2: отрицательный
-            // отступ возвращает линию к границам строки, как у строк баз.
-            var groupInset = 2 + (UiMetrics.Compact ? 6 : 8);
+            // Строка группы лежит внутри одноколоночного rowRoot (родителя GroupRowGrid):
+            // линия тянется до правого края и ложится строго под нижней границей подсветки группы.
+            var groupLeftInset = 2 + Converters.GroupRowStripeLayout.Gap;
+            var groupRightInset = 2 + (UiMetrics.Compact ? 6 : 8);
+            var groupBottomOffset = 2 + UiMetrics.GroupHeaderPadV;
             foreach (var grid in _tree.GetVisualDescendants().OfType<Grid>())
                 if (grid.Name == GroupRowGridName)
-                    ApplyHorizontalGridLine(grid, groupInset, bottomOffset: 2);
+                {
+                    var host = grid.Parent as Grid ?? grid;
+                    ApplyHorizontalGridLine(host, groupLeftInset, groupRightInset, groupBottomOffset);
+                }
 
             RefreshGridLinesOverlay();
         }

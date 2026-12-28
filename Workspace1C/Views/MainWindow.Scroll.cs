@@ -466,8 +466,11 @@ namespace Workspace1C
             // раскладки (Loaded), когда контейнеры новой области уже созданы.
             if (e.VerticalChange != 0 || e.ExtentHeightChange != 0)
             {
-                Dispatcher.BeginInvoke(new Action(RefreshGridLinesOverlay),
-                    System.Windows.Threading.DispatcherPriority.Loaded);
+                Dispatcher.BeginInvoke(new Action(() =>
+                {
+                    RefreshGridLinesOverlay();
+                    RefreshStickyGroupHeaders();
+                }), System.Windows.Threading.DispatcherPriority.Loaded);
             }
 
             // Вертикальная полоса вынесена отдельным столбцом — синхронизируем её геометрию.

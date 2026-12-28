@@ -234,6 +234,8 @@ namespace Workspace1C
                 // выше высота и крупнее шрифт (строку удобно выделять для правки).
                 ItemTemplate = new FuncDataTemplate<ManagementServer>((server, _) =>
                 {
+                    if (server is null)
+                        return new Panel();
                     var text = new TextBlock
                     {
                         Text = server.Description,
@@ -406,7 +408,8 @@ namespace Workspace1C
             _clusterCombo = new ComboBox { Width = 300, VerticalContentAlignment = VerticalAlignment.Center };
             _clusterCombo.Styled(ControlThemes.ModernComboBox);
             _clusterCombo.ItemsSource = _vm.ClusterRows;
-            _clusterCombo.ItemTemplate = new FuncDataTemplate<RacClusterRow>((row, _) => new TextBlock { Text = row.DisplayText });
+            _clusterCombo.ItemTemplate = new FuncDataTemplate<RacClusterRow>((row, _) =>
+                new TextBlock { Text = row?.DisplayText ?? string.Empty });
             _clusterCombo.SelectionChanged += (_, _) =>
             {
                 if (_clusterCombo.SelectedItem is RacClusterRow row)
@@ -2047,6 +2050,8 @@ namespace Workspace1C
             {
                 ItemTemplate = new FuncDataTemplate<RacInfobaseRow>((infobase, _) =>
                 {
+                    if (infobase is null)
+                        return new Panel();
                     var text = new TextBlock
                     {
                         Text = infobase.Name,

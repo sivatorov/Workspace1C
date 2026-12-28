@@ -31,14 +31,18 @@ public static class CardsGroupFlowPlanner
         double cardGap,
         double availableWidth)
     {
-        if (!enableFlowPacking || visibleChildGroupCount > 0)
+        if (!enableFlowPacking)
             return null;
 
         if (!isExpanded)
         {
-            // Свёрнутая листовая группа: компактная ширина одной карточки, если влезает.
+            // Issue #245: свёрнутая группа (включая группу с подгруппами — её подгруппы скрыты)
+            // сжимается по ширине заголовка и встаёт рядом с соседними группами, если помещается.
             return availableWidth >= cardWidth ? cardWidth : null;
         }
+
+        if (visibleChildGroupCount > 0)
+            return null;
 
         if (directBaseCount <= 0)
             return null;

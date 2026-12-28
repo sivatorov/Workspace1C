@@ -276,9 +276,11 @@ namespace Workspace1C
             _servicesList = new TreeView();
             // Папка-группа (дети — службы группы) и строка-служба — по типу элемента.
             _servicesList.DataTemplates.Add(
-                new FuncTreeDataTemplate<ServiceGroupRow>((row, _) => BuildRow(row), o => o.Children));
+                new FuncTreeDataTemplate<ServiceGroupRow>(
+                    (row, _) => row is null ? new Panel() : BuildRow(row),
+                    o => o is null ? System.Array.Empty<ServiceInfoRow>() : o.Children));
             _servicesList.DataTemplates.Add(
-                new FuncDataTemplate<ServiceInfoRow>((row, _) => BuildRow(row)));
+                new FuncDataTemplate<ServiceInfoRow>((row, _) => row is null ? new Panel() : BuildRow(row)));
             _servicesList.Styles.Add(new Style(x => x.OfType<TreeViewItem>())
             {
                 Setters =
@@ -399,6 +401,9 @@ namespace Workspace1C
             };
             button.Styled(ControlThemes.ModernButton);
             ThemeBrushes.Bind(button, Button.BackgroundProperty, "ItemHoverBrush");
+            // Issue #241: ModernButton задаёт белый текст для акцентной заливки;
+            // при светлом фоне ItemHoverBrush текст/значок берут TextPrimaryBrush.
+            ThemeBrushes.Bind(button, Button.ForegroundProperty, "TextPrimaryBrush");
             button.Click += (_, _) => onClick();
             return button;
         }
@@ -435,6 +440,9 @@ namespace Workspace1C
             ToolTip.SetTip(button, tooltip);
             button.Styled(ControlThemes.ModernButton);
             ThemeBrushes.Bind(button, Button.BackgroundProperty, "ItemHoverBrush");
+            // Issue #241: ModernButton задаёт белый текст для акцентной заливки;
+            // при светлом фоне ItemHoverBrush текст/значок берут TextPrimaryBrush.
+            ThemeBrushes.Bind(button, Button.ForegroundProperty, "TextPrimaryBrush");
             button.Click += (_, _) => onClick();
             return button;
         }
@@ -463,6 +471,9 @@ namespace Workspace1C
             ToolTip.SetTip(button, tooltip);
             button.Styled(ControlThemes.ModernButton);
             ThemeBrushes.Bind(button, Button.BackgroundProperty, "ItemHoverBrush");
+            // Issue #241: ModernButton задаёт белый текст для акцентной заливки;
+            // при светлом фоне ItemHoverBrush текст/значок берут TextPrimaryBrush.
+            ThemeBrushes.Bind(button, Button.ForegroundProperty, "TextPrimaryBrush");
             button.Click += (_, _) => onClick();
             return button;
         }
@@ -483,6 +494,9 @@ namespace Workspace1C
             ToolTip.SetTip(button, tooltip);
             button.Styled(ControlThemes.ModernButton);
             ThemeBrushes.Bind(button, Button.BackgroundProperty, "ItemHoverBrush");
+            // Issue #241: ModernButton задаёт белый текст для акцентной заливки;
+            // при светлом фоне ItemHoverBrush текст/значок берут TextPrimaryBrush.
+            ThemeBrushes.Bind(button, Button.ForegroundProperty, "TextPrimaryBrush");
             button.Click += (_, _) => onClick();
             return button;
         }

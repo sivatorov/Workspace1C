@@ -3216,6 +3216,11 @@
                              правке структуры компоновка стандартная — меню идентично v1.0.0.66. -->
                         </controls:LeveledTreeView>
 
+                        <!-- Issue #243: закреплённая иерархия родительских групп при прокрутке. -->
+                        <StackPanel x:Name="StickyGroupHeadersPanel" Grid.Row="1"
+                                    VerticalAlignment="Top" HorizontalAlignment="Stretch"
+                                    Visibility="Collapsed" Panel.ZIndex="9"/>
+
                         <!-- Issue #130 (v1.0.1.65): единый слой вертикальных линий сетки.
                              Одна линия на границу колонки, позиции считает чистый
                              GridLinesPlanner.ResolveVerticalOffsets по ширинам заголовка

@@ -2047,6 +2047,13 @@ namespace Workspace1C
             displayColumns.Children.Add(showVerticalGridLinesCheck);
             displayColumns.Children.Add(Hint(LocalizationManager.T("Settings.Columns.GridLinesHint"), bottom: 12));
 
+            // Фиксация заголовков групп при прокрутке (issue #243).
+            var stickyGroupHeadersCheck = DisplayCheck(
+                "Settings.Columns.StickyGroupHeaders", _viewModel.StickyGroupHeaders,
+                iconKey: null, iconColor: null);
+            displayColumns.Children.Add(stickyGroupHeadersCheck);
+            displayColumns.Children.Add(Hint(LocalizationManager.T("Settings.Columns.StickyGroupHeadersHint"), bottom: 12));
+
             displayPanels.Children.Add(Hint(LocalizationManager.T("Settings.Panels.Description"), bottom: 10));
             var rightPanelCheck = DisplayCheck("Settings.Panels.RightPanelDetails", _viewModel.ShowRightPanelDetails, "IconPageLayoutSidebarRight", "@InfoBrush");
             var sessionPanelCheck = DisplayCheck("Settings.Panels.SessionLaunchPanel", _viewModel.ShowSessionLaunchPanel, "IconMonitor", "@PurpleAccentBrush");
@@ -4588,6 +4595,7 @@ namespace Workspace1C
                     showHorizontalGridLinesCheck.IsChecked == true,
                     showVerticalGridLinesCheck.IsChecked == true);
                 _viewModel.ApplyShowBaseIcons(baseIconsCheck.IsChecked == true);
+                _viewModel.ApplyStickyGroupHeaders(stickyGroupHeadersCheck.IsChecked == true);
                 _viewModel.ApplyConfigurationIconRules(configIconRules);
 
                 // «Дополнение заголовка программы» (issue #28).

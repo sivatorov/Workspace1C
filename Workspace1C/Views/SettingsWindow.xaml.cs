@@ -727,6 +727,7 @@ namespace Workspace1C
                 ShowHorizontalGridLinesCheck?.IsChecked ?? false,
                 ShowVerticalGridLinesCheck?.IsChecked ?? false);
             _viewModel.ApplyShowBaseIcons(ShowBaseIconsCheck?.IsChecked ?? true);
+            _viewModel.ApplyStickyGroupHeaders(StickyGroupHeadersCheck?.IsChecked ?? false);
             _viewModel.ApplyConfigurationIconRules(_configIconRules);
 
             // «Дополнение заголовка программы» (issue #28).

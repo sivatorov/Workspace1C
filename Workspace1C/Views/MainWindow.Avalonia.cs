@@ -2300,6 +2300,17 @@ namespace Workspace1C
             _listContent.Children.Add(leftInner);
             Grid.SetRow(leftInner, 1);
 
+            // Issue #243: закреплённая иерархия родительских групп при прокрутке списка.
+            _stickyGroupHeadersPanel = new StackPanel
+            {
+                VerticalAlignment = VerticalAlignment.Top,
+                HorizontalAlignment = HorizontalAlignment.Stretch,
+                IsVisible = false,
+                ZIndex = 9
+            };
+            Grid.SetRow(_stickyGroupHeadersPanel, 1);
+            _listContent.Children.Add(_stickyGroupHeadersPanel);
+
             // Issue #130 (v1.0.1.65): единый слой вертикальных линий сетки поверх
             // заголовка и строк. Позиции считаются по ширинам колонок заголовка
             // (единственный источник истины), поэтому Padding и отступ уровня
@@ -2566,6 +2577,14 @@ namespace Workspace1C
                     // применились бы к строкам, но не к уже собранному заголовку.
                     if (e.PropertyName is not null && e.PropertyName.Contains("Column", StringComparison.Ordinal))
                         QueueColumnHeaderRefresh();
+                    if (e.PropertyName is nameof(MainViewModel.StickyGroupHeaders)
+                        or nameof(MainViewModel.IsCardsView)
+                        or nameof(MainViewModel.GroupByGroup)
+                        or nameof(MainViewModel.CompactMode))
+                    {
+                        _lastStickyChain = Array.Empty<GroupNodeViewModel>();
+                        RefreshStickyGroupHeaders();
+                    }
                     // Issue #130: линии сетки в заголовке зависят от своих настроек —
                     // имена свойств не содержат «Column», поэтому обновляем шапку явно.
                     // Строки пересобираются вьюмоделью (treeAffected в ApplyDisplaySettings).

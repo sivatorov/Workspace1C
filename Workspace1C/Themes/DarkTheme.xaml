@@ -310,7 +310,9 @@
     <!-- ===================== Кнопка-иконка колонки «Действия» (P2-2) ===================== -->
     <Style x:Key="RowActionButton" TargetType="Button">
         <Setter Property="Background" Value="Transparent"/>
-        <Setter Property="BorderThickness" Value="0"/>
+        <!-- Issue #239: постоянная прозрачная рамка 1px исключает сдвиг (дребезг) при наведении. -->
+        <Setter Property="BorderBrush" Value="Transparent"/>
+        <Setter Property="BorderThickness" Value="1"/>
         <Setter Property="Padding" Value="0"/>
         <Setter Property="MinWidth" Value="0"/>
         <Setter Property="MinHeight" Value="0"/>
@@ -334,11 +336,9 @@
         </Setter>
         <Style.Triggers>
             <Trigger Property="IsMouseOver" Value="True">
-                <!-- Issue #239: контрастная подсветка кнопки действия на строке под мышкой
-                     (ItemHoverBrush совпадает с фоном строки при наведении). -->
+                <!-- Issue #239: контрастная подсветка без изменения BorderThickness (нет дребезга). -->
                 <Setter Property="Background" Value="{DynamicResource CardBackgroundBrush}"/>
                 <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
-                <Setter Property="BorderThickness" Value="1"/>
             </Trigger>
         </Style.Triggers>
     </Style>

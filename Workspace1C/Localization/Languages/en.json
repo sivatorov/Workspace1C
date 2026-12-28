@@ -807,6 +807,8 @@
     "Settings.Columns.ShowHorizontalGridLines": "Show lines — horizontally",
     "Settings.Columns.ShowVerticalGridLines": "Show lines — vertically",
     "Settings.Columns.GridLinesHint": "Thin lines between the rows and columns of the infobase list make it easier to match data when there are many columns and rows. Zebra striping is not enabled.",
+    "Settings.Columns.StickyGroupHeaders": "Pin group headers while scrolling",
+    "Settings.Columns.StickyGroupHeadersHint": "Pins the parent group hierarchy at the top of the infobase list while scrolling.",
 
     "Settings.Panels.Description": "Right action panel and related options.",
     "Settings.Panels.RightPanelDetails": "Details in the right panel (name, connection, tags)",

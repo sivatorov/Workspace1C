@@ -144,12 +144,15 @@ internal static class ParallelDownloader
         private readonly Action<double>? _report;
         private readonly object _gate = new();
         private long _downloaded;
+        private long[]? _zoneBytes;
         private int _lastPercent = -1;
 
-        public ParallelProgressAggregator(long totalBytes, Action<double>? report)
+        public ParallelProgressAggregator(long totalBytes, Action<double>? report, int zoneCount = 0)
         {
             _totalBytes = totalBytes;
             _report = report;
+            if (zoneCount > 0)
+                _zoneBytes = new long[zoneCount];
         }
 
         /// <summary>Суммарно скачано байт (включая докачанные ранее части).</summary>
@@ -161,6 +164,33 @@ internal static class ParallelDownloader
             if (delta <= 0)
                 return;
             Interlocked.Add(ref _downloaded, delta);
+            Publish();
+        }
+
+        /// <summary>
+        /// Фиксирует фактическое число байт, записанных в указанной зоне (issue #244):
+        /// повторы и обрывы кусков больше не накручивают счётчик до 100% раньше времени
+        /// и не вызывают откатов прогресса.
+        /// </summary>
+        public void SetZoneBytes(int zoneIndex, long bytes)
+        {
+            if (_zoneBytes is null || (uint)zoneIndex >= (uint)_zoneBytes.Length)
+            {
+                Add(bytes);
+                return;
+            }
+            var clamped = Math.Max(0, bytes);
+            lock (_gate)
+            {
+                var prev = _zoneBytes[zoneIndex];
+                if (clamped == prev)
+                    return;
+                _zoneBytes[zoneIndex] = clamped;
+                long sum = 0;
+                for (var i = 0; i < _zoneBytes.Length; i++)
+                    sum += _zoneBytes[i];
+                Interlocked.Exchange(ref _downloaded, sum);
+            }
             Publish();
         }
 
@@ -409,7 +439,7 @@ internal static class ParallelDownloader
             SafeWriteText(etagPath, currentEtag);
 
         // Прогресс стартует с учётом уже скачанных ранее частей (докачка между запусками).
-        var progress = new ParallelProgressAggregator(probe.TotalBytes, reportProgress);
+        var progress = new ParallelProgressAggregator(probe.TotalBytes, reportProgress, zones.Count);
         var coordinator = new SegmentWorkCoordinator(zones, MinSegmentBytes);
         for (var i = 0; i < zones.Count; i++)
         {
@@ -422,9 +452,31 @@ internal static class ParallelDownloader
                 continue;
             }
             coordinator.SetProgress(i, len);
-            progress.Add(len);
+            progress.SetZoneBytes(i, len);
         }
         progress.Publish();
+
+        // Актуальный URI после редиректа (GitHub S3 presigned URL имеет ограниченное время жизни):
+        // при получении 403/401/410 обновляется через повторный ProbeAsync (issue #244).
+        var currentUri = probe.Uri;
+        var uriRefreshGate = new SemaphoreSlim(1, 1);
+        async Task<Uri> RefreshUriAsync(Uri failedUri, CancellationToken ct)
+        {
+            await uriRefreshGate.WaitAsync(ct).ConfigureAwait(false);
+            try
+            {
+                if (!ReferenceEquals(currentUri, failedUri))
+                    return currentUri;
+                var refreshed = await ProbeAsync(http, url, ct).ConfigureAwait(false);
+                if (refreshed is not null)
+                    currentUri = refreshed.Uri;
+                return currentUri;
+            }
+            finally
+            {
+                uriRefreshGate.Release();
+            }
+        }
 
         using var sharedCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         using var semaphore = new SemaphoreSlim(DefaultMaxParallelism);
@@ -450,7 +502,8 @@ internal static class ParallelDownloader
 
                         var partPath = PartPath(destPath, zoneIndex);
                         await DownloadChunkAsync(
-                                http, probe.Uri, partPath, zones[zoneIndex], chunk, progress, sharedCts.Token)
+                                http, () => Volatile.Read(ref currentUri), RefreshUriAsync,
+                                partPath, zoneIndex, zones[zoneIndex], chunk, progress, sharedCts.Token)
                             .ConfigureAwait(false);
                         coordinator.CommitChunk(zoneIndex, chunk.Length);
                     }
@@ -577,30 +630,40 @@ internal static class ParallelDownloader
     /// режима — исключение прерывает остальные сегменты.
     /// </summary>
     private static async Task DownloadChunkAsync(
-        HttpClient http, Uri uri, string partPath, DownloadRange zone, DownloadRange range,
+        HttpClient http, Func<Uri> getUri, Func<Uri, CancellationToken, Task<Uri>> refreshUri,
+        string partPath, int zoneIndex, DownloadRange zone, DownloadRange range,
         ParallelProgressAggregator progress, CancellationToken ct)
     {
+        var chunkStartInZone = range.Start - zone.Start;
+        var expectedPartLenAfterChunk = chunkStartInZone + range.Length;
+
         for (var attempt = 1; attempt <= MaxAttemptsPerSegment; attempt++)
         {
             try
             {
-                // Сколько байт зоны уже лежит в .part (может быть больше прогресса зоны,
+                // Сколько байт зоны уже лежит в .part (может быть больше chunkStartInZone,
                 // если прошлый запуск оборвался в середине куска).
                 var existing = SafeFileLength(partPath);
-                if (existing > zone.Length)
+                if (existing > expectedPartLenAfterChunk)
                 {
-                    // Часть повреждена (длиннее зоны) — начинаем зону заново.
-                    TryDelete(partPath);
-                    existing = 0;
+                    // Сервер ранее отдал лишние байты поверх конца куска — аккуратно
+                    // обрезаем файл до начала текущего куска, НЕ стирая предыдущие куски зоны (issue #244).
+                    TruncateFile(partPath, chunkStartInZone);
+                    existing = chunkStartInZone;
+                    progress.SetZoneBytes(zoneIndex, existing);
                 }
 
                 // Сколько байт ИМЕННО этого куска уже записано.
-                var inChunk = Math.Clamp(existing - (range.Start - zone.Start), 0, range.Length);
+                var inChunk = Math.Clamp(existing - chunkStartInZone, 0, range.Length);
                 var remaining = range.Length - inChunk;
                 if (remaining <= 0)
-                    return; // кусок уже записан (например, после записи и сбоя Flush).
+                {
+                    progress.SetZoneBytes(zoneIndex, existing);
+                    return;
+                }
 
-                using var request = new HttpRequestMessage(HttpMethod.Get, uri);
+                var requestUri = getUri();
+                using var request = new HttpRequestMessage(HttpMethod.Get, requestUri);
                 // Диапазон от текущей позиции куска до его конца (концы включены).
                 request.Headers.Range = new RangeHeaderValue(range.Start + inChunk, range.End);
 
@@ -615,6 +678,15 @@ internal static class ParallelDownloader
                     // Сервер проигнорировал Range (отдал весь файл) — многопоточность невозможна.
                     throw new RangeNotSupportedException();
                 }
+
+                // Issue #244: GitHub S3 presigned URL истекает при долгой загрузке (403/401/410) —
+                // переполучаем свежую ссылку редиректа и повторяем кусок с места обрыва.
+                if (response.StatusCode is HttpStatusCode.Forbidden or HttpStatusCode.Unauthorized or HttpStatusCode.Gone)
+                {
+                    await refreshUri(requestUri, ct).ConfigureAwait(false);
+                    throw new HttpRequestException($"URL загрузки истёк ({(int)response.StatusCode}).");
+                }
+
                 response.EnsureSuccessStatusCode();
 
                 await using var source = await response.Content.ReadAsStreamAsync(cts.Token).ConfigureAwait(false);
@@ -623,23 +695,31 @@ internal static class ParallelDownloader
                     FileAccess.Write, FileShare.None, BufferSize, FileOptions.Asynchronous))
                 {
                     var buffer = new byte[BufferSize];
-                    long written = 0;
+                    long currentZoneBytes = existing;
                     int read;
                     while ((read = await source.ReadAsync(buffer.AsMemory(0, buffer.Length), cts.Token).ConfigureAwait(false)) > 0)
                     {
-                        await target.WriteAsync(buffer.AsMemory(0, read), cts.Token).ConfigureAwait(false);
-                        written += read;
-                        progress.Add(read);
+                        var allowed = (int)Math.Min(read, expectedPartLenAfterChunk - currentZoneBytes);
+                        if (allowed > 0)
+                        {
+                            await target.WriteAsync(buffer.AsMemory(0, allowed), cts.Token).ConfigureAwait(false);
+                            currentZoneBytes += allowed;
+                            progress.SetZoneBytes(zoneIndex, currentZoneBytes);
+                        }
+                        if (currentZoneBytes >= expectedPartLenAfterChunk)
+                            break;
                     }
                 }
 
-                // После куска .part зоны должен иметь ровно ожидаемый размер: сервер мог
-                // отдать меньше (обрыв «без исключения») или больше запрошенного (нестандартный
-                // Range) — в этом случае зона повреждена и начинается заново.
-                if (SafeFileLength(partPath) != (range.Start - zone.Start) + range.Length)
+                // Issue #244: при неполном чтении (сервер закрыл поток раньше конца куска)
+                // НЕ удаляем весь .part-файл — следующая попытка докачает остаток с inChunk!
+                var actualLen = SafeFileLength(partPath);
+                if (actualLen != expectedPartLenAfterChunk)
                 {
-                    TryDelete(partPath);
-                    throw new IOException("Кусок сегмента загружен не полностью.");
+                    if (actualLen > expectedPartLenAfterChunk)
+                        TruncateFile(partPath, chunkStartInZone);
+                    progress.SetZoneBytes(zoneIndex, SafeFileLength(partPath));
+                    throw new IOException($"Кусок сегмента загружен не полностью ({actualLen}/{expectedPartLenAfterChunk}).");
                 }
 
                 return;
@@ -754,6 +834,22 @@ internal static class ParallelDownloader
     {
         for (var i = 0; i < count; i++)
             TryDelete(PartPath(destPath, i));
+    }
+
+    private static void TruncateFile(string path, long length)
+    {
+        try
+        {
+            if (File.Exists(path))
+            {
+                using var fs = new FileStream(path, FileMode.Open, FileAccess.Write, FileShare.None);
+                fs.SetLength(Math.Max(0, length));
+            }
+        }
+        catch
+        {
+            // При ошибке усечения повторим на следующем шаге.
+        }
     }
 
     private static void TryDelete(string path)

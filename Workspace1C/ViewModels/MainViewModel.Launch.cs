@@ -700,6 +700,7 @@ public partial class MainViewModel : ViewModelBase
         s.ShowTags = _showTags;
         s.ShowTagFilterPanel = _showTagFilterPanel;
         s.ShowBaseIcons = _showBaseIcons;
+        s.StickyGroupHeaders = _stickyGroupHeaders;
         s.ConfigurationIconRules = _configurationIconRules
             .Select(r => new ConfigurationIconRule { Pattern = r.Pattern, Icon = r.Icon, Color = r.Color })
             .ToList();

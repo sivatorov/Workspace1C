@@ -1191,6 +1191,8 @@ public partial class MainViewModel : ViewModelBase
             _showTagFilterPanel = _settings.ShowTagFilterPanel;
             _showBaseIcons = _settings.ShowBaseIcons;
             OnPropertyChanged(nameof(ShowBaseIcons));
+            _stickyGroupHeaders = _settings.StickyGroupHeaders;
+            OnPropertyChanged(nameof(StickyGroupHeaders));
             _configurationIconRules = _settings.ConfigurationIconRules?
                 .Where(r => r is not null && !string.IsNullOrWhiteSpace(r.Pattern))
                 .Select(r => new ConfigurationIconRule { Pattern = r.Pattern.Trim(), Icon = r.Icon?.Trim() ?? string.Empty, Color = r.Color?.Trim() ?? string.Empty })
@@ -1784,6 +1786,12 @@ public partial class MainViewModel : ViewModelBase
     partial void OnShowBaseIconsChanged(bool show)
     {
         _settings.ShowBaseIcons = show;
+        SaveSettingsSilently();
+    }
+
+    partial void OnStickyGroupHeadersChanged(bool enabled)
+    {
+        _settings.StickyGroupHeaders = enabled;
         SaveSettingsSilently();
     }
 

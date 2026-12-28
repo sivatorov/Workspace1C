@@ -22,6 +22,7 @@ public partial class MainViewModel
     private bool _dashboardHasWarnings;
     private bool _showDashboardStrip = true;
     private bool _showBaseIcons = true;
+    private bool _stickyGroupHeaders;
     private List<ConfigurationIconRule> _configurationIconRules = new();
 
     /// <summary>Пользовательские правила сопоставления конфигурации → значок и цвет (issue #231).</summary>
@@ -77,6 +78,27 @@ public partial class MainViewModel
     }
 
     partial void OnShowBaseIconsChanged(bool show);
+
+    /// <summary>Фиксировать заголовки групп при прокрутке списка баз (issue #243).</summary>
+    public bool StickyGroupHeaders
+    {
+        get => _stickyGroupHeaders;
+        set
+        {
+            if (_stickyGroupHeaders == value)
+                return;
+            _stickyGroupHeaders = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public void ApplyStickyGroupHeaders(bool enabled)
+    {
+        StickyGroupHeaders = enabled;
+        OnStickyGroupHeadersChanged(enabled);
+    }
+
+    partial void OnStickyGroupHeadersChanged(bool enabled);
 
     public ICommand ExportTeamProfileCommand =>
         _exportTeamProfileCommand ??= new RelayCommand(_ => ExecuteExportTeamProfile());

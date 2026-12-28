@@ -1228,6 +1228,15 @@
                                 </ToggleButton>
                                 <TextBlock Text="{loc:Loc Settings.Columns.GridLinesHint}"
                                            Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12" TextWrapping="Wrap" Margin="24,0,0,12"/>
+                                <!-- Фиксация заголовков групп при прокрутке (issue #243). -->
+                                <ToggleButton Style="{DynamicResource SettingsToggle}" x:Name="StickyGroupHeadersCheck" Margin="0,0,0,6">
+                                    <StackPanel Orientation="Horizontal">
+                                        <materialDesign:PackIcon Kind="Pin" Width="16" Height="16" Foreground="{DynamicResource AccentBrush}" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                                        <TextBlock Text="{loc:Loc Settings.Columns.StickyGroupHeaders}" VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                </ToggleButton>
+                                <TextBlock Text="{loc:Loc Settings.Columns.StickyGroupHeadersHint}"
+                                           Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12" TextWrapping="Wrap" Margin="24,0,0,12"/>
                             </StackPanel>
                         </ScrollViewer>
                     </TabItem>

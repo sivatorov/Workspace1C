@@ -807,6 +807,8 @@
     "Settings.Columns.ShowHorizontalGridLines": "Выводить линии — по горизонтали",
     "Settings.Columns.ShowVerticalGridLines": "Выводить линии — по вертикали",
     "Settings.Columns.GridLinesHint": "Тонкие линии между строками и столбцами списка баз помогают сопоставить данные, когда колонок и строк много. Чересстрочное выделение («зебра») не включается.",
+    "Settings.Columns.StickyGroupHeaders": "Фиксировать заголовки групп при прокрутке",
+    "Settings.Columns.StickyGroupHeadersHint": "При прокрутке списка баз наверху закрепляется иерархия родительских групп для текущей видимой строки.",
 
     "Settings.Panels.Description": "Правая панель действий и связанные опции.",
     "Settings.Panels.RightPanelDetails": "Подробности в правой панели (имя, подключение, теги)",

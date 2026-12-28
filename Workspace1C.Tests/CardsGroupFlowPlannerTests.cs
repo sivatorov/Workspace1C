@@ -53,6 +53,14 @@ public class CardsGroupFlowPlannerTests
     }
 
     [Fact]
+    public void ComputeCompactGroupWidth_CollapsedGroupWithChildrenStillCompacts()
+    {
+        // Issue #245: свёрнутая группа с подгруппами (например, Mobile 4/7) сжимается по ширине заголовка.
+        var w = CardsGroupFlowPlanner.ComputeCompactGroupWidth(true, false, 4, 2, 276.0, 14.0, 1600.0);
+        Assert.Equal(276.0, w);
+    }
+
+    [Fact]
     public void ComputeCompactGroupWidth_DisabledReturnsNull()
     {
         var w = CardsGroupFlowPlanner.ComputeCompactGroupWidth(false, true, 1, 0, 276.0, 14.0, 1600.0);

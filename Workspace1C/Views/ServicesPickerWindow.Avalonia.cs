@@ -78,6 +78,8 @@ namespace Workspace1C
             {
                 ItemTemplate = new FuncDataTemplate<ServicePickRow>((row, _) =>
                 {
+                    if (row is null)
+                        return new Panel();
                     var check = new CheckBox { VerticalAlignment = VerticalAlignment.Center };
                     check.Bind(ToggleButton.IsCheckedProperty, new Binding(nameof(ServicePickRow.IsChecked), BindingMode.TwoWay));
                     var name = new TextBlock
@@ -164,6 +166,9 @@ namespace Workspace1C
             };
             button.Styled(ControlThemes.ModernButton);
             ThemeBrushes.Bind(button, Button.BackgroundProperty, "ItemHoverBrush");
+            // Issue #241: ModernButton задаёт белый текст для акцентной заливки;
+            // при светлом фоне ItemHoverBrush текст обязан брать TextPrimaryBrush.
+            ThemeBrushes.Bind(button, Button.ForegroundProperty, "TextPrimaryBrush");
             button.Click += (_, _) => onClick();
             return button;
         }

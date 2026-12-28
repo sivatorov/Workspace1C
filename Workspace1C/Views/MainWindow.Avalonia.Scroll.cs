@@ -184,7 +184,11 @@ namespace Workspace1C
                     if (Math.Abs(offset.Y - lastOffsetY) > 0.01)
                     {
                         lastOffsetY = offset.Y;
-                        Dispatcher.UIThread.Post(RefreshGridLinesOverlay, DispatcherPriority.Loaded);
+                        Dispatcher.UIThread.Post(() =>
+                        {
+                            RefreshGridLinesOverlay();
+                            RefreshStickyGroupHeaders();
+                        }, DispatcherPriority.Loaded);
                     }
                 })));
             _scrollBarLinks.Add(scroll.GetObservable(ScrollViewer.ExtentProperty)

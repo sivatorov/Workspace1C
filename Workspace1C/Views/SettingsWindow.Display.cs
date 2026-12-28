@@ -190,6 +190,9 @@ namespace Workspace1C
                 ShowHorizontalGridLinesCheck.IsChecked = _viewModel.ShowHorizontalGridLines;
             if (ShowVerticalGridLinesCheck != null)
                 ShowVerticalGridLinesCheck.IsChecked = _viewModel.ShowVerticalGridLines;
+            // Фиксация заголовков групп при прокрутке (issue #243).
+            if (StickyGroupHeadersCheck != null)
+                StickyGroupHeadersCheck.IsChecked = _viewModel.StickyGroupHeaders;
 
             InitializeColumnOrder();
 
