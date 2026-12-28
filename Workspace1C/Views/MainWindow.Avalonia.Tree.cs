@@ -238,7 +238,7 @@ namespace Workspace1C
                 // левой границе колонки «Действия» (паритет с Windows).
                 header.AttachedToVisualTree += (_, _) =>
                 {
-                    var tvi = header.FindAncestorOfType<TreeViewItem>();
+                    var tvi = Avalonia.VisualTree.VisualExtensions.FindAncestorOfType<TreeViewItem>(header);
                     var level = tvi?.Level ?? 0;
                     var indent = level > 0 ? level * 16.0 : 0.0;
                     actions.Margin = new Thickness(-indent, 0, 0, 0);
