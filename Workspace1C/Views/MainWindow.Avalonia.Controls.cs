@@ -637,14 +637,16 @@ namespace Workspace1C
                     }
                 };
 
-                // Значок в едином координатном поле 14 на 14 (как в MainWindow.xaml):
-                // видимый размер глифа — общая метрика WindowButtonGlyphSize, поэтому
-                // промежутки между кнопками одинаковы на WPF и Avalonia (issue #194, п.3).
+                // Issue #237: горизонтальная линия (height=0) при Stretch.Uniform в Avalonia
+                // схлопывается в точку. Для Minimize рисуем чёткий 12px штрих без Uniform-сжатия.
+                var isMinimize = _kind == WindowControlKind.Minimize;
                 _glyph = new Avalonia.Controls.Shapes.Path
                 {
-                    Width = UiMetrics.WindowButtonGlyphSize,
-                    Height = UiMetrics.WindowButtonGlyphSize,
-                    Stretch = Stretch.Uniform,
+                    Width = isMinimize ? 12 : UiMetrics.WindowButtonGlyphSize,
+                    Height = isMinimize ? 2 : UiMetrics.WindowButtonGlyphSize,
+                    Stretch = isMinimize ? Stretch.None : Stretch.Uniform,
+                    HorizontalAlignment = HorizontalAlignment.Center,
+                    VerticalAlignment = VerticalAlignment.Center,
                     StrokeThickness = _kind switch
                     {
                         WindowControlKind.Minimize => MinimizeStrokeThickness,
@@ -736,10 +738,11 @@ namespace Workspace1C
 
             private Geometry BuildGeometry()
             {
+                if (_kind == WindowControlKind.Minimize)
+                    return StreamGeometry.Parse("M0,1 L12,1");
                 var key = _kind switch
                 {
                     // Штриховые глифы кнопок окна (0.3.12.61) — отдельно от залитых иконок.
-                    WindowControlKind.Minimize => "GlyphWindowMinimize",
                     WindowControlKind.Close => "GlyphWindowClose",
                     WindowControlKind.Maximize => _window.WindowState == WindowState.Maximized
                         ? "GlyphWindowRestore"

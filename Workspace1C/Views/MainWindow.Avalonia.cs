@@ -1626,14 +1626,9 @@ namespace Workspace1C
                 // поэтому кнопки главного окна больше не стоят «раздуто».
                 Spacing = UiMetrics.WindowButtonSpacing,
                 VerticalAlignment = VerticalAlignment.Center,
-                // Единый правый отступ группы кнопок (issue #179, 1.0.1.130): тот же,
-                // что у диалогов (ModalWindowBase.BuildTitleStrip). С 1.0.1.145 отступ
-                // выведен из видимого глифа (issue #194, п.3):
-                // RightInset = (Width − GlyphSize) / 2. Кнопки стоят вплотную, глиф
-                // центрирован в кнопке, поэтому видимый промежуток между глифами равен
-                // Width − GlyphSize и совпадает с зазором до правого края
-                // (RightInset + (Width − GlyphSize) / 2) — все промежутки равны.
-                Margin = new Thickness(0, 0, UiMetrics.WindowButtonRightInset, 0)
+                // Issue #237: компактный отступ справа (4 DIP), чтобы кнопка закрытия
+                // оставалась у правого края шапки главного окна.
+                Margin = new Thickness(0, 0, 4, 0)
             };
 
             // Список пересобирается вместе с шапкой: старые кнопки уже не в дереве.

@@ -493,9 +493,11 @@ public partial class MainViewModel : ViewModelBase
         get => _settings.UseSystemTitleBar;
         set
         {
-            if (_settings.UseSystemTitleBar == value)
+            if (_settings.UseSystemTitleBar == value && _settings.SystemTitleBarConfigured)
                 return;
-            _settings.UseSystemTitleBar = value;
+            // Issue #237: фиксируем явный выбор пользователя (SystemTitleBarConfigured = true),
+            // чтобы дочерние окна (ModalWindowBase) всегда применяли актуальную настройку.
+            Themes.SystemTitleBarPolicy.Configure(_settings, value);
             SaveSettingsSilently();
             OnPropertyChanged();
         }

@@ -422,10 +422,12 @@ namespace Workspace1C
             {
                 var settings = AppServices.GetRequiredService<Workspace1C.Services.IInfobaseRepository>()
                     .LoadSettings();
+                // Issue #237: передаём реальную ОС (false на Linux), а не жёсткое true,
+                // чтобы подчинённые окна соблюдали настройку «Системная рамка окна».
                 value = SystemTitleBarPolicy.ResolveEffective(
                     settings.UseSystemTitleBar,
                     settings.SystemTitleBarConfigured,
-                    isWindows: true);
+                    isWindows: OperatingSystem.IsWindows());
             }
             catch
             {
@@ -974,12 +976,9 @@ namespace Workspace1C
                 // Прежний локальный зазор в 2 DIP делал его шире, чем на главной.
                 Spacing = UiMetrics.WindowButtonSpacing,
                 VerticalAlignment = VerticalAlignment.Center,
-                // Правый отступ группы кнопок — как у главного окна (issue #179).
-                // С 1.0.1.145 он выведен из видимого глифа (issue #194, п.3):
-                // RightInset = (Width − GlyphSize) / 2, поэтому зазор от последней
-                // кнопки до правого края равен видимому промежутку между глифами
-                // (Width − GlyphSize) — все горизонтальные промежутки совпадают.
-                Margin = new Thickness(0, 0, UiMetrics.WindowButtonRightInset, 0)
+                // Issue #237: компактный отступ справа (4 DIP), чтобы кнопка закрытия
+                // не отъезжала далеко от правого края окна.
+                Margin = new Thickness(0, 0, 4, 0)
             };
 
             if (SupportsMaximizeButton)
@@ -1868,19 +1867,22 @@ namespace Workspace1C
                     }
                 };
 
-                // Видимый размер глифа — общая метрика (14 DIP), как у главного окна
-                // и WPF: промежутки между кнопками одинаковы (issue #194, п.3).
+                // Issue #237: горизонтальная линия (height=0) при Stretch.Uniform в Avalonia
+                // схлопывается в точку. Для Minimize рисуем чёткий 12px штрих без Uniform-сжатия.
+                var isMinimize = _kind == DialogWindowControlKind.Minimize;
                 _glyph = new Avalonia.Controls.Shapes.Path
                 {
-                    Width = UiMetrics.WindowButtonGlyphSize,
-                    Height = UiMetrics.WindowButtonGlyphSize,
-                    Stretch = Stretch.Uniform,
+                    Width = isMinimize ? 12 : UiMetrics.WindowButtonGlyphSize,
+                    Height = isMinimize ? 2 : UiMetrics.WindowButtonGlyphSize,
+                    Stretch = isMinimize ? Stretch.None : Stretch.Uniform,
+                    HorizontalAlignment = HorizontalAlignment.Center,
+                    VerticalAlignment = VerticalAlignment.Center,
                     StrokeThickness = _kind is DialogWindowControlKind.Close or DialogWindowControlKind.Maximize ? 1.7 : 2.0,
                     StrokeLineCap = PenLineCap.Round,
                     StrokeJoin = PenLineJoin.Round,
-                    // Глифы следуют активному набору иконок через IconHelper (Задача 2):
-                    // свернуть/развернуть/закрыть резолвятся по набору с fallback на Fluent.
-                    Data = IconHelper.Geometry(GlyphKey) ?? StreamGeometry.Parse(MinimizeData)
+                    Data = isMinimize
+                        ? StreamGeometry.Parse("M0,1 L12,1")
+                        : (IconHelper.Geometry(GlyphKey) ?? StreamGeometry.Parse(MinimizeData))
                 };
                 Content = _glyph;
 
@@ -1948,7 +1950,9 @@ namespace Workspace1C
 
             /// <summary>Пересобирает глиф кнопки по активному набору иконок (Задача 2).</summary>
             private void UpdateGlyph()
-                => _glyph.Data = IconHelper.Geometry(GlyphKey) ?? StreamGeometry.Parse(MinimizeData);
+                => _glyph.Data = _kind == DialogWindowControlKind.Minimize
+                    ? StreamGeometry.Parse("M0,1 L12,1")
+                    : (IconHelper.Geometry(GlyphKey) ?? StreamGeometry.Parse(MinimizeData));
 
             /// <summary>Подписка на смену темы снимается вместе с выходом кнопки из дерева.</summary>
             protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)

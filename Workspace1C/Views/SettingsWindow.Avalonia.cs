@@ -4284,6 +4284,12 @@ namespace Workspace1C
                     _viewModel.ApplyLanguage(li.Code);
                 }
 
+                // Issue #236: сначала фиксируем предпросмотр темы (если пользователь выбрал
+                // тему в галерее и нажал «Сохранить» без отдельной кнопки «Применить»),
+                // чтобы ApplyColorScheme ниже не перезаписал её старой схемой.
+                if (_viewModel.HasThemePreview)
+                    _viewModel.CommitFullThemePreview();
+
                 // Схема запоминается активной, иначе правка цветов держалась бы
                 // только до перезапуска.
                 _viewModel.ApplyColorScheme(editedScheme);
@@ -4554,10 +4560,7 @@ namespace Workspace1C
                 // главное окно сразу перестраивает панель команд и меню.
                 UtilitiesMenuEvents.RaiseLayoutChanged();
 
-                // Предпросмотр темы фиксируется при «ОК» (issue #378): если пользователь
-                // предпросмотрел тему, но не нажал «Применить», выбор всё равно сохраняется.
-                if (_viewModel.HasThemePreview)
-                    _viewModel.CommitFullThemePreview();
+                // Issue #236: предпросмотр темы уже зафиксирован выше до ApplyColorScheme.
 
                 // Сохраняем настройки вкладки «Логирование» в trace.json (issue #80):
                 // общий выключатель «CM_ON» и галочки направлений/диагностики.
@@ -5055,8 +5058,10 @@ namespace Workspace1C
                             _viewModel.ApplyThemeOverrides(string.Empty, string.Empty);
                         // Предпросмотр темы: применяем без сохранения (issue #378).
                         _viewModel.PreviewFullTheme(themeId);
-                        // Редактор палитры и предпросмотр показывают цвета выбранной темы.
-                        setEditedScheme(_viewModel.ActiveColorScheme.Clone());
+                        // Issue #236: берём палитру из предпросматриваемой темы (а не из
+                        // ещё не обновлённого _settings.ActiveColorScheme), иначе «Сохранить»
+                        // перезапишет выбранную тему старой палитрой.
+                        setEditedScheme((ThemeManager.CurrentFullTheme?.Scheme ?? _viewModel.ActiveColorScheme).Clone());
                         refreshEditedScheme?.Invoke();
                         RefreshGallery();
                         RefreshOverrides();

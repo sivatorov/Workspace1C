@@ -213,6 +213,14 @@ public partial class MainViewModel : ViewModelBase
         _settings.FullTheme = theme?.Id ?? id;
         _settings.Theme = ThemeManager.CurrentTheme;
         _themeName = _settings.Theme;
+        if (theme?.Scheme is not null)
+        {
+            var clone = theme.Scheme.Clone();
+            clone.Normalize();
+            _settings.ActiveColorScheme = clone;
+            _settings.LightColorScheme = null;
+            _settings.DarkColorScheme = null;
+        }
         SaveSettingsSilently();
         OnPropertyChanged(nameof(ThemeName));
     }
