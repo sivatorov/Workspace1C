@@ -1785,10 +1785,14 @@
                                                          сразу. -->
                                                     <Setter Property="Background" Value="{Binding HeaderBrush}"/>
                                                     <Setter Property="BorderBrush" Value="Transparent"/>
-                                                    <Setter Property="BorderThickness" Value="2"/>
+                                                    <!-- Issue #222: в невыделенном состоянии BorderThickness=0, чтобы фон
+                                                         полосы группы доходил ровно до правого края наравне с полосой базы
+                                                         (прозрачная рамка 2px съедала 2px ширины справа). -->
+                                                    <Setter Property="BorderThickness" Value="0"/>
                                                     <Style.Triggers>
                                                         <DataTrigger Binding="{Binding IsSelected}" Value="True">
                                                             <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+                                                            <Setter Property="BorderThickness" Value="2"/>
                                                         </DataTrigger>
                                                         <!-- Hover: та же пастель с долей из настройки «Доля цвета
                                                              папки при наведении» (по умолчанию 45 %) — заметнее, но
