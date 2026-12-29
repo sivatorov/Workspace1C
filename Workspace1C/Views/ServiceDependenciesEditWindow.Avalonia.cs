@@ -30,7 +30,8 @@ namespace Workspace1C
             string displayName,
             IReadOnlyList<string> currentDependencies,
             IReadOnlyList<string> allServices,
-            IReadOnlyDictionary<string, List<string>>? allDependencies)
+            IReadOnlyDictionary<string, List<string>>? allDependencies,
+            string? currentAlias = null)
         {
             Title = LocalizationManager.T("Services.Dependencies.Title");
             Width = 760;
@@ -40,7 +41,7 @@ namespace Workspace1C
             FontSize = 13;
 
             _vm = new ServiceDependenciesEditViewModel(
-                serviceName, displayName, currentDependencies, allServices, allDependencies);
+                serviceName, displayName, currentDependencies, allServices, allDependencies, currentAlias);
             DataContext = _vm;
             _vm.CloseRequested += OnVmCloseRequested;
 
@@ -82,6 +83,34 @@ namespace Workspace1C
                     }
                 }
             };
+            var aliasBox = new TextBox
+            {
+                Watermark = LocalizationManager.T("Services.Dependencies.AliasPlaceholder"),
+                Height = 30
+            };
+            aliasBox.Bind(TextBox.TextProperty, new Binding("Alias", BindingMode.TwoWay));
+            aliasBox.Styled(ControlThemes.ModernTextBox);
+            var aliasGrid = new Grid
+            {
+                Margin = new Thickness(0, 2, 0, 6),
+                ColumnDefinitions =
+                {
+                    new ColumnDefinition(GridLength.Auto),
+                    new ColumnDefinition(new GridLength(1, GridUnitType.Star))
+                }
+            };
+            var aliasLabel = new TextBlock
+            {
+                Text = LocalizationManager.T("Services.Dependencies.AliasLabel"),
+                Opacity = 0.7,
+                VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(0, 0, 8, 0)
+            };
+            Grid.SetColumn(aliasLabel, 0);
+            Grid.SetColumn(aliasBox, 1);
+            aliasGrid.Children.Add(aliasLabel);
+            aliasGrid.Children.Add(aliasBox);
+
             var hintText = new TextBlock
             {
                 Text = LocalizationManager.T("Services.Dependencies.Hint"),
@@ -93,7 +122,7 @@ namespace Workspace1C
             {
                 Spacing = 0,
                 Margin = new Thickness(0, 0, 0, 12),
-                Children = { serviceHeader, hintText }
+                Children = { serviceHeader, aliasGrid, hintText }
             };
 
             // ---- Кнопки «вверх/вниз» и стрелки между списками. ----
@@ -208,6 +237,9 @@ namespace Workspace1C
             Close();
         }
 
+        /// <summary>Заданный пользователем псевдоним службы (пусто — использовать системное имя).</summary>
+        public string Alias => _vm.Alias.Trim();
+
         private static Button BuildActionButton(string text, Action onClick, string? iconKey = null)
         {
             var button = new Button
@@ -219,6 +251,8 @@ namespace Workspace1C
             };
             button.Styled(ControlThemes.ModernButton);
             ThemeBrushes.Bind(button, Button.BackgroundProperty, "ItemHoverBrush");
+            // Issue #241: контрастный текст на светлом фоне ItemHoverBrush.
+            ThemeBrushes.Bind(button, Button.ForegroundProperty, "TextPrimaryBrush");
             button.Click += (_, _) => onClick();
             return button;
         }

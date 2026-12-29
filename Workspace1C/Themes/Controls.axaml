@@ -747,7 +747,8 @@
                             BorderBrush="{DynamicResource BorderColorBrush}"
                             BorderThickness="0,0,0,1"
                             Margin="0,0,0,10">
-                        <ItemsPresenter Name="PART_ItemsPresenter"/>
+                        <ItemsPresenter Name="PART_ItemsPresenter"
+                                        ItemsPanel="{TemplateBinding ItemsPanel}"/>
                     </Border>
                     <!-- issue #205, пожелание 1: постоянная рамка области данных вкладок
                          (паритет с WPF TabControl: BorderThickness=1 + BorderBrushColor).

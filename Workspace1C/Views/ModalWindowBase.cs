@@ -341,6 +341,17 @@ namespace Workspace1C
                 // Предел не может быть меньше фактического размера уже показанного
                 // окна: иначе платформа ограничит разметку и часть клиентской области
                 // останется незакрашенной (полоса снизу или справа).
+                // В системной рамке (SystemDecorations.Full, например KDE/Wayland) оконный
+                // менеджер сам контролирует границы экрана и дробный масштаб DPI — ручная
+                // установка MaxWidth/MaxHeight могла ошибочно ограничивать высоту ресайза
+                // мышкой до максимизации/восстановления окна (issue #240).
+                if (window.SystemDecorations == SystemDecorations.Full)
+                {
+                    window.MaxWidth = double.PositiveInfinity;
+                    window.MaxHeight = double.PositiveInfinity;
+                    return;
+                }
+
                 var maxWidth = Services.WindowBoundsPolicy.EffectiveMax(
                     bounds.MaxWidth, window.Bounds.Width, window.IsVisible);
                 var maxHeight = Services.WindowBoundsPolicy.EffectiveMax(

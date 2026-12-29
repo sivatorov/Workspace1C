@@ -207,9 +207,8 @@ namespace Workspace1C
             AddHotkey(_vm.HotkeyServerConsole, _vm.OpenServerConsoleCommand);
             // Инспектор процессов 1С (issue #134, доработка ArtyoZ): Ctrl+Alt+I.
             AddHotkey(_vm.HotkeyProcessInspector, _vm.ProcessInspectorCommand);
-            // Управление службами (issue #11): Ctrl+Shift+S по умолчанию.
-            AddHotkey(_vm.HotkeyServices, _vm.ShowServicesCommand);
-            // Меню служб (issue #11, пункт 6): настраиваемый хоткей, по умолчанию Ctrl+Shift+Alt+S.
+            // Меню служб (issue #11/#241): регистрируем ДО HotkeyServices (Ctrl+Shift+S),
+            // чтобы более специфичное сочетание Ctrl+Shift+Alt+S имело приоритет в KeyBindings.
             if (Controls.HotkeyBox.TryParse(_vm.HotkeyServicesMenu, out var servicesMenuGesture)
                 && servicesMenuGesture is not null)
             {
@@ -219,6 +218,8 @@ namespace Workspace1C
                     Command = new ViewModels.RelayCommand(_ => ShowServicesMenu())
                 });
             }
+            // Управление службами (issue #11): Ctrl+Shift+S по умолчанию.
+            AddHotkey(_vm.HotkeyServices, _vm.ShowServicesCommand);
             // «Собрать диагностику» (issue #99, v1.0.1.23): настраиваемый хоткей, по
             // умолчанию пусто — тот же сбор ZIP, что пункт «Утилиты» → «Информация».
             if (Controls.HotkeyBox.TryParse(_vm.HotkeyCollectDiagnostics, out var collectDiagnosticsGesture)

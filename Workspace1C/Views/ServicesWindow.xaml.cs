@@ -92,8 +92,9 @@ namespace Workspace1C
             // открывает модальное окно группы и возвращает готовую группу или null.
             _vm.GroupEditorProvider = ShowGroupEditor;
 
-            // Редактирование зависимостей службы (issue #221).
+            // Редактирование зависимостей и псевдонима службы (issue #221/#241).
             _vm.ServiceDependenciesEditorProvider = ShowServiceDependenciesEditor;
+            _vm.ServicePropertiesEditorProvider = ShowServicePropertiesEditor;
 
             // «Перенести в группу» (issue #11, 1.0.0.14): диалог выбора группы.
             _vm.GroupPickerProvider = ShowGroupPicker;
@@ -128,6 +129,24 @@ namespace Workspace1C
         {
             var window = new ServiceGroupEditWindow(editingGroup, availableServices) { Owner = this };
             return window.ShowDialog() == true ? window.Result : null;
+        }
+
+        private (IReadOnlyList<string> Dependencies, string? Alias)? ShowServicePropertiesEditor(
+            string serviceName,
+            string displayName,
+            string? currentAlias,
+            IReadOnlyList<string> currentDependencies,
+            IReadOnlyList<string> allServices,
+            IReadOnlyDictionary<string, List<string>> allDependencies)
+        {
+            var window = new ServiceDependenciesEditWindow(
+                serviceName, displayName, currentDependencies, allServices, allDependencies, currentAlias)
+            {
+                Owner = this
+            };
+            return window.ShowDialog() == true && window.Result is not null
+                ? (window.Result, window.Alias)
+                : null;
         }
 
         /// <summary>«Зависимости…» (issue #221): модальный редактор зависимостей службы.</summary>

@@ -130,6 +130,18 @@ public sealed class ServiceInfoRow : ServiceListRow
     /// <inheritdoc />
     public override string DependenciesTooltip => _dependenciesTooltip;
 
+    /// <summary>Обновляет отображаемое имя службы с учётом пользовательского псевдонима (issue #241).</summary>
+    public void UpdateAlias(string? alias)
+    {
+        var trimmed = (alias ?? string.Empty).Trim();
+        var next = trimmed.Length > 0 ? trimmed : (string.IsNullOrWhiteSpace(DisplayName) ? ServiceName : DisplayName);
+        if (!string.Equals(DisplayName, next, StringComparison.Ordinal))
+        {
+            DisplayName = next;
+            OnPropertyChanged(nameof(DisplayName));
+        }
+    }
+
     /// <summary>Обновляет отображение зависимостей службы (issue #221).</summary>
     public void UpdateDependencies(IReadOnlyList<string>? dependencies)
     {
@@ -448,6 +460,7 @@ public sealed class ServicesWindowViewModel : ViewModelBase
 
     private Func<ServiceGroup?, IReadOnlyList<string>, ServiceGroup?>? _groupEditorProvider;
     private Func<string, string, IReadOnlyList<string>, IReadOnlyList<string>, IReadOnlyDictionary<string, List<string>>, IReadOnlyList<string>?>? _serviceDependenciesEditorProvider;
+    private Func<string, string, string?, IReadOnlyList<string>, IReadOnlyList<string>, IReadOnlyDictionary<string, List<string>>, (IReadOnlyList<string> Dependencies, string? Alias)?>? _servicePropertiesEditorProvider;
     private Func<string, string?>? _groupPickerProvider;
 
     /// <param name="services">Платформенный сервис управления службами.</param>
@@ -656,6 +669,22 @@ public sealed class ServicesWindowViewModel : ViewModelBase
             if (_serviceDependenciesEditorProvider == value)
                 return;
             _serviceDependenciesEditorProvider = value;
+            RefreshCommandStates();
+        }
+    }
+
+    /// <summary>
+    /// Расширенный провайдер диалога «Зависимости и псевдоним…» (issue #241):
+    /// возвращает пару (новый список зависимостей, псевдоним) или null при отмене.
+    /// </summary>
+    public Func<string, string, string?, IReadOnlyList<string>, IReadOnlyList<string>, IReadOnlyDictionary<string, List<string>>, (IReadOnlyList<string> Dependencies, string? Alias)?>? ServicePropertiesEditorProvider
+    {
+        get => _servicePropertiesEditorProvider;
+        set
+        {
+            if (_servicePropertiesEditorProvider == value)
+                return;
+            _servicePropertiesEditorProvider = value;
             RefreshCommandStates();
         }
     }
@@ -1025,6 +1054,7 @@ public sealed class ServicesWindowViewModel : ViewModelBase
                             foreach (var child in groupRow.Children)
                             {
                                 child.IsTemporarilyDisabled = _temporarilyDisabledServices.Contains(child.ServiceName);
+                                child.UpdateAlias(data.GetAlias(child.ServiceName));
                                 child.UpdateDependencies(data.GetDependencies(child.ServiceName));
                                 child.PropertyChanged += OnRowTemporarilyDisabledChanged;
                             }
@@ -1035,6 +1065,7 @@ public sealed class ServicesWindowViewModel : ViewModelBase
                     {
                         var serviceRow = new ServiceInfoRow(info);
                         serviceRow.IsTemporarilyDisabled = _temporarilyDisabledServices.Contains(serviceRow.ServiceName);
+                        serviceRow.UpdateAlias(data.GetAlias(serviceRow.ServiceName));
                         serviceRow.UpdateDependencies(data.GetDependencies(serviceRow.ServiceName));
                         serviceRow.PropertyChanged += OnRowTemporarilyDisabledChanged;
                         Rows.Add(serviceRow);
@@ -1379,7 +1410,7 @@ public sealed class ServicesWindowViewModel : ViewModelBase
     /// </summary>
     public async Task EditServiceDependenciesAsync()
     {
-        if (ServiceDependenciesEditorProvider is not { } provider)
+        if (ServicePropertiesEditorProvider is null && ServiceDependenciesEditorProvider is null)
             return;
         if (SelectedRow is not ServiceInfoRow row)
             return;
@@ -1390,13 +1421,33 @@ public sealed class ServicesWindowViewModel : ViewModelBase
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToList();
         var currentDeps = data.GetDependencies(row.ServiceName);
-        var edited = provider.Invoke(row.ServiceName, row.DisplayName, currentDeps, allServices, data.Dependencies);
-        if (edited is null)
-            return;
+        var currentAlias = data.GetAlias(row.ServiceName);
+
+        IReadOnlyList<string>? editedDeps;
+        string? editedAlias = null;
+        var updateAlias = false;
+
+        if (ServicePropertiesEditorProvider is { } propsProvider)
+        {
+            var propsResult = propsProvider.Invoke(
+                row.ServiceName, row.ServiceName, currentAlias, currentDeps, allServices, data.Dependencies);
+            if (propsResult is null)
+                return;
+            editedDeps = propsResult.Value.Dependencies;
+            editedAlias = propsResult.Value.Alias;
+            updateAlias = true;
+        }
+        else
+        {
+            editedDeps = ServiceDependenciesEditorProvider!.Invoke(
+                row.ServiceName, row.DisplayName, currentDeps, allServices, data.Dependencies);
+            if (editedDeps is null)
+                return;
+        }
 
         var updatedDeps = CloneDependencies(data.Dependencies);
         updatedDeps.Remove(row.ServiceName);
-        var cleaned = edited
+        var cleaned = editedDeps
             .Select(n => (n ?? string.Empty).Trim())
             .Where(n => n.Length > 0 && !string.Equals(n, row.ServiceName, StringComparison.OrdinalIgnoreCase))
             .Distinct(StringComparer.OrdinalIgnoreCase)
@@ -1405,6 +1456,17 @@ public sealed class ServicesWindowViewModel : ViewModelBase
             updatedDeps[row.ServiceName] = cleaned;
 
         data.Dependencies = updatedDeps;
+
+        if (updateAlias)
+        {
+            var aliases = new Dictionary<string, string>(data.Aliases, StringComparer.OrdinalIgnoreCase);
+            aliases.Remove(row.ServiceName);
+            var trimmedAlias = (editedAlias ?? string.Empty).Trim();
+            if (trimmedAlias.Length > 0)
+                aliases[row.ServiceName] = trimmedAlias;
+            data.Aliases = aliases;
+        }
+
         _store.Save(data);
         await RebuildRowsAsync(_store.Load());
     }

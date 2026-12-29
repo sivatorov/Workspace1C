@@ -21,12 +21,13 @@ namespace Workspace1C
             string displayName,
             IReadOnlyList<string> currentDependencies,
             IReadOnlyList<string> allServices,
-            IReadOnlyDictionary<string, List<string>>? allDependencies)
+            IReadOnlyDictionary<string, List<string>>? allDependencies,
+            string? currentAlias = null)
         {
             InitializeComponent();
 
             _vm = new ServiceDependenciesEditViewModel(
-                serviceName, displayName, currentDependencies, allServices, allDependencies);
+                serviceName, displayName, currentDependencies, allServices, allDependencies, currentAlias);
             DataContext = _vm;
 
             Title = LocalizationManager.T("Services.Dependencies.Title");
@@ -36,6 +37,9 @@ namespace Workspace1C
 
         /// <summary>Результат «Сохранить»: список зависимостей в порядке запуска или null.</summary>
         public IReadOnlyList<string>? Result => _vm.Result;
+
+        /// <summary>Заданный пользователем псевдоним службы (пусто — использовать системное имя).</summary>
+        public string Alias => _vm.Alias.Trim();
 
         private void OnVmCloseRequested() => DialogResult = _vm.IsSaved;
 

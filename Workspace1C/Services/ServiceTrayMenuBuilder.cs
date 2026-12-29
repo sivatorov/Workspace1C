@@ -217,7 +217,7 @@ public sealed class ServiceTrayMenuBuilder
             }
             else if (statuses.TryGetValue(key, out var info))
             {
-                rows.Add(BuildServiceItem(key, info, platform));
+                rows.Add(BuildServiceItem(key, info, platform, data));
             }
         }
         menu.AddRange(rows);
@@ -276,14 +276,18 @@ public sealed class ServiceTrayMenuBuilder
     private static ServiceMenuItem BuildServiceItem(
         string serviceName,
         ServiceInfo info,
-        ServicePlatform platform)
+        ServicePlatform platform,
+        ServiceStoreData? data = null)
     {
+        var label = data is not null
+            ? data.GetDisplayLabel(serviceName, info.DisplayName)
+            : (string.IsNullOrWhiteSpace(info.DisplayName) ? serviceName : info.DisplayName);
         var item = new ServiceMenuItem
         {
             Kind = ServiceMenuItemKind.ServiceSubmenu,
             Target = ServiceMenuItemTarget.Service,
             TargetName = serviceName,
-            Text = string.IsNullOrWhiteSpace(info.DisplayName) ? serviceName : info.DisplayName,
+            Text = label,
             StatusColorHex = ServiceStatusHex(info.Status),
             StatusText = LocalizationManager.T(ServiceStatusTextKey(info.Status))
         };
@@ -345,7 +349,7 @@ public sealed class ServiceTrayMenuBuilder
         // Затем разделитель и все элементы группы ниже — как в общем списке.
         item.Children.Add(Separator());
         foreach (var memberName in visibleMembers)
-            item.Children.Add(BuildServiceItem(memberName, InfoOf(statuses, memberName), platform));
+            item.Children.Add(BuildServiceItem(memberName, InfoOf(statuses, memberName), platform, data));
 
         return item;
     }

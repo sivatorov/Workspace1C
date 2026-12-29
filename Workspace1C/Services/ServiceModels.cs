@@ -273,6 +273,42 @@ public sealed class ServiceStoreData
     public Dictionary<string, List<string>> Dependencies { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
+    /// Пользовательские псевдонимы служб (issue #241): ключ — системное имя службы,
+    /// значение — короткое отображаемое имя для списка служб и меню трея/главного окна.
+    /// </summary>
+    public Dictionary<string, string> Aliases { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Возвращает заданный пользователем псевдоним службы или пустую строку.</summary>
+    public string GetAlias(string serviceName)
+    {
+        if (string.IsNullOrWhiteSpace(serviceName) || Aliases is null)
+            return string.Empty;
+        if (Aliases.TryGetValue(serviceName, out var alias) && !string.IsNullOrWhiteSpace(alias))
+            return alias.Trim();
+        foreach (var pair in Aliases)
+        {
+            if (string.Equals(pair.Key, serviceName, StringComparison.OrdinalIgnoreCase)
+                && !string.IsNullOrWhiteSpace(pair.Value))
+                return pair.Value.Trim();
+        }
+        return string.Empty;
+    }
+
+    /// <summary>
+    /// Возвращает отображаемое имя службы: пользовательский псевдоним (если задан),
+    /// иначе <paramref name="fallbackDisplayName"/>, иначе <paramref name="serviceName"/>.
+    /// </summary>
+    public string GetDisplayLabel(string serviceName, string? fallbackDisplayName = null)
+    {
+        var alias = GetAlias(serviceName);
+        if (alias.Length > 0)
+            return alias;
+        if (!string.IsNullOrWhiteSpace(fallbackDisplayName))
+            return fallbackDisplayName.Trim();
+        return serviceName ?? string.Empty;
+    }
+
+    /// <summary>
     /// Возвращает список прямых зависимостей службы (сравнение имени без учёта регистра).
     /// Если зависимостей нет — пустой список.
     /// </summary>
@@ -364,6 +400,28 @@ public sealed class ServiceStoreData
         // удаление пустых/самозависимостей/дубликатов/отсутствующих служб; пустые списки
         // не хранятся.
         result.Dependencies = NormalizeDependencies(source.Dependencies, allServices);
+        result.Aliases = NormalizeAliases(source.Aliases, allServices);
+        return result;
+    }
+
+    private static Dictionary<string, string> NormalizeAliases(
+        Dictionary<string, string>? raw,
+        List<string> knownServices)
+    {
+        var result = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        if (raw is null || raw.Count == 0)
+            return result;
+        var known = new HashSet<string>(knownServices, StringComparer.OrdinalIgnoreCase);
+        foreach (var pair in raw)
+        {
+            var key = (pair.Key ?? string.Empty).Trim();
+            var val = (pair.Value ?? string.Empty).Trim();
+            if (key.Length == 0 || val.Length == 0)
+                continue;
+            if (known.Count > 0 && !known.Contains(key))
+                continue;
+            result[key] = val;
+        }
         return result;
     }
 

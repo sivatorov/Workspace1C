@@ -41,13 +41,26 @@
             </Button>
         </StackPanel>
 
-        <!-- Имя редактируемой службы и пояснение (issue #221). -->
+        <!-- Имя редактируемой службы, псевдоним (issue #241) и пояснение (issue #221). -->
         <StackPanel DockPanel.Dock="Top" Margin="0,0,0,12">
-            <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+            <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
                 <TextBlock Text="{loc:Loc Services.Dependencies.ServiceLabel}" Margin="0,0,6,0"
                            Foreground="{DynamicResource TextSecondaryBrush}"/>
                 <TextBlock Text="{Binding DisplayName}" FontWeight="SemiBold"/>
             </StackPanel>
+            <Grid Margin="0,0,0,6">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <TextBlock Grid.Column="0" Text="{loc:Loc Services.Dependencies.AliasLabel}"
+                           Foreground="{DynamicResource TextSecondaryBrush}"
+                           VerticalAlignment="Center" Margin="0,0,8,0"/>
+                <TextBox Grid.Column="1" Text="{Binding Alias, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                         Style="{StaticResource ModernTextBox}"
+                         ToolTip="{loc:Loc Services.Dependencies.AliasPlaceholder}"
+                         Height="30" VerticalContentAlignment="Center"/>
+            </Grid>
             <TextBlock Text="{loc:Loc Services.Dependencies.Hint}" FontSize="12"
                        Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap"/>
         </StackPanel>

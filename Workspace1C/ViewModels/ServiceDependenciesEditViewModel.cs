@@ -22,6 +22,7 @@ public sealed class ServiceDependenciesEditViewModel : ViewModelBase
 {
     private string? _selectedAvailable;
     private string? _selectedDependency;
+    private string _alias = string.Empty;
 
     private RelayCommand? _moveLeftCommand;
     private RelayCommand? _moveRightCommand;
@@ -40,10 +41,12 @@ public sealed class ServiceDependenciesEditViewModel : ViewModelBase
         string? displayName,
         IReadOnlyList<string>? currentDependencies,
         IReadOnlyList<string>? allServices,
-        IReadOnlyDictionary<string, List<string>>? allDependencies = null)
+        IReadOnlyDictionary<string, List<string>>? allDependencies = null,
+        string? currentAlias = null)
     {
         ServiceName = (serviceName ?? string.Empty).Trim();
         DisplayName = string.IsNullOrWhiteSpace(displayName) ? ServiceName : displayName.Trim();
+        _alias = (currentAlias ?? string.Empty).Trim();
 
         // Текущие прямые зависимости службы (с сохранением порядка, без дубликатов и самозависимости).
         var seenDeps = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -77,6 +80,13 @@ public sealed class ServiceDependenciesEditViewModel : ViewModelBase
 
     /// <summary>Отображаемое имя редактируемой службы.</summary>
     public string DisplayName { get; }
+
+    /// <summary>Пользовательский псевдоним службы (issue #241; пусто — использовать системное имя).</summary>
+    public string Alias
+    {
+        get => _alias;
+        set => SetProperty(ref _alias, value ?? string.Empty);
+    }
 
     /// <summary>Выбранные зависимости службы (порядок запуска задаёт пользователь) — левый список.</summary>
     public ObservableCollection<string> Dependencies { get; } = new();

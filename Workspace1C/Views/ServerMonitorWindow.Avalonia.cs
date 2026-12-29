@@ -1582,6 +1582,16 @@ namespace Workspace1C
             string text, string icon, System.Action onClick, bool red = false)
         {
             var redBrush = Themes.ThemeBrushes.Get("ErrorBrush", "#DC2626");
+            var label = new TextBlock
+            {
+                Text = text,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            if (red)
+                label.Foreground = redBrush;
+            else
+                ThemeBrushes.Bind(label, TextBlock.ForegroundProperty, "TextPrimaryBrush");
+
             var button = new Button
             {
                 Content = new StackPanel
@@ -1591,12 +1601,7 @@ namespace Workspace1C
                     Children =
                     {
                         BuildIconOrGlyph(icon, UiMetrics.IconControl, red ? redBrush : null),
-                        new TextBlock
-                        {
-                            Text = text,
-                            VerticalAlignment = VerticalAlignment.Center,
-                            Foreground = red ? redBrush : null
-                        }
+                        label
                     }
                 },
                 Padding = new Thickness(12, 5)

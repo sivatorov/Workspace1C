@@ -594,10 +594,17 @@ namespace Workspace1C
                 return;
             var targetWidth = ComputeGridColumnsTotalWidth(grid);
             var isEmpty = grid.Items.Count == 0;
-            // Issue #217: не меняем CanContentScroll и не задаём явную Width на ItemsPresenter,
-            // чтобы не ломать синхронизацию горизонтального смещения заголовка первой колонки
-            // при перетаскивании границ других колонок.
+            // Issue #217: при пустом DataGrid (Items.Count == 0) стандартный DataGridRowsPresenter
+            // при CanContentScroll=True возвращает ExtentWidth=0 и скрывает горизонтальный скроллбар.
+            // Включаем физический скролл (CanContentScroll=False) ТОЛЬКО для пустой таблицы, чтобы
+            // DG_ScrollViewer брал ExtentWidth из ItemsPresenter.MinWidth и показывал рабочий скроллбар;
+            // при появлении строк возвращаем CanContentScroll=True для штатной виртуализации.
             var changed = false;
+            if (scrollViewer.CanContentScroll == isEmpty)
+            {
+                scrollViewer.CanContentScroll = !isEmpty;
+                changed = true;
+            }
             if (!double.IsNaN(itemsPresenter.Width))
             {
                 itemsPresenter.Width = double.NaN;
@@ -615,7 +622,10 @@ namespace Workspace1C
                 changed = true;
             }
             if (changed)
+            {
                 itemsPresenter.InvalidateMeasure();
+                scrollViewer.InvalidateMeasure();
+            }
         }
 
         /// <summary>

@@ -3049,6 +3049,8 @@
     "Services.Dependencies.MenuItem": "Зависимости…",
     "Services.Dependencies.Title": "Зависимости службы",
     "Services.Dependencies.ServiceLabel": "Служба:",
+    "Services.Dependencies.AliasLabel": "Псевдоним:",
+    "Services.Dependencies.AliasPlaceholder": "Короткое имя для списка и меню (необязательно)",
     "Services.Dependencies.ListHeader": "Зависит от служб (порядок запуска)",
     "Services.Dependencies.AvailableHeader": "Доступные службы",
     "Services.Dependencies.Hint": "При запуске сначала запустятся указанные службы; при остановке — сначала зависящие от этой.",

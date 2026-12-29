@@ -181,16 +181,28 @@ namespace Workspace1C
                 return;
 
             _tree.SelectedItem = target;
-            // Issue #243: прокручиваем непосредственно по смещению ScrollViewer так, чтобы
-            // заголовок целевой группы оказался в видимой зоне строго под родительскими
-            // закреплёнными заголовками (tvi.BringIntoView() оставлял папку выше вьюпорта).
+            // Issue #243: сразу убираем закреплённую плашку самой целевой группы (и дочерних),
+            // чтобы реальный заголовок папки стал видим и доступен для сворачивания/правки.
+            if (_stickyGroupHeadersPanel is not null)
+            {
+                while (_stickyGroupHeadersPanel.Children.Count > depth)
+                    _stickyGroupHeadersPanel.Children.RemoveAt(_stickyGroupHeadersPanel.Children.Count - 1);
+                if (depth == 0)
+                    _stickyGroupHeadersPanel.IsVisible = false;
+                _lastStickyChain = depth > 0 && _lastStickyChain.Count >= depth
+                    ? _lastStickyChain.Take(depth).ToList()
+                    : Array.Empty<GroupNodeViewModel>();
+            }
+
+            // Прокручиваем непосредственно по смещению ScrollViewer так, чтобы заголовок целевой
+            // группы оказался в видимой зоне строго под родительскими закреплёнными заголовками.
             var scroll = _tree.GetVisualDescendants().OfType<ScrollViewer>().FirstOrDefault();
             var topLeft = tvi.TranslatePoint(new Point(0, 0), _tree);
             if (scroll is not null && topLeft is not null)
             {
                 var compact = _vm?.CompactMode == true;
                 var parentStickyH = depth * (compact ? 24.0 : 30.0);
-                var targetY = Math.Max(0, scroll.Offset.Y + topLeft.Value.Y - parentStickyH);
+                var targetY = Math.Max(0, scroll.Offset.Y + topLeft.Value.Y - parentStickyH - 2.0);
                 scroll.Offset = new Vector(scroll.Offset.X, targetY);
                 Dispatcher.UIThread.Post(RefreshStickyGroupHeaders, DispatcherPriority.Loaded);
             }

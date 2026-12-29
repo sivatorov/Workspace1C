@@ -541,7 +541,10 @@ namespace Workspace1C
                 case ServiceMenuItemKind.Settings:
                 {
                     // «Настроить…» — окно «Управление службами» (требование 7OH).
-                    var settings = new NativeMenuItem(item.Text);
+                    var settings = new NativeMenuItem(item.Text)
+                    {
+                        Icon = TrayMenuIconFactory.ForSettings()
+                    };
                     settings.Click += (_, _) => _vm?.ShowServicesCommand.Execute(null);
                     owner.Add(settings);
                     break;
@@ -551,14 +554,17 @@ namespace Workspace1C
                 case ServiceMenuItemKind.GroupSubmenu:
                 case ServiceMenuItemKind.AllServicesSubmenu:
                 {
-                    // NativeMenuItem не имеет иконок-цветов: для ГРУППЫ статус
-                    // добавляется в подпись — «Имя группы (Частично)» (допустимое
-                    // решение для Avalonia; статус из ServiceGroupStatusResolver).
+                    // Issue #241: цветная иконка статуса службы/группы в нативном меню трея Linux.
                     var text = item.Kind == ServiceMenuItemKind.GroupSubmenu
                               && !string.IsNullOrEmpty(item.StatusText)
                         ? $"{item.Text} ({item.StatusText})"
                         : item.Text;
                     var node = new NativeMenuItem(text);
+                    if (item.Kind is ServiceMenuItemKind.ServiceSubmenu or ServiceMenuItemKind.GroupSubmenu
+                        && !string.IsNullOrEmpty(item.StatusColorHex))
+                    {
+                        node.Icon = TrayMenuIconFactory.ForStatusHex(item.StatusColorHex);
+                    }
                     var submenu = new NativeMenu();
                     foreach (var child in item.Children)
                         AppendNativeServiceItem(child, submenu);
@@ -571,8 +577,12 @@ namespace Workspace1C
                 case ServiceMenuItemKind.GroupCommand:
                 case ServiceMenuItemKind.AllServicesCommand:
                 {
-                    var command = new NativeMenuItem(item.Text) { IsEnabled = item.IsEnabled };
                     var action = item.Action ?? ServiceAction.Start;
+                    var command = new NativeMenuItem(item.Text)
+                    {
+                        IsEnabled = item.IsEnabled,
+                        Icon = TrayMenuIconFactory.ForAction(action)
+                    };
                     var target = item.Target;
                     var targetName = item.TargetName;
                     var names = item.ServiceNames.ToList();

@@ -171,7 +171,21 @@ namespace Workspace1C
             // Высота родительских закреплённых заголовков, которые останутся над целевой группой.
             var parentStickyH = depth * (compact ? 24.0 : 30.0);
 
-            // Issue #243: 1) если группа ушла из виртуализации (далеко выше на >1 страницы),
+            // Issue #243: сразу убираем закреплённую плашку самой целевой группы (и дочерних),
+            // оставляя только родительские группы (< depth), чтобы реальный заголовок целевой
+            // группы оказался полностью видим и доступен для редактирования/сворачивания.
+            if (StickyGroupHeadersPanel is not null)
+            {
+                while (StickyGroupHeadersPanel.Children.Count > depth)
+                    StickyGroupHeadersPanel.Children.RemoveAt(StickyGroupHeadersPanel.Children.Count - 1);
+                if (depth == 0)
+                    StickyGroupHeadersPanel.Visibility = Visibility.Collapsed;
+                _lastStickyChain = depth > 0 && _lastStickyChain.Count >= depth
+                    ? System.Linq.Enumerable.ToList(System.Linq.Enumerable.Take(_lastStickyChain, depth))
+                    : Array.Empty<GroupNodeViewModel>();
+            }
+
+            // 1) Если группа ушла из виртуализации (далеко выше на >1 страницы),
             // сначала прокручиваем к расчётной позиции по индексу видимых строк, чтобы
             // VirtualizingStackPanel материализовал её контейнер.
             var tvi = FindTreeViewItemByData(MainTree, target);
@@ -183,13 +197,13 @@ namespace Workspace1C
                     if (flatIndex >= 0)
                     {
                         var estRowH = compact ? 25.0 : 35.0;
-                        scroll.ScrollToVerticalOffset(Math.Max(0, flatIndex * estRowH - parentStickyH));
+                        scroll.ScrollToVerticalOffset(Math.Max(0, flatIndex * estRowH - parentStickyH - 2.0));
                     }
                 }
                 else
                 {
                     var topY = tvi.TranslatePoint(new Point(0, 0), MainTree).Y;
-                    scroll.ScrollToVerticalOffset(Math.Max(0, scroll.VerticalOffset + topY - parentStickyH));
+                    scroll.ScrollToVerticalOffset(Math.Max(0, scroll.VerticalOffset + topY - parentStickyH - 2.0));
                 }
             }
 
@@ -204,15 +218,17 @@ namespace Workspace1C
                     if (scroll is not null)
                     {
                         var topY = realized.TranslatePoint(new Point(0, 0), MainTree).Y;
-                        if (Math.Abs(topY - parentStickyH) > 2.0)
-                            scroll.ScrollToVerticalOffset(Math.Max(0, scroll.VerticalOffset + topY - parentStickyH));
+                        var desiredY = parentStickyH + 2.0;
+                        if (Math.Abs(topY - desiredY) > 1.5)
+                            scroll.ScrollToVerticalOffset(Math.Max(0, scroll.VerticalOffset + topY - desiredY));
                     }
                     else
                     {
                         realized.BringIntoView();
                     }
                 }
-                RefreshStickyGroupHeaders();
+                Dispatcher.BeginInvoke(new Action(RefreshStickyGroupHeaders),
+                    System.Windows.Threading.DispatcherPriority.Loaded);
             }), System.Windows.Threading.DispatcherPriority.Loaded);
         }
 

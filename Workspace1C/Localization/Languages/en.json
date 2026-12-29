@@ -3049,6 +3049,8 @@
     "Services.Dependencies.MenuItem": "Dependencies…",
     "Services.Dependencies.Title": "Service dependencies",
     "Services.Dependencies.ServiceLabel": "Service:",
+    "Services.Dependencies.AliasLabel": "Alias:",
+    "Services.Dependencies.AliasPlaceholder": "Short name for list and menu (optional)",
     "Services.Dependencies.ListHeader": "Depends on services (start order)",
     "Services.Dependencies.AvailableHeader": "Available services",
     "Services.Dependencies.Hint": "On start, listed dependencies start first; on stop, dependent services stop first.",
