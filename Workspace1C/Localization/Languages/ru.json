@@ -563,6 +563,8 @@
     "Column.FavoriteSlot.CellTooltip": "Нажмите, чтобы назначить или снять закладку (1–9)",
     "Column.FavoriteSlot.Clear": "Снять закладку",
     "Column.FavoriteSlot.SlotPrefix": "Закладка ",
+    "Main.ClearAllBookmarks": "Очистить закладки",
+    "Common.Empty": "пусто",
     "Column.HideColumn": "Скрыть колонку",
     "Settings.Columns.OpenSettings": "Открыть настройки колонок",
     "Main.ColumnNameTooltip": "Название и версия конфигурации 1С",

@@ -556,6 +556,7 @@ namespace Workspace1C
             {
                 _gridLinesRefreshQueued = false;
                 RefreshGridLines();
+                RefreshStickyGroupHeaders();
             }), System.Windows.Threading.DispatcherPriority.Loaded);
         }
 

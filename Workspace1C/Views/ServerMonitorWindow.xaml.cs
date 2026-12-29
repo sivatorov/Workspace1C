@@ -595,14 +595,21 @@ namespace Workspace1C
             var targetWidth = ComputeGridColumnsTotalWidth(grid);
             var isEmpty = grid.Items.Count == 0;
             // Issue #217: при пустом DataGrid (Items.Count == 0) стандартный DataGridRowsPresenter
-            // при CanContentScroll=True возвращает ExtentWidth=0 и скрывает горизонтальный скроллбар.
-            // Включаем физический скролл (CanContentScroll=False) ТОЛЬКО для пустой таблицы, чтобы
-            // DG_ScrollViewer брал ExtentWidth из ItemsPresenter.MinWidth и показывал рабочий скроллбар;
-            // при появлении строк возвращаем CanContentScroll=True для штатной виртуализации.
+            // возвращает DesiredSize=(0,0) и ExtentWidth=0, из-за чего DG_ScrollViewer скрывает
+            // горизонтальный скроллбар. Переводим ScrollViewer.CanContentScroll в false на самом
+            // DataGrid И задаём MinWidth непосредственно на DataGridRowsPresenter (а не только на
+            // ItemsPresenter), чтобы ScrollContentPresenter гарантированно видел полную ширину
+            // колонок и показывал рабочий горизонтальный скроллбар даже без строк.
             var changed = false;
-            if (scrollViewer.CanContentScroll == isEmpty)
+            var desiredCanContentScroll = !isEmpty;
+            if (ScrollViewer.GetCanContentScroll(grid) != desiredCanContentScroll)
             {
-                scrollViewer.CanContentScroll = !isEmpty;
+                ScrollViewer.SetCanContentScroll(grid, desiredCanContentScroll);
+                changed = true;
+            }
+            if (scrollViewer.CanContentScroll != desiredCanContentScroll)
+            {
+                scrollViewer.CanContentScroll = desiredCanContentScroll;
                 changed = true;
             }
             if (!double.IsNaN(itemsPresenter.Width))
@@ -620,6 +627,23 @@ namespace Workspace1C
             {
                 itemsPresenter.MinHeight = targetMinHeight;
                 changed = true;
+            }
+            var rowsPresenter = FindVisualChild<System.Windows.Controls.Primitives.DataGridRowsPresenter>(scrollViewer);
+            if (rowsPresenter is not null)
+            {
+                var targetRowsMinW = isEmpty ? targetWidth : 0.0;
+                if (Math.Abs(rowsPresenter.MinWidth - targetRowsMinW) > 0.5)
+                {
+                    rowsPresenter.MinWidth = targetRowsMinW;
+                    changed = true;
+                }
+                if (Math.Abs(rowsPresenter.MinHeight - targetMinHeight) > 0.1)
+                {
+                    rowsPresenter.MinHeight = targetMinHeight;
+                    changed = true;
+                }
+                if (changed)
+                    rowsPresenter.InvalidateMeasure();
             }
             if (changed)
             {

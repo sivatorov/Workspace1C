@@ -563,6 +563,8 @@
     "Column.FavoriteSlot.CellTooltip": "Click to assign or clear bookmark slot (1–9)",
     "Column.FavoriteSlot.Clear": "Clear bookmark",
     "Column.FavoriteSlot.SlotPrefix": "Bookmark ",
+    "Main.ClearAllBookmarks": "Clear bookmarks",
+    "Common.Empty": "empty",
     "Column.HideColumn": "Hide column",
     "Settings.Columns.OpenSettings": "Open column settings",
     "Main.ColumnNameTooltip": "Name and version of the 1C configuration",

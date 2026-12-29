@@ -80,26 +80,66 @@ namespace Workspace1C
             if (MainTree is null || MainTree.ActualWidth <= 0 || MainTree.ActualHeight <= 0)
                 return null;
 
-            var hitPoint = new Point(Math.Min(120.0, MainTree.ActualWidth * 0.25), Math.Min(probeY, MainTree.ActualHeight - 2.0));
-            DependencyObject? hit = null;
-            VisualTreeHelper.HitTest(
-                MainTree,
-                null,
-                result =>
-                {
-                    hit = result.VisualHit;
-                    return HitTestResultBehavior.Stop;
-                },
-                new PointHitTestParameters(hitPoint));
+            // Issue #243: вместо хрупкого 1px HitTest (который промахивался в зазоры между
+            // строками или пустой фон справа от короткого имени и заставлял плашку пропадать)
+            // обходим реализованные TreeViewItem напрямую по их координатам Y в MainTree.
+            var compact = _viewModel?.CompactMode == true;
+            var groupHeaderH = compact ? 26.0 : 34.0;
+            object? crossing = null;
+            object? nearestBelow = null;
+            var bestBelowDist = double.MaxValue;
 
-            var current = hit;
-            while (current is not null && !ReferenceEquals(current, MainTree))
+            CollectTopVisibleCandidate(MainTree, probeY, groupHeaderH, ref crossing, ref nearestBelow, ref bestBelowDist);
+            return crossing ?? nearestBelow;
+        }
+
+        private void CollectTopVisibleCandidate(
+            DependencyObject parent,
+            double probeY,
+            double groupHeaderH,
+            ref object? crossing,
+            ref object? nearestBelow,
+            ref double bestBelowDist)
+        {
+            if (crossing is not null)
+                return;
+
+            var count = VisualTreeHelper.GetChildrenCount(parent);
+            for (var i = 0; i < count; i++)
             {
-                if (current is TreeViewItem tvi && tvi.DataContext is not null)
-                    return tvi.DataContext;
-                current = VisualTreeHelper.GetParent(current);
+                if (crossing is not null)
+                    return;
+
+                var child = VisualTreeHelper.GetChild(parent, i);
+                if (child is TreeViewItem tvi && tvi.IsVisible && tvi.ActualHeight > 0 && tvi.DataContext is not null)
+                {
+                    var topY = tvi.TranslatePoint(new Point(0, 0), MainTree).Y;
+                    var isGroup = tvi.DataContext is GroupNodeViewModel;
+                    var rowH = isGroup ? groupHeaderH : Math.Max(20.0, tvi.ActualHeight);
+
+                    // Если заголовок группы или строка базы пересекают probeY — это точный верхний элемент.
+                    if (topY <= probeY && topY + rowH >= probeY)
+                    {
+                        crossing = tvi.DataContext;
+                        return;
+                    }
+
+                    // Если элемент чуть ниже probeY (например, probeY попал в 1–2px зазор между строками) —
+                    // запоминаем ближайший видимый элемент ниже.
+                    if (topY > probeY && topY - probeY < bestBelowDist)
+                    {
+                        bestBelowDist = topY - probeY;
+                        nearestBelow = tvi.DataContext;
+                    }
+
+                    // Если это развёрнутая группа, чьи дети могут пересекать probeY — спускаемся внутрь.
+                    if (isGroup && tvi.IsExpanded && topY + tvi.ActualHeight >= probeY)
+                        CollectTopVisibleCandidate(tvi, probeY, groupHeaderH, ref crossing, ref nearestBelow, ref bestBelowDist);
+                    continue;
+                }
+
+                CollectTopVisibleCandidate(child, probeY, groupHeaderH, ref crossing, ref nearestBelow, ref bestBelowDist);
             }
-            return null;
         }
 
         private Border BuildStickyGroupHeaderBar(GroupNodeViewModel group, int depth, bool compact)
