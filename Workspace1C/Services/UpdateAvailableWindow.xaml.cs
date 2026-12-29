@@ -713,6 +713,7 @@ public partial class UpdateAvailableWindow : Window
     /// <summary>Показывает финальный этап с текстом и кнопкой «Закрыть».</summary>
     private void ShowDonePhase(string text)
     {
+        OfferPanel.Visibility = Visibility.Collapsed;
         RestartPanel.Visibility = Visibility.Collapsed;
         ProgressPanel.Visibility = Visibility.Collapsed;
         DonePanel.Visibility = Visibility.Visible;
@@ -833,6 +834,8 @@ public partial class UpdateAvailableWindow : Window
         var wantLite = VariantLiteRadio.IsChecked == true;
         _release.SelectVariant(wantLite);
         UpdateVariantDotNetHint(wantLite);
+        if (IsLoaded)
+            RefreshWindowSize();
     }
 
     private void UpdateVariantDotNetHint(bool wantLite)

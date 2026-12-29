@@ -154,25 +154,27 @@
                          StackPanel — при узкой ширине кнопки переносятся, а не
                          обрезаются справа. -->
 
-                </StackPanel>
-
-                <!-- Переключатель варианта загрузки (Полная / Облегчённая Lite) -->
-                <StackPanel x:Name="VariantSelectorPanel" Orientation="Vertical" Margin="0,10,0,0" Visibility="Collapsed">
-                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                        <TextBlock Text="{loc:Loc Update.Variant.SwitchHint}" FontSize="12"
-                                   Foreground="{DynamicResource TextSecondaryBrush}"
-                                   VerticalAlignment="Center" Margin="0,0,10,0"/>
-                        <RadioButton x:Name="VariantFullRadio" GroupName="UpdateAssetVariant"
-                                     Margin="0,0,12,0" VerticalAlignment="Center"
-                                     Foreground="{DynamicResource TextPrimaryBrush}" FontSize="12"
-                                     Checked="OnVariantSelectionChanged"/>
-                        <RadioButton x:Name="VariantLiteRadio" GroupName="UpdateAssetVariant"
-                                     VerticalAlignment="Center"
-                                     Foreground="{DynamicResource TextPrimaryBrush}" FontSize="12"
-                                     Checked="OnVariantSelectionChanged"/>
+                    <!-- Переключатель варианта загрузки (Полная / Облегчённая Lite) —
+                         внутри OfferPanel, чтобы скрываться при переходе к загрузке,
+                         перезапуску, завершению или ошибке (issue #246). -->
+                    <StackPanel x:Name="VariantSelectorPanel" Orientation="Vertical" Margin="0,12,0,0" Visibility="Collapsed">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <TextBlock Text="{loc:Loc Update.Variant.SwitchHint}" FontSize="12"
+                                       Foreground="{DynamicResource TextSecondaryBrush}"
+                                       VerticalAlignment="Center" Margin="0,0,10,0"/>
+                            <RadioButton x:Name="VariantFullRadio" GroupName="UpdateAssetVariant"
+                                         Margin="0,0,12,0" VerticalAlignment="Center"
+                                         Foreground="{DynamicResource TextPrimaryBrush}" FontSize="12"
+                                         Checked="OnVariantSelectionChanged"/>
+                            <RadioButton x:Name="VariantLiteRadio" GroupName="UpdateAssetVariant"
+                                         VerticalAlignment="Center"
+                                         Foreground="{DynamicResource TextPrimaryBrush}" FontSize="12"
+                                         Checked="OnVariantSelectionChanged"/>
+                        </StackPanel>
+                        <TextBlock x:Name="VariantDotNetHintText" FontSize="11" Margin="0,4,0,0"
+                                   TextWrapping="Wrap" Visibility="Collapsed"/>
                     </StackPanel>
-                    <TextBlock x:Name="VariantDotNetHintText" FontSize="11" Margin="0,4,0,0"
-                               TextWrapping="Wrap" Visibility="Collapsed"/>
+
                 </StackPanel>
 
                 <!-- Этап 2: скачивание -->
