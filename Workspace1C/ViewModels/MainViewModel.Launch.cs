@@ -701,6 +701,8 @@ public partial class MainViewModel : ViewModelBase
         s.ShowTagFilterPanel = _showTagFilterPanel;
         s.ShowBaseIcons = _showBaseIcons;
         s.StickyGroupHeaders = _stickyGroupHeaders;
+        s.ShowFavoriteSlotColumn = _showFavoriteSlotColumn;
+        s.FavoriteSlotColumnWidth = _favoriteSlotColumnWidth;
         s.ConfigurationIconRules = _configurationIconRules
             .Select(r => new ConfigurationIconRule { Pattern = r.Pattern, Icon = r.Icon, Color = r.Color })
             .ToList();

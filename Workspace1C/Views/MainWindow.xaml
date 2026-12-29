@@ -1205,6 +1205,16 @@
                                             </MultiBinding>
                                         </ColumnDefinition.Width>
                                     </ColumnDefinition>
+                                    <!-- Колонка «Закладка» (номер слота 1–9, issue #228) -->
+                                    <ColumnDefinition x:Name="FavoriteSlotColumn"
+                                                      MinWidth="{Binding DataContext.ShowFavoriteSlotColumn, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource ColumnMinWidth}, ConverterParameter=FavoriteSlot}">
+                                        <ColumnDefinition.Width>
+                                            <MultiBinding Converter="{StaticResource ColumnVis}" ConverterParameter="42">
+                                                <Binding Path="DataContext.ShowFavoriteSlotColumn" RelativeSource="{RelativeSource AncestorType=Window}"/>
+                                                <Binding Path="DataContext.FavoriteSlotColumnWidth" RelativeSource="{RelativeSource AncestorType=Window}"/>
+                                            </MultiBinding>
+                                        </ColumnDefinition.Width>
+                                    </ColumnDefinition>
                                 </Grid.ColumnDefinitions>
 
                                 <!-- Ведущие колонки (0-3) больше не содержат элементов управления:
@@ -1433,6 +1443,21 @@
                                                Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center"
                                                TextWrapping="Wrap" TextTrimming="CharacterEllipsis" Margin="4,0,0,0"/>
                                 </Grid>
+                                <!-- Заголовок колонки «Закладка» (issue #228): клик открывает меню закладок 1–9 -->
+                                <Grid Grid.Column="15" Margin="4,0,4,0" Background="Transparent" Cursor="Hand"
+                                      ToolTip="{loc:Loc Column.FavoriteSlot.Tooltip}"
+                                      MouseLeftButtonUp="OnFavoriteSlotHeader_Click"
+                                      Visibility="{Binding DataContext.ShowFavoriteSlotColumn, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BoolToVis}}">
+                                    <Grid.ContextMenu>
+                                        <ContextMenu Style="{DynamicResource ModernContextMenu}">
+                                            <MenuItem Header="{loc:Loc Column.HideColumn}" Tag="FavoriteSlot" Click="OnColumnHeaderContextMenu_Hide" Style="{DynamicResource ModernMenuItem}"/>
+                                            <MenuItem Header="{loc:Loc Settings.Columns.OpenSettings}" Click="OnColumnHeaderContextMenu_OpenSettings" Style="{DynamicResource ModernMenuItem}"/>
+                                        </ContextMenu>
+                                    </Grid.ContextMenu>
+                                    <materialDesign:PackIcon Kind="Bookmark" Width="15" Height="15"
+                                                             Foreground="{DynamicResource AccentBrush}"
+                                                             HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                </Grid>
 
                                 <!-- Современные разделители колонок: тонкая линия + широкая зона захвата -->
                                 <Border x:Name="NameSplitter" Grid.Column="4"
@@ -1558,6 +1583,18 @@
                                         Panel.ZIndex="1" Background="Transparent" Cursor="SizeWE"
                                         ToolTip="{loc:Loc Main.ResizeColumnTooltip}"
                                         Visibility="{Binding DataContext.ShowConfigurationVersionColumn, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BoolToVis}}"
+                                        MouseLeftButtonDown="OnColumnResize_MouseDown"
+                                        MouseMove="OnColumnResize_MouseMove"
+                                        MouseLeftButtonUp="OnColumnResize_MouseUp">
+                                    <Border Width="1" HorizontalAlignment="Center"
+                                            Background="{DynamicResource BorderBrushColor}" Opacity="0.55"
+                                            Margin="0,2,0,4"/>
+                                </Border>
+                                <Border x:Name="FavoriteSlotSplitter" Grid.Column="15"
+                                        HorizontalAlignment="Right" VerticalAlignment="Stretch" Width="8"
+                                        Panel.ZIndex="1" Background="Transparent" Cursor="SizeWE"
+                                        ToolTip="{loc:Loc Main.ResizeColumnTooltip}"
+                                        Visibility="{Binding DataContext.ShowFavoriteSlotColumn, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BoolToVis}}"
                                         MouseLeftButtonDown="OnColumnResize_MouseDown"
                                         MouseMove="OnColumnResize_MouseMove"
                                         MouseLeftButtonUp="OnColumnResize_MouseUp">
@@ -1878,6 +1915,14 @@
                                                     <MultiBinding Converter="{StaticResource ColumnVis}" ConverterParameter="100">
                                                         <Binding Path="DataContext.ShowConfigurationVersionColumn" RelativeSource="{RelativeSource AncestorType=Window}"/>
                                                         <Binding Path="DataContext.ConfigurationVersionColumnWidth" RelativeSource="{RelativeSource AncestorType=Window}"/>
+                                                    </MultiBinding>
+                                                </ColumnDefinition.Width>
+                                            </ColumnDefinition>
+                                            <ColumnDefinition MinWidth="{Binding DataContext.ShowFavoriteSlotColumn, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource ColumnMinWidth}, ConverterParameter=FavoriteSlot}">
+                                                <ColumnDefinition.Width>
+                                                    <MultiBinding Converter="{StaticResource ColumnVis}" ConverterParameter="42">
+                                                        <Binding Path="DataContext.ShowFavoriteSlotColumn" RelativeSource="{RelativeSource AncestorType=Window}"/>
+                                                        <Binding Path="DataContext.FavoriteSlotColumnWidth" RelativeSource="{RelativeSource AncestorType=Window}"/>
                                                     </MultiBinding>
                                                 </ColumnDefinition.Width>
                                             </ColumnDefinition>
@@ -2208,6 +2253,15 @@
                                                     </MultiBinding>
                                                 </ColumnDefinition.Width>
                                             </ColumnDefinition>
+                                            <!-- Колонка «Закладка» (номер слота 1–9, issue #228) -->
+                                            <ColumnDefinition MinWidth="{Binding DataContext.ShowFavoriteSlotColumn, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource ColumnMinWidth}, ConverterParameter=FavoriteSlot}">
+                                                <ColumnDefinition.Width>
+                                                    <MultiBinding Converter="{StaticResource ColumnVis}" ConverterParameter="42">
+                                                        <Binding Path="DataContext.ShowFavoriteSlotColumn" RelativeSource="{RelativeSource AncestorType=Window}"/>
+                                                        <Binding Path="DataContext.FavoriteSlotColumnWidth" RelativeSource="{RelativeSource AncestorType=Window}"/>
+                                                    </MultiBinding>
+                                                </ColumnDefinition.Width>
+                                            </ColumnDefinition>
                                         </Grid.ColumnDefinitions>
                                         <Grid.RowDefinitions>
                                             <RowDefinition Height="Auto"/>
@@ -2279,6 +2333,9 @@
                                                                         <Setter Property="Visibility" Value="Visible"/>
                                                                     </DataTrigger>
                                                                     <DataTrigger Binding="{Binding FavoriteHotkeyNumber}" Value="0">
+                                                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                                                    </DataTrigger>
+                                                                    <DataTrigger Binding="{Binding DataContext.ShowFavoriteSlotColumn, RelativeSource={RelativeSource AncestorType=Window}}" Value="True">
                                                                         <Setter Property="Visibility" Value="Collapsed"/>
                                                                     </DataTrigger>
                                                                 </Style.Triggers>
@@ -2414,6 +2471,9 @@
                                                                 <Setter Property="Visibility" Value="Visible"/>
                                                             </DataTrigger>
                                                             <DataTrigger Binding="{Binding FavoriteHotkeyNumber}" Value="0">
+                                                                <Setter Property="Visibility" Value="Collapsed"/>
+                                                            </DataTrigger>
+                                                            <DataTrigger Binding="{Binding DataContext.ShowFavoriteSlotColumn, RelativeSource={RelativeSource AncestorType=Window}}" Value="True">
                                                                 <Setter Property="Visibility" Value="Collapsed"/>
                                                             </DataTrigger>
                                                         </Style.Triggers>
@@ -2626,6 +2686,33 @@
                                             <TextBlock Text="{Binding ConfigurationVersionDisplay}" FontSize="{Binding DataContext.RowSecondaryFontSize, RelativeSource={RelativeSource AncestorType=Window}}"
                                                        Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center"
                                                        HorizontalAlignment="Left" Margin="6,0,6,0" TextTrimming="CharacterEllipsis"/>
+                                        </Border>
+
+                                        <!-- Issue #228: отдельная колонка «Закладка» с крупной контрастной цифрой 1–9
+                                             и кликом для назначения/снятия номера закладки. -->
+                                        <Border Grid.Column="15" Background="Transparent"
+                                                HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
+                                                Cursor="Hand" Tag="FavoriteSlot"
+                                                ToolTip="{loc:Loc Column.FavoriteSlot.CellTooltip}"
+                                                MouseLeftButtonUp="OnFavoriteSlotCell_Click">
+                                            <Border MinWidth="20" Height="20" CornerRadius="5" Padding="4,0"
+                                                    HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                    Background="{DynamicResource AccentBrush}">
+                                                <Border.Style>
+                                                    <Style TargetType="Border">
+                                                        <Setter Property="Visibility" Value="Visible"/>
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding FavoriteHotkeyNumber}" Value="0">
+                                                                <Setter Property="Visibility" Value="Collapsed"/>
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </Border.Style>
+                                                <TextBlock Text="{Binding FavoriteHotkeyDisplay}"
+                                                           FontSize="11.5" FontWeight="Bold"
+                                                           Foreground="{DynamicResource AccentTextBrush}"
+                                                           HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                            </Border>
                                         </Border>
 
                                         <TextBlock Grid.Column="6" Text="{Binding ParsedLaunchMode}" FontSize="{Binding DataContext.RowSecondaryFontSize, RelativeSource={RelativeSource AncestorType=Window}}"

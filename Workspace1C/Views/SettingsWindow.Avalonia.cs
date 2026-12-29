@@ -1831,6 +1831,7 @@ namespace Workspace1C
                 "Modified" => "Column.Modified",
                 "LastBackup" => "Column.LastBackup",
                 "Actions" => "Column.Actions",
+                "FavoriteSlot" => "Column.FavoriteSlot",
                 _ => "Column.Name"
             });
 
@@ -1846,6 +1847,7 @@ namespace Workspace1C
                 "Modified" => _viewModel.ShowModifiedColumn,
                 "LastBackup" => _viewModel.ShowLastBackupColumn,
                 "Actions" => _viewModel.ShowActionsColumn,
+                "FavoriteSlot" => _viewModel.ShowFavoriteSlotColumn,
                 _ => true
             };
 
@@ -4596,6 +4598,7 @@ namespace Workspace1C
                     showVerticalGridLinesCheck.IsChecked == true);
                 _viewModel.ApplyShowBaseIcons(baseIconsCheck.IsChecked == true);
                 _viewModel.ApplyStickyGroupHeaders(stickyGroupHeadersCheck.IsChecked == true);
+                _viewModel.ApplyShowFavoriteSlotColumn(VisibleOf("FavoriteSlot"));
                 _viewModel.ApplyConfigurationIconRules(configIconRules);
 
                 // «Дополнение заголовка программы» (issue #28).

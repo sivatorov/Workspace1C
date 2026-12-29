@@ -559,6 +559,8 @@ public partial class MainViewModel : ViewModelBase
         _showTagFilterPanel = settings.ShowTagFilterPanel;
         _showBaseIcons = settings.ShowBaseIcons;
         _stickyGroupHeaders = settings.StickyGroupHeaders;
+        _showFavoriteSlotColumn = settings.ShowFavoriteSlotColumn;
+        _favoriteSlotColumnWidth = settings.FavoriteSlotColumnWidth > 0 ? settings.FavoriteSlotColumnWidth : 42;
         _configurationIconRules = settings.ConfigurationIconRules?
             .Where(r => r is not null && !string.IsNullOrWhiteSpace(r.Pattern))
             .Select(r => new ConfigurationIconRule { Pattern = r.Pattern.Trim(), Icon = r.Icon?.Trim() ?? string.Empty, Color = r.Color?.Trim() ?? string.Empty })

@@ -723,6 +723,14 @@ namespace Workspace1C
             {
                 if (i == actionsOffset)
                     dataColumn++;
+                if (columns[i].Key == "FavoriteSlot")
+                {
+                    var slotCell = BuildFavoriteSlotColumnCell(card, ib);
+                    grid.Children.Add(slotCell);
+                    Grid.SetColumn(slotCell, dataColumn);
+                    dataColumn++;
+                    continue;
+                }
                 var value = ColumnValue(ib, columns[i].Key);
                 var cell = SecondaryText(string.IsNullOrWhiteSpace(value) ? string.Empty : value, card);
                 cell.VerticalAlignment = VerticalAlignment.Center;
@@ -1015,6 +1023,108 @@ namespace Workspace1C
         /// Номер слота Alt+N у избранной базы. Пусто, если слот не назначен:
         /// их девять, а избранных может быть больше.
         /// </summary>
+        /// <summary>
+        /// Ячейка отдельной колонки «Закладка» (issue #228): крупный контрастный бейдж
+        /// с цифрой 1–9 и кликом для назначения/снятия слота мышкой.
+        /// </summary>
+        private Control BuildFavoriteSlotColumnCell(InfobaseRowCard card, Infobase infobase)
+        {
+            var digit = new TextBlock
+            {
+                FontSize = 11.5,
+                FontWeight = FontWeight.Bold,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center,
+                IsHitTestVisible = false
+            };
+            ThemeBrushes.Bind(digit, TextBlock.ForegroundProperty, "AccentTextBrush");
+
+            var badge = new Border
+            {
+                MinWidth = 20,
+                Height = 20,
+                CornerRadius = new CornerRadius(5),
+                Padding = new Thickness(4, 0),
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center,
+                IsHitTestVisible = false,
+                Child = digit
+            };
+            ThemeBrushes.Bind(badge, Border.BackgroundProperty, "AccentBrush");
+
+            void Apply()
+            {
+                var d = infobase.FavoriteHotkeyDisplay;
+                digit.Text = d;
+                badge.IsVisible = !string.IsNullOrEmpty(d);
+            }
+            Apply();
+
+            card.AddSubscription(() =>
+            {
+                void OnChanged(object? _, PropertyChangedEventArgs e)
+                {
+                    if (e.PropertyName is nameof(Infobase.FavoriteHotkeyDisplay)
+                        or nameof(Infobase.FavoriteHotkeyNumber)
+                        or nameof(Infobase.IsFavorite))
+                        Apply();
+                }
+                infobase.PropertyChanged += OnChanged;
+                return new ActionDisposable(() => infobase.PropertyChanged -= OnChanged);
+            });
+
+            var cell = new Border
+            {
+                Background = Brushes.Transparent,
+                HorizontalAlignment = HorizontalAlignment.Stretch,
+                VerticalAlignment = VerticalAlignment.Stretch,
+                Cursor = new Cursor(StandardCursorType.Hand),
+                Child = badge
+            };
+            ToolTip.SetTip(cell, LocalizationManager.T("Column.FavoriteSlot.CellTooltip"));
+
+            cell.PointerPressed += (_, e) =>
+            {
+                if (!e.GetCurrentPoint(cell).Properties.IsLeftButtonPressed || _vm is null)
+                    return;
+                e.Handled = true;
+                var targetIb = ResolveRowBase(cell) ?? infobase;
+                var menu = new ContextMenu().Styled(Themes.ControlThemes.ModernContextMenu);
+
+                if (targetIb.FavoriteHotkeyNumber >= 1 && targetIb.FavoriteHotkeyNumber <= 9)
+                {
+                    var clearItem = new MenuItem
+                    {
+                        Header = LocalizationManager.T("Column.FavoriteSlot.Clear"),
+                        Command = new RelayCommand(_ => _vm.RemoveBookmark(targetIb))
+                    }.Styled(Themes.ControlThemes.ModernMenuItem);
+                    menu.Items.Add(clearItem);
+                    menu.Items.Add(new Separator());
+                }
+
+                for (var slot = 1; slot <= 9; slot++)
+                {
+                    var s = slot;
+                    var owner = _vm.FindInfobaseByBookmarkSlot(s);
+                    var suffix = owner is null
+                        ? string.Empty
+                        : ReferenceEquals(owner, targetIb)
+                            ? " ✓"
+                            : $" ({owner.NameDisplay})";
+                    var item = new MenuItem
+                    {
+                        Header = $"{LocalizationManager.T("Column.FavoriteSlot.SlotPrefix")}{s}{suffix}",
+                        Command = new RelayCommand(_ => _vm.AssignBookmarkSlot(targetIb, s))
+                    }.Styled(Themes.ControlThemes.ModernMenuItem);
+                    menu.Items.Add(item);
+                }
+
+                menu.Open(cell);
+            };
+
+            return cell;
+        }
+
         /// <summary>Аккуратная kbd-плашка «Alt+N» сразу после названия базы (issue #228).</summary>
         private Control BuildFavoriteKbdPill(InfobaseRowCard card, Infobase infobase)
         {
@@ -1044,7 +1154,9 @@ namespace Workspace1C
             {
                 var d = infobase.FavoriteHotkeyDisplay;
                 text.Text = string.IsNullOrEmpty(d) ? string.Empty : "Alt+" + d;
-                pill.IsVisible = infobase.IsFavorite && !string.IsNullOrEmpty(d);
+                // Issue #228: при включённой отдельной колонке «Закладка» скрываем дубль Alt+N у имени.
+                pill.IsVisible = _vm?.ShowFavoriteSlotColumn != true
+                    && infobase.IsFavorite && !string.IsNullOrEmpty(d);
             }
             Apply();
 
@@ -1097,10 +1209,9 @@ namespace Workspace1C
             void Apply()
             {
                 text.Text = infobase.FavoriteHotkeyDisplay;
-                // Разметка WPF гасит плашку и по номеру, и по самой звезде
-                // (MainWindow.xaml:1156-1183): без второго условия номер
-                // остаётся висеть у базы, которую убрали из избранного.
-                host.IsVisible = infobase.IsFavorite && !string.IsNullOrEmpty(text.Text);
+                // Issue #228: при включённой отдельной колонке «Закладка» скрываем мини-цифру на звёздочке.
+                host.IsVisible = _vm?.ShowFavoriteSlotColumn != true
+                    && infobase.IsFavorite && !string.IsNullOrEmpty(infobase.FavoriteHotkeyDisplay);
             }
 
             void OnChanged(object? _, PropertyChangedEventArgs e)

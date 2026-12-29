@@ -54,6 +54,7 @@ namespace Workspace1C
             "Modified" => "Column.Modified",
             "LastBackup" => "Column.LastBackup",
             "Actions" => "Column.Actions",
+            "FavoriteSlot" => "Column.FavoriteSlot",
             _ => "Column.Name"
         });
 
@@ -70,6 +71,7 @@ namespace Workspace1C
             "Modified" => MaterialDesignThemes.Wpf.PackIconKind.CalendarClock,
             "LastBackup" => MaterialDesignThemes.Wpf.PackIconKind.BackupRestore,
             "Actions" => MaterialDesignThemes.Wpf.PackIconKind.Cog,
+            "FavoriteSlot" => MaterialDesignThemes.Wpf.PackIconKind.Bookmark,
             _ => MaterialDesignThemes.Wpf.PackIconKind.FormatTitle
         };
 
@@ -86,6 +88,7 @@ namespace Workspace1C
             "Modified" => _viewModel.ShowModifiedColumn,
             "LastBackup" => _viewModel.ShowLastBackupColumn,
             "Actions" => _viewModel.ShowActionsColumn,
+            "FavoriteSlot" => _viewModel.ShowFavoriteSlotColumn,
             _ => true
         };
 

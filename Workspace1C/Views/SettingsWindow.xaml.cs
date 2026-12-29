@@ -728,6 +728,7 @@ namespace Workspace1C
                 ShowVerticalGridLinesCheck?.IsChecked ?? false);
             _viewModel.ApplyShowBaseIcons(ShowBaseIconsCheck?.IsChecked ?? true);
             _viewModel.ApplyStickyGroupHeaders(StickyGroupHeadersCheck?.IsChecked ?? false);
+            _viewModel.ApplyShowFavoriteSlotColumn(VisibleOf("FavoriteSlot"));
             _viewModel.ApplyConfigurationIconRules(_configIconRules);
 
             // «Дополнение заголовка программы» (issue #28).

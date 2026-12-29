@@ -74,6 +74,7 @@ namespace Workspace1C
             ["Modified"] = 71.3,             // «изменений»
             ["LastBackup"] = 70.4,           // «Последняя»
             ["Actions"] = 61.5,              // «Действия»
+            ["FavoriteSlot"] = 18.0,         // Иконка закладки (компактная колонка 1–9, issue #228)
         };
 
         /// <summary>
@@ -88,6 +89,8 @@ namespace Workspace1C
                 return MinWidthFloor;
             if (string.Equals(columnKey, "Name", StringComparison.Ordinal))
                 return NameColumnMinWidth;
+            if (string.Equals(columnKey, "FavoriteSlot", StringComparison.Ordinal))
+                return 36.0;
             if (!LongestWordWidths.TryGetValue(columnKey, out var wordWidth))
                 return MinWidthFloor;
 

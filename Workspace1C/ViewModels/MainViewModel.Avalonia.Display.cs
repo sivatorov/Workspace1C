@@ -170,6 +170,11 @@ public partial class MainViewModel : ViewModelBase
     /// </summary>
     public void SetColumnVisible(string key, bool visible)
     {
+        if (key == "FavoriteSlot")
+        {
+            ApplyShowFavoriteSlotColumn(visible);
+            return;
+        }
         ApplyDisplaySettings(
             _settings.ShowFavoritesButton,
             _settings.ShowPinnedButton,
@@ -733,7 +738,7 @@ public partial class MainViewModel : ViewModelBase
     /// собственный порядок.
     /// </summary>
     private static readonly string[] DefaultColumnOrder =
-        { "Version", "LaunchMode", "Actions", "ServerBase", "LastLaunch", "Size", "Modified", "LastBackup", "Configuration", "ConfigurationVersion" };
+        { "Version", "LaunchMode", "Actions", "ServerBase", "LastLaunch", "Size", "Modified", "LastBackup", "Configuration", "ConfigurationVersion", "FavoriteSlot" };
 
     /// <summary>
     /// Порядок колонок списка баз слева направо (кроме фиксированной колонки
@@ -760,10 +765,11 @@ public partial class MainViewModel : ViewModelBase
             var needsConfigurationVersion = !order.Contains("ConfigurationVersion", StringComparer.Ordinal);
             var needsModified = !order.Contains("Modified", StringComparer.Ordinal);
             var needsLastBackup = !order.Contains("LastBackup", StringComparer.Ordinal);
-            if (!needsActions && !needsConfigurationVersion && !needsModified && !needsLastBackup)
+            var needsFavoriteSlot = !order.Contains("FavoriteSlot", StringComparer.Ordinal);
+            if (!needsActions && !needsConfigurationVersion && !needsModified && !needsLastBackup && !needsFavoriteSlot)
                 return order;
 
-            var result = new List<string>(order.Count + 4);
+            var result = new List<string>(order.Count + 5);
             foreach (var key in order)
             {
                 if (needsConfigurationVersion && key == "Configuration")
@@ -779,6 +785,8 @@ public partial class MainViewModel : ViewModelBase
             }
             if (needsActions)
                 result.Add("Actions");
+            if (needsFavoriteSlot)
+                result.Add("FavoriteSlot");
             return result;
         }
     }
@@ -967,6 +975,7 @@ public partial class MainViewModel : ViewModelBase
             case "Size": _settings.SizeColumnWidth = width; break;
             case "Modified": _settings.ModifiedColumnWidth = width; break;
             case "LastBackup": _settings.LastBackupColumnWidth = width; break;
+            case "FavoriteSlot": _settings.FavoriteSlotColumnWidth = Math.Max(36, width); break;
             // Колонка «Действия» тоже перетаскиваемая и сохраняемая, как в разметке
             // (MainWindow.xaml:528): раньше её ширина была константой.
             case "Actions": _settings.ActionsColumnWidth = width; break;

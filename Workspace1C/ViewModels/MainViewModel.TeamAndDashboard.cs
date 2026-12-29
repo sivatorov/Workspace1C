@@ -23,6 +23,8 @@ public partial class MainViewModel
     private bool _showDashboardStrip = true;
     private bool _showBaseIcons = true;
     private bool _stickyGroupHeaders;
+    private bool _showFavoriteSlotColumn;
+    private double _favoriteSlotColumnWidth = 42;
     private List<ConfigurationIconRule> _configurationIconRules = new();
 
     /// <summary>Пользовательские правила сопоставления конфигурации → значок и цвет (issue #231).</summary>
@@ -99,6 +101,52 @@ public partial class MainViewModel
     }
 
     partial void OnStickyGroupHeadersChanged(bool enabled);
+
+    /// <summary>Показывать отдельную колонку номера закладки (1–9) в списке баз (issue #228).</summary>
+    public bool ShowFavoriteSlotColumn
+    {
+        get => _showFavoriteSlotColumn;
+        set
+        {
+            if (_showFavoriteSlotColumn == value)
+                return;
+            _showFavoriteSlotColumn = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public void ApplyShowFavoriteSlotColumn(bool show)
+    {
+        ShowFavoriteSlotColumn = show;
+        OnShowFavoriteSlotColumnChanged(show);
+    }
+
+    partial void OnShowFavoriteSlotColumnChanged(bool show);
+
+    /// <summary>Ширина колонки «Закладка» (issue #228; по умолчанию 42 px).</summary>
+    public double FavoriteSlotColumnWidth
+    {
+        get => _favoriteSlotColumnWidth > 0 ? _favoriteSlotColumnWidth : 42;
+        set
+        {
+            var clamped = Math.Max(36, value);
+            if (Math.Abs(_favoriteSlotColumnWidth - clamped) < 0.1)
+                return;
+            _favoriteSlotColumnWidth = clamped;
+            OnPropertyChanged();
+            OnFavoriteSlotColumnWidthChanged(clamped);
+        }
+    }
+
+    partial void OnFavoriteSlotColumnWidthChanged(double width);
+
+    /// <summary>Возвращает базу, закреплённую за слотом закладки 1–9 (issue #228), или null.</summary>
+    public Infobase? FindInfobaseByBookmarkSlot(int number)
+    {
+        if (number < 1 || number > 9)
+            return null;
+        return Infobases.FirstOrDefault(b => b.FavoriteHotkeyNumber == number);
+    }
 
     public ICommand ExportTeamProfileCommand =>
         _exportTeamProfileCommand ??= new RelayCommand(_ => ExecuteExportTeamProfile());

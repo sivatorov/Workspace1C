@@ -615,6 +615,15 @@ public class AppSettings
     public double LastBackupColumnWidth { get; set; }
 
     /// <summary>
+    /// Показывать отдельную колонку номера закладки (1–9) в списке баз (issue #228).
+    /// По умолчанию выключено — отображается компактный индикатор на звёздочке.
+    /// </summary>
+    public bool ShowFavoriteSlotColumn { get; set; }
+
+    /// <summary>Ширина колонки «Закладка» (1–9) в списке баз (0 — по умолчанию 42).</summary>
+    public double FavoriteSlotColumnWidth { get; set; } = 42;
+
+    /// <summary>
     /// «Дополнить заголовок программы» (issue #28): при включении к заголовку окна
     /// после названия программы и её версии добавляется строка, собранная из шаблона
     /// <see cref="TitleSuffixTemplate"/>. Заголовок обновляется при запуске приложения

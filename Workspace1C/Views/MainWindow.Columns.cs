@@ -223,7 +223,7 @@ namespace Workspace1C
         /// </summary>
         private List<string> BuildColumnLayout()
         {
-            var known = new[] { "Version", "LaunchMode", "Actions", "ServerBase", "LastLaunch", "Size", "Modified", "LastBackup", "Configuration", "ConfigurationVersion" };
+            var known = new[] { "Version", "LaunchMode", "Actions", "ServerBase", "LastLaunch", "Size", "Modified", "LastBackup", "Configuration", "ConfigurationVersion", "FavoriteSlot" };
             var keys = new List<string>();
             // Идём по ПОЛЬЗОВАТЕЛЬСКОМУ порядку, отбрасывая незнакомые ключи,
             // чтобы фактически применять выбранный порядок (в т.ч. перенос «Действий»).
@@ -1704,6 +1704,8 @@ namespace Workspace1C
                 return ColumnHeaderMetrics.MinWidthFor("Modified");
             if (ReferenceEquals(column, LastBackupColumn))
                 return ColumnHeaderMetrics.MinWidthFor("LastBackup");
+            if (ReferenceEquals(column, FavoriteSlotColumn))
+                return ColumnHeaderMetrics.MinWidthFor("FavoriteSlot");
             return ColumnHeaderMetrics.MinWidthFloor;
         }
 
@@ -1736,6 +1738,8 @@ namespace Workspace1C
                 return ModifiedColumn;
             if (ReferenceEquals(sender, LastBackupSplitter))
                 return LastBackupColumn;
+            if (ReferenceEquals(sender, FavoriteSlotSplitter))
+                return FavoriteSlotColumn;
             return null;
         }
 
@@ -1809,6 +1813,12 @@ namespace Workspace1C
             {
                 // LastBackupColumnWidth имеет публичный сеттер и авто-сохраняется при изменении.
                 _viewModel.LastBackupColumnWidth = newWidth;
+                QueueTreeMinWidthRefresh();
+                return;
+            }
+            if (ReferenceEquals(_resizeColumn, FavoriteSlotColumn))
+            {
+                _viewModel.FavoriteSlotColumnWidth = newWidth;
                 QueueTreeMinWidthRefresh();
                 return;
             }

@@ -893,6 +893,16 @@ public partial class MainViewModel : ViewModelBase
         SaveSettings();
     }
 
+    partial void OnShowFavoriteSlotColumnChanged(bool show)
+    {
+        SaveSettings();
+    }
+
+    partial void OnFavoriteSlotColumnWidthChanged(double width)
+    {
+        SaveSettings();
+    }
+
     partial void OnConfigurationIconRulesChanged()
     {
         SaveSettings();

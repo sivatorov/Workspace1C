@@ -880,6 +880,7 @@ namespace Workspace1C
                     or nameof(MainViewModel.ShowSizeColumn)
                     or nameof(MainViewModel.ShowModifiedColumn)
                     or nameof(MainViewModel.ShowLastBackupColumn)
+                    or nameof(MainViewModel.ShowFavoriteSlotColumn)
                     or nameof(MainViewModel.ShowConfigurationColumn)
                     or nameof(MainViewModel.ShowConfigurationVersionColumn)
                     or nameof(MainViewModel.ShowActionsColumn)
@@ -893,6 +894,7 @@ namespace Workspace1C
                     or nameof(MainViewModel.SizeColumnWidth)
                     or nameof(MainViewModel.ModifiedColumnWidth)
                     or nameof(MainViewModel.LastBackupColumnWidth)
+                    or nameof(MainViewModel.FavoriteSlotColumnWidth)
                     or nameof(MainViewModel.ConfigurationColumnWidth)
                     or nameof(MainViewModel.ConfigurationVersionColumnWidth)
                     or nameof(MainViewModel.ActionsColumnWidth))
@@ -934,6 +936,7 @@ namespace Workspace1C
                     or nameof(MainViewModel.ShowSizeColumn)
                     or nameof(MainViewModel.ShowModifiedColumn)
                     or nameof(MainViewModel.ShowLastBackupColumn)
+                    or nameof(MainViewModel.ShowFavoriteSlotColumn)
                     or nameof(MainViewModel.ShowConfigurationColumn)
                     or nameof(MainViewModel.ShowConfigurationVersionColumn)
                     or nameof(MainViewModel.ShowActionsColumn)
@@ -1145,7 +1148,7 @@ namespace Workspace1C
         // фиксированных колонок слева (кнопки групп, компенсатор, избранное, закрепление,
         // название). Совпадает с порядком по умолчанию: «Действия» сразу после «Режим запуска».
         private static readonly string[] StaticDataColumnKeys =
-            { "Version", "LaunchMode", "Actions", "ServerBase", "LastLaunch", "Size", "Modified", "LastBackup", "Configuration", "ConfigurationVersion" };
+            { "Version", "LaunchMode", "Actions", "ServerBase", "LastLaunch", "Size", "Modified", "LastBackup", "Configuration", "ConfigurationVersion", "FavoriteSlot" };
 
         // Индекс первой колонки данных в сетке заголовка / строки базы.
         // Строка базы и заголовок имеют одинаковый набор ведущих колонок

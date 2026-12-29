@@ -174,6 +174,9 @@ namespace Workspace1C
                     case "LastBackup":
                         Add(_vm.ShowLastBackupColumn, "LastBackup", "Column.LastBackup", _vm.LastBackupColumnWidth, 130);
                         break;
+                    case "FavoriteSlot":
+                        Add(_vm.ShowFavoriteSlotColumn, "FavoriteSlot", "Column.FavoriteSlot", _vm.FavoriteSlotColumnWidth, 42);
+                        break;
                 }
             }
             return columns;
@@ -354,16 +357,45 @@ namespace Workspace1C
                     dataColumn++;
                 _headerColumnIndex[columns[i].Key] = dataColumn;
 
-                var text = ColumnHeader(columns[i].Header, IconHelper.ColumnIconKey(columns[i].Key));
-                if (columns[i].Key == "LastLaunch")
-                    MakeSortableHeader(text, "LastLaunchDate", LocalizationManager.T("Main.ColumnLastLaunchSortTooltip"));
-                // Подсказка, описывающая саму колонку. В разметке WPF она есть
-                // не у всех заголовков, набор взят оттуда (MainWindow.xaml:687, 697).
-                if (ColumnHeaderTooltipKey(columns[i].Key) is { } tooltipKey)
-                    ToolTip.SetTip(text, LocalizationManager.T(tooltipKey));
-                _columnHeaderRow.Children.Add(text);
-                Grid.SetColumn(text, dataColumn);
-                AttachColumnContextMenu(text, columns[i].Key);
+                Control headerControl;
+                if (columns[i].Key == "FavoriteSlot")
+                {
+                    // Issue #228: компактный кликабельный заголовок колонки «Закладка» —
+                    // иконка по центру, клик открывает меню закладок 1–9.
+                    var icon = IconHelper.MakeIcon("IconFavorite", UiMetrics.Scaled(15), "AccentBrush");
+                    icon.HorizontalAlignment = HorizontalAlignment.Center;
+                    icon.VerticalAlignment = VerticalAlignment.Center;
+                    var slotHeader = new Border
+                    {
+                        Background = Brushes.Transparent,
+                        Cursor = new Cursor(StandardCursorType.Hand),
+                        HorizontalAlignment = HorizontalAlignment.Stretch,
+                        VerticalAlignment = VerticalAlignment.Stretch,
+                        Child = icon
+                    };
+                    ToolTip.SetTip(slotHeader, LocalizationManager.T("Column.FavoriteSlot.Tooltip"));
+                    slotHeader.PointerPressed += (_, e) =>
+                    {
+                        if (e.GetCurrentPoint(slotHeader).Properties.IsLeftButtonPressed)
+                        {
+                            e.Handled = true;
+                            ShowBookmarksMenu();
+                        }
+                    };
+                    headerControl = slotHeader;
+                }
+                else
+                {
+                    var text = ColumnHeader(columns[i].Header, IconHelper.ColumnIconKey(columns[i].Key));
+                    if (columns[i].Key == "LastLaunch")
+                        MakeSortableHeader(text, "LastLaunchDate", LocalizationManager.T("Main.ColumnLastLaunchSortTooltip"));
+                    if (ColumnHeaderTooltipKey(columns[i].Key) is { } tooltipKey)
+                        ToolTip.SetTip(text, LocalizationManager.T(tooltipKey));
+                    headerControl = text;
+                }
+                _columnHeaderRow.Children.Add(headerControl);
+                Grid.SetColumn(headerControl, dataColumn);
+                AttachColumnContextMenu(headerControl, columns[i].Key);
 
                 var grip = BuildResizeGrip(columns[i].Key, dataColumn);
                 _columnHeaderRow.Children.Add(grip);

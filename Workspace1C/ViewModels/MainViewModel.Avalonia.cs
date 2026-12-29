@@ -1193,6 +1193,10 @@ public partial class MainViewModel : ViewModelBase
             OnPropertyChanged(nameof(ShowBaseIcons));
             _stickyGroupHeaders = _settings.StickyGroupHeaders;
             OnPropertyChanged(nameof(StickyGroupHeaders));
+            _showFavoriteSlotColumn = _settings.ShowFavoriteSlotColumn;
+            OnPropertyChanged(nameof(ShowFavoriteSlotColumn));
+            _favoriteSlotColumnWidth = _settings.FavoriteSlotColumnWidth > 0 ? _settings.FavoriteSlotColumnWidth : 42;
+            OnPropertyChanged(nameof(FavoriteSlotColumnWidth));
             _configurationIconRules = _settings.ConfigurationIconRules?
                 .Where(r => r is not null && !string.IsNullOrWhiteSpace(r.Pattern))
                 .Select(r => new ConfigurationIconRule { Pattern = r.Pattern.Trim(), Icon = r.Icon?.Trim() ?? string.Empty, Color = r.Color?.Trim() ?? string.Empty })
@@ -1792,6 +1796,19 @@ public partial class MainViewModel : ViewModelBase
     partial void OnStickyGroupHeadersChanged(bool enabled)
     {
         _settings.StickyGroupHeaders = enabled;
+        SaveSettingsSilently();
+    }
+
+    partial void OnShowFavoriteSlotColumnChanged(bool show)
+    {
+        _settings.ShowFavoriteSlotColumn = show;
+        SaveSettingsSilently();
+        ApplyFilter();
+    }
+
+    partial void OnFavoriteSlotColumnWidthChanged(double width)
+    {
+        _settings.FavoriteSlotColumnWidth = width;
         SaveSettingsSilently();
     }
 
