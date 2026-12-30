@@ -52,7 +52,7 @@ public static class LicenseVerifier
     /// <see cref="LicenseStatus.NotConfigured"/>.
     /// </summary>
     public const string PublicKey =
-        "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEHgLIsq+2ODANmEtpZZi36qBo8VPIGXf/O/auj+kxO0ihpfBpXv1ZKJdQUmv4ZA+0BHxG7fR+uZu4uo5K//rV+w==";
+        "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEm8PBctSzpuphOQfufW7NbAKDuszdlSp/0FgG4JlQzjXoq3s1hRY2auhHWkc0Z9jLsml78hzT36wNDmcFpynyVw==";
 
     /// <summary>Переопределение открытого ключа (тесты).</summary>
     public static string? PublicKeyOverride { get; set; }
