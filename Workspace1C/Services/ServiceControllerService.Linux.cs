@@ -22,7 +22,28 @@ public sealed class ServiceControllerService : IServiceControllerService
     private const int CommandTimeoutMs = 15000;
 
     /// <inheritdoc />
-    public bool IsAvailable => RunSystemCtl("is-system-running --no-pager") is not null;
+    /// <remarks>
+    /// Issue #241: <c>systemctl is-system-running</c> возвращает код выхода 1 при состоянии
+    /// <c>degraded</c> (когда на машине есть хотя бы один упавший unit), хотя сам systemd
+    /// полностью работоспособен. Поэтому проверяем наличие <c>/run/systemd/system</c>
+    /// (официальный критерий <c>sd_booted(3)</c>) и вывод <c>is-system-running</c>
+    /// независимо от кода выхода (кроме состояния <c>offline</c>).
+    /// </remarks>
+    public bool IsAvailable
+    {
+        get
+        {
+            if (!System.IO.Directory.Exists("/run/systemd/system"))
+                return false;
+            var res = RunSystemCtlWithOutput("is-system-running --no-pager");
+            if (res is null)
+                return false;
+            var state = res.Value.Stdout.Trim().ToLowerInvariant();
+            if (state.Length == 0)
+                return res.Value.ExitCode == 0;
+            return state is not "offline";
+        }
+    }
 
     /// <inheritdoc />
     public bool CanOpenSystemDialog => false;
@@ -67,15 +88,29 @@ public sealed class ServiceControllerService : IServiceControllerService
         if (unit.Length == 0)
             return NotFound(serviceName);
 
-        var active = RunSystemCtl("is-active " + Quote(unit));
-        if (active is null)
+        // Issue #241: systemctl is-active возвращает код выхода 3 для остановленных (inactive/failed)
+        // служб — проверяем вывод независимо от кода выхода, иначе остановленные службы считались NotFound.
+        var res = RunSystemCtlWithOutput("is-active " + Quote(unit));
+        if (res is null)
             return NotFound(serviceName);
+
+        var active = res.Value.Stdout.Trim();
+        if (active.Length == 0 || res.Value.ExitCode == 4)
+            return NotFound(serviceName);
+
+        var status = MapActiveState(active);
+        if (status == ServiceStatus.Stopped)
+        {
+            var load = RunSystemCtlWithOutput("show -p LoadState --value " + Quote(unit));
+            if (load is not null && string.Equals(load.Value.Stdout.Trim(), "not-found", StringComparison.OrdinalIgnoreCase))
+                return NotFound(serviceName);
+        }
 
         return new ServiceInfo
         {
             ServiceName = unit,
             DisplayName = unit,
-            Status = MapActiveState(active.Trim()),
+            Status = status,
             CanPauseAndContinue = false,
             CanStop = true
         };
@@ -122,6 +157,12 @@ public sealed class ServiceControllerService : IServiceControllerService
     /// </summary>
     private static string? RunSystemCtl(string arguments)
     {
+        var res = RunSystemCtlWithOutput(arguments);
+        return res is { ExitCode: 0 } ? res.Value.Stdout : null;
+    }
+
+    private static (int ExitCode, string Stdout)? RunSystemCtlWithOutput(string arguments)
+    {
         try
         {
             var psi = new ProcessStartInfo("systemctl", arguments)
@@ -148,7 +189,7 @@ public sealed class ServiceControllerService : IServiceControllerService
 
             var stdout = stdoutTask.GetAwaiter().GetResult();
             _ = stderrTask.GetAwaiter().GetResult(); // прочитали, чтобы канал не заблокировал процесс
-            return process.ExitCode == 0 ? stdout : null;
+            return (process.ExitCode, stdout);
         }
         catch
         {

@@ -2438,9 +2438,14 @@ namespace Workspace1C
                 VerticalAlignment = VerticalAlignment.Center,
                 Margin = new Thickness(8, 0),
                 TextTrimming = TextTrimming.CharacterEllipsis,
-                FontWeight = bold ? FontWeight.SemiBold : FontWeight.Normal,
-                Foreground = colorHex is null ? null : new SolidColorBrush(Color.Parse(colorHex))
+                FontWeight = bold ? FontWeight.SemiBold : FontWeight.Normal
             };
+            // Issue #240: явный Foreground = null в Avalonia перебивает наследуемый цвет темы
+            // прозрачным значением, из-за чего все текстовые ячейки таблиц выглядели пустыми.
+            if (colorHex is not null)
+                text.Foreground = new SolidColorBrush(Color.Parse(colorHex));
+            else
+                ThemeBrushes.Bind(text, TextBlock.ForegroundProperty, "TextPrimaryBrush");
             text.Bind(TextBlock.TextProperty, new Binding(property));
             return text;
         }
@@ -2458,7 +2463,8 @@ namespace Workspace1C
 
         private static Control BuildProcessRow(object item)
         {
-            var row = (RacProcessRow)item;
+            if (item is not RacProcessRow row)
+                return new Border();
             // P1b: индикатор состояния — векторная иконка, не текстовые «●/○».
             var runningDot = IconHelper.MakeIcon(
                 row.Running ? "IconBullet" : "IconUnknown",
@@ -2500,7 +2506,8 @@ namespace Workspace1C
 
         private static Control BuildSessionRow(object item)
         {
-            var row = (RacSessionRow)item;
+            if (item is not RacSessionRow row)
+                return new Border();
             // P1b: признак блокировки — векторный кружок, не текстовый «●».
             var blockedDot = IconHelper.MakeIcon("IconBullet", UiMetrics.IconControl,
                 Themes.ThemeBrushes.Get("WarningBrush", "#D97706"));
@@ -2548,7 +2555,8 @@ namespace Workspace1C
 
         private static Control BuildConnectionRow(object item)
         {
-            var row = (RacConnectionRow)item;
+            if (item is not RacConnectionRow row)
+                return new Border();
             var grid = new Grid
             {
                 ColumnDefinitions =
@@ -2576,7 +2584,8 @@ namespace Workspace1C
 
         private static Control BuildLockRow(object item)
         {
-            var row = (RacLockRow)item;
+            if (item is not RacLockRow row)
+                return new Border();
             var grid = new Grid
             {
                 ColumnDefinitions =

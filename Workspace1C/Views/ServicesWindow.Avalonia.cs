@@ -92,6 +92,7 @@ namespace Workspace1C
             // ---- Первая строка: «Настроить» и «Системный диалог» (скрыт на Linux). ----
             var configureButton = BuildActionButton(
                 LocalizationManager.T("Services.Configure"), "IconSettings", () => _vm.ConfigureCommand.Execute(null), "@TextSecondaryBrush");
+            configureButton.IsEnabled = _vm.IsPlatformAvailable;
             var systemDialogButton = BuildActionButton(
                 LocalizationManager.T("Services.SystemDialog"), "🗔", () => _vm.OpenSystemDialogCommand.Execute(null), "@InfoBrush");
             systemDialogButton.IsVisible = _vm.CanOpenSystemDialog;

@@ -132,7 +132,7 @@
                          полоса прокрутки появлялась почти всегда, хотя текст почти
                          помещался. Теперь окно больше (до 900×760), и обычное описание
                          читается целиком без прокрутки. -->
-                    <Border Background="{DynamicResource CardBackgroundBrush}"
+                    <Border x:Name="BodyBorder" Background="{DynamicResource CardBackgroundBrush}"
                             BorderBrush="{DynamicResource BorderBrushColor}"
                             BorderThickness="1" CornerRadius="6" Padding="10">
                         <FlowDocumentScrollViewer x:Name="BodyViewer" MaxHeight="420"

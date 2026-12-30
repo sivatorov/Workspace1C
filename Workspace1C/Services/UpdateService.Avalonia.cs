@@ -1638,6 +1638,7 @@ namespace Workspace1C.Services
                 $"app-update:{versionKey}", assetDisplayName, dest);
             if (!isNew)
                 return (null, true);
+            var ct = entry.Cancellation.Token;
 
             try
             {
@@ -1648,12 +1649,16 @@ namespace Workspace1C.Services
                 // агрегированный (сумма по сегментам / общий размер), публикуется не чаще раза
                 // на процент. При сбое (сервер без Range, неизвестный размер, ошибка сегмента) —
                 // fallback на однопоточный путь ниже.
+                // Issue #247: передаём токен отмены из BackgroundDownloadManager, чтобы крестик
+                // в статус-баре реально прерывал скачивание.
                 var parallelPath = await ParallelDownloader.TryDownloadAsync(
                     _http, url, dest, p =>
                     {
                         progress?.SetProgress(p);
                         ReportToBackgroundManager(entry.Id, p);
-                    }).ConfigureAwait(false);
+                    }, expectedSize, ct).ConfigureAwait(false);
+                if (ct.IsCancellationRequested)
+                    return (null, false);
                 if (parallelPath is not null)
                 {
                     UpdateDownloadCache.WriteReadyMarker(
@@ -1669,7 +1674,8 @@ namespace Workspace1C.Services
                 // Issue #89 (1.0.1.11): таймаут — отдельный generous (BodyDownloadTimeout),
                 // а не HttpClient.Timeout: для 50+ МБ на медленном канале его не хватало,
                 // загрузка обрывалась молча и установка падала («в temp только .etag»).
-                using var cancellation = new CancellationTokenSource(BodyDownloadTimeout);
+                using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                cancellation.CancelAfter(BodyDownloadTimeout);
                 using var response = await _http
                     .GetAsync(url, HttpCompletionOption.ResponseHeadersRead, cancellation.Token)
                     .ConfigureAwait(false);
@@ -1761,6 +1767,12 @@ namespace Workspace1C.Services
                     dest, size, null, response.Content.Headers.LastModified?.UtcDateTime);
                 BackgroundDownloadManager.Default.Complete(entry.Id);
                 return (dest, false);
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+            {
+                Log.Info(TraceFlags.UpdatesFlag,
+                    $"Загрузка обновления {versionKey} отменена пользователем (issue #247).");
+                return (null, false);
             }
             catch (Exception ex)
             {

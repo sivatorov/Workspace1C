@@ -43,6 +43,7 @@ public sealed class UpdateService : IAppUpdateService
     /// загрузок, чтобы не писать в один временный файл параллельно. Устанавливается
     /// в <see cref="DownloadAsync"/> перед скачиванием, сбрасывается после завершения.</summary>
     private string? _downloadEntryId;
+    private CancellationToken _downloadEntryToken;
 
     /// <summary>
     /// Флаг «автоматически обновлять приложение без подтверждения». Если включён —
@@ -939,9 +940,13 @@ public sealed class UpdateService : IAppUpdateService
         if (!isNew)
             return (null, true);
         _downloadEntryId = entry.Id;
+        var ct = entry.Cancellation.Token;
+        _downloadEntryToken = ct;
 
         // Быстрый запрос одного байта: узнаём ETag ассета и полный размер до докачки.
-        var probe = await ProbeAssetAsync(url).ConfigureAwait(false);
+        var probe = await ProbeAssetAsync(url, ct).ConfigureAwait(false);
+        if (ct.IsCancellationRequested)
+            return (null, false);
         var totalBytes = probe.TotalSize;
 
         // Issue #129: полный файл того же размера переиспользуется, если ETag/дата
@@ -990,8 +995,12 @@ public sealed class UpdateService : IAppUpdateService
 
         // Многопоточная загрузка по HTTP Range (N сегментов). Прогресс агрегированный:
         // сумма скачанного по сегментам / общий размер, публикуется не чаще раза на процент.
+        // Issue #247: передаём токен отмены из BackgroundDownloadManager, чтобы крестик в
+        // статус-баре реально прерывал скачивание, а не только скрывал индикатор.
         var parallelResult = await ParallelDownloader.TryDownloadAsync(
-            _http, url, dest, ReportDownloadProgressPercent, expectedSize);
+            _http, url, dest, ReportDownloadProgressPercent, expectedSize, ct);
+        if (ct.IsCancellationRequested)
+            return (null, false);
         if (parallelResult is not null)
         {
             MarkDownloadComplete(parallelResult, probe.ETag ?? TryReadText(etagPath));
@@ -1002,6 +1011,9 @@ public sealed class UpdateService : IAppUpdateService
 
         for (var attempt = 1; attempt <= maxAttempts; attempt++)
         {
+            if (ct.IsCancellationRequested)
+                return (null, false);
+
             // Сколько уже скачано — с этого байта продолжим (докачка через Range).
             var existing = TryGetFileLength(dest);
 
@@ -1022,7 +1034,7 @@ public sealed class UpdateService : IAppUpdateService
 
             try
             {
-                var result = await DownloadChunkAsync(url, dest, existing, totalBytes);
+                var result = await DownloadChunkAsync(url, dest, existing, totalBytes, ct);
                 if (result.FullTotal > 0)
                     totalBytes = result.FullTotal;
                 if (result.Completed)
@@ -1039,13 +1051,25 @@ public sealed class UpdateService : IAppUpdateService
                     }
                 }
             }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+            {
+                Log.Info(TraceFlags.UpdatesFlag,
+                    $"Загрузка обновления {versionKey} отменена пользователем (issue #247).");
+                return (null, false);
+            }
             catch
             {
                 // Обрыв/ошибка соединения — частичный файл остаётся, повторяем с докачкой.
             }
 
+            if (ct.IsCancellationRequested)
+                return (null, false);
+
             if (attempt < maxAttempts)
-                await Task.Delay(TimeSpan.FromSeconds(Math.Min(attempt, 5)));
+            {
+                try { await Task.Delay(TimeSpan.FromSeconds(Math.Min(attempt, 5)), ct); }
+                catch (OperationCanceledException) { return (null, false); }
+            }
         }
 
         // Диагностика CM_UPDATES (issue #89, 1.0.1.11): исчерпание попыток — с причиной;
@@ -1127,13 +1151,14 @@ public sealed class UpdateService : IAppUpdateService
     /// байты разных ассетов. При любой ошибке возвращает пустой результат: загрузка
     /// пойдёт без докачки, а размер сверится с ожидаемым из GitHub API.
     /// </summary>
-    private async Task<(string? ETag, long TotalSize, DateTime? LastModifiedUtc)> ProbeAssetAsync(string url)
+    private async Task<(string? ETag, long TotalSize, DateTime? LastModifiedUtc)> ProbeAssetAsync(
+        string url, CancellationToken cancellationToken = default)
     {
         try
         {
             using var request = new HttpRequestMessage(HttpMethod.Get, url);
             request.Headers.Range = new RangeHeaderValue(0, 0);
-            using var cts = CancellationTokenSource.CreateLinkedTokenSource(CancellationToken.None);
+            using var cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             cts.CancelAfter(TimeSpan.FromSeconds(30));
             using var response = await _http
                 .SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cts.Token);
@@ -1188,13 +1213,13 @@ public sealed class UpdateService : IAppUpdateService
     /// Возвращает признак успешного чтения потока до конца и полный размер файла.
     /// </summary>
     private async Task<(bool Completed, long FullTotal)> DownloadChunkAsync(
-        string url, string dest, long start, long knownTotal)
+        string url, string dest, long start, long knownTotal, CancellationToken cancellationToken = default)
     {
         using var request = new HttpRequestMessage(HttpMethod.Get, url);
         if (start > 0)
             request.Headers.Range = new RangeHeaderValue(start, null);
 
-        using var response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead);
+        using var response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
         response.EnsureSuccessStatusCode();
 
         // Режим записи: докачка в конец частичного файла (206) либо перезапись с нуля (200).
@@ -1220,7 +1245,7 @@ public sealed class UpdateService : IAppUpdateService
                 ? ParseContentRangeTotal(response.Content.Headers.ContentRange)
                 : (response.Content.Headers.ContentLength ?? -1);
 
-        await using var source = await response.Content.ReadAsStreamAsync();
+        await using var source = await response.Content.ReadAsStreamAsync(cancellationToken);
         await using (var target = new FileStream(dest, mode, FileAccess.Write, FileShare.None))
         {
             target.Position = offset;
@@ -1233,9 +1258,9 @@ public sealed class UpdateService : IAppUpdateService
             long readBytes = offset;
             var lastPercent = -1;
             int read;
-            while ((read = await source.ReadAsync(buffer)) > 0)
+            while ((read = await source.ReadAsync(buffer, cancellationToken)) > 0)
             {
-                await target.WriteAsync(buffer.AsMemory(0, read));
+                await target.WriteAsync(buffer.AsMemory(0, read), cancellationToken);
                 readBytes += read;
 
                 if (fullTotal > 0)
@@ -1248,7 +1273,7 @@ public sealed class UpdateService : IAppUpdateService
 
                 ReportDownloadProgress(fullTotal, readBytes);
             }
-            await target.FlushAsync();
+            await target.FlushAsync(cancellationToken);
         }
 
         return (true, fullTotal);
@@ -1281,6 +1306,9 @@ public sealed class UpdateService : IAppUpdateService
     /// </summary>
     private void ReportDownloadProgress(long totalBytes, long readBytes)
     {
+        if (_downloadEntryToken.IsCancellationRequested)
+            return;
+
         var progress = totalBytes > 0
             ? Math.Min(100, readBytes * 100.0 / totalBytes)
             : -1;
@@ -1298,6 +1326,9 @@ public sealed class UpdateService : IAppUpdateService
     /// </summary>
     private void ReportDownloadProgressPercent(double percent)
     {
+        if (_downloadEntryToken.IsCancellationRequested)
+            return;
+
         try
         {
             DownloadProgressChanged?.Invoke(percent);
@@ -1453,11 +1484,12 @@ public sealed class UpdateService : IAppUpdateService
             var entryId = _downloadEntryId;
             if (entryId is not null)
             {
-                if (result is null)
-                    BackgroundDownloadManager.Default.Fail(entryId, "Update.DownloadFailed");
-                else
+                if (result is not null)
                     BackgroundDownloadManager.Default.Complete(entryId);
+                else if (!_downloadEntryToken.IsCancellationRequested)
+                    BackgroundDownloadManager.Default.Fail(entryId, "Update.DownloadFailed");
                 _downloadEntryId = null;
+                _downloadEntryToken = default;
             }
 
             // Сообщаем подписчикам (главному окну), что попытка скачивания завершена,

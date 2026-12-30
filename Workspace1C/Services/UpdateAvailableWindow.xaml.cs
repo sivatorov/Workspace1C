@@ -122,6 +122,7 @@ public partial class UpdateAvailableWindow : Window
             // подпись и описание скрыты, пустого места не остаётся (SizeToContent
             // пересчитает высоту окна по фактическому содержимому).
             WhatsNewLabel.Visibility = Visibility.Collapsed;
+            BodyBorder.Visibility = Visibility.Collapsed;
             BodyViewer.Visibility = Visibility.Collapsed;
         }
 

@@ -15,6 +15,15 @@
 
 Следующий выпуск пока не начат.
 
+## [1.0.2.52] — 2026-12-30
+
+Исправления по обращениям (#240, #241, #247, #248):
+
+- **Linux — таблицы «Серверы 1С» (#240):** в `ServerMonitorWindow.Avalonia.cs` исправлен цвет текста ячеек (`CellText` теперь привязывает `TextPrimaryBrush` вместо `Foreground = null`, из-за которого строки в «Сеансах», «Соединениях» и «Рабочих процессах» выглядели пустыми); добавлена защита от `null` в `BuildLockRow`, `BuildSessionRow`, `BuildConnectionRow` и `BuildProcessRow` — устранено падение `NullReferenceException` при открытии вкладки «Блокировки».
+- **Linux — управление службами systemd (#241):** в `ServiceControllerService.Linux.cs` исправлена проверка доступности systemd (`IsAvailable` проверяет `/run/systemd/system` и вывод `systemctl is-system-running` независимо от кода выхода `1` при состоянии `degraded`), а также чтение статуса остановленных служб (`systemctl is-active` с кодом выхода `3`); в `ServicesWindow.Avalonia.cs` кнопка «Настроить» блокируется, если systemd действительно недоступен.
+- **Прерывание фоновой загрузки обновления (Windows и Linux, #247):** в `UpdateService.cs` и `UpdateService.Avalonia.cs` токен отмены из `BackgroundDownloadManager` теперь передаётся в `ParallelDownloader`, `ProbeAssetAsync`, `DownloadChunkAsync` и цикл повторных попыток — нажатие на крестик в статус-баре реально останавливает скачивание и прекращает отправку событий прогресса.
+- **Диалог обновления — пустая рамка под ссылкой «Что нового» (Windows, #248):** в `UpdateAvailableWindow.xaml` внешняя рамка `BodyBorder` теперь скрывается вместе с `BodyViewer` в режимах «Только уведомлять» и «Проверять вручную», убирая пустой прямоугольник под ссылкой «Что нового».
+
 ## [1.0.2.51] — 2026-12-30
 
 - **Лицензирование ПРО:** обновлён открытый ключ проверки подписи лицензий (`LicenseVerifier.PublicKey`).
