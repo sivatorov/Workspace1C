@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/sivatorov/Workspace1C/releases/tag/v1.0.2.50"><img src="https://img.shields.io/badge/Версия-1.0.2.50-1F6FEB?style=for-the-badge" alt="Версия 1.0.2.50"/></a>
+  <a href="https://github.com/sivatorov/Workspace1C/releases/tag/v1.0.2.51"><img src="https://img.shields.io/badge/Версия-1.0.2.51-1F6FEB?style=for-the-badge" alt="Версия 1.0.2.51"/></a>
   <img src="https://img.shields.io/badge/.NET-10-512BD4?style=for-the-badge" alt=".NET 10"/>
   <img src="https://img.shields.io/badge/Windows-WPF-0078D4?style=for-the-badge" alt="Windows WPF"/>
   <img src="https://img.shields.io/badge/Linux-Avalonia%2011-8B5CF6?style=for-the-badge" alt="Linux Avalonia 11"/>
