@@ -1792,7 +1792,9 @@ namespace Workspace1C
             var headerMinWidth = MinWidthForColumn(_resizeColumn);
             var minWidth = ReferenceEquals(_resizeColumn, ActionsColumn)
                 ? Math.Max(ActionsColumnMinWidth, headerMinWidth)
-                : Math.Max(40, headerMinWidth);
+                : ReferenceEquals(_resizeColumn, FavoriteSlotColumn)
+                    ? headerMinWidth
+                    : Math.Max(40, headerMinWidth);
             if (newWidth < minWidth)
                 newWidth = minWidth;
 

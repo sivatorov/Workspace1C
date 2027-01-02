@@ -1209,7 +1209,7 @@
                                     <ColumnDefinition x:Name="FavoriteSlotColumn"
                                                       MinWidth="{Binding DataContext.ShowFavoriteSlotColumn, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource ColumnMinWidth}, ConverterParameter=FavoriteSlot}">
                                         <ColumnDefinition.Width>
-                                            <MultiBinding Converter="{StaticResource ColumnVis}" ConverterParameter="42">
+                                            <MultiBinding Converter="{StaticResource ColumnVis}" ConverterParameter="28">
                                                 <Binding Path="DataContext.ShowFavoriteSlotColumn" RelativeSource="{RelativeSource AncestorType=Window}"/>
                                                 <Binding Path="DataContext.FavoriteSlotColumnWidth" RelativeSource="{RelativeSource AncestorType=Window}"/>
                                             </MultiBinding>
@@ -1456,7 +1456,8 @@
                                     </Grid.ContextMenu>
                                     <materialDesign:PackIcon Kind="Bookmark" Width="15" Height="15"
                                                              Foreground="{DynamicResource AccentBrush}"
-                                                             HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                             HorizontalAlignment="Left" VerticalAlignment="Center"
+                                                             Margin="5,0,4,0"/>
                                 </Grid>
 
                                 <!-- Современные разделители колонок: тонкая линия + широкая зона захвата -->
@@ -2700,7 +2701,8 @@
                                                 ToolTip="{loc:Loc Column.FavoriteSlot.CellTooltip}"
                                                 MouseLeftButtonUp="OnFavoriteSlotCell_Click">
                                             <Border MinWidth="18" Height="19" CornerRadius="5" Padding="2,0"
-                                                    HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                    Margin="4,0,4,0"
+                                                    HorizontalAlignment="Left" VerticalAlignment="Center"
                                                     Background="{DynamicResource AccentBrush}">
                                                 <Border.Style>
                                                     <Style TargetType="Border">

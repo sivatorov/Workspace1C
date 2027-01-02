@@ -1045,7 +1045,8 @@ namespace Workspace1C
                 Height = 19,
                 CornerRadius = new CornerRadius(5),
                 Padding = new Thickness(2, 0),
-                HorizontalAlignment = HorizontalAlignment.Center,
+                Margin = new Thickness(4, 0, 4, 0),
+                HorizontalAlignment = HorizontalAlignment.Left,
                 VerticalAlignment = VerticalAlignment.Center,
                 IsHitTestVisible = false,
                 Child = digit

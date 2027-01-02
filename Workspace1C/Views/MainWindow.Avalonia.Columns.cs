@@ -363,8 +363,9 @@ namespace Workspace1C
                     // Issue #228: компактный кликабельный заголовок колонки «Закладка» —
                     // иконка по центру, клик открывает меню закладок 1–9.
                     var icon = IconHelper.MakeIcon("IconFavorite", UiMetrics.Scaled(15), "AccentBrush");
-                    icon.HorizontalAlignment = HorizontalAlignment.Center;
+                    icon.HorizontalAlignment = HorizontalAlignment.Left;
                     icon.VerticalAlignment = VerticalAlignment.Center;
+                    icon.Margin = new Thickness(5, 0, 4, 0);
                     var slotHeader = new Border
                     {
                         Background = Brushes.Transparent,
@@ -988,7 +989,9 @@ namespace Workspace1C
             var headerMinWidth = ColumnHeaderMetrics.MinWidthFor(_resizeKey);
             var minWidth = _resizeKey == "Actions"
                 ? Math.Max(ActionsColumnMinWidth, headerMinWidth)
-                : Math.Max(MinColumnWidth, headerMinWidth);
+                : _resizeKey == "FavoriteSlot"
+                    ? headerMinWidth
+                    : Math.Max(MinColumnWidth, headerMinWidth);
             var width = Math.Max(minWidth, _resizeStartWidth + e.GetPosition(this).X - _resizeStartX);
             ApplyColumnWidth(_resizeKey, width);
             _vm?.UpdateColumnWidth(_resizeKey, width, save: false);
