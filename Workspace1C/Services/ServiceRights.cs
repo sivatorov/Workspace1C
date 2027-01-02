@@ -186,4 +186,91 @@ public static class ServiceRights
         }
         return false;
     }
+
+    // ===================== Linux Polkit (issue #241) =====================
+
+    /// <summary>Путь к файлу правил Polkit для управления выбранными службами systemd без пароля.</summary>
+    public const string LinuxPolkitRulePath = "/etc/polkit-1/rules.d/49-workspace1c-services.rules";
+
+    private static readonly Regex PolkitUserRegex = new(
+        @"subject\.user\s*==\s*""([^""]+)""", RegexOptions.Compiled);
+
+    private static readonly Regex PolkitUnitsArrayRegex = new(
+        @"var\s+units\s*=\s*\[([^\]]*)\]", RegexOptions.Compiled);
+
+    private static readonly Regex QuotedStringRegex = new(
+        @"""([^""]+)""", RegexOptions.Compiled);
+
+    /// <summary>
+    /// Безопасность имени пользователя Linux или systemd-unit для подстановки в правило Polkit:
+    /// допускаются только буквы, цифры и символы <c>. - _ @ :</c> (исключены кавычки, пробелы и переводы строк).
+    /// </summary>
+    public static bool IsSafePolkitIdentifier(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+            return false;
+        foreach (var ch in value)
+        {
+            if (!(char.IsLetterOrDigit(ch) || ch is '.' or '-' or '_' or '@' or ':'))
+                return false;
+        }
+        return true;
+    }
+
+    /// <summary>
+    /// Извлекает список systemd-служб из существующего правила Polkit для указанного пользователя
+    /// (issue #241), чтобы при добавлении новых служб сохранять ранее выданные права.
+    /// </summary>
+    public static HashSet<string> ParsePolkitRuleUnits(string? ruleContent, string userName)
+    {
+        var units = new HashSet<string>(StringComparer.Ordinal);
+        if (string.IsNullOrWhiteSpace(ruleContent) || string.IsNullOrWhiteSpace(userName))
+            return units;
+
+        var userMatch = PolkitUserRegex.Match(ruleContent);
+        if (!userMatch.Success || !string.Equals(userMatch.Groups[1].Value, userName, StringComparison.Ordinal))
+            return units;
+
+        var arrayMatch = PolkitUnitsArrayRegex.Match(ruleContent);
+        if (!arrayMatch.Success)
+            return units;
+
+        foreach (Match m in QuotedStringRegex.Matches(arrayMatch.Groups[1].Value))
+        {
+            var unit = m.Groups[1].Value.Trim();
+            if (IsSafePolkitIdentifier(unit))
+                units.Add(unit);
+        }
+        return units;
+    }
+
+    /// <summary>
+    /// Формирует правило Polkit JS (<c>org.freedesktop.systemd1.manage-units</c>), разрешающее
+    /// указанному пользователю запускать/останавливать/перезапускать перечисленные unit'ы без пароля.
+    /// </summary>
+    public static string BuildPolkitRule(string userName, IEnumerable<string> unitNames)
+    {
+        if (!IsSafePolkitIdentifier(userName))
+            throw new ArgumentException("Недопустимое имя пользователя для правила Polkit.", nameof(userName));
+
+        var list = (unitNames ?? Array.Empty<string>())
+            .Where(IsSafePolkitIdentifier)
+            .Distinct(StringComparer.Ordinal)
+            .OrderBy(u => u, StringComparer.Ordinal)
+            .ToList();
+
+        var joined = string.Join(", ", list.Select(u => $"\"{u}\""));
+        var sb = new StringBuilder();
+        sb.Append("// Managed by Workspace 1C (issue #241)\n");
+        sb.Append("polkit.addRule(function(action, subject) {\n");
+        sb.Append("    if (action.id == \"org.freedesktop.systemd1.manage-units\" &&\n");
+        sb.Append($"        subject.user == \"{userName}\") {{\n");
+        sb.Append($"        var units = [{joined}];\n");
+        sb.Append("        if (units.indexOf(action.lookup(\"unit\")) >= 0) {\n");
+        sb.Append("            return polkit.Result.YES;\n");
+        sb.Append("        }\n");
+        sb.Append("    }\n");
+        sb.Append("});\n");
+        return sb.ToString();
+    }
 }

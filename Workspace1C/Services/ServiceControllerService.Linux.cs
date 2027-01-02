@@ -49,6 +49,151 @@ public sealed class ServiceControllerService : IServiceControllerService
     public bool CanOpenSystemDialog => false;
 
     /// <inheritdoc />
+    /// <remarks>
+    /// Issue #241: на Linux права на управление выбранными службами systemd без постоянного
+    /// запроса пароля выдаются одной кнопкой через правило Polkit (<see cref="ServiceRights.LinuxPolkitRulePath"/>)
+    /// и единственный запрос пароля через <c>pkexec</c>.
+    /// </remarks>
+    public bool CanGrantControlRights => IsAvailable && IsPolkitGrantSupported();
+
+    /// <inheritdoc />
+    public ServiceRightsResult GrantControlRights(IReadOnlyList<string> serviceNames)
+    {
+        var result = new ServiceRightsResult();
+        if (!CanGrantControlRights)
+            return ServiceRightsResult.Unsupported();
+        if (serviceNames is null || serviceNames.Count == 0)
+            return result;
+
+        var userName = (Environment.UserName ?? string.Empty).Trim();
+        if (!ServiceRights.IsSafePolkitIdentifier(userName))
+        {
+            result.Error = "Не удалось определить имя текущего пользователя.";
+            return result;
+        }
+
+        string? existingContent = null;
+        try
+        {
+            if (System.IO.File.Exists(ServiceRights.LinuxPolkitRulePath))
+                existingContent = System.IO.File.ReadAllText(ServiceRights.LinuxPolkitRulePath, Encoding.UTF8);
+        }
+        catch
+        {
+            // Файл может быть недоступен на чтение без root — продолжим со свежим списком.
+        }
+
+        var existingUnits = ServiceRights.ParsePolkitRuleUnits(existingContent, userName);
+        var toAdd = new List<string>();
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+
+        foreach (var raw in serviceNames)
+        {
+            var unit = NormalizeUnit(raw);
+            if (!seen.Add(unit))
+                continue;
+            if (!ServiceRights.IsSafePolkitIdentifier(unit))
+            {
+                result.Failed[raw ?? string.Empty] = "недопустимое имя службы";
+                continue;
+            }
+            if (existingUnits.Contains(unit))
+                result.AlreadyGranted.Add(unit);
+            else
+                toAdd.Add(unit);
+        }
+
+        if (toAdd.Count == 0)
+            return result;
+
+        var merged = new HashSet<string>(existingUnits, StringComparer.Ordinal);
+        foreach (var u in toAdd)
+            merged.Add(u);
+
+        var ruleText = ServiceRights.BuildPolkitRule(userName, merged);
+        var tempFile = System.IO.Path.Combine(
+            System.IO.Path.GetTempPath(),
+            $"workspace1c-polkit-{Guid.NewGuid():N}.rules");
+
+        try
+        {
+            System.IO.File.WriteAllText(tempFile, ruleText, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+
+            var psi = new ProcessStartInfo("pkexec")
+            {
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                StandardOutputEncoding = Encoding.UTF8,
+                StandardErrorEncoding = Encoding.UTF8
+            };
+            psi.ArgumentList.Add("install");
+            psi.ArgumentList.Add("-m");
+            psi.ArgumentList.Add("0644");
+            psi.ArgumentList.Add("-o");
+            psi.ArgumentList.Add("root");
+            psi.ArgumentList.Add("-g");
+            psi.ArgumentList.Add("root");
+            psi.ArgumentList.Add(tempFile);
+            psi.ArgumentList.Add(ServiceRights.LinuxPolkitRulePath);
+
+            using var process = Process.Start(psi);
+            if (process is null)
+            {
+                result.Error = "Не удалось запустить pkexec.";
+                return result;
+            }
+
+            var stderrTask = process.StandardError.ReadToEndAsync();
+            if (!process.WaitForExit(120_000))
+            {
+                try { process.Kill(); } catch { /* процесс мог завершиться */ }
+                result.Error = "Превышено время ожидания выдачи прав.";
+                return result;
+            }
+
+            var stderr = stderrTask.GetAwaiter().GetResult().Trim();
+            if (process.ExitCode == 126 || process.ExitCode == 127)
+            {
+                result.Canceled = true;
+                return result;
+            }
+            if (process.ExitCode != 0)
+            {
+                result.Error = string.IsNullOrEmpty(stderr) ? $"pkexec: код {process.ExitCode}" : stderr;
+                return result;
+            }
+
+            result.Granted.AddRange(toAdd);
+            return result;
+        }
+        catch (Exception ex)
+        {
+            result.Error = ex.Message;
+            return result;
+        }
+        finally
+        {
+            try { if (System.IO.File.Exists(tempFile)) System.IO.File.Delete(tempFile); } catch { /* temp */ }
+        }
+    }
+
+    private static bool IsPolkitGrantSupported()
+    {
+        try
+        {
+            if (!System.IO.Directory.Exists("/etc/polkit-1/rules.d"))
+                return false;
+            return System.IO.File.Exists("/usr/bin/pkexec") || System.IO.File.Exists("/bin/pkexec");
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    /// <inheritdoc />
     public void OpenSystemServicesDialog()
     {
         // На Linux системного диалога служб нет; кнопка не показывается (CanOpenSystemDialog == false).

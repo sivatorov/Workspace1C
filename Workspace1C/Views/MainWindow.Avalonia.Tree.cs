@@ -1041,10 +1041,10 @@ namespace Workspace1C
 
             var badge = new Border
             {
-                MinWidth = 20,
-                Height = 20,
+                MinWidth = 18,
+                Height = 19,
                 CornerRadius = new CornerRadius(5),
-                Padding = new Thickness(4, 0),
+                Padding = new Thickness(2, 0),
                 HorizontalAlignment = HorizontalAlignment.Center,
                 VerticalAlignment = VerticalAlignment.Center,
                 IsHitTestVisible = false,

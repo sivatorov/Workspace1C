@@ -1443,8 +1443,8 @@
                                                Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center"
                                                TextWrapping="Wrap" TextTrimming="CharacterEllipsis" Margin="4,0,0,0"/>
                                 </Grid>
-                                <!-- Заголовок колонки «Закладка» (issue #228): клик открывает меню закладок 1–9 -->
-                                <Grid Grid.Column="15" Margin="4,0,4,0" Background="Transparent" Cursor="Hand"
+                                <!-- Заголовок колонки «Закладка» (issue #228/#249): компактный, без лишних боковых отступов -->
+                                <Grid Grid.Column="15" Margin="0" Background="Transparent" Cursor="Hand"
                                       ToolTip="{loc:Loc Column.FavoriteSlot.Tooltip}"
                                       MouseLeftButtonUp="OnFavoriteSlotHeader_Click"
                                       Visibility="{Binding DataContext.ShowFavoriteSlotColumn, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BoolToVis}}">
@@ -2699,7 +2699,7 @@
                                                 Cursor="Hand" Tag="FavoriteSlot"
                                                 ToolTip="{loc:Loc Column.FavoriteSlot.CellTooltip}"
                                                 MouseLeftButtonUp="OnFavoriteSlotCell_Click">
-                                            <Border MinWidth="20" Height="20" CornerRadius="5" Padding="4,0"
+                                            <Border MinWidth="18" Height="19" CornerRadius="5" Padding="2,0"
                                                     HorizontalAlignment="Center" VerticalAlignment="Center"
                                                     Background="{DynamicResource AccentBrush}">
                                                 <Border.Style>

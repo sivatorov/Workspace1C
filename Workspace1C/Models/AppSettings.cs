@@ -621,7 +621,7 @@ public class AppSettings
     public bool ShowFavoriteSlotColumn { get; set; }
 
     /// <summary>Ширина колонки «Закладка» (1–9) в списке баз (0 — по умолчанию 42).</summary>
-    public double FavoriteSlotColumnWidth { get; set; } = 42;
+    public double FavoriteSlotColumnWidth { get; set; } = 28;
 
     /// <summary>
     /// «Дополнить заголовок программы» (issue #28): при включении к заголовку окна

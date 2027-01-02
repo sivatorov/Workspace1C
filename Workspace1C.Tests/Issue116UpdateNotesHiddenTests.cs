@@ -31,8 +31,8 @@ public sealed class Issue116UpdateNotesHiddenTests
     // ===================== Признак «показывать описание релиза» =====================
 
     [Theory]
-    [InlineData(AppUpdateMode.Manual, false)]
-    [InlineData(AppUpdateMode.NotifyOnly, false)]
+    [InlineData(AppUpdateMode.Manual, true)]
+    [InlineData(AppUpdateMode.NotifyOnly, true)]
     [InlineData(AppUpdateMode.InstallOnStartup, true)]
     [InlineData(AppUpdateMode.DownloadAskInstall, true)]
     public void ShouldShowReleaseNotes_DependsOnMode(AppUpdateMode mode, bool expected)
@@ -43,10 +43,9 @@ public sealed class Issue116UpdateNotesHiddenTests
     [Fact]
     public void ShouldShowReleaseNotes_HidesNotesOnlyInManualModes()
     {
-        // Ручные режимы — пользователь сам инициировал проверку, описание в диалоге лишнее.
-        Assert.False(AppUpdateModeHelper.ShouldShowReleaseNotes(AppUpdateMode.Manual));
-        Assert.False(AppUpdateModeHelper.ShouldShowReleaseNotes(AppUpdateMode.NotifyOnly));
-        // Автоматические режимы — обновление «приходит само», описание остаётся.
+        // Issue #248: описание релиза («Что нового») показывается во всех режимах обновления одинаково.
+        Assert.True(AppUpdateModeHelper.ShouldShowReleaseNotes(AppUpdateMode.Manual));
+        Assert.True(AppUpdateModeHelper.ShouldShowReleaseNotes(AppUpdateMode.NotifyOnly));
         Assert.True(AppUpdateModeHelper.ShouldShowReleaseNotes(AppUpdateMode.InstallOnStartup));
         Assert.True(AppUpdateModeHelper.ShouldShowReleaseNotes(AppUpdateMode.DownloadAskInstall));
     }

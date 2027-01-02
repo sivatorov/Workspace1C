@@ -90,15 +90,12 @@ public static class AppUpdateModeHelper
         => (mode != AppUpdateMode.Manual, mode == AppUpdateMode.InstallOnStartup);
 
     /// <summary>
-    /// Показывать ли описание релиза («Что нового») в диалоге обновления (issue #116).
-    /// В ручных режимах <see cref="AppUpdateMode.Manual"/> и <see cref="AppUpdateMode.NotifyOnly"/>
-    /// пользователь сам инициировал проверку и уже знает, что ищет обновление, — блок
-    /// описания в диалоге лишний и скрывается. В автоматических режимах
-    /// <see cref="AppUpdateMode.InstallOnStartup"/> и <see cref="AppUpdateMode.DownloadAskInstall"/>
-    /// описание остаётся: пользователь узнаёт об обновлении неожиданно.
+    /// Показывать ли описание релиза («Что нового») в диалоге обновления (issue #248).
+    /// Описание релиза отображается одинаково во всех режимах обновления — автоматических,
+    /// «Только уведомлять» и «Проверять вручную».
     /// <para>Единая точка решения для обеих оболочек (WPF и Avalonia), чтобы поведение
     /// не расходилось и покрывалось тестами.</para>
     /// </summary>
     internal static bool ShouldShowReleaseNotes(AppUpdateMode mode)
-        => mode is not (AppUpdateMode.Manual or AppUpdateMode.NotifyOnly);
+        => true;
 }

@@ -24,7 +24,7 @@ public partial class MainViewModel
     private bool _showBaseIcons = true;
     private bool _stickyGroupHeaders;
     private bool _showFavoriteSlotColumn;
-    private double _favoriteSlotColumnWidth = 42;
+    private double _favoriteSlotColumnWidth = 28;
     private List<ConfigurationIconRule> _configurationIconRules = new();
 
     /// <summary>Пользовательские правила сопоставления конфигурации → значок и цвет (issue #231).</summary>
@@ -123,13 +123,13 @@ public partial class MainViewModel
 
     partial void OnShowFavoriteSlotColumnChanged(bool show);
 
-    /// <summary>Ширина колонки «Закладка» (issue #228; по умолчанию 42 px).</summary>
+    /// <summary>Ширина колонки «Закладка» (issue #228/#249; по умолчанию 28 px).</summary>
     public double FavoriteSlotColumnWidth
     {
-        get => _favoriteSlotColumnWidth > 0 ? _favoriteSlotColumnWidth : 42;
+        get => _favoriteSlotColumnWidth > 0 ? _favoriteSlotColumnWidth : 28;
         set
         {
-            var clamped = Math.Max(36, value);
+            var clamped = Math.Max(24, value);
             if (Math.Abs(_favoriteSlotColumnWidth - clamped) < 0.1)
                 return;
             _favoriteSlotColumnWidth = clamped;

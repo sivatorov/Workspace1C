@@ -90,7 +90,7 @@ namespace Workspace1C
             if (string.Equals(columnKey, "Name", StringComparison.Ordinal))
                 return NameColumnMinWidth;
             if (string.Equals(columnKey, "FavoriteSlot", StringComparison.Ordinal))
-                return 36.0;
+                return 24.0;
             if (!LongestWordWidths.TryGetValue(columnKey, out var wordWidth))
                 return MinWidthFloor;
 

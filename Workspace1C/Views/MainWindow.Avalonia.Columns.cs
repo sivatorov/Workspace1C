@@ -175,7 +175,7 @@ namespace Workspace1C
                         Add(_vm.ShowLastBackupColumn, "LastBackup", "Column.LastBackup", _vm.LastBackupColumnWidth, 130);
                         break;
                     case "FavoriteSlot":
-                        Add(_vm.ShowFavoriteSlotColumn, "FavoriteSlot", "Column.FavoriteSlot", _vm.FavoriteSlotColumnWidth, 42);
+                        Add(_vm.ShowFavoriteSlotColumn, "FavoriteSlot", "Column.FavoriteSlot", _vm.FavoriteSlotColumnWidth, 28);
                         break;
                 }
             }

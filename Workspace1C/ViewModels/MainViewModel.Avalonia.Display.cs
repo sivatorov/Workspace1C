@@ -975,7 +975,7 @@ public partial class MainViewModel : ViewModelBase
             case "Size": _settings.SizeColumnWidth = width; break;
             case "Modified": _settings.ModifiedColumnWidth = width; break;
             case "LastBackup": _settings.LastBackupColumnWidth = width; break;
-            case "FavoriteSlot": _settings.FavoriteSlotColumnWidth = Math.Max(36, width); break;
+            case "FavoriteSlot": _settings.FavoriteSlotColumnWidth = Math.Max(24, width); break;
             // Колонка «Действия» тоже перетаскиваемая и сохраняемая, как в разметке
             // (MainWindow.xaml:528): раньше её ширина была константой.
             case "Actions": _settings.ActionsColumnWidth = width; break;
